@@ -132,9 +132,11 @@
     ]
   },
   "accordion": {
-    "source": "export default function Accordion({ ui, state }) {\n  return ui\n    .accordion(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"open\")\n    .label(\"Workspace\")\n}",
+    "source": "export default function Accordion({ ui, state }) {\n  return ui.accordionGroup(\n    ui\n      .accordion(\n        ui\n          .text(\n            \"Open Settings, choose Members, then select Invite.\",\n          )\n          .color(\"muted\"),\n      )\n      .label(\"How do I invite a teammate?\")\n      .bind(\"invites\"),\n    ui\n      .accordion(\n        ui\n          .text(\n            \"Owners and admins can change roles in Members.\",\n          )\n          .color(\"muted\"),\n      )\n      .label(\"Who can change a member’s role?\")\n      .bind(\"roles\"),\n    ui\n      .accordion(\n        ui\n          .text(\n            \"Yes. Choose Guest and select the projects to share.\",\n          )\n          .color(\"muted\"),\n      )\n      .label(\"Can I limit access to one project?\")\n      .bind(\"access\"),\n  )\n}",
     "fields": [
-      "open"
+      "invites",
+      "roles",
+      "access"
     ]
   },
   "callout": {
@@ -154,14 +156,14 @@
     "fields": []
   },
   "drawer": {
-    "source": "export default function Drawer({ ui, state }) {\n  return ui\n    .drawer(\n      ui.input(\"draft\").label(\"Project name\"),\n      ui\n        .text(\"Use a short name your team will recognize.\")\n        .size(\"small\")\n        .color(\"muted\"),\n    )\n    .label(\"Edit {project}\")\n    .title(\"Edit project\")\n    .actionsAlign(\"right\")\n    .secondary(\"Cancel\")\n    .primary(\n      ui\n        .button(\"Save\")\n        .required([\"draft\"])\n        .onClick({ set: \"project\", to: \"{draft}\" }),\n    )\n}",
+    "source": "export default function Drawer({ ui, state }) {\n  return ui\n    .drawer(\n      ui.input(\"draft\").label(\"Project name\"),\n      ui\n        .text(\"Use a short name your team will recognize.\")\n        .size(\"small\")\n        .color(\"muted\"),\n    )\n    .label(\"Edit {project}\")\n    .title(\"Edit project\")\n    .dismissible(false)\n    .actionsAlign(\"right\")\n    .secondary(\"Cancel\")\n    .primary(\n      ui\n        .button(\"Save\")\n        .required([\"draft\"])\n        .onClick({ set: \"project\", to: \"{draft}\" }),\n    )\n}",
     "fields": [
       "project",
       "draft"
     ]
   },
   "contextMenu": {
-    "source": "export default function ContextMenu({ ui, state }) {\n  return ui\n    .contextMenu(\n      ui.text(\"Review the draft\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n    )\n    .label(\"Review draft\")\n}",
+    "source": "export default function ContextMenu({ ui, state }) {\n  return ui\n    .contextMenu(\n      ui.text(\"Review the draft\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n    )\n    .label(\"Review draft\")\n    .height(108)\n}",
     "fields": []
   },
   "popover": {
@@ -293,6 +295,24 @@
       "due"
     ]
   },
+  "dateTimePicker": {
+    "source": "export default function DateTimePicker({ ui, state }) {\n  return ui.dateTimePicker(\"start\").label(\"Starts at\")\n}",
+    "fields": [
+      "start"
+    ]
+  },
+  "dateRange": {
+    "source": "export default function DateRange({ ui, state }) {\n  return ui.dateRange(\"value\").label(\"Travel dates\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "monthPicker": {
+    "source": "export default function MonthPicker({ ui, state }) {\n  return ui.monthPicker(\"value\").label(\"Billing month\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
   "timePicker": {
     "source": "export default function TimePicker({ ui, state }) {\n  return ui.timePicker(\"value\")\n}",
     "fields": [
@@ -306,79 +326,67 @@
     ]
   },
   "textarea": {
-    "source": "export default function Textarea({ ui, state }) {\n  return ui.textarea(\"value\").label(\"textarea\")\n}",
+    "source": "export default function Textarea({ ui, state }) {\n  return ui.textarea(\"value\")\n}",
     "fields": [
       "value"
     ]
   },
   "codeEditor": {
-    "source": "export default function CodeEditor({ ui, state }) {\n  return ui.codeEditor(\"value\").label(\"codeEditor\")\n}",
+    "source": "export default function CodeEditor({ ui, state }) {\n  return ui.codeEditor(\"value\")\n}",
     "fields": [
       "value"
     ]
   },
   "richText": {
-    "source": "export default function RichText({ ui, state }) {\n  return ui.richText(\"value\").label(\"richText\")\n}",
-    "fields": [
-      "value"
-    ]
-  },
-  "dateRange": {
-    "source": "export default function DateRange({ ui, state }) {\n  return ui.dateRange(\"value\").label(\"dateRange\")\n}",
-    "fields": [
-      "value"
-    ]
-  },
-  "monthPicker": {
-    "source": "export default function MonthPicker({ ui, state }) {\n  return ui.monthPicker(\"value\").label(\"monthPicker\")\n}",
+    "source": "export default function RichText({ ui, state }) {\n  return ui.richText(\"value\")\n}",
     "fields": [
       "value"
     ]
   },
   "map": {
-    "source": "export default function Map({ ui, state }) {\n  return ui.map(\"value\").label(\"map\")\n}",
+    "source": "export default function Map({ ui, state }) {\n  return ui.map(\"value\")\n}",
     "fields": [
       "value"
     ]
   },
   "attachment": {
-    "source": "export default function Attachment({ ui, state }) {\n  return ui.attachment(\"value\").label(\"attachment\")\n}",
+    "source": "export default function Attachment({ ui, state }) {\n  return ui.attachment(\"value\")\n}",
     "fields": [
       "value"
     ]
   },
   "image": {
-    "source": "export default function Image({ ui, state }) {\n  return ui.image(\"value\").label(\"image\")\n}",
+    "source": "export default function Image({ ui, state }) {\n  return ui.image(\"value\")\n}",
     "fields": [
       "value"
     ]
   },
   "gallery": {
-    "source": "export default function Gallery({ ui, state }) {\n  return ui.gallery(\"value\").label(\"gallery\")\n}",
+    "source": "export default function Gallery({ ui, state }) {\n  return ui.gallery(\"value\")\n}",
     "fields": [
       "value"
     ]
   },
   "compare": {
-    "source": "export default function Compare({ ui, state }) {\n  return ui.compare(\"value\").label(\"compare\")\n}",
+    "source": "export default function Compare({ ui, state }) {\n  return ui.compare(\"value\")\n}",
     "fields": [
       "value"
     ]
   },
   "pdf": {
-    "source": "export default function Pdf({ ui, state }) {\n  return ui.pdf(\"value\").label(\"pdf\")\n}",
+    "source": "export default function Pdf({ ui, state }) {\n  return ui.pdf(\"value\")\n}",
     "fields": [
       "value"
     ]
   },
   "audio": {
-    "source": "export default function Audio({ ui, state }) {\n  return ui.audio(\"value\").label(\"audio\")\n}",
+    "source": "export default function Audio({ ui, state }) {\n  return ui.audio(\"value\")\n}",
     "fields": [
       "value"
     ]
   },
   "video": {
-    "source": "export default function Video({ ui, state }) {\n  return ui.video(\"value\").label(\"video\")\n}",
+    "source": "export default function Video({ ui, state }) {\n  return ui.video(\"value\")\n}",
     "fields": [
       "value"
     ]

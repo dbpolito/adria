@@ -50,6 +50,20 @@ test("every kind chains, preserves payload shape and rejects legacy props", () =
   }
 })
 
+test("backdrop dismissal is scoped to panels and accordion groups compose ordinary nodes", () => {
+  const [dialog,drawer,group] = render(({ui}) => {
+    const one = ui.accordion(ui.text("Body")).label("One").bind("first")
+    const two = ui.accordion(ui.text("Body")).label("Two").bind("second")
+    assert.equal(one.dismissible,undefined)
+    assert.throws(()=>ui.accordionGroup(ui.text("Invalid")),/accordion/)
+    assert.deepEqual(JSON.stringify(ui.accordionGroup([one,two])),JSON.stringify(ui.accordionGroup(one,two)))
+    return [ui.dialog(one).dismissible(false),ui.drawer(two).dismissible(true),ui.accordionGroup(one,two)]
+  })
+  assert.equal(dialog.dismissible,false)
+  assert.equal(drawer.dismissible,true)
+  assert.deepEqual(group,{column:[dialog.dialog[0],{divider:true},drawer.drawer[0]],gap:0})
+})
+
 test("button variants serialize on shared triggers and grouped actions", () => {
   const [group,popover,toggle] = render(({ui}) => [
     ui.buttonGroup(

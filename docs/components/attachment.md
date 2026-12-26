@@ -39,8 +39,7 @@ Type a dot after `ui.attachment(â€¦)` in the editor to see suggestions: `.key(â€
 
 ```json
 {
-  "attachment": "value",
-  "label": "attachment"
+  "attachment": "value"
 }
 ```
 

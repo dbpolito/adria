@@ -1,3 +1,3 @@
 export default function Compare({ ui, state }) {
-  return ui.compare("value").label("compare")
+  return ui.compare("value")
 }

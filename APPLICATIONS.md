@@ -27,7 +27,7 @@ argument order. On first render a page can read pages already mounted.
 ### Fluent syntax
 
 Try `./adria --page examples/fluent.js`. Type a name and press Return or
-click **Greet**. All 112 components use fluent builders. Pass the value,
+click **Greet**. All 113 components use fluent builders. Pass the value,
 field name or data to the constructor and chain modifiers for configuration
 and callbacks. A second properties object is invalid. Return the last call
 in the chain; no finalizer is needed.
@@ -288,7 +288,7 @@ page and `share(id,{state:{...}})` inside an event handler for an atomic
 cross-page update. Shared native bindings update immediately; computed JS
 views rerun on their own events.
 
-The SDK includes `ui.dashboard`, `ui.resourceList`, `ui.resourceDetail`,
+The SDK includes `ui.accordionGroup`, `ui.dashboard`, `ui.resourceList`, `ui.resourceDetail`,
 `ui.settings`, `ui.masterDetail`, `ui.editor` and `ui.workspace`. See
 [sdk.js](scripts/sdk.js) for signatures. Each helper composes the same
 [native components](kit/primitives.blood) listed by `./adria --catalog`.
@@ -321,6 +321,7 @@ export default function Accounts({ ui, state }) {
 | Helper | Inputs and result |
 | --- | --- |
 | `ui.dashboard(metrics, ...sections)` | A row of metric nodes above the remaining sections. |
+| `ui.accordionGroup(...items)` | Group `ui.accordion(content).label("Heading").bind("open")` sections with dividers. Give each a numeric binding: `1` starts open, `0` closed. Accepts an array too. |
 | `ui.resourceList(filters, grid, ...footer)` | Filter nodes in a toolbar, then a table or grid and optional footer nodes. |
 | `ui.resourceDetail(title, properties, related)` | Heading, array of key/value pairs and one related content node. |
 | `ui.settings(groups)` | Each `[label, ...fields]` becomes a labeled section. |
@@ -379,16 +380,18 @@ and removal, run `./adria --scripts --scene examples/schedule.json`.
 | `card`, `row` | Group fields and actions in cards with `pad` and `radius`. Use a row for a toolbar and choose `minWidth` to control wrapping. |
 | `appShell`, `split`, `sticky` | Two children. Shell uses a narrow leading pane. Split uses `bind` for a draggable percentage (20–80). Sticky keeps a header above a scrolling body. |
 | `sidebar` | Child views and matching `options`, `bind` to the selected index. Collapses to a choice grid below `breakpoint`. |
-| `dialog` | `label` opens the dialog. Set `title` for a different heading. The × and Escape dismiss it. Use `.primary(ui.button("Submit").onClick(save)).secondary("Cancel")` or pass a second button to `.secondary()`. Set `actionsAlign` to `right` (default), `left` or `split`. Inputs update their bindings immediately. Use draft fields to keep edits separate until submission. |
-| `drawer` | A full-height flyout that slides in from the right. Takes the same `label`, `title`, `primary`, `secondary` and `actionsAlign` as `dialog`. Its body scrolls independently of the footer. |
+| `dialog` | `label` opens the dialog. Set `title` for a different heading. Style the trigger with `variant` and `size`. Click the backdrop to close, or use `.dismissible(false)` to ignore outside clicks. The × and Escape always dismiss it. Use `.primary(ui.button("Submit").onClick(save)).secondary("Cancel")` or pass a second button to `.secondary()`. Set `actionsAlign` to `right` (default), `left` or `split`. Inputs update their bindings immediately. Use draft fields to keep edits separate until submission. |
+| `drawer` | A full-height flyout that slides in from the right. Takes the same trigger, `dismissible` and footer options as `dialog`. Its body scrolls independently of the footer. |
 | `dropdown`, `buttonGroup` | Use `ui.dropdown(buttons).label("More")` for an action menu. `ui.buttonGroup` joins buttons, icon buttons and dropdowns into a compact control. |
-| `popover`, `contextMenu` | Pass children and set `.label("Options")` for the trigger. A popover anchors a custom view to its trigger. Context menus also respond to a click. |
+| `popover`, `contextMenu` | Pass children and set `.label("Options")` for the trigger. Both open beside the trigger. Context menus also respond to a right-click. |
 | `hoverCard`, `tooltip` | Children or text, respectively. `label` is the hover target. |
 | `iconButton` | SF Symbol plus `onClick`. Buttons accept numeric `disabled` and `loading` bindings. |
-| `select` | Supply strings or groups such as `.options([{label:"Product",options:["Design","Engineering"]},{label:"Insights",options:["Research"]}])`. The bound index counts choices across groups, so Research is 2. |
+| `select` | Supply strings or groups such as `.options([{label:"Product",options:["Design","Engineering"]},{label:"Insights",options:["Research"]}])`. Search filters option names without changing their indexes, so Research is always 2. Use `.searchable(false)` to hide search. |
 | `combo`, `command` | Filter `options` using a string binding. Combo writes the choice to the query. Command sets a separate numeric `bind` index. |
 | `multiSelect`, `transfer`, `reorder` | String binding with comma-separated zero-based indices into `options`. |
-| `datePicker` | Click to open a calendar. Browse months with ‹ › and years with « ». Choose a day to write `YYYY-MM-DD`. Escape or × cancels. `hint`, `year` and `month` set the placeholder and starting month for an empty field. Use `.reactive(false)` to keep a parent dialog open while editing. |
+| `datePicker` | Open a calendar beside the field. Browse months with ‹ › and years with « ». Choose a day to write `YYYY-MM-DD`. Escape or an outside click cancels. All date popovers support `hint`, `year` and `month` for empty fields. Use `.reactive(false)` to defer a page refresh in a dialog. |
+| `dateTimePicker` | `ui.dateTimePicker("start").label("Starts at")` combines a calendar and 24-hour time. Apply writes a local value such as `2026-12-15T14:30` without a time zone. |
+| `dateRange`, `monthPicker` | Choose two dates in either order for `YYYY-MM-DD/YYYY-MM-DD`, or a month for `YYYY-MM`. |
 | `timePicker` | String binding `HH:MM`; hours and minutes have steppers. |
 | `colorPicker`, `swatch` | Choose a semantic accent in a string field; show it with `ui.swatch("{tone}")`. |
 | `kpi`, `delta`, `spinner` | Text payloads; optional label on the first two. |
@@ -406,7 +409,7 @@ must be `set`, `toggle`, `clear`, `increment` or `toast`. Earlier changes are
 immediately visible to later actions. Use a script `batch` for atomic changes.
 `{"toast":"Saved"}` adds a dismissible message to a stack of three.
 `input` and `number` accept a single `onSubmit` (Return) or
-`onChange` action. `switch`, `toggle`, `checkbox`, `calendar`, `datePicker`, `rating`,
+`onChange` action. `switch`, `toggle`, `checkbox`, `calendar`, `datePicker`, `dateTimePicker`, `dateRange`, `monthPicker`, `rating`,
 `stepper`, `select`, `radio`, `segmented` and `slider` support
 `onChange`; the slider fires it on release.
 
@@ -451,8 +454,7 @@ plots also update on hover. Matrices have at most 64 rows × 64 values.
 ### Native panels
 
 All take string bindings. `textarea` and `codeEditor` open plain text and
-monospaced editors; `richText` handles bold and italic Markdown. `dateRange`
-returns `YYYY-MM-DD/YYYY-MM-DD`; `monthPicker` returns `YYYY-MM`.
+monospaced editors; `richText` handles bold and italic Markdown.
 `map` opens Apple Maps with the supplied `latitude,longitude`; the user can
 pan and approve a new center. Opening the map loads tiles from Apple.
 

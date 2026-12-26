@@ -1,3 +1,3 @@
 export default function Map({ ui, state }) {
-  return ui.map("value").label("map")
+  return ui.map("value")
 }

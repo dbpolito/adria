@@ -13,14 +13,13 @@
       "state": {
         "value": "37.7749,-122.4194"
       },
-      "program": "export default function Map({ ui, state }) {\n  return ui.map(\"value\").label(\"map\")\n}",
+      "program": "export default function Map({ ui, state }) {\n  return ui.map(\"value\")\n}",
       "preview": {
         "text": "Map",
         "size": "title"
       },
       "detail": {
-        "map": "value",
-        "label": "map"
+        "map": "value"
       }
     }
   ]

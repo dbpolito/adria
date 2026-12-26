@@ -22,7 +22,7 @@ Retain `w` in application state. Draw with `w.view(width,mut v)` and handle `.Ac
 
 ## OpenCode requests
 
-Keep the example in `server.blood` and the playground sources aligned with the fluent API for all 112 components. Page code chains modifiers on builders, passes children directly or as one array, and returns a component or `ui.page().detail(node)`. The SDK converts the result into snapshot JSON for validation and rendering. Keep fixtures and native patches in that [snapshot format](schema.md).
+Keep the example in `server.blood` and the playground sources aligned with the fluent API for all components. Page code chains modifiers on builders, passes children directly or as one array, and returns a component or `ui.page().detail(node)`. The SDK converts the result into snapshot JSON for validation and rendering. Keep fixtures and native patches in that [snapshot format](schema.md).
 
 Adria invokes `opencode api post` with a 120-second subprocess timeout. It creates an “Adria canvas” session at `/api/session` using the current working directory. Generation posts to `/api/session/{sessionID}/generate` with the catalog, page IDs, titles, state, schemas, focused source and submitted prompt. `pages.blood` mounts the returned function on a draft canvas. A failed render leaves the live page intact.
 

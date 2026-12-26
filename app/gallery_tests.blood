@@ -5,7 +5,7 @@ test "toolbar keeps actions compact and wraps the trailing controls together" {
         {"update":"orders","state":{"item":0},"detail":{"row":[
             {"select":"item","options":["Column","Row"]},{"space":true},
             {"iconButton":"chevron.left","variant":"ghost","onClick":{"notify":"Back"}},
-            {"text":"1 / 112","size":"small"},
+            {"text":"1 / 113","size":"small"},
             {"button":"Reset","variant":"subtle","onClick":{"notify":"Reset"}}
         ],"gap":4}}
         """)? }

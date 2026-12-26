@@ -39,8 +39,7 @@ Type a dot after `ui.video(…)` in the editor to see suggestions: `.key(…)`, 
 
 ```json
 {
-  "video": "value",
-  "label": "video"
+  "video": "value"
 }
 ```
 

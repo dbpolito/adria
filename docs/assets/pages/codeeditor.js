@@ -1,3 +1,3 @@
 export default function CodeEditor({ ui, state }) {
-  return ui.codeEditor("value").label("codeEditor")
+  return ui.codeEditor("value")
 }

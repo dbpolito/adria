@@ -45,7 +45,9 @@
       "tab": 0
     },
     "accordion": {
-      "open": 1
+      "invites": 1,
+      "roles": 0,
+      "access": 0
     },
     "callout": {},
     "spinner": {},
@@ -119,6 +121,15 @@
     "datePicker": {
       "due": "2026-12-15"
     },
+    "dateTimePicker": {
+      "start": "2026-12-15T14:30"
+    },
+    "dateRange": {
+      "value": "2026-12-01/2026-12-20"
+    },
+    "monthPicker": {
+      "value": "2026-12"
+    },
     "timePicker": {
       "value": "14:30"
     },
@@ -133,12 +144,6 @@
     },
     "richText": {
       "value": "**Project** notes"
-    },
-    "dateRange": {
-      "value": "2026-12-01/2026-12-20"
-    },
-    "monthPicker": {
-      "value": "2026-12"
     },
     "map": {
       "value": "37.7749,-122.4194"

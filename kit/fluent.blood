@@ -40,6 +40,16 @@ pub fn accordion(name: str,title: str,move kids: Vec<Node>) -> Node {
     move n
 }
 
+pub fn accordion_group(move items: Vec<Node>) -> Node {
+    let rows: Vec<Node> = []
+    for item in items {
+        if item.kind != "accordion" { return text("") }
+        if !rows.is_empty() { rows.push(divider()) }
+        rows.push(item.clone())
+    }
+    column(move rows).gap(0.0)
+}
+
 priv fn navigation_node(kind: str,name: str,move labels: Vec<str>,move kids: Vec<Node>) -> Node {
     if kids.is_empty() || kids.len() != labels.len() || labels.len() > 20 { return text("") }
     Node { kind:kind.clone(),bind:name.clone(),options:move labels,kids:move kids }
@@ -175,6 +185,7 @@ pub fn sheet(name: str,move headers: Vec<str>) -> Node {
     Node { kind:"sheet",text:name.clone(),columns:headers.len(),options:move headers }
 }
 pub fn date_picker(name: str) -> Node { field_node("datePicker",name) }
+pub fn date_time_picker(name: str) -> Node { field_node("dateTimePicker",name) }
 pub fn time_picker(name: str) -> Node { field_node("timePicker",name) }
 pub fn color_picker(name: str) -> Node { field_node("colorPicker",name) }
 pub fn textarea(name: str) -> Node { field_node("textarea",name) }
@@ -305,6 +316,8 @@ pub fn Node.variant(move n: Node,value: str) -> Node {
     move n
 }
 pub fn Node.primary(move n: Node) -> Node { n.variant = "primary"; move n }
+pub fn Node.dismissible(move n: Node,value: bool) -> Node { n.dismissible = value; move n }
+pub fn Node.searchable(move n: Node,value: bool) -> Node { n.searchable = value; move n }
 pub fn Node.gap(move n: Node,value: f32) -> Node { n.gap = std.num.clamp(value,0.0,40.0); move n }
 pub fn Node.pad(move n: Node,value: f32) -> Node { n.pad = std.num.clamp(value,0.0,64.0); move n }
 pub fn Node.radius(move n: Node,value: f32) -> Node { n.radius = std.num.clamp(value,0.0,60.0); move n }
@@ -338,7 +351,7 @@ pub fn Node.on_click(move n: Node,move action: Action) -> Node {
 }
 pub fn Node.on_change(move n: Node,move action: Action) -> Node {
     if one_of(n.kind,reactive_change_keys()) || one_of(n.kind,explicit_change_keys()) {
-        action.keep_parent = n.kind == "select"
+        action.keep_parent = n.kind == "select" || is_date_picker(n.kind)
         n.change = .Some(move action)
     }
     move n
@@ -416,7 +429,7 @@ priv fn mount_fields(n: Node,mut state: Vec<Binding>) {
     if k == "kanban" { mount_tasks(n,mut state); return }
     if one_of(k,["slider","number","stepper","pagination","rating","calendar","checkbox","toggle","switch","select","radio","segmented"]) {
         default_field(mut state,n.text,false,n.min)
-    } else if one_of(k,["input","combo","command","multiSelect","transfer","reorder","datePicker","timePicker","colorPicker",
+    } else if one_of(k,["input","combo","command","multiSelect","transfer","reorder","datePicker","dateTimePicker","timePicker","colorPicker",
         "textarea","codeEditor","richText","dateRange","monthPicker","map","attachment","image","gallery","compare","pdf","audio",
         "video","sheet","console","drawing","workflow"]) {
         default_field(mut state,n.text,true)

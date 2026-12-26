@@ -1,0 +1,30 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "datetimepicker",
+      "title": "dateTimePicker",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "start": "2026-12-15T14:30"
+      },
+      "program": "export default function DateTimePicker({ ui, state }) {\n  return ui.dateTimePicker(\"start\").label(\"Starts at\")\n}",
+      "preview": {
+        "text": "DateTimePicker",
+        "size": "title"
+      },
+      "detail": {
+        "dateTimePicker": "start",
+        "label": "Starts at",
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

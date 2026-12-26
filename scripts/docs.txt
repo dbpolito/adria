@@ -7,7 +7,7 @@ pub fn main() -> u8 {
             focus(mut s,0)
             s.progress = 1.0
             let key = s.board.widgets[0].title.clone()
-            if kit.one_of(key,["dialog","drawer","contextMenu"]) {
+            if kit.one_of(key,["dialog","drawer"]) {
                 s.overlay = .Some(s.board.widgets[0].detail.clone())
             }
             if !snap_width("${std.text.lower(key)}.ppm",s,800.0) { return 2 }

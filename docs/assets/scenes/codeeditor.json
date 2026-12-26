@@ -13,14 +13,13 @@
       "state": {
         "value": "let total = 42"
       },
-      "program": "export default function CodeEditor({ ui, state }) {\n  return ui.codeEditor(\"value\").label(\"codeEditor\")\n}",
+      "program": "export default function CodeEditor({ ui, state }) {\n  return ui.codeEditor(\"value\")\n}",
       "preview": {
         "text": "CodeEditor",
         "size": "title"
       },
       "detail": {
-        "codeEditor": "value",
-        "label": "codeEditor"
+        "codeEditor": "value"
       }
     }
   ]

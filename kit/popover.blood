@@ -4,23 +4,36 @@ pub struct Popover {
     pub trigger: ui.Id
     pub node: Node
     pub anchor: Option<ui.Rect> = .None
+    pub query: str = ""
+    pub draft: DateDraft = DateDraft {}
 }
 
 pub fn popover_msg(i: u64,n: Node,trigger: ui.Id) -> Msg {
     .OpenPopover(i,trigger,n.clone())
 }
 
-priv fn select_items(w: Widget,n: Node,mut v: ui.View<Msg>) {
+priv fn select_items(w: Widget,n: Node,query: str,mut v: ui.View<Msg>) {
     let selected = number(w.state,n.text).to_u64()
     let text = w.theme.text
     let label = font(mut v,13.0,text,false)
     let heading = v.style(ui.Style { font:ui.Font.sized(12.0,ui.FACE_MEDIUM),
         color:.Some(ink(w.theme.muted)),pad:ui.Insets.xy(8.0,5.0) })
     let group: u64 = 0
+    let pending = false
+    let found = false
+    let filter = std.text.lower(query.trim())
     for j in 0..n.options.len() {
         if group < n.groups.len() && n.groups[group].first == j {
-            v.text_box("group-$group",bound(n.groups[group].label,w.state),.Fill,.Fixed(26.0),heading)
             group += 1
+            pending = true
+        }
+        let option = bound(n.options[j],w.state)
+        if !filter.is_empty() && !std.text.lower(option).contains(filter) { continue }
+        found = true
+        if pending {
+            let g = group - 1
+            v.text_box("group-$g",bound(n.groups[g].label,w.state),.Fill,.Fixed(26.0),heading)
+            pending = false
         }
         let active = selected == j
         let style = v.style(ui.Style {
@@ -32,7 +45,7 @@ priv fn select_items(w: Widget,n: Node,mut v: ui.View<Msg>) {
         v.row("choice-$j",ui.Box { w:.Fill,h:.Fixed(28.0),align:.Center,
             pad:ui.Insets.xy(8.0,0.0),gap:6.0,style }) { mut v =>
             v.on_click(.PickItem(j))
-            v.text_box("label",bound(n.options[j],w.state),.Fill,.Fixed(18.0),label)
+            v.text_box("label",option,.Fill,.Fixed(18.0),label)
             if active {
                 v.canvas_static("check",ui.Size { w:14.0,h:14.0 }) { mut c =>
                     let pen = stroke(text,1.0,1.6)
@@ -42,14 +55,28 @@ priv fn select_items(w: Widget,n: Node,mut v: ui.View<Msg>) {
             }
         }
     }
+    if !found { v.text_box("empty","No results",.Fill,.Fixed(28.0),heading) }
 }
 
 pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f32,mut v: ui.View<Msg>) {
-    let .Some(anchor) = p.anchor else { return }
     let n = p.node
+    // Declare the search field during the opening focus probe, before the
+    // host supplies the trigger's presented bounds for the first visible frame.
+    if p.anchor.is_none() && !(n.kind == "select" && n.searchable) { return }
+    let anchor = p.anchor ?? ui.Rect.new(0.0,0.0,0.0,0.0)
     let key = "popover-$depth"
+    if is_date_picker(n.kind) {
+        let weeks = (month_offset(n) + month_days(n.year,n.month) + 6) / 7
+        let grid = 72.0 + 33.0 * weeks.to_f32()
+        let desired = if n.kind == "monthPicker" { 206.0 } else if n.kind == "dateTimePicker" { grid + 40.0 }
+            else if n.kind == "dateRange" { grid + 24.0 } else { grid }
+        anchored_panel(key,w.theme,anchor,width,height,328.0,desired,10.0,6.0,.None,mut v) { mut v,inner =>
+            picker_body(w,p,i,inner,mut v)
+        }
+        return
+    }
     if n.kind != "dropdown" && n.kind != "select" {
-        anchored_panel(key,w.theme,anchor,width,height,360.0,n.height,12.0,n.gap,mut v) { mut v,inner =>
+        anchored_panel(key,w.theme,anchor,width,height,360.0,n.height,12.0,n.gap,.None,mut v) { mut v,inner =>
             if n.kind == "tooltip" { v.text_box("tip",bound(n.text,w.state),.Fill,.Hug,font(mut v,13.0,w.theme.muted,false)) }
             for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",inner,1.0,true,mut v) }
         }
@@ -63,8 +90,9 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
         for group in n.groups { size = std.num.max(size,v.measure_text(bound(group.label,w.state),face) + 32.0) }
         for option in n.options { size = std.num.max(size,v.measure_text(bound(option,w.state),face) + 48.0) }
         let desired = 12.0 + std.num.min(336.0,26.0 * n.groups.len().to_f32() + 28.0 * n.options.len().to_f32())
-        anchored_panel(key,w.theme,anchor,width,height,std.num.min(size,320.0),desired,5.0,0.0,mut v) { mut v,_ =>
-            select_items(w,n,mut v)
+        let search: Option<str> = if n.searchable { .Some(p.query.clone()) } else { .None }
+        anchored_panel(key,w.theme,anchor,width,height,std.num.max(anchor.w,std.num.min(size,320.0)),desired,5.0,0.0,search,mut v) { mut v,_ =>
+            select_items(w,n,p.query,mut v)
         }
         return
     }
@@ -75,7 +103,7 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
         size = std.num.max(size,v.measure_text(bound(btn.text,w.state),face) + 40.0)
     }
     let desired = 12.0 + 34.0 * std.num.clamp(visible.len(),1u64,8u64).to_f32()
-    anchored_panel(key,w.theme,anchor,width,height,std.num.min(size,320.0),desired,5.0,0.0,mut v) { mut v,_ =>
+    anchored_panel(key,w.theme,anchor,width,height,std.num.min(size,320.0),desired,5.0,0.0,.None,mut v) { mut v,_ =>
         if visible.is_empty() { v.text("empty","No actions",font(mut v,13.0,w.theme.muted,false)) }
         for j in visible {
             let btn = n.kids[j]
@@ -96,17 +124,23 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
 }
 
 priv fn anchored_panel(key:str,t:Theme,anchor:ui.Rect,width:f32,height:f32,preferred:f32,desired:f32,
-    pad:f32,gap:f32,mut v:ui.View<Msg>,body: |mut ui.View<Msg>,f32| -> ()) {
+    pad:f32,gap:f32,search:Option<str>,mut v:ui.View<Msg>,body: |mut ui.View<Msg>,f32| -> ()) {
     let size = std.num.min(preferred,std.num.max(1.0,width - 16.0))
     let x = std.num.clamp(anchor.x,0.0,std.num.max(0.0,width - size - 8.0))
     let below = anchor.y + anchor.h + 4.0
-    let above = height - below - 8.0 < desired && anchor.y > height - below
-    let h = std.num.min(desired,std.num.max(1.0,if above { anchor.y - 12.0 } else { height - below - 8.0 }))
+    let header = if search.is_some() { 36.0f32 } else { 0.0f32 }
+    let above = height - below - 8.0 < desired + header && anchor.y > height - below
+    let h = std.num.min(desired + header,std.num.max(1.0,if above { anchor.y - 12.0 } else { height - below - 8.0 }))
     let y = std.num.max(0.0,if above { anchor.y - h - 4.0 } else { below })
     let panel = v.style(ui.Style { shadow_blur:16.0,shadow_dy:5.0,shadow_alpha:0.25,..surface(t,9.0) })
     v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:x,top:y },style:v.style(ui.Style { overlay:true }) }) { mut v =>
         v.key(.Escape,ui.Mods {},.ClosePopover)
-        v.scroll("items",ui.Box { w:.Fixed(size),h:.Fixed(h),pad:ui.Insets.all(pad),gap,style:panel }) { mut v =>
+        if search is .Some(query) {
+            v.field("search","Search options",query,ui.FieldSpec { w:.Fixed(size),h:.Fixed(header),
+                style:v.style(ui.Style { color:.Some(ink(t.text)),pad:ui.Insets.xy(10.0,6.0),..surface(t,7.0) }) },
+                { move text => .SearchSelect(move text) })
+        }
+        v.scroll("items",ui.Box { w:.Fixed(size),h:.Fixed(std.num.max(1.0,h-header)),pad:ui.Insets.all(pad),gap,style:panel }) { mut v =>
             body(mut v,std.num.max(1.0,size - pad*2.0 - 8.0))
         }
     }

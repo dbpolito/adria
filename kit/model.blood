@@ -49,6 +49,7 @@ pub struct Action {
 
 pub struct Node {
     dialog_title: str = ""
+    dismissible: bool = true
     footer: Vec<Node> = []
     actions_align: str = "right"
     min_width: f32 = 88.0
@@ -81,6 +82,7 @@ pub struct Node {
     bind: str = ""
     options: Vec<str> = []
     groups: Vec<OptionGroup> = []
+    searchable: bool = true
     rows: Vec<Vec<str>> = []
     filter: str = ""
     selection: str = ""

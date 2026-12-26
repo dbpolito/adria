@@ -3,7 +3,7 @@ title: datePicker
 ---
 # datePicker
 
-Click the field to open the [calendar](calendar.md). Use ‹ and › to browse months or « and » to jump a year. Picking a day writes `YYYY-MM-DD` and fires `onChange`. Escape or × cancels. An empty or invalid date shows `hint` and opens at `year` and `month` (default January 2026). Supported years: 1900–2400. Use `.reactive(false)` inside a dialog to defer refreshing the page until submission.
+Click the field to open an anchored [calendar](calendar.md). Use ‹ and › to browse months or « and » to jump a year. Picking a day writes `YYYY-MM-DD` and fires `onChange`. Escape or a click outside cancels. An empty or invalid date shows `hint` and opens at `year` and `month` (default January 2026). Supported years: 1900–2400. Use `.reactive(false)` inside a dialog to defer refreshing the page until submission.
 
 <iframe title="Interactive datePicker playground" src="../../assets/live/preview.html?datepicker" loading="lazy" style="display:block;width:100%;height:734px;border:0;border-radius:12px"></iframe>
 

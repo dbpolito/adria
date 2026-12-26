@@ -1,0 +1,169 @@
+namespace kit
+
+pub enum PickerEvent {
+    Browse(i64)
+    Day(u64)
+    Month(u64)
+    Time(str)
+    Apply
+}
+
+pub struct DateDraft {
+    date: str = ""
+    time: str = "00:00"
+    choosing_end: bool = false
+}
+
+pub fn is_date_picker(kind: str) -> bool {
+    kind == "datePicker" || kind == "dateTimePicker" || kind == "dateRange" || kind == "monthPicker"
+}
+
+priv fn valid_time(time: str) -> bool {
+    time.len() == 5 && time_value(time,0,0) == time
+}
+
+priv fn initial_date(kind: str,value: str) -> DateDraft {
+    if kind == "dateTimePicker" {
+        let pair = parts(value,84)
+        if pair.len() == 2 && parse_date(pair[0]).is_some() && valid_time(pair[1]) {
+            return DateDraft { date:pair[0].clone(),time:pair[1].clone() }
+        }
+    } else if kind == "dateRange" {
+        let pair = parts(value,47)
+        if pair.len() == 2 && parse_date(pair[0]).is_some() && parse_date(pair[1]).is_some() {
+            return DateDraft { date:pair[0].clone() }
+        }
+    } else {
+        let date = if kind == "monthPicker" { "$value-01" } else { value.clone() }
+        if parse_date(date).is_some() { return DateDraft { date:move date } }
+    }
+    DateDraft {}
+}
+
+priv fn picker_label(n: Node,value: str) -> str {
+    let draft = initial_date(n.kind,value)
+    if parse_date(draft.date) is .Some((year,month,day)) {
+        if n.kind == "monthPicker" { return "${month_name(month)} $year" }
+        if n.kind == "dateRange" { return std.text.join(parts(value,47)," – ") }
+        let date = "${month_name(month)} $day, $year"
+        if n.kind == "dateTimePicker" { return "$date · ${draft.time}" }
+        return move date
+    }
+    if !n.hint.is_empty() { return n.hint.clone() }
+    if n.kind == "dateRange" { return "Choose dates" }
+    if n.kind == "monthPicker" { return "Choose month" }
+    if n.kind == "dateTimePicker" { return "Choose date and time" }
+    "Choose date"
+}
+
+pub fn start_picker(mut p: Popover,w: Widget) {
+    p.draft = initial_date(p.node.kind,string_value(w,p.node.text))
+    if parse_date(p.draft.date) is .Some((year,month,_)) {
+        p.node.year = year
+        p.node.month = month
+    }
+}
+
+// Keep provisional edits local to the popover. Only a complete value emits a change.
+pub fn update_picker(mut p: Popover,i: u64,event: PickerEvent) -> Option<Msg> {
+    if !is_date_picker(p.node.kind) { return .None }
+    let result = ""
+    match event {
+        .Browse(delta) => {
+            let index = (p.node.year * 12 + p.node.month - 1).to_i64() + delta
+            if index >= 1900 * 12 && index < 2401 * 12 {
+                p.node.year = index.to_u64() / 12
+                p.node.month = index.to_u64() % 12 + 1
+            }
+            return .None
+        }
+        .Month(m) => {
+            if p.node.kind != "monthPicker" || m < 1 || m > 12 { return .None }
+            result = "${p.node.year}-${two_digits(m.to_i64())}"
+        }
+        .Day(d) => {
+            if p.node.kind == "monthPicker" || d == 0 || d > month_days(p.node.year,p.node.month) { return .None }
+            let date = iso_date(p.node.year,p.node.month,d)
+            if p.node.kind == "dateTimePicker" { p.draft.date = move date; return .None }
+            if p.node.kind == "dateRange" {
+                if !p.draft.choosing_end {
+                    p.draft.date = move date
+                    p.draft.choosing_end = true
+                    return .None
+                }
+                let .Some((y,m,day)) = parse_date(p.draft.date) else { return .None }
+                let before = p.node.year * 10000 + p.node.month * 100 + d < y * 10000 + m * 100 + day
+                result = if before { "$date/${p.draft.date}" } else { "${p.draft.date}/$date" }
+            } else { result = move date }
+        }
+        .Time(time) => {
+            if p.node.kind == "dateTimePicker" { p.draft.time = time.clone() }
+            return .None
+        }
+        .Apply => {
+            if p.node.kind != "dateTimePicker" || p.draft.date.is_empty() || !valid_time(p.draft.time) { return .None }
+            result = "${p.draft.date}T${p.draft.time}"
+        }
+    }
+    if p.node.change is .Some(action) { return .Some(.Change(i,p.node.text.clone(),move result,action.clone())) }
+    .Some(.Input(i,p.node.text.clone(),move result))
+}
+
+priv fn picker_body(w: Widget,p: Popover,i: u64,width: f32,mut v: ui.View<Msg>) {
+    let t = w.theme
+    let n = p.node
+    let selected = 0i64
+    let month = 0u64
+    if parse_date(p.draft.date) is .Some((y,m,d)) && y == n.year {
+        month = m
+        if m == n.month { selected = d.to_i64() }
+    }
+    if n.kind == "monthPicker" {
+        v.row("year",ui.Box { align:.Center }) { mut v =>
+            nav_action(mut v,t,"prev","‹",.Picker(.Browse(-12)))
+            v.text_box("year","${n.year}",.Fill,.Hug,centered(mut v,15.0,t.text))
+            nav_action(mut v,t,"next","›",.Picker(.Browse(12)))
+        }
+        let labels = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+        for row in 0..4u64 {
+            v.row_ix(row,ui.Box { gap:4.0 }) { mut v =>
+                for col in 0..3u64 {
+                    let j = row * 3 + col
+                    let style = v.style(ui.Style { radius:6.0,hover_bg:.Some(ink(t.elevated)),
+                        bg:.Some(ui.Color.from_rgb(t.accent,if j+1 == month { 0.16 } else { 0.0 })),
+                        font:ui.Font.aligned(14.0,0,.Center),color:.Some(ink(t.text)) })
+                    v.button_box("m$j",labels[j],.Fixed((width-8.0)/3.0),.Fixed(32.0),style,.Picker(.Month(j+1)))
+                }
+            }
+        }
+        return
+    }
+    if n.kind == "dateRange" {
+        let help = if p.draft.choosing_end { "From ${p.draft.date} · Choose end date" } else { "Choose start date" }
+        v.text("range",help,font(mut v,13.0,t.muted,false))
+    }
+    let start = 0u64
+    let end = 0u64
+    if n.kind == "dateRange" && !p.draft.choosing_end && !p.draft.date.is_empty() {
+        let pair = parts(string_value(w,n.text),47)
+        if pair.len() == 2 && parse_date(pair[0]) is .Some((y,m,d)) && parse_date(pair[1]) is .Some((yy,mm,dd)) {
+            start = y * 10000 + m * 100 + d
+            end = yy * 10000 + mm * 100 + dd
+        }
+    }
+    calendar(n,i,selected,width,"calendar",true,tone(t,n.color),t,mut v,start,end)
+    if n.kind == "dateTimePicker" {
+        let ready = !p.draft.date.is_empty() && valid_time(p.draft.time)
+        v.row("footer",ui.Box { align:.Center,gap:8.0 }) { mut v =>
+            v.text_box("date",if p.draft.date.is_empty() { "Pick a day" } else { p.draft.date.clone() },.Fill,.Hug,font(mut v,13.0,t.muted,false))
+            v.field("time","HH:MM",p.draft.time,ui.FieldSpec { w:.Fixed(76.0),
+                style:v.style(ui.Style { pad:ui.Insets.xy(8.0,6.0),color:.Some(ink(t.text)),..surface(t,6.0) }) },
+                { move time => .Picker(.Time(move time)) })
+            if ready { v.on_key(.Enter,ui.Mods {},.Picker(.Apply)) }
+            let style = v.style(ui.Style { radius:6.0,bg:.Some(ink(t.text)),color:.Some(ink(t.paper)),
+                font:ui.Font.aligned(13.0,ui.FACE_SEMIBOLD,.Center),opacity:if ready { 1.0 } else { 0.4 } })
+            if ready { v.button_box("apply","Apply",.Fixed(64.0),.Fixed(34.0),style,.Picker(.Apply)) }
+            else { v.text_box("apply","Apply",.Fixed(64.0),.Fixed(34.0),style) }
+        }
+    }
+}

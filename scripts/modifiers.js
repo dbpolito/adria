@@ -11,7 +11,7 @@ const layout = [...common, "gap"]
 const color = [...common, "color"]
 const labeled = [...color, "label"]
 const panel = [...labeled, "height", "gap"]
-const dialog = [...panel, "title", "primary", "secondary", "actionsAlign"]
+const dialog = [...panel, "title", "dismissible", "variant", "size", "primary", "secondary", "actionsAlign"]
 const button = [...color, "variant", "required", "confirm", "disabled", "loading", "onClick"]
 const change = ["onChange", "reactive"]
 const choice = [...labeled, "options", ...change]
@@ -73,7 +73,7 @@ export const modifiers = {
   checkbox: [...labeled, ...change],
   switch: [...labeled, ...change],
   toggle: [...labeled, "variant", ...change],
-  select: choice,
+  select: [...choice, "searchable"],
   radio: choice,
   segmented: choice,
   combo: [...labeled, "options", "hint"],
@@ -82,13 +82,14 @@ export const modifiers = {
   transfer: [...labeled, "options"],
   reorder: choice,
   datePicker: [...labeled, "hint", "year", "month", ...change],
+  dateTimePicker: [...labeled, "hint", "year", "month", ...change],
   timePicker: labeled,
   colorPicker: [...common, "label"],
   textarea: labeled,
   codeEditor: labeled,
   richText: labeled,
-  dateRange: labeled,
-  monthPicker: labeled,
+  dateRange: [...labeled, "hint", "year", "month", ...change],
+  monthPicker: [...labeled, "hint", "year", "month", ...change],
   map: labeled,
   attachment: labeled,
   image: labeled,

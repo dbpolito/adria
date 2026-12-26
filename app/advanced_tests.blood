@@ -277,26 +277,28 @@ test "date picker browses without changing state and returns to the parent dialo
     let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
     scene.input_with(mut state,.Activate { id:page_id() },draw,on)
     let field = ui.key("root").child("kit").child("layer").child("panel").child("contents").child("n0").child("date")
-    let cal = ui.key("root").child("kit").child("picker").child("panel").child("body").child("calendar")
+    let cal = ui.key("root").child("kit").child("popover-0").child("items").child("calendar")
     for cancel in [true,false] {
         let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
         scene.input_with(mut state,.Activate { id:field },draw,on)
+        assert sync_popovers(mut state,scene)
+        scene.invalidate()
         for month in 1..=2u64 {
             let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
             scene.input_with(mut state,.Activate { id:cal.child("month").child("next") },draw,on)
-            let .Some(view) = state.picker else { assert false; return }
+            let view = state.popovers[0].node
             assert view.year == 2024 && view.month == month
             assert kit.bound("{query}",state.board.widgets[0].state) == "2023-12-31"
         }
         let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
         if cancel {
             scene.input_with(mut state,.Key { key:.Escape,mods:ui.Mods {} },draw,on)
-            assert state.picker.is_none()
+            assert state.popovers.is_empty()
         } else {
             assert scene.rect_of(cal.index(4).child("d29")).is_some()
             scene.input_with(mut state,.Activate { id:cal.index(4).child("d29") },draw,on)
         }
-        assert state.overlay.is_some() && state.picker.is_none()
+        assert state.overlay.is_some() && state.popovers.is_empty()
     }
     assert kit.bound("{query}",state.board.widgets[0].state) == "2024-02-29"
     assert kit.number(state.board.widgets[0].state,"order") == 1
@@ -308,22 +310,22 @@ test "date picker ignores stale and busy opens and rejects out-of-range year jum
     focus(mut state,0)
     state.progress = 1.0
     let cmds = on(mut state,.Back,ui.Cmds.new<Msg>())
-    let cmds = on(mut state,.PickDate(field.clone()),move cmds)
-    assert state.picker.is_none()
+    let cmds = on(mut state,.OpenPopover(0,page_id(),field.clone()),move cmds)
+    assert state.popovers.is_empty()
     focus(mut state,0)
     state.busy = true
     state.stage = .GenerateBoard
-    let cmds = on(mut state,.PickDate(field.clone()),move cmds)
-    assert state.picker.is_none()
+    let cmds = on(mut state,.OpenPopover(0,page_id(),field.clone()),move cmds)
+    assert state.popovers.is_empty()
     state.busy = false
-    let cmds = on(mut state,.PickDate(move field),move cmds)
-    let cmds = on(mut state,.BrowseMonth(-12),move cmds)
-    let .Some(first) = state.picker else { assert false; return }
+    let cmds = on(mut state,.OpenPopover(0,page_id(),move field),move cmds)
+    let cmds = on(mut state,.Picker(.Browse(-12)),move cmds)
+    let first = state.popovers[0].node
     assert first.year == 1900 && first.month == 7
     let cmds = on(mut state,.Back,move cmds)
-    let cmds = on(mut state,.PickDate(kit.Node { kind:"datePicker",text:"query",year:2400,month:7 }),move cmds)
-    let _ = on(mut state,.BrowseMonth(12),move cmds)
-    let .Some(last) = state.picker else { assert false; return }
+    let cmds = on(mut state,.OpenPopover(0,page_id(),kit.Node { kind:"datePicker",text:"query",year:2400,month:7 }),move cmds)
+    let _ = on(mut state,.Picker(.Browse(12)),move cmds)
+    let last = state.popovers[0].node
     assert last.year == 2400 && last.month == 7
 }
 
@@ -334,6 +336,9 @@ test "advanced input bounds and invalid component shapes" {
     for node in [
         "{\"dialog\":[{\"text\":\"A\"}],\"primary\":{\"text\":\"Bad\"}}",
         "{\"dialog\":[{\"text\":\"A\"}],\"actionsAlign\":\"bad\"}",
+        "{\"dialog\":[{\"text\":\"A\"}],\"dismissible\":\"false\"}",
+        "{\"drawer\":[{\"text\":\"A\"}],\"dismissible\":1}",
+        "{\"popover\":[{\"text\":\"A\"}],\"dismissible\":true}",
         "{\"column\":[{\"text\":\"A\"}],\"secondary\":\"Cancel\"}",
         "{\"search\":\"query\"}", "{\"heading\":\"Title\"}", "{\"field\":\"query\"}",
         "{\"toolbar\":[{\"text\":\"X\"}]}", "{\"text\":\"X\",\"variant\":\"heading\"}",

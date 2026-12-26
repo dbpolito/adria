@@ -163,7 +163,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         seen.push(name.clone())
         if kit.one_of(name, ["key","pad","radius","height","breakpoint","minWidth","style","tone","color","gap","align","size","weight","label","columns","onClick","onChange","onSubmit","disabled","loading",
             "bind","options","filter","sort","page","limit","show","equals","hint","min","max","step","confirm","year","month","required",
-            "selection","visible","widths","editable","expanded","title","primary","secondary","actionsAlign","variant"]) { continue }
+            "selection","visible","widths","editable","expanded","title","primary","secondary","actionsAlign","dismissible","variant","searchable"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
     }
@@ -183,9 +183,13 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         height:c.f64_or("height",200.0)?.to_f32(),breakpoint:c.f64_or("breakpoint",540.0)?.to_f32()
         disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
     }
+    if seen.contains("searchable") {
+        if kind != "select" { fail kit.InvalidBoard {} }
+        n.searchable = c.field("searchable")?.as_bool()?
+    }
     if seen.contains("variant") {
         n.variant = c.field("variant")?.as_str()?
-        if !kit.one_of(kind,["button","iconButton","dropdown","popover","toggle"]) ||
+        if !kit.one_of(kind,["button","iconButton","dropdown","popover","toggle","dialog","drawer"]) ||
             !kit.one_of(n.variant,["outline","primary","ghost","subtle"]) { fail kit.InvalidBoard {} }
         if n.variant == "subtle" && !seen.contains("color") { n.color = "muted" }
     }
@@ -215,6 +219,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
     validate_text(n.label, state)?
     if kind == "dialog" || kind == "drawer" {
         n.dialog_title = c.str_or("title",n.label)?
+        n.dismissible = c.bool_or("dismissible",true)?
         validate_text(n.dialog_title,state)?
         n.actions_align = c.str_or("actionsAlign","right")?
         if !kit.one_of(n.actions_align,["left","right","split"]) { fail kit.InvalidBoard {} }
@@ -237,7 +242,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
             }
         }
     } else {
-        for prop in ["title","primary","secondary","actionsAlign"] {
+        for prop in ["title","primary","secondary","actionsAlign","dismissible"] {
             if kit.one_of(prop,seen) { fail kit.InvalidBoard {} }
         }
     }
@@ -275,7 +280,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
     if c.get_field("onChange")? is .Some(action) {
         if !kit.one_of(kind,kit.reactive_change_keys()) && !kit.one_of(kind,kit.explicit_change_keys()) { fail kit.InvalidBoard {} }
         let after = read_action(action,state)?
-        after.keep_parent = kind == "select"
+        after.keep_parent = kind == "select" || kit.is_date_picker(kind)
         n.change = .Some(move after)
     }
     if c.get_field("onSubmit")? is .Some(action) {
@@ -336,7 +341,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         if !n.options.is_empty() || c.get_field("columns")?.is_some() || !n.hint.is_empty() { fail kit.InvalidBoard {} }
         n.text = payload.as_str()?
         read_kanban(mut n,state)?
-    } else if kit.one_of(kind,["combo","multiSelect","colorPicker","timePicker","datePicker","command","transfer","reorder","sheet","drawing","workflow","console",
+    } else if kit.one_of(kind,["combo","multiSelect","colorPicker","timePicker","datePicker","dateTimePicker","command","transfer","reorder","sheet","drawing","workflow","console",
         "textarea","codeEditor","image","gallery","compare","attachment","pdf","audio","video","map","dateRange","monthPicker","richText"]) {
         n.text = payload.as_str()?
         if kit.binding(state,n.text).is_none() || kit.numeric(state,n.text) { fail kit.InvalidBoard {} }

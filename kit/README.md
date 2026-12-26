@@ -1,6 +1,6 @@
 # Kit for Blood UI
 
-Kit provides fluent constructors for the 112 components Adria renders on desktop and in WebAssembly. Its only direct dependency is Blood's `ui` package. The library has no application entry point and runs without Node, PsychoScript or OpenCode.
+Kit provides fluent constructors for the 113 components Adria renders on desktop and in WebAssembly. Its only direct dependency is Blood's `ui` package. The library has no application entry point and runs without Node, PsychoScript or OpenCode.
 
 ## Try the counter
 
@@ -26,13 +26,19 @@ let w = kit.mount(kit.card([
 
 ## Handle events
 
+Use `kit.accordion_group([kit.accordion("first","First",[kit.text("Details")]), kit.accordion("second","Second",[kit.text("More")])])` for independently expandable sections with dividers. `kit.mount` creates the numeric bindings. Supply `kit.number_binding("first",1)` to start the first section open.
+
+Dialogs and drawers close when the user clicks the backdrop. Chain `.dismissible(false)` to ignore outside clicks, for example `kit.drawer("Edit",[kit.input("name")]).dismissible(false)`. Escape and the close button still work.
+
 Use `ui.View<kit.Msg>` directly or wrap the view with `v.scope("settings",wrap)` to translate messages to your app's enum. The scope adds a segment to control IDs. The optional final index in `w.view(width,mut v,index)` identifies the widget in events.
 
 - `.Act(index,action)`: `kit.apply(mut w.state,action)` performs local set, increment, clear and toggle actions. It returns false for missing requirements, pending confirmations and unsupported actions.
 - `.Input(index,name,value)`: `kit.edit(mut w.state,name,move value)` updates a text field.
 - `.Change(index,name,value,after)`: call `kit.edit(mut w.state,name,move value,true)` to allow numeric fields too. Dispatch `after` only if the edit succeeds.
 
-The host handles navigation, confirmations, documents, scripts, drag events and overlay state. For dialogs, popovers and dates, render `kit.show_panel`, `kit.show_popover` and `kit.date_panel` above the content. See [Adria's adapter](../app/advanced.blood) and [event handler](../app/main.blood).
+Use `kit.date_time_picker("start")` for local `YYYY-MM-DDTHH:MM` values. Select menus filter options by default; `kit.select("team",["Design","Sales"]).searchable(false)` hides the field.
+
+The host handles navigation, confirmations, documents, scripts, drag events and overlay state. Render `kit.show_panel` and `kit.show_popover` above the content. Date controls use the popover stack: call `kit.start_picker` on open and dispatch the result of `kit.update_picker` on commit. See [Adria's adapter](../app/advanced.blood) and [event handler](../app/main.blood).
 
 ## Use Kit in another workspace
 

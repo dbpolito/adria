@@ -3,7 +3,7 @@ title: select
 ---
 # select
 
-Supply choices with `.options(["Design", "Research"])` or pass an array of groups as shown below. The stored index counts choices across groups, starting at zero, skipping headings. In the grouped example, Research is index 2.
+Open the menu and type to filter by option name. Search ignores case. Use `.searchable(false)` to hide the search field. Supply strings or groups as shown below. Filtering keeps the original zero-based index across groups, skipping headings. Research is always index 2.
 
 <iframe title="Interactive select playground" src="../../assets/live/preview.html?select" loading="lazy" style="display:block;width:100%;height:650px;border:0;border-radius:12px"></iframe>
 
@@ -19,7 +19,7 @@ Adria loads [select.state.json](/assets/pages/select.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.select(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.select(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`, `.searchable(…)`.
 
 ## Snapshot schema
 

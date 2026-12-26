@@ -39,8 +39,7 @@ Type a dot after `ui.codeEditor(â€¦)` in the editor to see suggestions: `.key(â€
 
 ```json
 {
-  "codeEditor": "value",
-  "label": "codeEditor"
+  "codeEditor": "value"
 }
 ```
 

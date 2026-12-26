@@ -31,7 +31,7 @@
       "path": "/development"
     },
     {
-      "title": "Components (112)",
+      "title": "Components (113)",
       "path": "/components"
     },
     {
@@ -304,6 +304,18 @@
           "path": "/components/datepicker"
         },
         {
+          "title": "dateTimePicker",
+          "path": "/components/datetimepicker"
+        },
+        {
+          "title": "dateRange",
+          "path": "/components/daterange"
+        },
+        {
+          "title": "monthPicker",
+          "path": "/components/monthpicker"
+        },
+        {
           "title": "timePicker",
           "path": "/components/timepicker"
         },
@@ -329,14 +341,6 @@
         {
           "title": "richText",
           "path": "/components/richtext"
-        },
-        {
-          "title": "dateRange",
-          "path": "/components/daterange"
-        },
-        {
-          "title": "monthPicker",
-          "path": "/components/monthpicker"
         },
         {
           "title": "map",

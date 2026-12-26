@@ -9,6 +9,7 @@ export default function Drawer({ ui, state }) {
     )
     .label("Edit {project}")
     .title("Edit project")
+    .dismissible(false)
     .actionsAlign("right")
     .secondary("Cancel")
     .primary(

@@ -15,7 +15,8 @@ Each page runs an editable PsychoScript example in Blood WebAssembly. Chain modi
 | Vertical tabs | [sidebar](sidebar.md) |
 | Collapsible tree | Nested [accordions](accordion.md) |
 | Action menu | [dropdown](dropdown.md) with buttons |
-| Grouped choices | [select](select.md) with labeled groups |
+| Searchable choices | [select](select.md) with strings or labeled groups |
+| Schedule an event | [dateTimePicker](datetimepicker.md) for a local date and time |
 | Custom floating content | [popover](popover.md) with child nodes |
 | Warnings, errors or empty states | [callout](callout.md) with a tone and optional label |
 
@@ -37,11 +38,11 @@ Each page runs an editable PsychoScript example in Blood WebAssembly. Chain modi
 
 ## Fields and choices
 
-[input](input.md) · [number](number.md) · [slider](slider.md) · [stepper](stepper.md) · [pagination](pagination.md) · [rating](rating.md) · [calendar](calendar.md) · [checkbox](checkbox.md) · [switch](switch.md) · [toggle](toggle.md) · [select](select.md) · [radio](radio.md) · [segmented](segmented.md) · [combo](combo.md) · [command](command.md) · [multiSelect](multiselect.md) · [transfer](transfer.md) · [reorder](reorder.md) · [datePicker](datepicker.md) · [timePicker](timepicker.md) · [colorPicker](colorpicker.md)
+[input](input.md) · [number](number.md) · [slider](slider.md) · [stepper](stepper.md) · [pagination](pagination.md) · [rating](rating.md) · [calendar](calendar.md) · [checkbox](checkbox.md) · [switch](switch.md) · [toggle](toggle.md) · [select](select.md) · [radio](radio.md) · [segmented](segmented.md) · [combo](combo.md) · [command](command.md) · [multiSelect](multiselect.md) · [transfer](transfer.md) · [reorder](reorder.md) · [datePicker](datepicker.md) · [dateTimePicker](datetimepicker.md) · [dateRange](daterange.md) · [monthPicker](monthpicker.md) · [timePicker](timepicker.md) · [colorPicker](colorpicker.md)
 
 ## Native panels
 
-[textarea](textarea.md) · [codeEditor](codeeditor.md) · [richText](richtext.md) · [dateRange](daterange.md) · [monthPicker](monthpicker.md) · [map](map.md) · [attachment](attachment.md) · [image](image.md) · [gallery](gallery.md) · [compare](compare.md) · [pdf](pdf.md) · [audio](audio.md) · [video](video.md)
+[textarea](textarea.md) · [codeEditor](codeeditor.md) · [richText](richtext.md) · [map](map.md) · [attachment](attachment.md) · [image](image.md) · [gallery](gallery.md) · [compare](compare.md) · [pdf](pdf.md) · [audio](audio.md) · [video](video.md)
 
 ## Records
 

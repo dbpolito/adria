@@ -159,7 +159,7 @@ test('every documented program mounts and paints in the shared gallery',async t=
         w.scene(JSON.stringify({title:'Preview',widgets:[widget,...related]}),light)
         const frame=w.step(performance.now(),EV.resize,0,width*16,height*16)
         assert.deepEqual(frame.snapshot.state,widget.state)
-        assert.ok(frame.count>1 || frame.runs.length || frame.strokeCount || frame.controls.length || slug==='space','empty frame')
+        assert.ok(frame.count>1 || frame.runs.length || frame.triCount || frame.strokeCount || frame.controls.length || slug==='space','empty frame')
       }
     } catch(error){throw Error(`${slug}: ${error.message}`,{cause:error})}
   }
@@ -231,34 +231,212 @@ test('Wasm / spinner repaints without input and rests with reduced motion',async
     assert.equal(w.step(501).wakeup.kind,'idle')
   }
 })
-test('Wasm / date picker browses, cancels and commits a full date',async t=>{
-  const w=await openWindow(ui,360,390,true)
+async function openControl(t,slug,configure=()=>{}){
+  const w=await openWindow(ui,360,catalog[slug].height,true)
   t.after(()=>w.close())
-  const widget=run(catalog.datepicker.widgets[0])
+  const widget=run(catalog[slug].widgets[0])
+  configure(widget.detail)
   w.scene(JSON.stringify({title:'Preview',widgets:[widget]}),false)
   let frame=w.step(1)
   let now=1
+  const point=(x,y)=>{
+    w.step(++now,EV.down,0,x*16,y*16)
+    frame=w.step(++now,EV.up,0,x*16,y*16)
+  }
   const click=text=>{
     const run=frame.runs.find(r=>r.text===text)
     assert.ok(run,`missing ${text}`)
-    const x=(run.x+run.w/2)*16,y=(run.y+run.h/2)*16
-    w.step(++now,EV.down,0,x,y)
-    frame=w.step(++now,EV.up,0,x,y)
+    point(run.x+run.w/2,run.y+run.h/2)
   }
+  const edit=(old,text)=>{
+    const field=frame.controls.find(c=>c.value===old && ['Search options','HH:MM'].includes(c.name))
+    assert.ok(field,`missing field ${old}`)
+    const [x,y,b,h]=field.rect
+    point(x+b/2,y+h/2)
+    assert.ok(w.edit(++now,field.id,EDIT_OP.paste,0,old.length,text))
+    frame=w.step(++now)
+  }
+  return {click,edit,outside:()=>point(2,2),get frame(){return frame}}
+}
+test('Wasm / select filters grouped choices locally and preserves original indexes',async t=>{
+  const menu=await openControl(t,'select')
+  menu.click('Engineering')
+  menu.edit('','xyz')
+  assert.ok(menu.frame.runs.some(r=>r.text==='No results'))
+  assert.equal(menu.frame.snapshot.state.team,1)
+  menu.outside()
+  menu.click('Engineering')
+  assert.ok(menu.frame.runs.some(r=>r.text==='Product'))
+  menu.edit('','ReSe')
+  assert.ok(!menu.frame.runs.some(r=>r.text==='Product'))
+  assert.ok(menu.frame.runs.some(r=>r.text==='Insights'))
+  menu.click('Research')
+  assert.equal(menu.frame.snapshot.state.team,2)
+  const short=await openControl(t,'select',n=>n.searchable=false)
+  short.click('Engineering')
+  assert.ok(!short.frame.controls.some(c=>c.name==='Search options'))
+  short.click('Design')
+  assert.equal(short.frame.snapshot.state.team,0)
+})
+test('Wasm / date and time edits stay local until Apply',async t=>{
+  const picker=await openControl(t,'datetimepicker')
+  picker.click('December 15, 2026 · 14:30')
+  picker.click('16')
+  picker.edit('14:30','24:15')
+  picker.click('Apply')
+  assert.equal(picker.frame.snapshot.state.start,'2026-12-15T14:30')
+  picker.outside()
+  picker.click('December 15, 2026 · 14:30')
+  picker.click('17')
+  picker.edit('14:30','08:45')
+  assert.equal(picker.frame.snapshot.state.start,'2026-12-15T14:30')
+  picker.click('Apply')
+  assert.equal(picker.frame.snapshot.state.start,'2026-12-17T08:45')
+  assert.equal(picker.frame.snapshot.action,'mount')
+})
+test('Wasm / outside clicks dismiss the calendar before the parent dialog',async t=>{
+  const w=await openWindow(ui,800,620,true)
+  t.after(()=>w.close())
+  const widget=run(catalog.datepicker.widgets[0])
+  widget.detail={dialog:[widget.detail.column[0]],label:'Schedule'}
+  w.scene(JSON.stringify({title:'Preview',widgets:[widget]}),false)
+  let now=1
+  let frame=w.step(now)
+  const click=(x,y)=>{
+    w.step(++now,EV.down,0,x*16,y*16)
+    frame=w.step(++now,EV.up,0,x*16,y*16)
+  }
+  click(100,30)
+  const field=frame.runs.find(r=>r.text==='December 15, 2026')
+  assert.ok(field)
+  click(field.x+10,field.y+6)
+  assert.ok(frame.runs.some(r=>r.text==='December 2026'))
+  click(4,4)
+  assert.ok(!frame.runs.some(r=>r.text==='December 2026'))
+  assert.ok(frame.controls.some(c=>c.name==='×'))
+  click(4,4)
+  assert.ok(!frame.controls.some(c=>c.name==='×'))
+})
+test('Wasm / month, range and context menu open beside their triggers',async t=>{
+  const month=await openControl(t,'monthpicker')
+  month.click('December 2026')
+  month.click('›')
+  month.click('Feb')
+  assert.equal(month.frame.snapshot.state.value,'2027-02')
+  const range=await openControl(t,'daterange')
+  range.click('2026-12-01 – 2026-12-20')
+  range.click('10')
+  assert.equal(range.frame.snapshot.state.value,'2026-12-01/2026-12-20')
+  range.click('‹')
+  range.click('30')
+  assert.equal(range.frame.snapshot.state.value,'2026-11-30/2026-12-10')
+  const menu=await openControl(t,'contextmenu')
+  menu.click('Review draft')
+  assert.ok(menu.frame.runs.some(r=>r.text==='Review the draft'))
+  assert.ok(!menu.frame.controls.some(c=>c.name==='×'))
+  menu.outside()
+  assert.ok(!menu.frame.runs.some(r=>r.text==='Review the draft'))
+})
+test('Wasm / date picker browses, cancels and commits a full date',async t=>{
+  const picker=await openControl(t,'datepicker')
+  const {click}=picker
   click('December 15, 2026')
   click('›')
-  assert.ok(frame.runs.some(r=>r.text==='January 2027'))
-  assert.equal(frame.snapshot.state.due,'2026-12-15')
-  click('×')
+  assert.ok(picker.frame.runs.some(r=>r.text==='January 2027'))
+  assert.equal(picker.frame.snapshot.state.due,'2026-12-15')
+  picker.outside()
   click('December 15, 2026')
   click('»')
   click('›')
   click('›')
-  assert.ok(frame.runs.some(r=>r.text==='February 2028'))
+  assert.ok(picker.frame.runs.some(r=>r.text==='February 2028'))
   click('29')
+  const {frame}=picker
   assert.equal(frame.snapshot.state.due,'2028-02-29')
   assert.equal(frame.snapshot.action,'mount')
   assert.ok(frame.runs.some(r=>r.text==='Selected: 2028-02-29'))
+})
+for(const [slug,label,field,value] of [
+  ['multiselect','Engineering','value','0,2,1'],
+  ['transfer','Engineering','value',''],
+  ['command','Engineering','index',1],
+  ['combo','Engineering','value','Engineering'],
+  ['calendar','21','value',21],
+]){
+  test(`Wasm / ${slug} row updates its binding`,async t=>{
+    const w=await openWindow(ui,420,catalog[slug].height,true)
+    t.after(()=>w.close())
+    const widget=run(catalog[slug].widgets[0])
+    w.scene(JSON.stringify({title:'Preview',widgets:[widget]}),true)
+    const text=w.step(1).runs.find(r=>r.text===label)
+    assert.ok(text)
+    const x=(text.x+text.w/2)*16,y=(text.y+text.h/2)*16
+    w.step(10,EV.down,0,x,y)
+    assert.equal(w.step(20,EV.up,0,x,y).snapshot.state[field],value)
+  })
+}
+for(const kind of ['dialog','drawer']){
+  test(`Wasm / ${kind} only dismisses on backdrop clicks when enabled`,async t=>{
+    for(const [width,dismissible] of [[800,undefined],[360,true],[660,false]]){
+      const w=await openWindow(ui,width,364,true)
+      t.after(()=>w.close())
+      const widget=run(catalog[kind].widgets[0])
+      if(dismissible===undefined) delete widget.detail.dismissible
+      else widget.detail.dismissible=dismissible
+      w.scene(JSON.stringify({title:'Preview',widgets:[widget]}),false)
+      let time=1
+      w.step(time)
+      const click=(x,y)=>{
+        w.step(time+=10,EV.down,0,x*16,y*16)
+        return w.step(time+=10,EV.up,0,x*16,y*16)
+      }
+      const close=frame=>frame.controls.find(c=>c.name==='×')
+      assert.ok(close(click(100,30)))
+      const panel=click(kind==='drawer'?width-45:width/2,180)
+      assert.ok(close(panel),'blank space inside the panel')
+      const outside=click(5,180)
+      assert.equal(!!close(outside),dismissible===false)
+      assert.deepEqual(outside.snapshot.state,widget.state)
+      if(dismissible===false){
+        const [x,y,b,h]=close(outside).rect
+        assert.ok(!close(click(x+b/2,y+h/2)))
+      }
+    }
+  })
+}
+test('Wasm / accordion headers toggle independently across the whole row',async t=>{
+  const w=await openWindow(ui,420,310,true)
+  t.after(()=>w.close())
+  const widget=run(catalog.accordion.widgets[0])
+  w.scene(JSON.stringify({title:'Preview',widgets:[widget]}),false)
+  let time=1
+  const click=(x,y)=>{
+    w.step(time+=10,EV.down,0,x*16,y*16)
+    return w.step(time+=10,EV.up,0,x*16,y*16)
+  }
+  const frame=w.step(time)
+  assert.ok(frame.runs.some(r=>r.text.includes('Open Settings')))
+  const collapsed=click(395,36)
+  assert.equal(collapsed.snapshot.state.invites,0)
+  assert.ok(!collapsed.runs.some(r=>r.text.includes('Open Settings')))
+  assert.equal(click(40,86).snapshot.state.roles,1)
+  assert.deepEqual(click(40,36).snapshot.state,{invites:1,roles:1,access:0})
+})
+test('Wasm / the drawer backdrop follows the moving edge',async t=>{
+  const w=await openWindow(ui,800,364,false)
+  t.after(()=>w.close())
+  const widget=run(catalog.drawer.widgets[0])
+  delete widget.detail.dismissible
+  w.scene(JSON.stringify({title:'Preview',widgets:[widget]}),false)
+  w.step(1)
+  w.step(20,EV.down,0,100*16,30*16)
+  w.step(30,EV.up,0,100*16,30*16)
+  const field=w.step(75).controls.find(c=>c.value==='Meridian')
+  assert.ok(field.rect[0]>470)
+  // This point is inside the final drawer but still on the backdrop.
+  w.step(76,EV.down,0,420*16,180*16)
+  w.step(77,EV.up,0,420*16,180*16)
+  assert.ok(!w.step(1200).controls.some(c=>c.name==='×'))
 })
 test('Wasm / drawer slides from the right, respects reduced motion and saves a draft',async t=>{
   for(const [width,reduced] of [[800,false],[360,true]]){

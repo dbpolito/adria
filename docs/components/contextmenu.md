@@ -3,9 +3,9 @@ title: contextMenu
 ---
 # contextMenu
 
-Right-click or click the label to open the panel. Escape dismisses it.
+Right-click or click the label to open a popover anchored to it. Press Escape or click outside to dismiss.
 
-<iframe title="Interactive contextMenu playground" src="../../assets/live/preview.html?contextmenu" loading="lazy" style="display:block;width:100%;height:752px;border:0;border-radius:12px"></iframe>
+<iframe title="Interactive contextMenu playground" src="../../assets/live/preview.html?contextmenu" loading="lazy" style="display:block;width:100%;height:774px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
 
@@ -39,7 +39,8 @@ Type a dot after `ui.contextMenu(…)` in the editor to see suggestions: `.key(�
       }
     }
   ],
-  "label": "Review draft"
+  "label": "Review draft",
+  "height": 108
 }
 ```
 

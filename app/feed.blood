@@ -126,7 +126,7 @@ priv fn save_workspace(mut s: State) -> bool needs { std.sys.Fs } {
 priv fn refresh(mut feed: Feed,mut s: State,now: u64) -> bool needs { std.sys.Fs } {
     if s.selected is .Some(i) && s.board.widgets[i].card_drag.is_some() { return false }
     if feed.path.is_empty() || now < feed.next || s.toolkit || s.busy || s.palette || !s.popovers.is_empty() ||
-        s.pending_action.is_some() || s.overlay.is_some() || s.picker.is_some() || s.held.is_some() || s.inspect || (s.flight.is_some() && s.progress < 1.0) { return false }
+        s.pending_action.is_some() || s.overlay.is_some() || s.held.is_some() || s.inspect || (s.flight.is_some() && s.progress < 1.0) { return false }
     feed.next = now + 1_000_000_000
     let json = try { load_document(feed.path)? } catch {
         std.sys.IoError { .. } | std.Malformed {} => {

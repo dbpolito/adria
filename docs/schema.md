@@ -1,6 +1,6 @@
 # Scene schema
 
-This is the JSON snapshot format for saved scenes, native fixtures and data producers. In [PsychoScript pages](scripting.md), use fluent builders for all 112 components. For example, `ui.text("{used}% used").size("display")` produces the first detail node below. Containers such as `ui.column(first, second)` and `ui.column([first, second])` both serialize their children as an array. The SDK maps `ui.page().preview(summary).detail(content)` to the corresponding widget views.
+This is the JSON snapshot format for saved scenes, native fixtures and data producers. In [PsychoScript pages](scripting.md), use fluent builders for all components. For example, `ui.text("{used}% used").size("display")` produces the first detail node below. Containers such as `ui.column(first, second)` and `ui.column([first, second])` both serialize their children as an array. The SDK maps `ui.page().preview(summary).detail(content)` to the corresponding widget views.
 
 Save this as `capacity.json`. The slider writes `used`; the metric and both previews read it. Click Reset to set it to zero.
 

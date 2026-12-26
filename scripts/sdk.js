@@ -114,6 +114,16 @@ function renderPage(Page, context) {
       }
     }
   }
+  ui.accordionGroup = (...items) => {
+    if(items.length===1 && Array.isArray(items[0])) items = items[0]
+    const rows = []
+    for(const item of items) {
+      if(!isComponent(item) || !item.node.accordion) throw Error("Use ui.accordion() inside ui.accordionGroup()")
+      if(rows.length) rows.push(ui.divider(true))
+      rows.push(item)
+    }
+    return ui.column(rows).gap(0)
+  }
   ui.dashboard = (metrics,...sections) => ui.column(ui.row(metrics),...sections).gap(20)
   ui.resourceList = (filters,grid,...footer) => ui.column(ui.row(filters),grid,...footer)
   ui.resourceDetail = (title,properties,related) => ui.column(ui.text(title).size("title"),ui.keyValue(properties),related)

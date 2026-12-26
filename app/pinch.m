@@ -89,31 +89,6 @@ int32_t adria_document(const uint8_t *kind, size_t kl, const uint8_t *value, siz
             [panel addButtonWithTitle:@"Cancel"];
             if (panel.runModal != NSAlertFirstButtonReturn) return -1;
             result = [NSString stringWithFormat:@"%.6f,%.6f",map.centerCoordinate.latitude,map.centerCoordinate.longitude];
-        } else if ([mode isEqual:@"dateRange"] || [mode isEqual:@"monthPicker"]) {
-            BOOL range = [mode isEqual:@"dateRange"];
-            panel.messageText = range ? @"Select date range" : @"Select month";
-            NSStackView *group = [[NSStackView alloc] initWithFrame:NSMakeRect(0,0,range ? 600 : 300,180)];
-            group.orientation = NSUserInterfaceLayoutOrientationHorizontal;
-            NSDateFormatter *format = [NSDateFormatter new];
-            format.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
-            format.dateFormat = range ? @"yyyy-MM-dd" : @"yyyy-MM";
-            NSArray *dates = [initial componentsSeparatedByString:@"/"];
-            NSMutableArray<NSDatePicker *> *controls = [NSMutableArray array];
-            for (NSUInteger j=0; j<(range ? 2 : 1); j++) {
-                NSDatePicker *picker = [NSDatePicker new];
-                picker.datePickerStyle = NSDatePickerStyleClockAndCalendar;
-                picker.datePickerElements = NSDatePickerElementFlagYearMonthDay;
-                picker.dateValue = (j < dates.count ? [format dateFromString:dates[j]] : nil) ?: NSDate.date;
-                [controls addObject:picker];
-                [group addArrangedSubview:picker];
-            }
-            panel.accessoryView = group;
-            [panel addButtonWithTitle:@"Apply"];
-            [panel addButtonWithTitle:@"Cancel"];
-            if (panel.runModal != NSAlertFirstButtonReturn) return -1;
-            NSDate *a = controls.firstObject.dateValue, *b = controls.lastObject.dateValue;
-            result = [format stringFromDate:[a earlierDate:b]];
-            if (range) result = [result stringByAppendingFormat:@"/%@",[format stringFromDate:[a laterDate:b]]];
         } else if ([mode isEqual:@"textarea"] || [mode isEqual:@"codeEditor"] || [mode isEqual:@"stateEditor"] || [mode isEqual:@"richText"]) {
             BOOL state = [mode isEqual:@"stateEditor"];
             panel.messageText = state ? @"Edit state" : ([mode isEqual:@"textarea"] ? @"Edit text" : @"Edit code");

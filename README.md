@@ -101,7 +101,7 @@ export default function Counter({ ui, state, initialState }) {
 }
 ```
 
-All 112 components use [fluent syntax](APPLICATIONS.md#fluent-syntax).
+All 113 components use [fluent syntax](APPLICATIONS.md#fluent-syntax).
 Pass the value or binding to the constructor and chain modifiers. Containers
 accept children as separate arguments or one array. For a custom preview,
 return `ui.page().title("Count").preview(ui.text(state.count)).detail(content)`,
@@ -285,7 +285,8 @@ and the [application guide](APPLICATIONS.md) covers reusable layouts.
 | `input` | String state name, optional `label` and `hint`. For search, point the table’s `filter` at this field. |
 | `number`, `slider`, `stepper`, `pagination` | Numeric state name, `min`/`max`, optional `step` for slider, stepper and pagination. |
 | `checkbox`, `toggle`, `switch`, `rating`, `calendar` | Numeric state name. Flags use 0/1, stars 1–5. Calendar stores day of month for fixed `year` and `month`. |
-| `radio`, `select`, `segmented` | Numeric state name and `options` array. Selection indices start at zero. `select` also accepts groups such as `[{label:"Layout",options:["Row","Grid"]}]`. Headings do not count toward the index. |
+| `radio`, `select`, `segmented` | Numeric state name and `options` array. Selection indices start at zero. `select` supports search by default and accepts groups such as `[{label:"Layout",options:["Row","Grid"]}]`. Headings and filtering do not change the index. Set `searchable` to `false` to hide search. |
+| `datePicker`, `dateTimePicker`, `dateRange`, `monthPicker` | Anchored calendars with string bindings: `YYYY-MM-DD`, local `YYYY-MM-DDTHH:MM`, `YYYY-MM-DD/YYYY-MM-DD` or `YYYY-MM`. |
 | `dropdown` | A trigger `label` and an array of buttons for the menu. |
 | `buttonGroup` | Connect related `button`, `iconButton` and `dropdown` actions. |
 | `table` | Rectangular string rows, header first. Up to 100 records × 8 columns. `filter` names a search string; numeric `sort` and `page` start at 0. `limit` 1–24 with paging. `bind` stores original record number starting at 1. |

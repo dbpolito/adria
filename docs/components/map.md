@@ -39,8 +39,7 @@ Type a dot after `ui.map(…)` in the editor to see suggestions: `.key(…)`, `.
 
 ```json
 {
-  "map": "value",
-  "label": "map"
+  "map": "value"
 }
 ```
 

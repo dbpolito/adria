@@ -11,26 +11,55 @@
       ],
       "wide": true,
       "state": {
-        "open": 1
+        "invites": 1,
+        "roles": 0,
+        "access": 0
       },
-      "program": "export default function Accordion({ ui, state }) {\n  return ui\n    .accordion(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"open\")\n    .label(\"Workspace\")\n}",
+      "program": "export default function Accordion({ ui, state }) {\n  return ui.accordionGroup(\n    ui\n      .accordion(\n        ui\n          .text(\n            \"Open Settings, choose Members, then select Invite.\",\n          )\n          .color(\"muted\"),\n      )\n      .label(\"How do I invite a teammate?\")\n      .bind(\"invites\"),\n    ui\n      .accordion(\n        ui\n          .text(\n            \"Owners and admins can change roles in Members.\",\n          )\n          .color(\"muted\"),\n      )\n      .label(\"Who can change a member’s role?\")\n      .bind(\"roles\"),\n    ui\n      .accordion(\n        ui\n          .text(\n            \"Yes. Choose Guest and select the projects to share.\",\n          )\n          .color(\"muted\"),\n      )\n      .label(\"Can I limit access to one project?\")\n      .bind(\"access\"),\n  )\n}",
       "preview": {
         "text": "Accordion",
         "size": "title"
       },
       "detail": {
-        "accordion": [
+        "column": [
           {
-            "text": "Product",
-            "size": "title"
+            "accordion": [
+              {
+                "text": "Open Settings, choose Members, then select Invite.",
+                "color": "muted"
+              }
+            ],
+            "label": "How do I invite a teammate?",
+            "bind": "invites"
           },
           {
-            "text": "Release notes",
-            "color": "muted"
+            "divider": true
+          },
+          {
+            "accordion": [
+              {
+                "text": "Owners and admins can change roles in Members.",
+                "color": "muted"
+              }
+            ],
+            "label": "Who can change a member’s role?",
+            "bind": "roles"
+          },
+          {
+            "divider": true
+          },
+          {
+            "accordion": [
+              {
+                "text": "Yes. Choose Guest and select the projects to share.",
+                "color": "muted"
+              }
+            ],
+            "label": "Can I limit access to one project?",
+            "bind": "access"
           }
         ],
-        "bind": "open",
-        "label": "Workspace"
+        "gap": 0
       }
     }
   ]

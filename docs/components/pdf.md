@@ -39,8 +39,7 @@ Type a dot after `ui.pdf(…)` in the editor to see suggestions: `.key(…)`, `.
 
 ```json
 {
-  "pdf": "value",
-  "label": "pdf"
+  "pdf": "value"
 }
 ```
 

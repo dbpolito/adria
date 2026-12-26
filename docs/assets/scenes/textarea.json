@@ -13,14 +13,13 @@
       "state": {
         "value": "Review the proposal"
       },
-      "program": "export default function Textarea({ ui, state }) {\n  return ui.textarea(\"value\").label(\"textarea\")\n}",
+      "program": "export default function Textarea({ ui, state }) {\n  return ui.textarea(\"value\")\n}",
       "preview": {
         "text": "Textarea",
         "size": "title"
       },
       "detail": {
-        "textarea": "value",
-        "label": "textarea"
+        "textarea": "value"
       }
     }
   ]

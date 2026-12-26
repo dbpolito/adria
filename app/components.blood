@@ -11,9 +11,8 @@ priv fn from_kit(move event: kit.Msg) -> Msg {
         .OpenPopover(i,id,n) => .OpenPopover(i,id,move n)
         .PickItem(j) => .PickItem(j)
         .ClosePopover => .ClosePopover
-        .PickDate(n) => .PickDate(move n)
-        .BrowseMonth(delta) => .BrowseMonth(delta)
-        .PickDay(day) => .PickDay(day)
+        .SearchSelect(query) => .SearchSelect(move query)
+        .Picker(pick) => .Picker(move pick)
         .Document(i,k,v) => .Document(i,move k,move v)
         .Cards(i,n,ev) => .Cards(i,move n,ev)
         .Back => .Back

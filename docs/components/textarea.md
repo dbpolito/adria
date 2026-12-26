@@ -39,8 +39,7 @@ Type a dot after `ui.textarea(…)` in the editor to see suggestions: `.key(…)
 
 ```json
 {
-  "textarea": "value",
-  "label": "textarea"
+  "textarea": "value"
 }
 ```
 

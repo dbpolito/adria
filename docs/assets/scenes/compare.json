@@ -13,14 +13,13 @@
       "state": {
         "value": ""
       },
-      "program": "export default function Compare({ ui, state }) {\n  return ui.compare(\"value\").label(\"compare\")\n}",
+      "program": "export default function Compare({ ui, state }) {\n  return ui.compare(\"value\")\n}",
       "preview": {
         "text": "Compare",
         "size": "title"
       },
       "detail": {
-        "compare": "value",
-        "label": "compare"
+        "compare": "value"
       }
     }
   ]

@@ -14,10 +14,10 @@ const json = value => JSON.stringify(value,null,2)
 const code = value => '```json\n'+json(value)+'\n```'
 const heights = {
   section:150,card:230,scroll:180,stack:240,split:250,sticky:235,
-  text:180,markdown:148,list:158,sidebar:155,accordion:150,callout:420,
+  text:180,markdown:148,list:158,sidebar:155,accordion:310,callout:420,
   dialog:364,drawer:364,contextMenu:364,popover:364,hoverCard:180,dropdown:230,buttonGroup:230,
   input:260,number:146,calendar:300,select:320,radio:170,combo:222,
-  command:222,multiSelect:164,transfer:165,reorder:180,datePicker:390,timePicker:155,
+  command:222,multiSelect:164,transfer:165,reorder:180,datePicker:390,dateTimePicker:450,dateRange:420,monthPicker:330,timePicker:155,
   table:280,virtualList:212,sheet:196,kanban:458,jsonViewer:308,console:232,
   sparkline:96,progress:96,chart:268
 }
@@ -57,7 +57,8 @@ Each page runs an editable PsychoScript example in Blood WebAssembly. Chain modi
 | Vertical tabs | [sidebar](sidebar.md) |
 | Collapsible tree | Nested [accordions](accordion.md) |
 | Action menu | [dropdown](dropdown.md) with buttons |
-| Grouped choices | [select](select.md) with labeled groups |
+| Searchable choices | [select](select.md) with strings or labeled groups |
+| Schedule an event | [dateTimePicker](datetimepicker.md) for a local date and time |
 | Custom floating content | [popover](popover.md) with child nodes |
 | Warnings, errors or empty states | [callout](callout.md) with a tone and optional label |
 `

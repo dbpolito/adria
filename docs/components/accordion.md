@@ -3,9 +3,9 @@ title: accordion
 ---
 # accordion
 
-Click the header to toggle the children. Start with 1 to expand. Nest accordions for branches.
+Click anywhere on the heading to expand or collapse the section. Set its binding to `1` to start open, `0` to start closed. Use `ui.accordion(content).label("Heading").bind("open")` on its own or pass multiple sections to `ui.accordionGroup(...)` for a divided list. Each section keeps its own state.
 
-<iframe title="Interactive accordion playground" src="../../assets/live/preview.html?accordion" loading="lazy" style="display:block;width:100%;height:494px;border:0;border-radius:12px"></iframe>
+<iframe title="Interactive accordion playground" src="../../assets/live/preview.html?accordion" loading="lazy" style="display:block;width:100%;height:830px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
 
@@ -29,7 +29,9 @@ Type a dot after `ui.accordion(…)` in the editor to see suggestions: `.key(…
 
 ```json
 {
-  "open": 1
+  "invites": 1,
+  "roles": 0,
+  "access": 0
 }
 ```
 
@@ -37,18 +39,45 @@ Type a dot after `ui.accordion(…)` in the editor to see suggestions: `.key(…
 
 ```json
 {
-  "accordion": [
+  "column": [
     {
-      "text": "Product",
-      "size": "title"
+      "accordion": [
+        {
+          "text": "Open Settings, choose Members, then select Invite.",
+          "color": "muted"
+        }
+      ],
+      "label": "How do I invite a teammate?",
+      "bind": "invites"
     },
     {
-      "text": "Release notes",
-      "color": "muted"
+      "divider": true
+    },
+    {
+      "accordion": [
+        {
+          "text": "Owners and admins can change roles in Members.",
+          "color": "muted"
+        }
+      ],
+      "label": "Who can change a member’s role?",
+      "bind": "roles"
+    },
+    {
+      "divider": true
+    },
+    {
+      "accordion": [
+        {
+          "text": "Yes. Choose Guest and select the projects to share.",
+          "color": "muted"
+        }
+      ],
+      "label": "Can I limit access to one project?",
+      "bind": "access"
     }
   ],
-  "bind": "open",
-  "label": "Workspace"
+  "gap": 0
 }
 ```
 

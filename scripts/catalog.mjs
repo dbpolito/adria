@@ -78,7 +78,19 @@ add('link','View report','Text and required `bind`: destination widget ID','Open
 for (const key of ['tabs','sidebar'])
   add(key,kids,'1–20 child views, matching `options` labels and numeric `bind`',
     `Select a ${key==='tabs'?'horizontal tab':'side item'} to display its child. Indices start at zero.${key==='tabs'?'':' Below `breakpoint` the choices move above the content.'}`,{bind:'tab',options:['Overview','Updates']},{tab:0})
-add('accordion',kids,children+' and numeric `bind`','Click the header to toggle the children. Start with 1 to expand. Nest accordions for branches.',{bind:'open',label:'Workspace'},{open:1})
+entries.push({
+  section,key:'accordion',schema:children+' and numeric `bind`',
+  behavior:'Click anywhere on the heading to expand or collapse the section. Set its binding to `1` to start open, `0` to start closed. Use `ui.accordion(content).label("Heading").bind("open")` on its own or pass multiple sections to `ui.accordionGroup(...)` for a divided list. Each section keeps its own state.',
+  state:{invites:1,roles:0,access:0},
+  view:`ui.accordionGroup(
+    ui.accordion(ui.text("Open Settings, choose Members, then select Invite.").color("muted"))
+      .label("How do I invite a teammate?").bind("invites"),
+    ui.accordion(ui.text("Owners and admins can change roles in Members.").color("muted"))
+      .label("Who can change a member’s role?").bind("roles"),
+    ui.accordion(ui.text("Yes. Choose Guest and select the projects to share.").color("muted"))
+      .label("Can I limit access to one project?").bind("access")
+  )`,
+})
 
 section = 'Feedback'
 add('callout',null,text,'Choose a themed icon and color with `.tone("warning")`. Other tones are `info` (default), `error`, `success` and `neutral` (no icon). Override `color` independently. Use a neutral callout with a sender `label` for a message or `.align("center")` for an empty list. `align` accepts `start`, `center` or `end`.',{},{},{
@@ -94,14 +106,14 @@ add('callout',null,text,'Choose a themed icon and color with `.tone("warning")`.
 add('spinner','Loading reports',text,'Indicate work in progress. Update visibility when the work finishes.',{color:'blue'})
 add('skeleton',true,'Literal `true`','Reserve a placeholder while content loads. Replace it with a patch.')
 add('dialog',[{text:'Submit this draft for review? Your team will be notified.'}],children+'; `label` names the trigger. Optional `title` overrides the heading.',
-  'The × and Escape dismiss the dialog. The body scrolls independently of the footer. Add optional actions with `.primary(ui.button("Save").onClick(save)).secondary("Cancel")`. The secondary action can also be a button. `actionsAlign` accepts `right` (default), `left` or `split` for opposite edges. Footer actions close the dialog after required fields and confirmations pass. Bound fields update immediately; for cancelable edits, bind inputs to draft fields and copy them on submit.',
+  'Click the backdrop, press Escape or use × to close. Set `.dismissible(false)` to ignore backdrop clicks. Style the trigger with `.variant("primary")` or `.size("small")`. The body scrolls independently of the footer. Add optional actions with `.primary(ui.button("Save").onClick(save)).secondary("Cancel")`. The secondary action can also be a button. `actionsAlign` accepts `right` (default), `left` or `split` for opposite edges. Footer actions close the dialog after required fields and confirmations pass. Bound fields update immediately; for cancelable edits, bind inputs to draft fields and copy them on submit.',
   {label:'Review draft',title:'Submit for review',height:82,actionsAlign:'right',secondary:'Cancel',primary:{button:'Submit',onClick:{toast:'Draft submitted'}}})
 add('drawer',[{input:'draft',label:'Project name'},{text:'Use a short name your team will recognize.',size:'small',color:'muted'}],
   children+'; `label` names the trigger and `title` overrides the panel heading.',
-  'Open a full-height flyout from the right. The body scrolls between the heading and optional footer. Use `primary` and `secondary` as in [dialog](dialog.md). `actionsAlign` accepts `right` (default), `left` or `split`. Escape and × dismiss the panel. Inputs update their bindings immediately. This example saves the draft only when you click Save.',
-  {label:'Edit {project}',title:'Edit project',actionsAlign:'right',secondary:'Cancel',primary:{button:'Save',required:['draft'],onClick:{set:'project',to:'{draft}'}}},
+  'Open a full-height flyout from the right. The body scrolls between the heading and optional footer. Use `primary` and `secondary` as in [dialog](dialog.md). `actionsAlign` accepts `right` (default), `left` or `split`. Backdrop clicks close the drawer by default. This example uses `.dismissible(false)` to keep the editor open. Escape, × and Cancel still close it. Inputs update their bindings immediately. Only Save copies the draft into the project name.',
+  {label:'Edit {project}',title:'Edit project',dismissible:false,actionsAlign:'right',secondary:'Cancel',primary:{button:'Save',required:['draft'],onClick:{set:'project',to:'{draft}'}}},
   {project:'Meridian',draft:'Meridian'})
-add('contextMenu',[{text:'Review the draft'},action],children+'; `label` names the trigger','Right-click or click the label to open the panel. Escape dismisses it.',{label:'Review draft'})
+add('contextMenu',[{text:'Review the draft'},action],children+'; `label` names the trigger','Right-click or click the label to open a popover anchored to it. Press Escape or click outside to dismiss.',{label:'Review draft',height:108})
 add('popover',[{text:'Rename report',size:'title'},{input:'reportName',hint:'Report name'},action],children+'; `label` names the trigger',
   'Open custom content beside the trigger. Escape or a click outside closes it. [Dropdown](dropdown.md) and [select](select.md) share this positioning and dismissal behavior.',{label:'Report options',height:160},{reportName:'December sales'})
 add('hoverCard',[{text:'Review the draft'},action],children+'; `label` names the trigger',
@@ -124,7 +136,7 @@ for (const [key,description,value] of [
   ['toggle','Press the labeled control to toggle 0 or 1.',1]
 ]) add(key,'value',num,description,key==='calendar'?{year:2026,month:12}:key==='slider'?{color:'accent',step:1}:value===1?{label:'Send updates'}:{},{value})
 add('select','team',`${num}. Use 1–20 strings or an array of groups with a \`label\` and a nonempty \`options\` array (up to 512 choices across all groups).`,
-  'Supply choices with `.options(["Design", "Research"])` or pass an array of groups as shown below. The stored index counts choices across groups, starting at zero, skipping headings. In the grouped example, Research is index 2.',{
+  'Open the menu and type to filter by option name. Search ignores case. Use `.searchable(false)` to hide the search field. Supply strings or groups as shown below. Filtering keeps the original zero-based index across groups, skipping headings. Research is always index 2.',{
     options:[
       {label:'Product',options:['Design','Engineering']},
       {label:'Insights',options:['Research','Analytics']},
@@ -140,9 +152,12 @@ for (const [key,value,description] of [
   ['reorder','1,0,2','Use the arrows to swap adjacent items. The field stores a comma-separated permutation of zero-based indices.']
 ]) add(key,'value',`${str}. ${options}${key==='command'?' Numeric `bind` required.':''}`,description,
   key==='command'?{...choices,bind:'index'}:choices,key==='command'?{value,index:0}:{value})
-add('datePicker',null,str,'Click the field to open the [calendar](calendar.md). Use ‹ and › to browse months or « and » to jump a year. Picking a day writes `YYYY-MM-DD` and fires `onChange`. Escape or × cancels. An empty or invalid date shows `hint` and opens at `year` and `month` (default January 2026). Supported years: 1900–2400. Use `.reactive(false)` inside a dialog to defer refreshing the page until submission.',{},{due:'2026-12-15'},{
+add('datePicker',null,str,'Click the field to open an anchored [calendar](calendar.md). Use ‹ and › to browse months or « and » to jump a year. Picking a day writes `YYYY-MM-DD` and fires `onChange`. Escape or a click outside cancels. An empty or invalid date shows `hint` and opens at `year` and `month` (default January 2026). Supported years: 1900–2400. Use `.reactive(false)` inside a dialog to defer refreshing the page until submission.',{},{due:'2026-12-15'},{
   column:[{datePicker:'due',label:'Due date',hint:'Choose a date'},{text:'Selected: {due}',size:'small',color:'muted'}]
 })
+add('dateTimePicker','start',str,'Choose a day, enter a 24-hour time (`HH:MM`) and click Apply. The field writes local `YYYY-MM-DDTHH:MM` without a time zone and fires `onChange` once. Escape or a click outside discards edits.',{label:'Starts at'},{start:'2026-12-15T14:30'})
+add('dateRange','value',str,'Choose two days, in either order, to write `YYYY-MM-DD/YYYY-MM-DD` in chronological order. Browse across months between clicks. Escape or a click outside cancels.',{label:'Travel dates'},{value:'2026-12-01/2026-12-20'})
+add('monthPicker','value',str,'Browse years and choose a month to write `YYYY-MM`. Escape or a click outside cancels.',{label:'Billing month'},{value:'2026-12'})
 for (const [key,value,description] of [
   ['timePicker','14:30','Adjust hours and minutes. Store HH:MM.'],
   ['colorPicker','mint','Choose a semantic color. Display the result with a swatch.']
@@ -153,8 +168,6 @@ for (const [key,value,description] of [
   ['textarea','Review the proposal','Edit plain multiline text.'],
   ['codeEditor','let total = 42','Edit monospaced text. The editor does not run code.'],
   ['richText','**Project** notes','Edit text with bold and italic Markdown formatting.'],
-  ['dateRange','2026-12-01/2026-12-20','Choose two dates. Stores YYYY-MM-DD/YYYY-MM-DD.'],
-  ['monthPicker','2026-12','Choose a month. Stores YYYY-MM.'],
   ['map','37.7749,-122.4194','Pan Apple Maps and approve the center as latitude,longitude. Apple supplies map tiles.'],
   ['attachment','','Select a local attachment.'],
   ['image','','Preview a local image.'],
@@ -163,7 +176,7 @@ for (const [key,value,description] of [
   ['pdf','','Preview a local PDF.'],
   ['audio','','Play a local audio file.'],
   ['video','','Play a local video.']
-]) add(key,'value',str,`${description} Click the native launcher shown here.${value?' Apply to update the field.':' Only approved filenames enter state.'}`,{label:key},{value})
+]) add(key,'value',str,`${description} Click the native launcher shown here.${value?' Apply to update the field.':' Only approved filenames enter state.'}`,{},{value})
 
 section = 'Records'
 add('table',[['Account','Revenue','Status'],['Pine','4200','Paid'],['Halo','280','Pending'],['Lotus','120','Paid']],

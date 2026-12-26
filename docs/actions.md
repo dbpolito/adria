@@ -43,7 +43,7 @@ must be `set`, `toggle`, `clear`, `increment` or `toast`. Earlier changes are
 immediately visible to later actions. Use a script `batch` for atomic changes.
 `{"toast":"Saved"}` adds a dismissible message to a stack of three.
 
-`input`, `number`, `slider`, `stepper`, `checkbox`, `toggle`, `switch`, `calendar`, `datePicker`, `rating`, `radio`, `select`, `segmented`, `kanban`, `reorder` accept one `onChange` action. The slider fires it on release.
+`input`, `number`, `slider`, `stepper`, `checkbox`, `toggle`, `switch`, `calendar`, `datePicker`, `dateTimePicker`, `dateRange`, `monthPicker`, `rating`, `radio`, `select`, `segmented`, `kanban`, `reorder` accept one `onChange` action. The slider fires it on release.
 `input`, `number` accept one `onSubmit` action (Return).
 
 Use `{"script":"save"}` to invoke a [PsychoScript handler](scripting.md). A script receives the updated state.

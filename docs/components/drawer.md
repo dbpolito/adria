@@ -3,7 +3,7 @@ title: drawer
 ---
 # drawer
 
-Open a full-height flyout from the right. The body scrolls between the heading and optional footer. Use `primary` and `secondary` as in [dialog](dialog.md). `actionsAlign` accepts `right` (default), `left` or `split`. Escape and × dismiss the panel. Inputs update their bindings immediately. This example saves the draft only when you click Save.
+Open a full-height flyout from the right. The body scrolls between the heading and optional footer. Use `primary` and `secondary` as in [dialog](dialog.md). `actionsAlign` accepts `right` (default), `left` or `split`. Backdrop clicks close the drawer by default. This example uses `.dismissible(false)` to keep the editor open. Escape, × and Cancel still close it. Inputs update their bindings immediately. Only Save copies the draft into the project name.
 
 <iframe title="Interactive drawer playground" src="../../assets/live/preview.html?drawer" loading="lazy" style="display:block;width:100%;height:884px;border:0;border-radius:12px"></iframe>
 
@@ -19,7 +19,7 @@ Adria loads [drawer.state.json](/assets/pages/drawer.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.drawer(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.height(…)`, `.gap(…)`, `.title(…)`, `.primary(…)`, `.secondary(…)`, `.actionsAlign(…)`.
+Type a dot after `ui.drawer(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.height(…)`, `.gap(…)`, `.title(…)`, `.dismissible(…)`, `.variant(…)`, `.size(…)`, `.primary(…)`, `.secondary(…)`, `.actionsAlign(…)`.
 
 ## Snapshot schema
 
@@ -51,6 +51,7 @@ Type a dot after `ui.drawer(…)` in the editor to see suggestions: `.key(…)`,
   ],
   "label": "Edit {project}",
   "title": "Edit project",
+  "dismissible": false,
   "actionsAlign": "right",
   "secondary": "Cancel",
   "primary": {

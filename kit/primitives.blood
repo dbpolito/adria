@@ -8,7 +8,7 @@ pub fn component_keys() -> Vec<str> {
         "button","iconButton","dropdown","buttonGroup","link","tabs","sidebar","accordion",
         "callout","spinner","skeleton","dialog","drawer","contextMenu","popover","hoverCard","tooltip",
         "input","number","slider","stepper","pagination","rating","calendar","checkbox","switch","toggle","select","radio","segmented",
-        "combo","command","multiSelect","transfer","reorder","datePicker","timePicker","colorPicker",
+        "combo","command","multiSelect","transfer","reorder","datePicker","dateTimePicker","timePicker","colorPicker",
         "textarea","codeEditor","richText","dateRange","monthPicker","map","attachment","image","gallery","compare","pdf","audio","video",
         "table","keyValue","timeline","diff","feed","virtualList","sheet","kanban","jsonViewer","console",
         "chart","sparkline","area","bars","histogram","heatmap","pie","donut","multiLine","stackedBars","radar","scatter","bubble",
@@ -18,7 +18,7 @@ pub fn component_keys() -> Vec<str> {
 
 // Both groups accept explicit handlers. Only reactive events refresh SDK pages by default.
 pub fn reactive_change_keys() -> Vec<str> {
-    ["slider","stepper","checkbox","toggle","switch","calendar","datePicker","rating","radio","select","segmented","kanban","reorder"]
+    ["slider","stepper","checkbox","toggle","switch","calendar","datePicker","dateTimePicker","dateRange","monthPicker","rating","radio","select","segmented","kanban","reorder"]
 }
 
 pub fn explicit_change_keys() -> Vec<str> {

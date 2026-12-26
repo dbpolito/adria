@@ -20,7 +20,6 @@ priv struct State {
     history: Vec<str> = []
     overlay: Option<kit.Node> = .None
     popovers: Vec<kit.Popover> = []
-    picker: Option<kit.Node> = .None
     document: Option<(u64,str,str)> = .None
     save_path: str = ""
     saved: str = ""
@@ -72,9 +71,8 @@ priv enum Msg {
     OpenPopover(u64,ui.Id,kit.Node)
     PickItem(u64)
     ClosePopover
-    PickDate(kit.Node)
-    BrowseMonth(i64)
-    PickDay(u64)
+    SearchSelect(str)
+    Picker(kit.PickerEvent)
     Document(u64,str,str)
     Toolkit
     Gallery
@@ -194,11 +192,11 @@ priv fn poll_request(mut s: State, mut pending: Option<std.sys.IoChild>) -> bool
 
 priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     if s.busy && s.stage is .Script { return move cmds }
-    if !s.popovers.is_empty() && kit.one_of(s.popovers[s.popovers.len()-1].node.kind,["select","dropdown"]) &&
-        !(msg is .PickItem) && !(msg is .ClosePopover) && !(msg is .Back) { return move cmds }
-    if s.picker.is_some() && !(msg is .BrowseMonth) && !(msg is .PickDay) {
-        if msg is .Back { s.picker = .None }
-        return move cmds
+    if !s.popovers.is_empty() && !(msg is .ClosePopover) && !(msg is .Back) {
+        let kind = s.popovers[s.popovers.len()-1].node.kind
+        if kit.one_of(kind,["select","dropdown"]) && !(msg is .PickItem) && !(msg is .SearchSelect) { return move cmds }
+        if kit.is_date_picker(kind) && !(msg is .Picker) { return move cmds }
+        if msg is .CloseLayer { return move cmds }
     }
     if s.selected is .Some(i) && s.board.widgets[i].card_drag.is_some() && !(msg is .Cards) {
         s.board.widgets[i].card_drag = .None
@@ -232,7 +230,13 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .CloseLayer => { s.overlay = .None }
         .OpenPopover(i,trigger,node) => {
             if s.selected == .Some(i) && !s.busy && !s.palette && !s.inspect && s.pending_action.is_none() {
-                s.popovers.push(kit.Popover { trigger,node:move node })
+                let p = kit.Popover { trigger,node:move node }
+                if kit.is_date_picker(p.node.kind) { kit.start_picker(mut p,s.board.widgets[i]) }
+                if p.node.kind == "select" && p.node.searchable {
+                    let root = if std.os.target() is .Wasm { ui.key("root").child("preview") } else { ui.key("root") }
+                    cmds.focus(root.child("kit").child("popover-${s.popovers.len()}").child("search"))
+                }
+                s.popovers.push(move p)
             }
         }
         .ClosePopover => close_popover(mut s,mut cmds)
@@ -248,29 +252,19 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 return on(mut s,move next,move cmds)
             }
         }
-        .PickDate(node) => {
-            if s.selected.is_some() && !s.busy && !s.palette && s.pending_action.is_none() {
-                s.picker = .Some(move node)
+        .SearchSelect(query) => {
+            if !s.popovers.is_empty() {
+                let j = s.popovers.len()-1
+                if s.popovers[j].node.kind == "select" && s.popovers[j].node.searchable { s.popovers[j].query = move query }
             }
         }
-        .BrowseMonth(delta) => {
-            if s.picker is .Some(node) {
-                let index = (node.year * 12 + node.month - 1).to_i64() + delta
-                if index < 1900 * 12 || index >= 2401 * 12 { return move cmds }
-                let next = node.clone()
-                next.year = index.to_u64() / 12
-                next.month = index.to_u64() % 12 + 1
-                s.picker = .Some(move next)
-            }
-        }
-        .PickDay(day) => {
-            if s.picker is .Some(node) && s.selected is .Some(i) {
-                if day == 0 || day > kit.month_days(node.year,node.month) { return move cmds }
-                let date = kit.iso_date(node.year,node.month,day)
-                let next = if node.change is .Some(action) { Msg.Change(i,node.text.clone(),move date,action.clone()) }
-                    else { Msg.Input(i,node.text.clone(),move date) }
-                s.picker = .None
-                return on(mut s,move next,move cmds)
+        .Picker(event) => {
+            if !s.popovers.is_empty() && s.selected is .Some(i) {
+                let j = s.popovers.len()-1
+                if kit.update_picker(mut s.popovers[j],i,event) is .Some(next) {
+                    close_popover(mut s,mut cmds)
+                    return on(mut s,from_kit(next.clone()),move cmds)
+                }
             }
         }
         .Document(i,kind,name) => {

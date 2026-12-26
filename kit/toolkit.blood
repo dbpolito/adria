@@ -12,6 +12,27 @@ priv fn chip(key: str, text: str, width: f32, color: u32, active: bool, live: bo
     }
 }
 
+priv fn disclosure(w: Widget,n: Node,i: u64,label: str,width: f32,scale: f32,open: bool,live: bool,mut v: ui.View<Msg>) {
+    let color = tone(w.theme,n.color)
+    let hover: Option<ui.Color> = if live { .Some(ui.Color.from_rgb(w.theme.text,0.04)) } else { .None }
+    v.row("header",ui.Box { w:.Fixed(width),align:.Center,gap:10.0 * scale,
+        pad:ui.Insets.xy(0.0,14.0 * scale),style:v.style(ui.Style { hover_bg:hover,radius:4.0 * scale }) }) { mut v =>
+        if live { v.on_click(.Act(i,flip(n.bind))) }
+        v.text_box("label",label,.Fill,.Hug,font(mut v,14.0 * scale,color,true))
+        mark(if open { "chevron.up" } else { "chevron.down" },16.0 * scale,ink(w.theme.muted),mut v)
+    }
+}
+
+priv fn option_row(key: str,label: str,width: f32,scale: f32,color: u32,active: bool,live: bool,move msg: Msg,mut v: ui.View<Msg>) {
+    let hover: Option<ui.Color> = if live { .Some(ui.Color.from_rgb(color,0.08)) } else { .None }
+    v.row(key,ui.Box { w:.Fixed(width),align:.Center,pad:ui.Insets.xy(9.0 * scale,7.0 * scale),
+        style:v.style(ui.Style { radius:6.0 * scale,hover_bg:hover,bg:.Some(ui.Color.from_rgb(color,if active { 0.06 } else { 0.0 })) }) }) { mut v =>
+        if live { v.on_click(move msg) }
+        v.text_box("label",label,.Fill,.Hug,font(mut v,14.0 * scale,color,active))
+        if active { mark("checkmark",16.0 * scale,ink(color),mut v) }
+    }
+}
+
 priv fn option_grid(w: Widget, n: Node, i: u64, key: str, name: str, width: f32, live: bool, mut v: ui.View<Msg>) {
     let count = n.options.len()
     let selected = number(w.state,name).to_u64()
@@ -52,14 +73,11 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
         }
     } else if k == "accordion" {
         let open = number(w.state,n.bind) > 0
-        v.col(key,ui.Box { w: .Fixed(width),gap: 10.0 }) { mut v =>
-            let arrow = if open { "▾" } else { "▸" }
-            let header = "$label    $arrow"
-            chip("header",header,width,color,open,live,.Act(i,Action { kind:"toggle",name:n.bind.clone() }),mut v)
+        v.col(key,ui.Box { w:.Fixed(width) }) { mut v =>
+            disclosure(w,n,i,label,width,scale,open,live,mut v)
             if open {
-                let margin = std.num.min(16.0,width * 0.06)
-                v.col("section",ui.Box { pad: ui.Insets.xy(margin,0.0), gap: n.gap }) { mut v =>
-                    for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",width - margin * 2.0,scale,live,mut v) }
+                v.col("section",ui.Box { pad:ui.Insets { bottom:16.0 * scale },gap:n.gap * scale }) { mut v =>
+                    for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",width,scale,live,mut v) }
                 }
             }
         }
@@ -155,9 +173,15 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
             chip("up",if pager { "›" } else { "+" },side,color,false,live,control_value(i,n,std.num.clamp(value + n.step,n.min,n.max)),mut v)
         }
     } else if k == "rating" {
-        v.row(key,ui.Box { w:.Fixed(width),gap:4.0 }) { mut v =>
+        let side = std.num.min(32.0 * scale,width / 5.0)
+        v.row(key,ui.Box { w:.Fixed(width) }) { mut v =>
             for j in 1..6u64 {
-                chip("star-$j",if value >= j.to_i64() { "★" } else { "☆" },(width - 16.0) / 5.0,color,value >= j.to_i64(),live,control_value(i,n,j.to_i64()),mut v)
+                let active = value >= j.to_i64()
+                let st = v.style(ui.Style { radius:5.0,hover_bg:.Some(ui.Color.from_rgb(color,0.08)) })
+                v.col("star-$j",ui.Box { w:.Fixed(side),h:.Fixed(side),align:.Center,justify:.Center,style:st }) { mut v =>
+                    if live { v.on_click(control_value(i,n,j.to_i64())) }
+                    mark(if active { "star.fill" } else { "star" },side * 0.65,ink(if active { color } else { MUTED }),mut v)
+                }
             }
         }
     } else if k == "calendar" {
@@ -171,14 +195,16 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
     } else if k == "symbol" {
         let side = std.num.min(34.0 * scale,width)
         v.col(key,ui.Box { w:.Fixed(width),align:.Center }) { mut v =>
-            if std.os.target() is .Wasm { v.text("symbol",web_symbol(n.text),font(mut v,side * 0.72,color,false)) }
+            if one_of(n.text,["heart.fill","star.fill","star","checkmark"]) { mark(n.text,side * 0.8,ink(color),mut v) }
+            else if std.os.target() is .Wasm { v.text("symbol",web_symbol(n.text),font(mut v,side * 0.72,color,false)) }
             else { v.system_symbol_styled("symbol",n.text,side,side * 0.72,1,.StyleInk,font(mut v,16.0,color,false)) }
         }
     } else if k == "link" {
-        v.row(key,ui.Box { w:.Fixed(width),align:.Center,pad:ui.Insets.xy(0.0,8.0) }) { mut v =>
+        v.row(key,ui.Box { w:.Fixed(width),align:.Center,gap:6.0 * scale,pad:ui.Insets.xy(0.0,8.0) }) { mut v =>
             if live { v.on_click(.Act(i,Action { kind:"open",name:n.bind.clone() })) }
             if n.align == "end" { v.space() }
-            v.text("link","$text   ↗",font(mut v,14.0 * scale,color,true))
+            v.text("link",text,font(mut v,14.0 * scale,color,true))
+            mark("arrow.up.right",13.0 * scale,ink(color),mut v)
         }
     } else if k == "skeleton" {
         v.col(key,ui.Box { w:.Fixed(width),gap:8.0 }) { mut v =>
@@ -202,7 +228,11 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
             if !label.is_empty() {
                 v.text_box("label",label,.Fill,.Hug,v.style(ui.Style { color:.Some(ink(color)),font:ui.Font.aligned(14.0 * scale,ui.FACE_SEMIBOLD,align) }))
             }
-            v.text_box("body","${n.callout_prefix}$text",.Fill,.Hug,v.style(ui.Style { color:.Some(ink(color)),font:ui.Font.aligned(15.0 * scale,0,align) }))
+            let prefix = if std.os.macos() || std.os.target() is .Wasm { n.callout_prefix.clone() }
+                else if n.callout_prefix.starts_with("⚠") { "Warning: " }
+                else if n.callout_prefix.starts_with("⊗") { "Error: " }
+                else { "" }
+            v.text_box("body","$prefix$text",.Fill,.Hug,v.style(ui.Style { color:.Some(ink(color)),font:ui.Font.aligned(15.0 * scale,0,align) }))
         }
     } else { return false }
     true
@@ -238,47 +268,29 @@ pub fn parse_date(text: str) -> Option<(u64,u64,u64)> {
     .Some((year,month,day))
 }
 
-pub fn date_panel(w: Widget,n: Node,i: u64,width: f32,height: f32,mut v: ui.View<Msg>) {
-    let size = std.num.min(width - 24.0,360.0)
-    let t = w.theme
-    let selected = 0i64
-    if parse_date(string_value(w,n.text)) is .Some((y,m,d)) {
-        if y == n.year && m == n.month { selected = d.to_i64() }
-    }
-    let shade = v.style(ui.Style { overlay:true,bg:.Some(ui.Color.from_rgb(0x030513,0.55)) })
-    v.col("picker",ui.Box { h:.Fill,align:.Center,justify:.Center,style:shade }) { mut v =>
-        v.key(.Escape,ui.Mods {},.Back)
-        v.col("panel",ui.Box { w:.Fixed(size),pad:ui.Insets.all(14.0),gap:6.0,style:v.style(surface(t,12.0)) }) { mut v =>
-            v.row("head",ui.Box { align:.Center }) { mut v =>
-                v.text_box("title",if n.label.is_empty() { "Choose date" } else { bound(n.label,w.state) },.Fill,.Hug,font(mut v,14.0,t.text,true))
-                nav_action(mut v,t,"close","×",.Back)
-            }
-            v.scroll("body",ui.Box { h:.Fixed(std.num.min(280.0,height - 84.0)) }) { mut v =>
-                calendar(n,i,selected,size - 36.0,"calendar",true,tone(t,n.color),t,mut v)
-            }
-        }
-    }
-}
-
-priv fn calendar(n: Node,i: u64,value: i64,width: f32,key: str,live: bool,color: u32,t: Theme,mut v: ui.View<Msg>) {
+priv fn month_offset(n: Node) -> u64 {
     let y = n.year - 1
     let offset = y + y / 4 - y / 100 + y / 400
     for m in 1..n.month { offset += month_days(n.year,m) }
-    offset = offset % 7
+    offset % 7
+}
+
+priv fn calendar(n: Node,i: u64,value: i64,width: f32,key: str,live: bool,color: u32,t: Theme,mut v: ui.View<Msg>,range_start: u64 = 0,range_end: u64 = 0) {
+    let offset = month_offset(n)
     let days = month_days(n.year,n.month)
     let labels = ["M","T","W","T","F","S","S"]
     let cell = (width - 12.0) / 7.0
     v.col(key,ui.Box { w:.Fixed(width),gap:3.0 }) { mut v =>
-        let picker = n.kind == "datePicker"
+        let picker = is_date_picker(n.kind)
         v.row("month",ui.Box { align:.Center }) { mut v =>
             if picker {
-                nav_action(mut v,t,"prev-year","«",.BrowseMonth(-12))
-                nav_action(mut v,t,"prev","‹",.BrowseMonth(-1))
+                nav_action(mut v,t,"prev-year","«",.Picker(.Browse(-12)))
+                nav_action(mut v,t,"prev","‹",.Picker(.Browse(-1)))
             }
             v.text_box("name","${month_name(n.month)} ${n.year}",.Fill,.Hug,centered(mut v,15.0,color))
             if picker {
-                nav_action(mut v,t,"next","›",.BrowseMonth(1))
-                nav_action(mut v,t,"next-year","»",.BrowseMonth(12))
+                nav_action(mut v,t,"next","›",.Picker(.Browse(1)))
+                nav_action(mut v,t,"next-year","»",.Picker(.Browse(12)))
             }
         }
         v.row("week",ui.Box { gap:2.0 }) { mut v =>
@@ -290,9 +302,17 @@ priv fn calendar(n: Node,i: u64,value: i64,width: f32,key: str,live: bool,color:
                     let j = row * 7 + col
                     if j < offset || j >= days + offset { v.rect("blank-$j",ui.Box { w:.Fixed(cell),h:.Fixed(1.0) }); continue }
                     let day = j + 1 - offset
-                    let msg = if picker { Msg.PickDay(day) } else { control_value(i,n,day.to_i64()) }
-                    let active = value == day.to_i64()
-                    chip("d$day","$day",cell,if active && n.color == "ink" { t.accent } else { color },active,live,move msg,mut v)
+                    let msg = if picker { Msg.Picker(.Day(day)) } else { control_value(i,n,day.to_i64()) }
+                    let date = n.year * 10000 + n.month * 100 + day
+                    let active = value == day.to_i64() || date == range_end
+                    let between = date > range_start && date < range_end
+                    let tint = if (active || between) && n.color == "ink" { t.accent } else { color }
+                    let st = v.style(ui.Style { radius:6.0,bg:.Some(ui.Color.from_rgb(tint,if active { 0.16 } else if between { 0.06 } else { 0.0 })),
+                        hover_bg:.Some(ui.Color.from_rgb(tint,if active { 0.2 } else { 0.07 })) })
+                    v.col("d$day",ui.Box { w:.Fixed(cell),h:.Fixed(30.0),style:st,justify:.Center }) { mut v =>
+                        if live { v.on_click(move msg) }
+                        v.text_box("label","$day",.Fill,.Hug,centered(mut v,13.0,if between { color } else { tint }))
+                    }
                 }
             }
         }

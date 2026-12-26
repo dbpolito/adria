@@ -1,3 +1,3 @@
 export default function Attachment({ ui, state }) {
-  return ui.attachment("value").label("attachment")
+  return ui.attachment("value")
 }

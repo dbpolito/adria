@@ -44,7 +44,12 @@ test("Visual gallery navigates the full catalog and resets the active example", 
     assert.deepEqual(sources[entry.key], { source, fields })
     assert.deepEqual(Object.fromEntries(sources[entry.key].fields.map(k=>[k,page.state[k]])),initial)
     assert.equal(nav()[1].text, `${index + 1} / ${entries.length}`)
-    assert.ok(Object.hasOwn(sample(), entry.detail ? Object.keys(entry.detail)[0] : entry.key), entry.key)
+    if (entry.key === "accordion") {
+      assert.deepEqual(sample().column.map(row => row.accordion ? row.bind : row.divider),
+        ["invites", true, "roles", true, "access"])
+    } else {
+      assert.ok(Object.hasOwn(sample(), entry.detail ? Object.keys(entry.detail)[0] : entry.key), entry.key)
+    }
     if (entry.key === "link") {
       assert.equal(sample().bind, "report")
       assert.equal(sample().link, "View report")

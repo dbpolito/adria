@@ -39,8 +39,7 @@ Type a dot after `ui.audio(…)` in the editor to see suggestions: `.key(…)`, 
 
 ```json
 {
-  "audio": "value",
-  "label": "audio"
+  "audio": "value"
 }
 ```
 

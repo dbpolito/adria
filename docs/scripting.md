@@ -16,7 +16,7 @@ argument order. On first render a page can read pages already mounted.
 ### Fluent syntax
 
 Try `./adria --page examples/fluent.js`. Type a name and press Return or
-click **Greet**. All 112 components use fluent builders. Pass the value,
+click **Greet**. All 113 components use fluent builders. Pass the value,
 field name or data to the constructor and chain modifiers for configuration
 and callbacks. A second properties object is invalid. Return the last call
 in the chain; no finalizer is needed.
@@ -304,7 +304,7 @@ page and `share(id,{state:{...}})` inside an event handler for an atomic
 cross-page update. Shared native bindings update immediately; computed JS
 views rerun on their own events.
 
-The SDK includes `ui.dashboard`, `ui.resourceList`, `ui.resourceDetail`,
+The SDK includes `ui.accordionGroup`, `ui.dashboard`, `ui.resourceList`, `ui.resourceDetail`,
 `ui.settings`, `ui.masterDetail`, `ui.editor` and `ui.workspace`. See
 sdk.js (`scripts/sdk.js`) for signatures. Each helper composes the same
 native components (`kit/primitives.blood`) listed by `./adria --catalog`.
@@ -343,6 +343,7 @@ export default function Accounts({ ui, state }) {
 | Helper | Inputs and result |
 | --- | --- |
 | `ui.dashboard(metrics, ...sections)` | A row of metric nodes above the remaining sections. |
+| `ui.accordionGroup(...items)` | Group `ui.accordion(content).label("Heading").bind("open")` sections with dividers. Give each a numeric binding: `1` starts open, `0` closed. Accepts an array too. |
 | `ui.resourceList(filters, grid, ...footer)` | Filter nodes in a toolbar, then a table or grid and optional footer nodes. |
 | `ui.resourceDetail(title, properties, related)` | Heading, array of key/value pairs and one related content node. |
 | `ui.settings(groups)` | Each `[label, ...fields]` becomes a labeled section. |

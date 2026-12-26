@@ -158,8 +158,6 @@ int32_t adria_document(const uint8_t *kind, size_t kl, const uint8_t *value, siz
     if (MODE("image") || MODE("pdf") || MODE("audio") || MODE("video") || MODE("attachment"))
         return choose_files(owner, 1, out, cap);
     const WCHAR *title = MODE("map") ? L"Latitude, longitude" :
-        MODE("dateRange") ? L"Date range (YYYY-MM-DD/YYYY-MM-DD)" :
-        MODE("monthPicker") ? L"Month (YYYY-MM)" :
         MODE("stateEditor") ? L"Edit state (JSON)" : L"Edit text";
 #undef MODE
     if (vl > INT_MAX / 2) return -2;

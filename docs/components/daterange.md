@@ -3,13 +3,11 @@ title: dateRange
 ---
 # dateRange
 
-Choose two dates. Stores YYYY-MM-DD/YYYY-MM-DD. Click the native launcher shown here. Apply to update the field.
+Choose two days, in either order, to write `YYYY-MM-DD/YYYY-MM-DD` in chronological order. Browse across months between clicks. Escape or a click outside cancels.
 
-<iframe title="Interactive dateRange playground" src="../../assets/live/preview.html?daterange" loading="lazy" style="display:block;width:100%;height:494px;border:0;border-radius:12px"></iframe>
+<iframe title="Interactive dateRange playground" src="../../assets/live/preview.html?daterange" loading="lazy" style="display:block;width:100%;height:750px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
-
-The browser accepts text or a filename in place of the macOS panel. Run the page locally for the native experience.
 
 ## Run in Adria
 
@@ -21,11 +19,13 @@ Adria loads [daterange.state.json](/assets/pages/daterange.state.json) alongside
 
 ## Modifiers
 
-Type a dot after `ui.dateRange(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.dateRange(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.year(…)`, `.month(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 
 **dateRange** · Name of a string state field
+
+Accepts one `onChange` action.
 
 ### Widget state
 
@@ -40,8 +40,11 @@ Type a dot after `ui.dateRange(…)` in the editor to see suggestions: `.key(…
 ```json
 {
   "dateRange": "value",
-  "label": "dateRange"
+  "label": "Travel dates",
+  "onChange": {
+    "script": "mount"
+  }
 }
 ```
 
-[Page source](/assets/pages/daterange.js) · [Native fixture](/assets/scenes/daterange.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Native panels and all components](index.md)
+[Page source](/assets/pages/daterange.js) · [Native fixture](/assets/scenes/daterange.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Fields and choices and all components](index.md)

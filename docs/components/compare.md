@@ -39,8 +39,7 @@ Type a dot after `ui.compare(…)` in the editor to see suggestions: `.key(…)`
 
 ```json
 {
-  "compare": "value",
-  "label": "compare"
+  "compare": "value"
 }
 ```
 

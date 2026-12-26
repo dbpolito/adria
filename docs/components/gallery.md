@@ -39,8 +39,7 @@ Type a dot after `ui.gallery(…)` in the editor to see suggestions: `.key(…)`
 
 ```json
 {
-  "gallery": "value",
-  "label": "gallery"
+  "gallery": "value"
 }
 ```
 

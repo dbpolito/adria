@@ -266,12 +266,26 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "accordion",
-          hint: "Click the header to toggle the children.",
+          hint: "Click anywhere on the heading to expand or collapse the section.",
           view: () =>
-            ui
-              .accordion(ui.text("Product").size("title"), ui.text("Release notes").color("muted"))
-              .bind("open")
-              .label("Workspace"),
+            ui.accordionGroup(
+              ui
+                .accordion(
+                  ui.text("Open Settings, choose Members, then select Invite.").color("muted"),
+                )
+                .label("How do I invite a teammate?")
+                .bind("invites"),
+              ui
+                .accordion(ui.text("Owners and admins can change roles in Members.").color("muted"))
+                .label("Who can change a member’s role?")
+                .bind("roles"),
+              ui
+                .accordion(
+                  ui.text("Yes. Choose Guest and select the projects to share.").color("muted"),
+                )
+                .label("Can I limit access to one project?")
+                .bind("access"),
+            ),
         },
       ],
     },
@@ -303,7 +317,7 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "dialog",
-          hint: "The × and Escape dismiss the dialog.",
+          hint: "Click the backdrop, press Escape or use × to close.",
           view: () =>
             ui
               .dialog(ui.text("Submit this draft for review? Your team will be notified."))
@@ -325,6 +339,7 @@ export default function Showcase({ ui, initialState, state }) {
               )
               .label("Edit {project}")
               .title("Edit project")
+              .dismissible(false)
               .actionsAlign("right")
               .secondary("Cancel")
               .primary(
@@ -333,14 +348,15 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "contextMenu",
-          hint: "Right-click or click the label to open the panel.",
+          hint: "Right-click or click the label to open a popover anchored to it.",
           view: () =>
             ui
               .contextMenu(
                 ui.text("Review the draft"),
                 ui.button("Save").variant("primary").onClick({ toast: "Saved" }),
               )
-              .label("Review draft"),
+              .label("Review draft")
+              .height(108),
         },
         {
           name: "popover",
@@ -434,7 +450,7 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "select",
-          hint: 'Supply choices with .options(["Design", "Research"]) or pass an array of groups as shown below.',
+          hint: "Open the menu and type to filter by option name.",
           view: () =>
             ui.select("team").options([
               { label: "Product", options: ["Design", "Engineering"] },
@@ -479,12 +495,27 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "datePicker",
-          hint: "Click the field to open the calendar.",
+          hint: "Click the field to open an anchored calendar.",
           view: () =>
             ui.column(
               ui.datePicker("due").label("Due date").hint("Choose a date"),
               ui.text("Selected: {due}").size("small").color("muted"),
             ),
+        },
+        {
+          name: "dateTimePicker",
+          hint: "Choose a day, enter a 24-hour time (HH:MM) and click Apply.",
+          view: () => ui.dateTimePicker("start").label("Starts at"),
+        },
+        {
+          name: "dateRange",
+          hint: "Choose two days, in either order, to write YYYY-MM-DD/YYYY-MM-DD in chronological order.",
+          view: () => ui.dateRange("value").label("Travel dates"),
+        },
+        {
+          name: "monthPicker",
+          hint: "Browse years and choose a month to write YYYY-MM.",
+          view: () => ui.monthPicker("value").label("Billing month"),
         },
         {
           name: "timePicker",
@@ -501,67 +532,33 @@ export default function Showcase({ ui, initialState, state }) {
     {
       title: "Native panels",
       examples: [
-        {
-          name: "textarea",
-          hint: "Edit plain multiline text.",
-          view: () => ui.textarea("value").label("textarea"),
-        },
-        {
-          name: "codeEditor",
-          hint: "Edit monospaced text.",
-          view: () => ui.codeEditor("value").label("codeEditor"),
-        },
+        { name: "textarea", hint: "Edit plain multiline text.", view: () => ui.textarea("value") },
+        { name: "codeEditor", hint: "Edit monospaced text.", view: () => ui.codeEditor("value") },
         {
           name: "richText",
           hint: "Edit text with bold and italic Markdown formatting.",
-          view: () => ui.richText("value").label("richText"),
-        },
-        {
-          name: "dateRange",
-          hint: "Choose two dates.",
-          view: () => ui.dateRange("value").label("dateRange"),
-        },
-        {
-          name: "monthPicker",
-          hint: "Choose a month.",
-          view: () => ui.monthPicker("value").label("monthPicker"),
+          view: () => ui.richText("value"),
         },
         {
           name: "map",
           hint: "Pan Apple Maps and approve the center as latitude,longitude.",
-          view: () => ui.map("value").label("map"),
+          view: () => ui.map("value"),
         },
         {
           name: "attachment",
           hint: "Select a local attachment.",
-          view: () => ui.attachment("value").label("attachment"),
+          view: () => ui.attachment("value"),
         },
-        {
-          name: "image",
-          hint: "Preview a local image.",
-          view: () => ui.image("value").label("image"),
-        },
-        {
-          name: "gallery",
-          hint: "Preview up to nine images.",
-          view: () => ui.gallery("value").label("gallery"),
-        },
+        { name: "image", hint: "Preview a local image.", view: () => ui.image("value") },
+        { name: "gallery", hint: "Preview up to nine images.", view: () => ui.gallery("value") },
         {
           name: "compare",
           hint: "Compare two images side by side.",
-          view: () => ui.compare("value").label("compare"),
+          view: () => ui.compare("value"),
         },
-        { name: "pdf", hint: "Preview a local PDF.", view: () => ui.pdf("value").label("pdf") },
-        {
-          name: "audio",
-          hint: "Play a local audio file.",
-          view: () => ui.audio("value").label("audio"),
-        },
-        {
-          name: "video",
-          hint: "Play a local video.",
-          view: () => ui.video("value").label("video"),
-        },
+        { name: "pdf", hint: "Preview a local PDF.", view: () => ui.pdf("value") },
+        { name: "audio", hint: "Play a local audio file.", view: () => ui.audio("value") },
+        { name: "video", hint: "Play a local video.", view: () => ui.video("value") },
       ],
     },
     {

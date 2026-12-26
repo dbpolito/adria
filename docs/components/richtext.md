@@ -39,8 +39,7 @@ Type a dot after `ui.richText(…)` in the editor to see suggestions: `.key(…)
 
 ```json
 {
-  "richText": "value",
-  "label": "richText"
+  "richText": "value"
 }
 ```
 

@@ -48,8 +48,6 @@ static char *choose_files(const char *mode) {
 
 static char *edit_text(const char *mode, const char *value, size_t len) {
     const char *title = g_str_equal(mode, "map") ? "Latitude, longitude" :
-        g_str_equal(mode, "dateRange") ? "Date range (YYYY-MM-DD/YYYY-MM-DD)" :
-        g_str_equal(mode, "monthPicker") ? "Month (YYYY-MM)" :
         g_str_equal(mode, "stateEditor") ? "Edit state (JSON)" : "Edit text";
     GtkWidget *dialog = gtk_dialog_new_with_buttons(title, NULL, GTK_DIALOG_MODAL,
         "Cancel", GTK_RESPONSE_CANCEL, "Apply", GTK_RESPONSE_ACCEPT, NULL);

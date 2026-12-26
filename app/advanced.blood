@@ -23,7 +23,6 @@ priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
             for depth in 0..s.popovers.len() {
                 kit.show_popover(s.board.widgets[i],s.popovers[depth],i,depth,width,height,mut view)
             }
-            if s.picker is .Some(n) { kit.date_panel(s.board.widgets[i],n,i,width,height,mut view) }
         }
     }
 }

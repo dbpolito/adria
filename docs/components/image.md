@@ -39,8 +39,7 @@ Type a dot after `ui.image(…)` in the editor to see suggestions: `.key(…)`, 
 
 ```json
 {
-  "image": "value",
-  "label": "image"
+  "image": "value"
 }
 ```
 

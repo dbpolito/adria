@@ -1,5 +1,17 @@
 namespace kit
 
+test "panels can keep the backdrop inert and grouped disclosures preserve bindings" {
+    assert dialog("Info",[text("Ready")]).dismissible
+    assert !drawer("Edit",[input("name")]).dismissible(false).dismissible
+    let w = mount(accordion_group([
+        accordion("shipping","Shipping",[text("Next day")]),
+        accordion("returns","Returns",[text("30 days")])
+    ]))
+    assert w.detail.gap == 0.0 && w.detail.kids[1].kind == "divider"
+    assert apply(mut w.state,flip("shipping"))
+    assert number(w.state,"shipping") == 1 && number(w.state,"returns") == 0
+}
+
 test "click modifiers preserve validation and scalar updates respect field types" {
     let w = mount(column([
         input("name"),
@@ -117,7 +129,7 @@ test "fluent constructors cover every native kind in catalog order" {
         input("a"),number_input("b"),slider("c"),stepper("d"),pagination("p",5),rating("r"),month_calendar("d",2026,5),
         checkbox("c","Check"),switch_control("s","Power"),toggle("t","Toggle"),select("s",["A"]),radio("r",["B"]),
         segmented("mode",["C"]),combo("q",["A"]),command("query","sel",["B"]),multi_select("m",["C"]),
-        transfer("t",["D"]),reorder("r",["E"]),date_picker("date"),time_picker("time"),color_picker("color")
+        transfer("t",["D"]),reorder("r",["E"]),date_picker("date"),date_time_picker("start"),time_picker("time"),color_picker("color")
     ])
     collect_kinds(mut kinds,[
         textarea("a"),code_editor("a"),rich_text("a"),date_range("a"),month_picker("a"),map_view("a"),

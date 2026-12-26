@@ -84,12 +84,14 @@ test "compact select keeps its chevron clear and exposes checked choices to keyb
     scene.invalidate()
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
     let items = root.child("kit").child("popover-0").child("items")
+    assert scene.focused() == root.child("kit").child("popover-0").child("search")
     assert scene.rect_of(items.child("choice-0").child("check")).is_none()
     assert scene.rect_of(items.child("choice-1").child("check")).is_some()
-    for _ in 0..2 {
-        scene.input_with(mut s,.Key { key:.Tab },compact_select,on)
-        let _ = scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
-    }
+    scene.input_with(mut s,.Key { key:.Char { ch:'s' } },compact_select,on)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
+    assert s.popovers[0].query == "s"
+    scene.input_with(mut s,.Key { key:.Tab },compact_select,on)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
     assert scene.focused() == items.child("choice-0")
     scene.input_with(mut s,.Key { key:.Enter },compact_select,on)
     assert s.popovers.is_empty() && kit.number(s.board.widgets[0].state,"choice") == 0
@@ -150,6 +152,8 @@ test "grouped select accepts 512 items and keeps ordinary controls bounded" {
         "{\"preview\":{\"slider\":\"choice\"}}",
         "{\"preview\":{\"button\":\"Set\",\"onClick\":{\"set\":\"plain\",\"to\":101}}}",
         "{\"detail\":{\"select\":\"choice\",\"options\":${gallery_options(513)}}}",
+        "{\"detail\":{\"select\":\"choice\",\"options\":[\"A\"],\"searchable\":\"yes\"}}",
+        "{\"detail\":{\"radio\":\"choice\",\"options\":[\"A\"],\"searchable\":true}}",
         "{\"detail\":{\"radio\":\"plain\",\"options\":$options}}",
         "{\"detail\":{\"select\":\"choice\",\"options\":[{\"label\":\" \",\"options\":[\"A\"]}]}}",
         "{\"detail\":{\"select\":\"choice\",\"options\":[{\"label\":\"A\",\"options\":[]}]}}",

@@ -13,14 +13,17 @@
       "state": {
         "value": "2026-12"
       },
-      "program": "export default function MonthPicker({ ui, state }) {\n  return ui.monthPicker(\"value\").label(\"monthPicker\")\n}",
+      "program": "export default function MonthPicker({ ui, state }) {\n  return ui.monthPicker(\"value\").label(\"Billing month\")\n}",
       "preview": {
         "text": "MonthPicker",
         "size": "title"
       },
       "detail": {
         "monthPicker": "value",
-        "label": "monthPicker"
+        "label": "Billing month",
+        "onChange": {
+          "script": "mount"
+        }
       }
     }
   ]

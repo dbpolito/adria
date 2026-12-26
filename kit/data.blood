@@ -278,7 +278,7 @@ priv fn collection(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live:
             let prefix = if k == "numbered" { "${j + 1}.   " }
                 else if k == "bullets" { "•   " } else if k == "logs" { ">  " } else { "" }
             if !n.bind.is_empty() {
-                chip("item$j",text,width,tone(w.theme,n.color),current == j,live,set_value(i,n.bind,j.to_i64()),mut v)
+                option_row("item$j",text,width,scale,tone(w.theme,n.color),current == j,live,set_value(i,n.bind,j.to_i64()),mut v)
             } else if k == "logs" {
                 v.text_box("log$j","$prefix$text",.Fill,.Hug,v.style(ui.Style { font:ui.Font.sized(13.0 * scale,ui.FACE_MONO),color:.Some(ink(tone(w.theme,n.color))) }))
             } else { v.text_box("item$j","$prefix$text",.Fill,.Hug,font(mut v,14.0 * scale,tone(w.theme,n.color),false)) }

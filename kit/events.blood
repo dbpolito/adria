@@ -10,9 +10,8 @@ pub enum Msg {
     OpenPopover(u64,ui.Id,Node)
     PickItem(u64)
     ClosePopover
-    PickDate(Node)
-    BrowseMonth(i64)
-    PickDay(u64)
+    SearchSelect(str)
+    Picker(PickerEvent)
     Document(u64,str,str)
     Cards(u64,Node,ui.DragEvent)
     Back

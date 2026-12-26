@@ -3,13 +3,11 @@ title: monthPicker
 ---
 # monthPicker
 
-Choose a month. Stores YYYY-MM. Click the native launcher shown here. Apply to update the field.
+Browse years and choose a month to write `YYYY-MM`. Escape or a click outside cancels.
 
-<iframe title="Interactive monthPicker playground" src="../../assets/live/preview.html?monthpicker" loading="lazy" style="display:block;width:100%;height:494px;border:0;border-radius:12px"></iframe>
+<iframe title="Interactive monthPicker playground" src="../../assets/live/preview.html?monthpicker" loading="lazy" style="display:block;width:100%;height:660px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
-
-The browser accepts text or a filename in place of the macOS panel. Run the page locally for the native experience.
 
 ## Run in Adria
 
@@ -21,11 +19,13 @@ Adria loads [monthpicker.state.json](/assets/pages/monthpicker.state.json) along
 
 ## Modifiers
 
-Type a dot after `ui.monthPicker(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.monthPicker(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.year(…)`, `.month(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 
 **monthPicker** · Name of a string state field
+
+Accepts one `onChange` action.
 
 ### Widget state
 
@@ -40,8 +40,11 @@ Type a dot after `ui.monthPicker(…)` in the editor to see suggestions: `.key(�
 ```json
 {
   "monthPicker": "value",
-  "label": "monthPicker"
+  "label": "Billing month",
+  "onChange": {
+    "script": "mount"
+  }
 }
 ```
 
-[Page source](/assets/pages/monthpicker.js) · [Native fixture](/assets/scenes/monthpicker.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Native panels and all components](index.md)
+[Page source](/assets/pages/monthpicker.js) · [Native fixture](/assets/scenes/monthpicker.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Fields and choices and all components](index.md)

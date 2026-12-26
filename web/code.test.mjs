@@ -35,7 +35,12 @@ test('modifier suggestions follow the receiver and omit used methods',()=>{
   assert.ok(row.includes('gap') && !row.includes('hint'))
   assert.ok(names('ui.input("name").').includes('onSubmit'))
   assert.ok(names('ui.dialog(ui.text("Send now?")).').includes('primary'))
+  assert.ok(names('ui.drawer(ui.text("Details")).').includes('dismissible'))
+  assert.ok(names('ui.').includes('accordionGroup'))
+  assert.deepEqual(names('ui.accordionGroup(item).'),modifiers.column)
   assert.ok(names('ui.select("team").').includes('options'))
+  assert.ok(names('ui.select("team").').includes('searchable'))
+  assert.ok(names('ui.dateTimePicker("start").').includes('onChange'))
   for(const other of ['other.button("Save").','// ui.text(name).','ui.unknown("Send").','state.']){
     assert.deepEqual(names(other),[])
   }

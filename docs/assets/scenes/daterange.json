@@ -13,14 +13,17 @@
       "state": {
         "value": "2026-12-01/2026-12-20"
       },
-      "program": "export default function DateRange({ ui, state }) {\n  return ui.dateRange(\"value\").label(\"dateRange\")\n}",
+      "program": "export default function DateRange({ ui, state }) {\n  return ui.dateRange(\"value\").label(\"Travel dates\")\n}",
       "preview": {
         "text": "DateRange",
         "size": "title"
       },
       "detail": {
         "dateRange": "value",
-        "label": "dateRange"
+        "label": "Travel dates",
+        "onChange": {
+          "script": "mount"
+        }
       }
     }
   ]

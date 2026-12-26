@@ -19,7 +19,7 @@ export const colors=HighlightStyle.define([
   {tag:t.punctuation,color:'var(--muted)'}
 ])
 
-const methods={...modifiers,page:pageModifiers}
+const methods={...modifiers,page:pageModifiers,accordionGroup:modifiers.column}
 const constructors=Object.keys(methods).map(label=>({
   label,type:'function',detail:'ui',apply:snippet(label==='page'?'page()':label+'(${})')
 }))

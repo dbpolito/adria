@@ -24,11 +24,11 @@ Run `./adria --gallery` from the project directory to browse these examples in t
 
 ## Fields and choices
 
-[input](components/input.md) · [number](components/number.md) · [slider](components/slider.md) · [stepper](components/stepper.md) · [pagination](components/pagination.md) · [rating](components/rating.md) · [calendar](components/calendar.md) · [checkbox](components/checkbox.md) · [switch](components/switch.md) · [toggle](components/toggle.md) · [select](components/select.md) · [radio](components/radio.md) · [segmented](components/segmented.md) · [combo](components/combo.md) · [command](components/command.md) · [multiSelect](components/multiselect.md) · [transfer](components/transfer.md) · [reorder](components/reorder.md) · [datePicker](components/datepicker.md) · [timePicker](components/timepicker.md) · [colorPicker](components/colorpicker.md)
+[input](components/input.md) · [number](components/number.md) · [slider](components/slider.md) · [stepper](components/stepper.md) · [pagination](components/pagination.md) · [rating](components/rating.md) · [calendar](components/calendar.md) · [checkbox](components/checkbox.md) · [switch](components/switch.md) · [toggle](components/toggle.md) · [select](components/select.md) · [radio](components/radio.md) · [segmented](components/segmented.md) · [combo](components/combo.md) · [command](components/command.md) · [multiSelect](components/multiselect.md) · [transfer](components/transfer.md) · [reorder](components/reorder.md) · [datePicker](components/datepicker.md) · [dateTimePicker](components/datetimepicker.md) · [dateRange](components/daterange.md) · [monthPicker](components/monthpicker.md) · [timePicker](components/timepicker.md) · [colorPicker](components/colorpicker.md)
 
 ## Native panels
 
-[textarea](components/textarea.md) · [codeEditor](components/codeeditor.md) · [richText](components/richtext.md) · [dateRange](components/daterange.md) · [monthPicker](components/monthpicker.md) · [map](components/map.md) · [attachment](components/attachment.md) · [image](components/image.md) · [gallery](components/gallery.md) · [compare](components/compare.md) · [pdf](components/pdf.md) · [audio](components/audio.md) · [video](components/video.md)
+[textarea](components/textarea.md) · [codeEditor](components/codeeditor.md) · [richText](components/richtext.md) · [map](components/map.md) · [attachment](components/attachment.md) · [image](components/image.md) · [gallery](components/gallery.md) · [compare](components/compare.md) · [pdf](components/pdf.md) · [audio](components/audio.md) · [video](components/video.md)
 
 ## Records
 

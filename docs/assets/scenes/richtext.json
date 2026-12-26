@@ -13,14 +13,13 @@
       "state": {
         "value": "**Project** notes"
       },
-      "program": "export default function RichText({ ui, state }) {\n  return ui.richText(\"value\").label(\"richText\")\n}",
+      "program": "export default function RichText({ ui, state }) {\n  return ui.richText(\"value\")\n}",
       "preview": {
         "text": "RichText",
         "size": "title"
       },
       "detail": {
-        "richText": "value",
-        "label": "richText"
+        "richText": "value"
       }
     }
   ]
