@@ -15,7 +15,7 @@ test("catalog covers native kinds and the worker SDK fits the source budget", ()
   const context = readFileSync(new URL("./context.js", import.meta.url), "utf8")
   assert.ok(Buffer.byteLength(context+sdk)<=32768)
   assert.deepEqual(Object.keys(modifiers),components)
-  const board = readFileSync(new URL("../board.blood", import.meta.url), "utf8")
+  const board = readFileSync(new URL("../app/board.blood", import.meta.url), "utf8")
   const kinds = board.match(/fn container_kind\([^}]+?one_of\(kind, (\[[^\]]+\])/)[1]
   assert.deepEqual(containers,JSON.parse(kinds))
   for(const [kind,fields] of Object.entries(modifiers)) {

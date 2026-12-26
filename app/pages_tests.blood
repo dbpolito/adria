@@ -1,0 +1,174 @@
+namespace adria
+
+test "OpenCode stages external state before mount and preserves live edits" {
+    let s = State { board:Board { title:"Canvas",widgets:[] } }
+    let code = "export default function Savings({ui,state}) { return ui.text(state.goal) }"
+    let reply = "```javascript\n$code\n```\n\n```json\n{\"goal\":40,\"kept\":8,\"rows\":[{\"label\":\"é ```\"}]}\n```"
+    stage_generated_page(mut s,reply.replace("\n","\r\n"),.None)?
+    assert s.busy && s.board.widgets.is_empty()
+    let .Some((draft,i)) = s.draft else { assert false; return }
+    assert draft.widgets[i].program == code
+    assert kit.number(draft.widgets[i].state,"goal") == 40
+    let mounted = script_result(s,"{\"update\":\"savings\",\"detail\":{\"slider\":\"goal\"}}")?
+    let live = updated(mounted,"{\"update\":\"savings\",\"state\":{\"goal\":77}}")?
+    let edit = State { board:move live }
+    let change = "```js\n$code\n```\n```json\n{\"goal\":0,\"rows\":[],\"newField\":3}\n```"
+    stage_generated_page(mut edit,change,.Some(0))?
+    let next = script_result(edit,"{\"update\":\"savings\",\"state\":{\"goal\":77}}")?
+    assert kit.number(next.widgets[0].state,"goal") == 77
+    assert kit.number(next.widgets[0].state,"newField") == 3
+    assert kit.state_json(next.widgets[0].state).contains("é ```")
+    let reset = page_state(next.widgets[0].initial_state)?
+    assert kit.number(reset,"goal") == 0 && kit.number(reset,"newField") == 3 && kit.number(reset,"kept") == 8
+    for patch in ["{\"goal\":0}","{\"inline\":1}"] {
+        let rejected = try {
+            let _ = script_result(edit,"{\"update\":\"savings\",\"state\":$patch}")?
+            false
+        } catch { kit.InvalidBoard { message } => message.contains("during render"), _ => ? }
+        assert rejected
+    }
+    assert edit.board.widgets[0].state.len() == 3
+    assert kit.number(edit.board.widgets[0].state,"goal") == 77
+}
+
+test "OpenCode requires two labeled blocks and one valid state object" {
+    let s = State { board:Board { title:"Canvas",widgets:[] } }
+    let code = "export default function Page({ui}) { return ui.text('Hello') }"
+    let js = "```js\n$code\n```"
+    let pair = "$js\n```json\n{}\n```"
+    for response in [code,js,"extra\n$pair","$pair\nextra","$pair\n$pair",
+        "$js\n```json\n[]\n```","$js\n```json\n{} {}\n```","$js\n```json\n{bad}\n```",
+        "$js\n```json\n{\"a\":1,\"a\":2}\n```","$js\n```json\n{\"bad key\":1}\n```"] {
+        let rejected = try {
+            stage_generated_page(mut s,response,.None)?
+            false
+        } catch { kit.InvalidBoard {} | std.json.Bad { .. } => true }
+        assert rejected && !s.busy && s.draft.is_none() && s.board.widgets.is_empty()
+    }
+    stage_generated_page(mut s,pair,.None)?
+    assert s.busy && s.draft.is_some()
+    let prompt = component_catalog()
+    assert prompt.contains("```javascript") && prompt.contains("```json") && !prompt.contains("??=")
+    assert prompt.contains("initialState.goal")
+}
+
+test "Generated defaults preserve omitted nested keys and hydrate compatible live data" {
+    let s = State { board:Board { title:"Canvas",widgets:[] } }
+    let source = "```js\nexport default function Profile({ui,state}) { return ui.text(state.user.name) }\n```\n```json\n"
+    stage_generated_page(mut s,"$source{\"user\":{\"name\":\"Guest\",\"keep\":true,\"mode\":1}}\n```",.None)?
+    let .Some((board,_)) = s.draft else { assert false; return }
+    let live = updated(board,r#"{"update":"profile","state":{"user":{"name":"Ada","keep":false,"mode":2}}}"#)?
+    let edit = State { board:move live }
+    stage_generated_page(mut edit,"$source{\"user\":{\"name\":\"Visitor\",\"mode\":\"simple\",\"added\":3}}\n```",.Some(0))?
+    let .Some((draft,_)) = edit.draft else { assert false; return }
+    let reset = draft.widgets[0].initial_state
+    assert reset.contains("Visitor") && reset.contains("\"keep\":true") && reset.contains("simple")
+    let current = kit.state_json(draft.widgets[0].state)
+    assert current.contains("Ada") && current.contains("\"keep\":false") && current.contains("simple") && current.contains("\"added\":3")
+}
+
+test "State editor patches only live data and preserves reset fields" {
+    let s = State { board:Board { title:"Canvas",widgets:[] } }
+    let code = "export default function Counter({ui,state}) { return ui.text(state.count) }"
+    stage_page(mut s,code,.None,"{\"state\":{\"count\":5,\"name\":\"Ada\"}}")?
+    let .Some((board,_)) = s.draft else { assert false; return }
+    let edit = State { board:move board }
+    stage_state_edit(mut edit,0,"{\"count\":12,\"added\":[1,2]}")?
+    assert kit.number(edit.board.widgets[0].state,"count") == 5
+    assert edit.board.widgets[0].state.len() == 2
+    let .Some((draft,_)) = edit.draft else { assert false; return }
+    assert draft.widgets[0].program == code
+    assert kit.number(draft.widgets[0].state,"count") == 12
+    assert kit.state_json(draft.widgets[0].state).contains("Ada")
+    let reset = page_state(draft.widgets[0].initial_state)?
+    assert kit.number(reset,"count") == 5 && kit.state_index(reset,"added").is_none()
+}
+
+test "State editor rejects malformed JSON and schema changes atomically" {
+    let s = State { board:Board { title:"Canvas",widgets:[] } }
+    let code = "export default function Records({ui,state}) { return ui.text(state.name) }"
+    stage_page(mut s,code,.None,"{\"state\":{\"name\":\"Ada\"},\"schema\":{\"name\":\"string\"}}")?
+    let .Some((board,_)) = s.draft else { assert false; return }
+    let edit = State { board:move board }
+    let before = board_json(edit.board)
+    let invalid = "```javascript\n$code\n```\n```json\n{\"name\":123}\n```"
+    let invalid_defaults = try {
+        stage_generated_page(mut edit,invalid,.Some(0))?
+        false
+    } catch { kit.InvalidBoard {} | std.json.Bad { .. } => true }
+    assert invalid_defaults && !edit.busy && edit.draft.is_none()
+    assert board_json(edit.board) == before
+    for text in ["[]","{}{}","{","{\"unknown\":1}","{\"name\":3}","{\"name\":\"A\",\"name\":\"B\"}"] {
+        let rejected = try {
+            stage_state_edit(mut edit,0,text)?
+            false
+        } catch { kit.InvalidBoard {} | std.json.Bad { .. } => true }
+        assert rejected && edit.draft.is_none() && !edit.busy
+        assert board_json(edit.board) == before
+    }
+    stage_state_edit(mut edit,0,"{\"name\":\"Lin\"}")?
+    let .Some((draft,_)) = edit.draft else { assert false; return }
+    assert kit.state_json(draft.widgets[0].state).contains("Lin")
+    assert draft.widgets[0].initial_state.contains("Ada")
+}
+
+test "large page staging, persisted canvas and node budgets" {
+    let s = State { board:Board { title:"Gallery",widgets:[] } }
+    let source = "export default function Gallery({ui}) { return ui.column(\n"
+    let rows: Vec<str> = []
+    for i in 0..510u64 {
+        let label = "Gallery example $i • ${i + 1} of 510"
+        source.push("ui.text(\"$label\"),\n")
+        rows.push("{\"text\":\"$label\"}")
+    }
+    source.push(") }")
+    assert source.len() > 16384
+    stage_page(mut s,source,.None)?
+    let .Some((draft,_)) = s.draft else { assert false; return }
+    let prefix = "{\"update\":\"gallery\",\"detail\":{\"column\":["
+    let body = std.text.join(rows,",")
+    let board = updated(draft,"$prefix$body]}}")?
+    let saved = board_json(board)
+    let loaded = parse_board(saved)?
+    assert loaded.widgets[0].program == source
+    assert loaded.widgets[0].detail.kids.len() == 510
+    let reason = ""
+    try { let _ = updated(loaded,"$prefix$body,{\"text\":\"extra\"}]}}")? }
+    catch { kit.InvalidBoard { message } => { reason = message }, _ => ? }
+    assert reason.contains("512 nodes")
+    assert component_catalog().contains("131072")
+}
+
+test "page staging distinguishes size, duplicate ID and invalid export" {
+    let s = State { board:demo_board() }
+    let source = "export default function Gallery({ui}) { return ui.text(0) }"
+    while source.len() < MAX_PROGRAM { source.push("/*abcdefghij*/") }
+    source.push("é")
+    let duplicate = "export default function ${s.board.widgets[0].id}({ui}) { return ui.text(1) }"
+    for (value,hint) in [(source,"131072"),(duplicate,"already exists"),("let a=1","export default function")] {
+        let reason = ""
+        try { stage_page(mut s,value,.None)? }
+        catch { kit.InvalidBoard { message } => { reason = message }, _ => ? }
+        assert reason.contains(hint)
+        assert !s.busy && s.draft.is_none()
+    }
+}
+
+test "page source and compiled canvas have separate UTF-8 byte budgets" {
+    let s = State { board:Board { title:"Gallery",widgets:[] } }
+    let code = "export default function Gallery({ui}) { return ui.text(0) } //"
+    while code.len() + 16 <= MAX_PROGRAM { code.push("0123456789abcdef") }
+    while code.len() < MAX_PROGRAM { code.push("x") }
+    stage_page(mut s,code,.None)?
+    let .Some((draft,_)) = s.draft else { assert false; return }
+    assert draft.widgets[0].program.len() == MAX_PROGRAM
+    let data = ""
+    while data.len() < MAX_JSON - MAX_PROGRAM { data.push("0123456789abcdef") }
+    let patch = "{\"update\":\"gallery\",\"state\":{\"data\":\"$data\"}}"
+    assert patch.len() < MAX_JSON
+    let reason = ""
+    try { let _ = updated(draft,patch)? }
+    catch { kit.InvalidBoard { message } => { reason = message }, _ => ? }
+    assert reason.contains("524288 bytes")
+    assert draft.widgets[0].state.is_empty()
+}

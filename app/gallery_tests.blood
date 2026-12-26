@@ -1,0 +1,115 @@
+namespace adria
+
+test "toolbar keeps actions compact and wraps the trailing controls together" {
+    let s = State { board:updated(toolkit_board(),"""
+        {"update":"orders","state":{"item":0},"detail":{"row":[
+            {"select":"item","options":["Column","Row"]},{"space":true},
+            {"iconButton":"chevron.left","variant":"ghost","onClick":{"notify":"Back"}},
+            {"text":"1 / 112","size":"small"},
+            {"button":"Reset","variant":"subtle","onClick":{"notify":"Reset"}}
+        ],"gap":4}}
+        """)? }
+    focus(mut s,0)
+    s.progress = 1.0
+    for width in [360.0f32,900.0f32] {
+        let scene = ui.Scene.open<Msg>(256,width,640.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let bar = ui.key("root").child("detail").child("page").child("body").child("kit").child("content")
+        let .Some(field) = scene.rect_of(bar.index(0).child("n0")) else { assert false; return }
+        let line = bar.index(if width < 400.0 { 1 } else { 0 })
+        let .Some(arrow) = scene.rect_of(line.child("n2")) else { assert false; return }
+        let .Some(reset) = scene.rect_of(line.child("n4")) else { assert false; return }
+        assert field.w == 208.0 && reset.w < 100.0 && reset.x + reset.w <= width
+        if width < 400.0 { assert arrow.y >= field.y + field.h }
+        else { assert arrow.x > field.x + field.w + 100.0 }
+    }
+}
+
+test "gallery reads the generated standalone samples from its fixed companion" {
+    provide { std.sys.Host } {
+        let samples = load_gallery_sources()?
+        let button = samples.get("button")?
+        assert button.source.starts_with("export default function Button(")
+        assert button.fields == ["clicks"]
+    }
+}
+
+priv fn embedded_gallery_test_view(s: State,mut v: ui.View<Msg>) {
+    let width = v.width() - 48.0
+    v.col("embed",ui.Box { h:.Fill,pad:ui.Insets.xy(24.0,24.0) }) { mut v =>
+        gallery_view(s,s.board.widgets[0],0,"button",width,mut v)
+    }
+}
+
+test "embedded gallery keeps the showcase and scrolls source under its own page ID" {
+    let s = State { board:toolkit_board(),header_height:0.0 }
+    s.board.widgets[0].id = "showcase"
+    s.board.widgets[0].title = "Visual gallery"
+    s.board.widgets[0].state = [kit.Binding { name:"component",text:.Some("button") }]
+    s.board.widgets[0].detail = kit.Node { kind:"text",text:"Preview" }
+    let source = ""
+    for j in 0..100u64 { source.push("// line $j\n") }
+    s.gallery.insert("button",GallerySample { source:move source,fields:[] })
+    focus(mut s,0)
+    let scene = ui.Scene.open<Msg>(256,470.0,480.0)
+    let shell = ui.FakeShell {}
+    let page = ui.key("embed")
+    let id = page.child("example-Script-button")
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},embedded_gallery_test_view)
+    assert scene.rect_of(page.child("body").child("heading").child("title")).is_some()
+    assert scene.rect_of(page.child("body").child("kit").child("content")).is_some()
+    let .Some(panel) = scene.rect_of(id) else { assert false; return }
+    assert scene.rect_of(id.index(99)).is_none()
+    scene.input_with(mut s,.Wheel { x:panel.x + 30.0,y:panel.y + 30.0,dy:8000.0 },embedded_gallery_test_view,on)
+    sync_source_scroll_at(mut s,mut scene,page)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},embedded_gallery_test_view)
+    assert s.source_top > 0 && scene.rect_of(id.index(99)).is_some()
+}
+
+test "gallery keeps preview and full inspector while copying only the selected example" {
+    let s = State { board:toolkit_board() }
+    s.board.widgets[0].id = "showcase"
+    s.board.widgets[0].title = "Visual gallery"
+    s.board.widgets[0].program = "export default function Showcase() {}"
+    s.board.widgets[0].initial_state = r#"{"component":"text","exampleDefaults":{"button":{"clicks":0,"items":[]},"text":{}}}"#
+    s.board.widgets[0].state = [kit.Binding { name:"component",text:.Some("button") },
+        kit.Binding { name:"clicks",value:1 },kit.Binding { name:"items",json:"[true,null]" },
+        kit.Binding { name:"unrelated",text:.Some("hidden") }]
+    s.board.widgets[0].detail = kit.Node { kind:"text",text:"Preview" }
+    assert gallery_component(s,s.board.widgets[0]).is_none()
+    s.gallery = std.json.decode<Map<str,GallerySample>>(r#"{"button":{"source":"export default function Button() {}","fields":["clicks","items"]},"text":{"source":"// Text","fields":[]}}"#)?
+    assert gallery_component(s,s.board.widgets[1]).is_none()
+    focus(mut s,0)
+    s.progress = 1.0
+    let scene = ui.Scene.open<Msg>(256,470.0,480.0)
+    let shell = ui.FakeShell {}
+    let page = ui.key("root").child("detail").child("page")
+    let tools = page.child("tools")
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let .Some(body) = scene.rect_of(page.child("body")) else { assert false; return }
+    let .Some(script) = scene.rect_of(page.child("example-Script-button")) else { assert false; return }
+    assert body.h > 100.0 && body.y + body.h <= script.y && script.y + script.h <= 480.0
+    assert scene.rect_of(tools.child("Schema")).is_none()
+    scene.input_with(mut s,.Activate { id:tools.child("copy") },draw,on)
+    assert s.copy_source == .Some("export default function Button() {}")
+    scene.input_with(mut s,.Activate { id:tools.child("Initial") },draw,on)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(page.child("example-Initial-button").index(1)).is_some()
+    scene.input_with(mut s,.Activate { id:tools.child("copy") },draw,on)
+    assert s.copy_source == .Some(std.json.format_pretty(r#"{"clicks":0,"items":[]}"#)?)
+    assert gallery_text(s,s.board.widgets[0],"text") == "{}"
+    scene.input_with(mut s,.Activate { id:tools.child("State") },draw,on)
+    s.board.widgets[0].state[1].value = 9
+    scene.invalidate()
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(page.child("example-State-button").index(1)).is_some()
+    scene.input_with(mut s,.Activate { id:tools.child("copy") },draw,on)
+    assert s.copy_source == .Some(std.json.format_pretty(r#"{"clicks":9,"items":[true,null]}"#)?)
+    s.board.widgets[0].state[0].text = .Some("text")
+    let _ = on(mut s,.CopySource,ui.Cmds.new<Msg>())
+    assert s.copy_source == .Some("{}")
+    let _ = on(mut s,.Inspect,ui.Cmds.new<Msg>())
+    let _ = on(mut s,.CopySource,ui.Cmds.new<Msg>())
+    assert s.copy_source == .Some(s.board.widgets[0].program.clone())
+}

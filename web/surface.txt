@@ -10,7 +10,7 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
     let i = s.selected ?? 0
     let w = s.board.widgets[i]
     let t = w.theme
-    v.stack("preview",ui.Box { h:.Fill,style:v.style(ui.Style { bg:.Some(ink(t.paper)),clip_children:true }) }) { mut v =>
+    v.stack("preview",ui.Box { h:.Fill,style:v.style(ui.Style { bg:.Some(kit.ink(t.paper)),clip_children:true }) }) { mut v =>
         v.key(.Escape,ui.Mods {},.Back)
         let component = gallery_component(s,w)
         let margin = std.num.max(if width < 700.0 { 18.0 } else { 40.0 },(width - 880.0) * 0.5)
@@ -18,35 +18,35 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
             ui.Box { h:.Fill,pad:ui.Insets.xy(margin,24.0) }
         } else { ui.Box { pad:ui.Insets.all(16.0),gap:10.0 } }
         v.col(if component.is_some() { "page" } else { "content" },page) { mut v =>
-            if !s.history.is_empty() { button(mut v,"back","← Back",false,.Back) }
+            if !s.history.is_empty() { kit.toolbar_button(mut v,"back","← Back",false,.Back) }
             if component is .Some(name) {
                 gallery_view(s,w,i,name,std.num.max(1.0,width - margin * 2.0),mut v)
             } else {
                 render(w,w.detail,i,"example",std.num.max(1.0,width - 32.0),1.0,true,mut v)
             }
-            if s.overlay.is_none() && !s.feedback.is_empty() { v.text("feedback",s.feedback,font(mut v,14.0,t.text,false)) }
+            if s.overlay.is_none() && !s.feedback.is_empty() { v.text("feedback",s.feedback,kit.font(mut v,14.0,t.text,false)) }
             if !s.toasts.is_empty() {
-                v.text("notice",s.toasts[s.toasts.len()-1],font(mut v,14.0,t.text,false))
+                v.text("notice",s.toasts[s.toasts.len()-1],kit.font(mut v,14.0,t.text,false))
             }
         }
         show_layer(s,v.width(),v.height(),mut v)
         if s.overlay.is_some() && !s.feedback.is_empty() {
-            v.row("validation",ui.Box { h:.Fixed(22.0),justify:.Center,style:v.style(ui.Style { overlay:true,bg:.Some(ink(t.paper)) }) }) { mut v =>
-                v.text("message",s.feedback,font(mut v,13.0,t.text,false))
+            v.row("validation",ui.Box { h:.Fixed(22.0),justify:.Center,style:v.style(ui.Style { overlay:true,bg:.Some(kit.ink(t.paper)) }) }) { mut v =>
+                v.text("message",s.feedback,kit.font(mut v,13.0,t.text,false))
             }
         }
         if s.pending_action is .Some(action) {
-            v.col("confirm",ui.Box { h:.Fill,pad:ui.Insets.all(12.0),style:v.style(ui.Style { overlay:true,bg:.Some(ink(t.paper)) }) }) { mut v =>
-                v.text("prompt",bound(action.confirm,w.state),font(mut v,14.0,t.text,false))
+            v.col("confirm",ui.Box { h:.Fill,pad:ui.Insets.all(12.0),style:v.style(ui.Style { overlay:true,bg:.Some(kit.ink(t.paper)) }) }) { mut v =>
+                v.text("prompt",kit.bound(action.confirm,w.state),kit.font(mut v,14.0,t.text,false))
                 v.row("choices",ui.Box { gap:10.0 }) { mut v =>
-                    button(mut v,"cancel","Cancel",false,.Dismiss)
-                    button(mut v,"apply","Confirm",true,.Confirm)
+                    kit.toolbar_button(mut v,"cancel","Cancel",false,.Dismiss)
+                    kit.toolbar_button(mut v,"apply","Confirm",true,.Confirm)
                 }
             }
         }
         if w.card_drag is .Some(d) && d.moving {
             v.col("lift",ui.Box { w:.Fixed(d.x+d.width),h:.Fixed(d.y+d.height),align:.End,justify:.End }) { mut v =>
-                task_card("floating",d.title,d.description,d.width,d.height,t,true,mut v)
+                kit.task_card("floating",d.title,d.description,d.width,d.height,t,true,mut v)
             }
         }
     }
@@ -65,17 +65,17 @@ pub fn browser_open(width:f32,height:f32,reduced:u32) -> u64 {
 @export("close_surface")
 pub fn browser_close(id:u64) { std.hot.box_drop<Preview>(id) }
 
-priv fn preview_state(bytes:[u8],light:bool) -> State fails { InvalidBoard,std.json.Bad,std.Malformed } {
-    if bytes.len > MAX_JSON { fail InvalidBoard {} }
+priv fn preview_state(bytes:[u8],light:bool) -> State fails { kit.InvalidBoard,std.json.Bad,std.Malformed } {
+    if bytes.len > MAX_JSON { fail kit.InvalidBoard {} }
     let docs = std.json.Cursor.new(bytes)
-    let .Some(root) = docs.next_doc()? else { fail InvalidBoard {} }
+    let .Some(root) = docs.next_doc()? else { fail kit.InvalidBoard {} }
     if root.get_field("gallery")? is .Some(samples) {
         keys(root,["gallery","scene","part"])?
         let part = root.field("part")?.as_str()?
-        if !one_of(part,["Script","Initial","State"]) { fail InvalidBoard {} }
+        if !kit.one_of(part,["Script","Initial","State"]) { fail kit.InvalidBoard {} }
         let gallery = samples.decode<Map<str,GallerySample>>()?
         let board = parse_board(std.text.from_utf8_slice(root.field("scene")?.raw()?)?)?
-        if docs.next_doc()?.is_some() { fail InvalidBoard {} }
+        if docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
         return State { board:move board,light,scripts:true,gallery:move gallery,gallery_part:move part,header_height:0.0 }
     }
     State { board:parse_board(std.text.from_utf8_slice(bytes)?)?,light,scripts:true }
@@ -98,7 +98,7 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
     let p = std.hot.box_take<Preview>(id)
     let json = std.json.Writer.new()
     json.begin_object()
-    json.field_raw("state",state_json(p.app.board.widgets[0].state)) ?? ()
+    json.field_raw("state",kit.state_json(p.app.board.widgets[0].state)) ?? ()
     if !p.app.gallery.is_empty() { json.field_str("galleryPart",p.app.gallery_part) }
     if p.app.copy_source is .Some(source) { json.field_str("copySource",source) }
     if p.app.busy {

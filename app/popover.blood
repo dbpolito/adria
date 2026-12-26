@@ -1,0 +1,25 @@
+namespace adria
+
+priv fn close_popover(mut s: State,mut cmds: ui.Cmds<Msg>) {
+    if !s.popovers.is_empty() {
+        cmds.focus(s.popovers[s.popovers.len()-1].trigger)
+        let _ = s.popovers.pop() catch { std.NotFound {} => return }
+    }
+}
+
+// The scene owns presented geometry, including scroll offsets and drawer motion.
+// Keep panels at the root so a trigger's scroll container cannot clip them.
+priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
+    let changed = false
+    for depth in 0..s.popovers.len() {
+        let .Some(rect) = scene.rect_of(s.popovers[depth].trigger) else {
+            while s.popovers.len() > depth { let _ = s.popovers.pop() catch { std.NotFound {} => return true } }
+            return true
+        }
+        if s.popovers[depth].anchor != .Some(rect) {
+            s.popovers[depth].anchor = .Some(rect)
+            changed = true
+        }
+    }
+    changed
+}

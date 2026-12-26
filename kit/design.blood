@@ -1,0 +1,122 @@
+namespace kit
+
+pub fn web_symbol(name:str) -> str {
+    if name == "chevron.left" { return "‹" }
+    if name == "chevron.right" { return "›" }
+    if name == "heart.fill" { return "♥" }
+    if name == "checkmark" { return "✓" }
+    if name == "star.fill" { return "★" }
+    name.clone()
+}
+
+pub fn nav_action<Msg>(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg: Msg) {
+    let style = v.style(ui.Style { bg:.Some(ui.Color.clear()),hover_bg:.Some(ink(t.elevated)),
+        radius:6.0,pad:ui.Insets.xy(8.0,6.0),font:ui.Font.sized(13.0,0),color:.Some(ink(t.text)) })
+    let width: ui.Sizing = if std.os.target() is .Wasm {
+        .Fixed(16.0 + v.measure_text(label,ui.Font.sized(13.0,0)) * 1.2)
+    } else { .Hug }
+    v.button_box(key,label,width,.Hug,style,move msg)
+}
+
+pub const INK: u32 = 0xecedef
+pub const MUTED: u32 = 0x92969f
+pub const LILAC: u32 = 0xa89bff
+pub const MINT: u32 = 0x68ceaa
+pub const AMBER: u32 = 0xe8b674
+pub const BLUE: u32 = 0x89b4fa
+
+@derive(Copy)
+pub struct Theme {
+    light: bool = false
+    paper: u32 = 0x111113
+    surface: u32 = 0x19191c
+    elevated: u32 = 0x27272a
+    text: u32 = INK
+    muted: u32 = MUTED
+    accent: u32 = LILAC
+}
+
+pub fn appearance(light: bool,accent: str) -> Theme {
+    if light {
+        return Theme { light:true,paper:0xfafafa,surface:0xffffff,elevated:0xf0f0f2,text:0x202024,
+            muted:0x626672,accent:if accent.is_empty() { 0x6150c5 } else { tint(accent) } }
+    }
+    Theme { accent:if accent.is_empty() { LILAC } else { tint(accent) } }
+}
+
+pub fn tone(t: Theme,name: str) -> u32 {
+    if name == "lilac" || name == "accent" { return t.accent }
+    if name == "ink" { return t.text }
+    if name == "muted" { return t.muted }
+    if t.light {
+        if name == "mint" { return 0x087859 }
+        if name == "blue" { return 0x295fc0 }
+        if name == "rose" { return 0xb93256 }
+        if name == "amber" { return 0x975712 }
+    }
+    tint(name)
+}
+
+pub fn hairline(t: Theme) -> ui.Color {
+    ink(if t.light { 0xe4e4e7 } else { 0x303034 })
+}
+
+pub fn field_line(t: Theme) -> ui.Color {
+    ink(if t.light { 0xd4d4d8 } else { 0x424246 })
+}
+
+pub fn surface(t: Theme,radius: f32) -> ui.Style {
+    ui.Style { bg:.Some(ink(t.surface)),border:.Some(hairline(t)),border_w:1.0,radius }
+}
+
+pub fn control(color: u32,active: bool) -> ui.Style {
+    ui.Style {
+        bg:.Some(ui.Color.from_rgb(color,if active { 0.12 } else { 0.035 }))
+        hover_bg:.Some(ui.Color.from_rgb(color,0.10)),radius:7.0
+        border:.Some(ui.Color.from_rgb(color,if active { 0.22 } else { 0.08 })),border_w:1.0
+        pad:ui.Insets.xy(6.0,7.0)
+    }
+}
+
+pub fn ink(rgb: u32) -> ui.Color { ui.Color.from_rgb(rgb, 1.0) }
+
+pub fn tint(name: str) -> u32 {
+    if name.starts_with("#") && name.len() == 7 {
+        let bytes = std.text.from_hex(name[1..7]) ?? []
+        if bytes.len() == 3 { return bytes[0].to_u32() * 65536 + bytes[1].to_u32() * 256 + bytes[2].to_u32() }
+    }
+    if name == "blue" { return BLUE }
+    if name == "mint" { return MINT }
+    if name == "amber" { return AMBER }
+    if name == "rose" { return 0xff95b5 }
+    if name == "muted" { return MUTED }
+    if name == "lilac" || name == "accent" { return LILAC }
+    INK
+}
+
+pub fn font<Msg>(mut v: ui.View<Msg>, size: f32, rgb: u32, bold: bool) -> ui.StyleId {
+    v.style(ui.Style {
+        color: .Some(ink(rgb)), font: ui.Font.sized(size, if bold { ui.FACE_SEMIBOLD } else { 0 })
+    })
+}
+
+pub fn centered<Msg>(mut v: ui.View<Msg>, size: f32, rgb: u32) -> ui.StyleId {
+    v.style(ui.Style { color: .Some(ink(rgb)), font: ui.Font.aligned(size, ui.FACE_SEMIBOLD, .Center) })
+}
+
+pub fn pt(x: f32, y: f32) -> ui.canvas.Pt { ui.canvas.Pt.new(x, y) }
+
+pub fn stroke(color: u32, alpha: f32, width: f32) -> ui.canvas.StrokeStyle {
+    ui.canvas.StrokeStyle { ink: ui.Color.from_rgb(color, alpha), width, caps: ui.CAP_ROUND }
+}
+
+pub fn toolbar_button<Msg>(mut v: ui.View<Msg>, key: str, label: str, primary: bool, move msg: Msg) {
+    let st = v.style(ui.Style {
+        pad: ui.Insets.xy(11.0, 7.0), radius: 7.0
+        bg: .Some(ink(if primary { 0xe8e6ff } else { 0x24252a }))
+        hover_bg: .Some(ink(if primary { 0xffffff } else { 0x34353a }))
+        color: .Some(ink(if primary { 0x14152a } else { INK }))
+        font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD)
+    })
+    v.button_styled(key, label, st, move msg)
+}

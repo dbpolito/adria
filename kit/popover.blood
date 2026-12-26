@@ -1,0 +1,119 @@
+namespace kit
+
+pub struct Popover {
+    pub trigger: ui.Id
+    pub node: Node
+    pub anchor: Option<ui.Rect> = .None
+}
+
+pub fn popover_msg(i: u64,n: Node,trigger: ui.Id) -> Msg {
+    .OpenPopover(i,trigger,n.clone())
+}
+
+priv fn select_items(w: Widget,n: Node,mut v: ui.View<Msg>) {
+    let selected = number(w.state,n.text).to_u64()
+    let text = w.theme.text
+    let label = font(mut v,13.0,text,false)
+    let heading = v.style(ui.Style { font:ui.Font.sized(12.0,ui.FACE_MEDIUM),
+        color:.Some(ink(w.theme.muted)),pad:ui.Insets.xy(8.0,5.0) })
+    let group: u64 = 0
+    for j in 0..n.options.len() {
+        if group < n.groups.len() && n.groups[group].first == j {
+            v.text_box("group-$group",bound(n.groups[group].label,w.state),.Fill,.Fixed(26.0),heading)
+            group += 1
+        }
+        let active = selected == j
+        let style = v.style(ui.Style {
+            radius:5.0,clip_children:true,
+            bg:.Some(if active { ink(w.theme.elevated) } else { ui.Color.clear() }),
+            hover_bg:.Some(ui.Color.mix_srgb(ink(w.theme.surface),ink(text),if active { 0.12 } else { 0.065 })),
+            pressed_bg:.Some(ui.Color.mix_srgb(ink(w.theme.surface),ink(text),0.16))
+        })
+        v.row("choice-$j",ui.Box { w:.Fill,h:.Fixed(28.0),align:.Center,
+            pad:ui.Insets.xy(8.0,0.0),gap:6.0,style }) { mut v =>
+            v.on_click(.PickItem(j))
+            v.text_box("label",bound(n.options[j],w.state),.Fill,.Fixed(18.0),label)
+            if active {
+                v.canvas_static("check",ui.Size { w:14.0,h:14.0 }) { mut c =>
+                    let pen = stroke(text,1.0,1.6)
+                    c.line(pt(2.0,7.0),pt(5.5,10.5),pen)
+                    c.line(pt(5.5,10.5),pt(12.0,3.5),pen)
+                }
+            }
+        }
+    }
+}
+
+pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f32,mut v: ui.View<Msg>) {
+    let .Some(anchor) = p.anchor else { return }
+    let n = p.node
+    let key = "popover-$depth"
+    if n.kind != "dropdown" && n.kind != "select" {
+        anchored_panel(key,w.theme,anchor,width,height,360.0,n.height,12.0,n.gap,mut v) { mut v,inner =>
+            if n.kind == "tooltip" { v.text_box("tip",bound(n.text,w.state),.Fill,.Hug,font(mut v,13.0,w.theme.muted,false)) }
+            for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",inner,1.0,true,mut v) }
+        }
+        return
+    }
+    let visible: Vec<u64> = []
+    let size = 152.0
+    let face = ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
+    if n.kind == "select" {
+        size = std.num.max(size,anchor.w)
+        for group in n.groups { size = std.num.max(size,v.measure_text(bound(group.label,w.state),face) + 32.0) }
+        for option in n.options { size = std.num.max(size,v.measure_text(bound(option,w.state),face) + 48.0) }
+        let desired = 12.0 + std.num.min(336.0,26.0 * n.groups.len().to_f32() + 28.0 * n.options.len().to_f32())
+        anchored_panel(key,w.theme,anchor,width,height,std.num.min(size,320.0),desired,5.0,0.0,mut v) { mut v,_ =>
+            select_items(w,n,mut v)
+        }
+        return
+    }
+    for j in 0..n.kids.len() {
+        let btn = n.kids[j]
+        if !btn.show.is_empty() && number(w.state,btn.show) != btn.equals { continue }
+        visible.push(j)
+        size = std.num.max(size,v.measure_text(bound(btn.text,w.state),face) + 40.0)
+    }
+    let desired = 12.0 + 34.0 * std.num.clamp(visible.len(),1u64,8u64).to_f32()
+    anchored_panel(key,w.theme,anchor,width,height,std.num.min(size,320.0),desired,5.0,0.0,mut v) { mut v,_ =>
+        if visible.is_empty() { v.text("empty","No actions",font(mut v,13.0,w.theme.muted,false)) }
+        for j in visible {
+            let btn = n.kids[j]
+            let loading = number(w.state,btn.loading) > 0
+            let disabled = loading || number(w.state,btn.disabled) > 0
+            let color = tone(w.theme,btn.color)
+            let label = if loading { "Working…" } else { bound(btn.text,w.state) }
+            let style = v.style(ui.Style {
+                font:face,color:.Some(ink(color)),radius:5.0,pad:ui.Insets.xy(10.0,7.0),
+                opacity:if disabled { 0.52 } else { 1.0 },bg:.Some(ui.Color.clear()),
+                hover_bg:if disabled { .None } else { .Some(ui.Color.from_rgb(color,0.09)) }
+            })
+            let item = if btn.key.is_empty() { "n$j" } else { "key-${btn.key}" }
+            if disabled { v.text_box(item,label,.Fill,.Fixed(34.0),style) }
+            else { v.button_box(item,label,.Fill,.Fixed(34.0),style,.PickItem(j)) }
+        }
+    }
+}
+
+priv fn anchored_panel(key:str,t:Theme,anchor:ui.Rect,width:f32,height:f32,preferred:f32,desired:f32,
+    pad:f32,gap:f32,mut v:ui.View<Msg>,body: |mut ui.View<Msg>,f32| -> ()) {
+    let size = std.num.min(preferred,std.num.max(1.0,width - 16.0))
+    let x = std.num.clamp(anchor.x,0.0,std.num.max(0.0,width - size - 8.0))
+    let below = anchor.y + anchor.h + 4.0
+    let above = height - below - 8.0 < desired && anchor.y > height - below
+    let h = std.num.min(desired,std.num.max(1.0,if above { anchor.y - 12.0 } else { height - below - 8.0 }))
+    let y = std.num.max(0.0,if above { anchor.y - h - 4.0 } else { below })
+    let panel = v.style(ui.Style { shadow_blur:16.0,shadow_dy:5.0,shadow_alpha:0.25,..surface(t,9.0) })
+    v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:x,top:y },style:v.style(ui.Style { overlay:true }) }) { mut v =>
+        v.key(.Escape,ui.Mods {},.ClosePopover)
+        v.scroll("items",ui.Box { w:.Fixed(size),h:.Fixed(h),pad:ui.Insets.all(pad),gap,style:panel }) { mut v =>
+            body(mut v,std.num.max(1.0,size - pad*2.0 - 8.0))
+        }
+    }
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { .. } if ev.x < x || ev.x >= x + size || ev.y < y || ev.y >= y + h => .Send(.ClosePopover)
+            _ => .Pass
+        }
+    }
+}

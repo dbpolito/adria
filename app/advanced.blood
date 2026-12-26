@@ -1,0 +1,29 @@
+namespace adria
+
+priv fn edit_document(mut s: State) needs { Trackpad } {
+    let request = std.mem.replace(mut s.document,.None)
+    let .Some((i,kind,name)) = move request else { return }
+    if s.selected != .Some(i) || i >= s.board.widgets.len() { return }
+    let .Some(index) = kit.binding(s.board.widgets[i].state,name) else { return }
+    let value = s.board.widgets[i].state[index].text.clone() ?? ""
+    let mode = std.bytes.of_str(kind)
+    let bytes = std.bytes.of_str(value)
+    let out = [0u8;1024]
+    let size = Trackpad.document(mode.view_of(),bytes.view_of(),mut out)
+    if size == -2 { s.feedback = "The text exceeds the 1,024-byte field limit." }
+    if size < 0 { return }
+    let result = std.bytes.to_str(out[0..size.to_u64()]) ?? ""
+    let _ = on(mut s,.Input(i,name,move result),ui.Cmds.new<Msg>())
+}
+
+priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
+    if s.selected is .Some(i) {
+        v.scope("kit",from_kit) { mut view =>
+            kit.show_panel(s.board.widgets[i],i,s.overlay,width,height,mut view)
+            for depth in 0..s.popovers.len() {
+                kit.show_popover(s.board.widgets[i],s.popovers[depth],i,depth,width,height,mut view)
+            }
+            if s.picker is .Some(n) { kit.date_panel(s.board.widgets[i],n,i,width,height,mut view) }
+        }
+    }
+}

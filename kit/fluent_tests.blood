@@ -1,0 +1,139 @@
+namespace kit
+
+test "click modifiers preserve validation and scalar updates respect field types" {
+    let w = mount(column([
+        input("name"),
+        button("Save").required(["name"]).on_click(increment("count")),
+        button("Delete").confirm("Sure?").on_click(clear_field("name"))
+    ]))
+    assert !apply(mut w.state,w.detail.kids[1].action)
+    assert edit(mut w.state,"name","Ada")
+    assert apply(mut w.state,w.detail.kids[1].action)
+    assert number(w.state,"count") == 1
+    assert !apply(mut w.state,w.detail.kids[2].action)
+    assert !edit(mut w.state,"count","1000")
+    assert edit(mut w.state,"count","1000",true)
+    assert number(w.state,"count") == 100 && bound("{name}",w.state) == "Ada"
+}
+
+test "fluent modifiers retain nested children and click metadata" {
+    let root = card([
+        text("Inbox").size("title").weight("medium").align("center"),
+        row([badge("New").color("mint"),space(),button("Archive",flip("done")).primary()
+            .key("archive").disabled_if("locked").loading_if("busy").required(["name"]).confirm("Archive?")])
+            .gap(6.0).min_width(70.0)
+    ]).pad(20.0).radius(8.0).show_if("open")
+    assert root.pad == 20.0 && root.radius == 8.0 && root.show == "open" && root.equals == 1
+    assert root.kids[0].size == "title" && root.kids[0].align == "center"
+    let bar = root.kids[1]
+    assert bar.gap == 6.0 && bar.min_width == 70.0 && bar.kids[0].color == "mint"
+    let item = bar.kids[2]
+    assert item.key == "archive" && item.variant == "primary" && item.disabled == "locked" && item.loading == "busy"
+    assert item.action.kind == "toggle" && item.action.name == "done"
+    assert item.action.required[0] == "name" && item.action.confirm == "Archive?"
+}
+
+test "mount infers typed defaults once and keeps caller values" {
+    let w = mount(column([
+        text("Hi {name}"),input("name").hint("Name").on_submit(set_text("saved","{name}")),
+        slider("count").range(10,50,5).on_change(increment("changes")),
+        stepper("count"),checkbox("active","Active"),button("Add",increment("count")),
+        select("choice",["A","B"]).on_change(toast("Changed")),link("Read","help")
+    ]),[text_binding("name","Ada"),number_binding("active",1)],appearance(true,"mint"))
+    assert w.theme.light && w.detail.kind == "column"
+    assert w.state.len() == 6 && number(w.state,"count") == 10 && number(w.state,"active") == 1
+    assert bound(w.detail.kids[0].text,w.state) == "Hi Ada"
+    assert numeric(w.state,"changes") && numeric(w.state,"choice")
+    assert binding(w.state,"saved").is_some() && !numeric(w.state,"saved") && binding(w.state,"help").is_none()
+    assert w.detail.kids[1].submit.is_some() && w.detail.kids[2].change.is_some()
+    assert w.detail.kids[2].action.kind == "set" && w.detail.kids[2].step == 5
+    let after = w.detail.kids[6].change.clone() ?? Action {}
+    assert after.keep_parent && after.kind == "toast"
+}
+
+test "mount provides state for controls and keeps menu actions in the parent" {
+    let w = mount(split("width",input("query"),dropdown("Menu",[button("Plus",increment("count",2))])))
+    assert number(w.state,"width") == 50 && numeric(w.state,"count")
+    assert binding(w.state,"query").is_some() && !numeric(w.state,"query")
+    let action = w.detail.kids[1].kids[0].action
+    assert action.keep_parent && action.amount == 2
+}
+
+test "fluent collections guard indexed renderers and ranges" {
+    assert input("").kind == "text" && slider("").kind == "text"
+    assert row([]).kind == "text" && segmented("mode",[]).kind == "text"
+    assert tabs("tab",["First"],[text("one"),text("two")]).kind == "text"
+    assert dropdown("Menu",[text("Oops")]).kind == "text" && buttons([divider()]).kind == "text"
+    assert table([["A","B"],["C"]]).kind == "text" && key_value([["one"]]).kind == "text"
+    assert chart([1]).kind == "text" && bubble([[1,2]]).kind == "text"
+    assert radar([[1,2]]).kind == "text" && candlestick([[1,2,3]]).kind == "text"
+    assert multi_line([[1,2],[1,2,3]]).kind == "text" && canvas([text("Oops")]).kind == "text"
+    assert rings(["1","2","3","4","5","6"]).kind == "text"
+    let n = slider("x").range(100,0,0)
+    assert n.min == 99 && n.max == 100 && n.step == 1
+    assert grid(0,[text("A")]).columns == 1
+}
+
+test "task board mount preserves lane order and creates matching JSON state" {
+    let w = mount(task_board("tasks","stages",["Open","Closed"],[["Plan","Build"],["Ship"]]))
+    assert w.detail.lanes[1][0] == 2 && w.detail.options[2] == "Ship"
+    assert w.detail.descriptions.len() == 3 && w.detail.lane_ids[1] == "lane1"
+    let json = state_json(w.state)
+    assert json.contains("\"column\":\"lane1\"") && json.contains("\"name\":\"Closed\"")
+    assert task_board("tasks","stages",["One"],[[]]).kind == "text"
+}
+
+priv fn draw_sample(w: Widget,mut v: ui.View<Msg>) {
+    w.view(640.0,mut v)
+}
+
+priv fn collect_kinds(mut kinds: Vec<str>,nodes: Vec<Node>) {
+    for n in nodes {
+        kinds.push(n.kind.clone())
+        let root = if n.kind == "circle" || n.kind == "line" { canvas([n.clone()]) } else { n.clone() }
+        let w = mount(move root)
+        let scene = ui.Scene.open<Msg>(256,640.0,480.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(w,mut shell,ui.OutlineText {},draw_sample)
+    }
+}
+
+test "fluent constructors cover every native kind in catalog order" {
+    let kinds: Vec<str> = []
+    collect_kinds(mut kinds,[
+        column([space()]),row([space()]),grid(2,[space()]),section("Title",[space()]),card([space()]),
+        scroll([space()]),stack([space()]),app_shell(space(),space()),split("width",space(),space()),
+        sticky(space(),space()),space(),divider(),text("Hi"),kpi("1"),delta("+1"),badge("Ready"),status("Up"),
+        avatar("AB"),swatch("mint"),symbol("star"),code("1"),markdown("# Heading\nBody"),list(["One"])
+    ])
+    collect_kinds(mut kinds,[
+        button("OK",toast("OK")),icon_button("star",flip("starred")),dropdown("More",[button("Go",open_page("id"))]),
+        buttons([button("Add",increment("count"))]),link("Home","home"),tabs("tab",["A"],[space()]),
+        sidebar("page",["B"],[space()]),accordion("open","Details",[space()]),callout("Info"),spinner(),skeleton(),
+        dialog("Edit",[input("name")]),drawer("Open",[space()]),context_menu("Menu",[space()]),
+        popover("More",[space()]),hover_card("More",[space()]),tooltip("Details","Body")
+    ])
+    collect_kinds(mut kinds,[
+        input("a"),number_input("b"),slider("c"),stepper("d"),pagination("p",5),rating("r"),month_calendar("d",2026,5),
+        checkbox("c","Check"),switch_control("s","Power"),toggle("t","Toggle"),select("s",["A"]),radio("r",["B"]),
+        segmented("mode",["C"]),combo("q",["A"]),command("query","sel",["B"]),multi_select("m",["C"]),
+        transfer("t",["D"]),reorder("r",["E"]),date_picker("date"),time_picker("time"),color_picker("color")
+    ])
+    collect_kinds(mut kinds,[
+        textarea("a"),code_editor("a"),rich_text("a"),date_range("a"),month_picker("a"),map_view("a"),
+        attachment("a"),image("a"),image_gallery("a"),compare("a"),pdf("a"),audio("a"),video("a"),
+        table([["A"]]),key_value([["A","B"]]),timeline([["A","B"]]),diff([["A","B"]]),feed([["A","B"]]),
+        virtual_list("offset",["A"]),sheet("cells",["A","B"]),task_board("tasks","lanes",["A","B"],[[],[]]),
+        json_viewer("open"),console("expr","out")
+    ])
+    collect_kinds(mut kinds,[
+        chart([1,2]),sparkline([1,2]),area([1,2]),bars([1,2]),histogram([1,2]),heatmap([1,2]),pie([1,2]),donut([1,2]),
+        multi_line([[1,2]]),stacked_bars([[1,2]]),radar([[1,2,3]]),scatter([[1,2]]),bubble([[1,2,3]]),
+        gantt([[1,2]]),candlestick([[1,2,3,4]]),waterfall([[1,2]]),funnel([[1,2]]),treemap([[1,2]]),network([[1,2]]),
+        progress("40"),gauge("{count}"),ring("90"),rings(["1","2"]),canvas([circle(50.0,50.0,30.0)]),
+        line(0.0,0.0,100.0,100.0),circle(50.0,50.0,25.0),drawing("points"),workflow("points","sel",["A","B"])
+    ])
+    let catalog = component_keys()
+    assert kinds.len() == catalog.len()
+    for j in 0..catalog.len() { assert kinds[j] == catalog[j] }
+}

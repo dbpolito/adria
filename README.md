@@ -6,6 +6,9 @@ or have OpenCode generate one. Blood validates and renders its output.
 
 [Documentation](docs/index.md) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md)
 
+For native Blood apps, see the [UI kit](kit/README.md). Run `blood run counter.main`
+to try the standalone [counter](examples/counter/main.blood) without OpenCode or PsychoScript.
+
 Run `npm ci` and `npm run docs` for the local docmd site, or `npm run docs:build`
 to open `site/index.html` offline. Both versions run the full catalog with Blood UI and
 PsychoScript in WebAssembly. The first build needs a Wasm-capable compiler and linker.

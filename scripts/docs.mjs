@@ -183,7 +183,7 @@ ${playground('button','button',catalog.button.height,'..')}
 
 `+app.slice(app.indexOf('## Custom components'),app.indexOf('## Additional component reference'))
   .replace('README.md#updates-and-bounds','schema.md')
-  .replace(/\[([^\]]+)\]\((scripts\/[^)]+|primitives.blood)\)/g,'$1 (`$2`)').trimEnd()+'\n')
+  .replace(/\[([^\]]+)\]\((scripts\/[^)]+|kit\/primitives.blood)\)/g,'$1 (`$2`)').trimEnd()+'\n')
 write('data.md','# Data sources\n\n'+overview.split('## Integrate a local data source\n')[1].split('## Native snapshot format')[0]+'\n## HTTP data producer\n'+app.split('### HTTP data producer')[1])
 const clickNotes = app.slice(app.indexOf('`onClick` can'),app.indexOf('### Records, planning')).split(/^.*`onSubmit`/m)[0]
 write('actions.md',`# State and actions

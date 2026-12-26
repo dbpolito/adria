@@ -3,6 +3,7 @@ import {execFileSync} from "node:child_process"
 import {copyFileSync,globSync,mkdirSync,mkdtempSync,readFileSync,rmSync,symlinkSync,writeFileSync} from "node:fs"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
+import {stageWorkspace} from "./workspace.mjs"
 
 const root=join(import.meta.dirname,"..")
 const docs=process.argv.includes("--docs")
@@ -30,15 +31,13 @@ mkdirSync(out,{recursive:true})
 const tmp=mkdtempSync(join(tmpdir(),"adria-frames-"))
 try {
   const source=join(tmp,"src")
-  mkdirSync(source)
-  for(const file of [...globSync("*.blood",{cwd:root}),"package.lock","pinch.m"]) {
-    if(!file.endsWith("_tests.blood")) copyFileSync(join(root,file),join(source,file))
-  }
-  const main=join(source,"main.blood")
+  stageWorkspace(source,{desktop:true})
+  for(const file of ["package.lock","app/pinch.m"]) copyFileSync(join(root,file),join(source,file))
+  const main=join(source,"app/main.blood")
   const body=readFileSync(main,"utf8").split("pub fn main()",1)[0]
   const template=name=>readFileSync(join(import.meta.dirname,name),"utf8")
   writeFileSync(main,body+template("snap.txt")+template(docs?"docs.txt":"frames.txt"))
-  execFileSync("blood",["build","-o","frames"],{cwd:source,stdio:"inherit"})
+  execFileSync("blood",["build","adria.main","-o","frames"],{cwd:source,stdio:"inherit"})
   for(const folder of ["examples","adria-ps"]) symlinkSync(join(root,folder),join(tmp,folder))
   const scenes=docs?globSync(join(root,"docs/assets/scenes/*.json")).sort():[]
   execFileSync(join(source,"frames"),scenes,{cwd:tmp,timeout:180000,killSignal:"SIGKILL",stdio:"inherit"})

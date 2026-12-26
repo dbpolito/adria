@@ -1,0 +1,99 @@
+namespace kit
+
+pub const LANE_GAP: f32 = 12.0
+pub const CARD_GAP: f32 = 8.0
+pub const LANE_HEAD: f32 = 44.0
+
+pub struct CardDrag {
+    pub field: str
+    pub title: str
+    pub description: str
+    pub item: u64
+    pub width: f32
+    pub height: f32
+    pub start: Point
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub moving: bool = false
+    pub target: Option<u64> = .None
+    pub slot: u64 = 0
+}
+
+pub fn card_width(width: f32,count: u64) -> f32 {
+    std.num.max(1.0,(width + LANE_GAP) / count.to_f32() - LANE_GAP - 2.0 * CARD_GAP)
+}
+
+pub fn card_height(width: f32) -> f32 {
+    if width < 150.0 { 112.0 } else { 84.0 }
+}
+
+pub fn card_layout(lanes: Vec<Vec<u64>>,d: CardDrag) -> Vec<Vec<u64>> {
+    let .Some(target) = d.target else { return lanes.clone() }
+    let result = Vec.filled<Vec<u64>>(lanes.len(),[])
+    for col in 0..lanes.len() {
+        for id in lanes[col] {
+            if id == d.item { continue }
+            if col == target && result[col].len() == d.slot { result[col].push(d.item) }
+            result[col].push(id)
+        }
+        if col == target && result[col].len() == d.slot { result[col].push(d.item) }
+    }
+    move result
+}
+
+pub fn task_card<Msg>(key: str,title: str,description: str,width: f32,height: f32,t: Theme,lifted: bool,mut v: ui.View<Msg>) {
+    let style = v.style(ui.Style {
+        bg:.Some(ink(if lifted { t.elevated } else { t.surface })),hover_bg:.Some(ink(t.elevated)),
+        radius:8.0,border_w:1.0,border:.Some(if lifted { ink(t.accent) } else { ui.Color.from_rgb(t.text,0.06) }),
+        shadow_blur:if lifted { 18.0 } else { 0.0 },shadow_dy:6.0,shadow_alpha:if lifted { 0.28 } else { 0.0 },
+        clip_children:true
+    })
+    v.row(key,ui.Box { w:.Fixed(width),h:.Fixed(height),align:.Center,gap:6.0,
+        pad:ui.Insets.xy(if width < 150.0 { 8.0 } else { 12.0 },6.0),style }) { mut v =>
+        v.col("content",ui.Box { w:.Fill,gap:5.0 }) { mut v =>
+            v.text_box("title",title,.Fill,.Hug,font(mut v,if width < 150.0 { 13.0 } else { 14.0 },t.text,true))
+            if !description.is_empty() { v.text_box("description",description,.Fill,.Hug,font(mut v,12.0,t.muted,false)) }
+        }
+        if width >= 150.0 { v.text("grip","⠿",font(mut v,14.0,t.muted,false)) }
+    }
+}
+
+priv fn kanban(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.View<Msg>) {
+    let original = n.lanes
+    let cw = card_width(width,n.columns)
+    let ch = card_height(cw)
+    let rows: u64 = 3
+    for column in original { rows = std.num.max(rows,column.len() + 1) }
+    let height = LANE_HEAD + rows.to_f32() * (ch + CARD_GAP)
+    let names = n.lane_names
+    let t = w.theme
+    let active = w.card_drag is .Some(d) && d.field == n.text && d.moving
+    let lanes = if active && w.card_drag is .Some(drag) { card_layout(original,drag) } else { original.clone() }
+    v.row("lanes",ui.Box { w:.Fixed(width),h:.Fixed(height),gap:LANE_GAP }) { mut v =>
+        if live { v.on_drag { ev => .Some(.Cards(i,n.clone(),ev)) } }
+        for col in 0..n.columns {
+            let target = active && w.card_drag is .Some(drag) && drag.target == .Some(col)
+            let color = if col == 0 { t.muted } else if col + 1 == n.columns { tone(t,"mint") } else { t.accent }
+            let style = v.style(ui.Style { radius:10.0,bg:.Some(ui.Color.from_rgb(if target { t.accent } else { t.text },
+                if target { 0.09 } else if t.light { 0.06 } else { 0.008 })),
+                border_w:1.0,border:.Some(ui.Color.from_rgb(t.accent,if target { 0.6 } else { 0.0 })) })
+            v.col("lane$col",ui.Box { w:.Fixed(cw + 2.0 * CARD_GAP),h:.Fixed(height),pad:ui.Insets.xy(CARD_GAP,0.0),style }) { mut v =>
+                let title = if col < names.len() && !names[col].is_empty() { names[col].clone() } else { "Stage ${col + 1}" }
+                v.row("head",ui.Box { h:.Fixed(LANE_HEAD),align:.Center,gap:6.0 }) { mut v =>
+                    v.rect("dot",ui.Box { w:.Fixed(7.0),h:.Fixed(7.0),style:v.style(ui.Style { bg:.Some(ink(color)),radius:4.0 }) })
+                    v.text_box("name",title,.Fill,.Hug,font(mut v,13.0,t.text,true))
+                    v.text("count","${lanes[col].len()}",font(mut v,12.0,t.muted,false))
+                }
+                v.col("cards",ui.Box { gap:CARD_GAP }) { mut v =>
+                    for id in lanes[col] {
+                        if active && w.card_drag is .Some(drag) && drag.item == id {
+                            v.rect("gap",ui.Box { w:.Fixed(cw),h:.Fixed(ch),style:v.style(ui.Style { radius:8.0,
+                                bg:.Some(ui.Color.from_rgb(t.accent,0.12)),border_w:1.0,border:.Some(ui.Color.from_rgb(t.accent,0.4)) }) })
+                        } else { task_card("task$id",n.options[id],n.descriptions[id],cw,ch,t,false,mut v) }
+                    }
+                    if lanes[col].is_empty() { v.text_box("empty","Drop here",.Fill,.Hug,centered(mut v,12.0,t.muted)) }
+                }
+            }
+        }
+    }
+}

@@ -2,10 +2,10 @@
 
 all: adria adria-ps
 
-adria: $(wildcard *.blood) package.lock pinch.m
-	blood build -o adria
+adria: $(wildcard app/*.blood kit/*.blood) workspace.blood package.lock app/pinch.m
+	blood build adria.main -o adria
 
-adria-ps: primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/normalize.js
+adria-ps: kit/primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/normalize.js
 	node scripts/build-worker.mjs
 
 test: all

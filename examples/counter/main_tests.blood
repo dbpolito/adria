@@ -1,0 +1,19 @@
+namespace counter
+
+priv fn dispatch(mut w: kit.Widget,move msg: kit.Msg,move cmds: ui.Cmds<kit.Msg>) -> ui.Cmds<kit.Msg> {
+    update(mut w,move msg,mut cmds)
+    move cmds
+}
+
+test "standalone counter responds to kit buttons" {
+    let w = counter_view()
+    let scene = ui.Scene.open<kit.Msg>(128,320.0,200.0)
+    let shell = ui.FakeShell {}
+    for key in ["add","add","reset"] {
+        let _ = scene.step_with(w,mut shell,ui.OutlineText {},draw)
+        let id = ui.key("page").child("root").child("key-$key")
+        let before = kit.number(w.state,"count")
+        scene.input_with(mut w,.Activate { id },draw,dispatch)
+        assert kit.number(w.state,"count") == if key == "reset" { 0 } else { before + 1 }
+    }
+}

@@ -1,0 +1,239 @@
+namespace adria
+
+test "table money formatting preserves raw numeric sort values and non-integers" {
+    assert kit.table_money("4200") == "$4,200"
+    assert kit.table_money("1250000") == "$1,250,000"
+    assert kit.table_money("—") == "—"
+    let w = toolkit_board().widgets[0]
+    assert kit.table_format(w,w.detail.kids[1],1) == "usd"
+    assert w.detail.kids[1].rows[1][1] == "4200"
+}
+
+test "dynamic charts respond to edits and required form fields guard callbacks" {
+    let state = State { board: updated(toolkit_board(),"""
+        {"update":"brief","preview":{"bars":[10,"{seats}","{mul:seats,29}"]}}
+        """)? }
+    focus(mut state,2)
+    let nodes = state.board.widgets[2].detail.kids
+    let submit = nodes[nodes.len() - 1]
+    let action = submit.kids[2].action.clone()
+    let cmds = on(mut state,.Act(2,action.clone()),ui.Cmds.new<Msg>())
+    assert !state.palette && state.feedback.contains("accepted")
+    let cmds = on(mut state,from_kit(kit.set_value(2,"accepted",1)),move cmds)
+    let cmds = on(mut state,from_kit(kit.set_value(2,"seats",10)),move cmds)
+    let w = state.board.widgets[2]
+    let graph = kit.resolve_samples(w.preview,w.state)
+    assert graph.samples[0] == 10 && graph.samples[2] == 290
+    let _ = on(mut state,.Act(2,move action),move cmds)
+    assert state.palette && !state.busy && state.prompt.contains("10 seats")
+}
+
+test "feed merges data without disturbing local form values and rejects malformed refreshes" {
+    let state = State { board: toolkit_board() }
+    let feed = Feed {}
+    state.prompt = "Draft request"
+    focus(mut state,2)
+    state.progress = 1.0
+    let _ = on(mut state,.Input(2,"name","Project X"),ui.Cmds.new<Msg>())
+    assert apply_feed(mut feed,mut state,"{\"update\":\"brief\",\"state\":{\"seats\":12}}")
+    assert kit.bound("{name} {mul:seats,29}",state.board.widgets[2].state) == "Project X 348"
+    assert state.selected == .Some(2) && state.prompt == "Draft request"
+    let before = board_json(state.board)
+    assert apply_feed(mut feed,mut state,"{\"update\":")
+    assert before == board_json(state.board)
+    assert state.source.contains("Invalid")
+}
+
+test "checkbox and radio indicators follow activation and bound values" {
+    let state = State { board:updated(toolkit_board(),"""
+        {"update":"brief","detail":{"column":[
+          {"checkbox":"accepted","label":"Ready for {name}","onChange":{"increment":"seats"}},
+          {"radio":"priority","options":["Standard","Expedited"],"onChange":{"increment":"months"}}
+        ]}}
+        """)? }
+    focus(mut state,2)
+    state.progress = 1.0
+    let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell = ui.FakeShell {}
+    let box = page_id().child("n0")
+    let group = page_id().child("n1").child("options")
+    let first = group.index(0).child("choice-0")
+    let second = group.index(1).child("choice-1")
+    for step in 0..3 {
+        let selected = step == 1
+        let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+        for id in [box,first,second] {
+            let .Some(frame) = scene.rect_of(id.child("indicator")) else { assert false; return }
+            let .Some(label) = scene.rect_of(id.child("label")) else { assert false; return }
+            assert frame.w == frame.h && frame.w > 0.0 && label.x > frame.x + frame.w
+            if scene.rect_of(id.child("indicator").child("dot")) is .Some(dot) {
+                assert dot.w == dot.h && dot.w > 0.0 && dot.w < frame.w
+                assert std.f32.abs(dot.x + dot.w * 0.5 - frame.x - frame.w * 0.5) < 0.5
+                assert std.f32.abs(dot.y + dot.h * 0.5 - frame.y - frame.h * 0.5) < 0.5
+            }
+        }
+        assert scene.rect_of(box.child("indicator").child("check")).is_some() == selected
+        assert scene.rect_of(first.child("indicator").child("dot")).is_some() != selected
+        assert scene.rect_of(second.child("indicator").child("dot")).is_some() == selected
+        assert (kit.number(state.board.widgets[2].state,"accepted") == 1) == selected
+        assert (kit.number(state.board.widgets[2].state,"priority") == 1) == selected
+        assert kit.number(state.board.widgets[2].state,"seats") == 6 + step.to_i64()
+        assert kit.number(state.board.widgets[2].state,"months") == 3 + step.to_i64()
+        if step == 2 { break }
+        scene.input_with(mut state,.Activate { id:box },draw,on)
+        scene.input_with(mut state,.Activate { id:if selected { first } else { second } },draw,on)
+    }
+}
+
+test "kit tabs, dropdown, rating, stepper and toggle update their bindings" {
+    let state = State { board: toolkit_board() }
+    let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell = ui.FakeShell {}
+    focus(mut state,1)
+    state.progress = 1.0
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    let tabs = page_id().child("n1")
+    scene.input_with(mut state,.Activate { id:tabs.child("tabs").index(0).child("choice-1") },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(tabs.child("page-1")).is_some()
+    focus(mut state,2)
+    scene.invalidate()
+    let row = page_id().child("n0").index(0)
+    let form = row.child("n0")
+    let select = form.child("n1")
+    for id in [
+        select.child("selected"),
+        ui.key("root").child("kit").child("popover-0").child("items").child("choice-2"),
+        form.child("n2").child("up"),
+        form.child("n3").child("star-5"),
+        row.child("n1").child("n3")
+    ] {
+        let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+        assert scene.rect_of(id).is_some()
+        scene.input_with(mut state,.Activate { id },draw,on)
+        if sync_popovers(mut state,scene) { scene.invalidate() }
+    }
+    let model = state.board.widgets[2].state
+    assert kit.bound("{pick:plan,Starter,Studio,Business} {seats} {score} {accepted}",model) == "Business 7 5 1"
+}
+
+test "typed state, expressions and data shapes reject bad references" {
+    let board = toolkit_board()
+    for patch in [
+        "{\"update\":\"orders\",\"state\":{\"query\":0}}",
+        "{\"update\":\"brief\",\"state\":{\"seats\":\"wrong type\"}}",
+        "{\"update\":\"brief\",\"detail\":{\"table\":[[\"A\",\"B\"],[\"C\"]]}}",
+        "{\"update\":\"planner\",\"detail\":{\"calendar\":\"day\",\"month\":0}}",
+        "{\"update\":\"brief\",\"preview\":{\"text\":\"{run:name,1}\"}}",
+        "{\"update\":\"analytics\",\"detail\":{\"tabs\":[{\"text\":\"A\"}],\"bind\":\"tab\"}}"
+    ] {
+        let rejected = try {
+            let _ = updated(board,patch)?
+            false
+        } catch { kit.InvalidBoard {} | std.json.Bad { .. } => true }
+        assert rejected
+    }
+}
+
+priv fn page_id() -> ui.Id {
+    ui.key("root").child("detail").child("page").child("body").child("kit").child("content")
+}
+
+test "search input filters, header sorts, record selection and navigation work together" {
+    let state = State { board: toolkit_board() }
+    let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell = ui.FakeShell {}
+    focus(mut state,0)
+    state.progress = 1.0
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    let table = page_id().child("n1")
+    let bar = page_id().child("n0").index(0)
+    scene.input_with(mut state,.Activate { id: table.child("headers").child("h1") },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert kit.number(state.board.widgets[0].state,"sort") == 3
+    let ranked = kit.visible_rows(state.board.widgets[0],state.board.widgets[0].detail.kids[1])
+    assert ranked[0] == 6 && ranked[7] == 1
+    scene.input_with(mut state,.Activate { id:table.child("pages").child("next") },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert kit.number(state.board.widgets[0].state,"page") == 1
+    let .Some(field) = scene.rect_of(bar.child("n0").child("field")) else { assert false; return }
+    scene.input_with(mut state,.Down { x:field.x + 15.0,y:field.y + 18.0 },draw,on)
+    scene.input_with(mut state,.Up { x:field.x + 15.0,y:field.y + 18.0 },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut state,.Key { key:.Char { ch:'v' } },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    let matches = kit.visible_rows(state.board.widgets[0],state.board.widgets[0].detail.kids[1])
+    assert matches.len() == 4
+    assert scene.rect_of(table.index(6)).is_some()
+    scene.input_with(mut state,.Activate { id:table.index(6) },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert kit.number(state.board.widgets[0].state,"order") == 6
+    scene.input_with(mut state,.Activate { id:bar.child("n1") },draw,on)
+    assert state.selected == .Some(1)
+}
+
+test "calendar, wizard, confirmation and dismissal are interactive" {
+    assert kit.month_days(2000,2) == 29 && kit.month_days(2100,2) == 28
+    let state = State { board: toolkit_board() }
+    focus(mut state,3)
+    state.progress = 1.0
+    let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    let cal = page_id().child("n1").index(0).child("n0")
+    scene.input_with(mut state,.Activate { id:cal.index(3).child("d25") },draw,on)
+    assert kit.number(state.board.widgets[3].state,"day") == 25
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut state,.Activate { id:page_id().child("n0").index(0).child("choice-2") },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(cal).is_none()
+    scene.input_with(mut state,.Activate { id:page_id().child("n3").child("n5") },draw,on)
+    assert state.pending_action.is_some() && state.feedback.is_empty()
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut state,.Activate { id:ui.key("root").child("confirm").child("dialog").child("buttons").child("apply") },draw,on)
+    assert state.pending_action.is_none() && state.feedback.contains("December 25")
+}
+
+test "form selections persist across kit switches and text is interpolated once" {
+    let state = State { board: demo_board() }
+    let cmds = on(mut state,.Toolkit,ui.Cmds.new<Msg>())
+    assert state.toolkit
+    focus(mut state,2)
+    let cmds = on(mut state,.Input(2,"name","{seats}"),move cmds)
+    let cmds = on(mut state,.Act(2,kit.Action { kind:"set", name:"saved", text:.Some("{name}") }),move cmds)
+    let cmds = on(mut state,.Act(2,kit.Action { kind:"increment", name:"seats", amount:1 }),move cmds)
+    assert kit.bound("{mul:seats,29} / {pick:plan,Starter,Studio,Business}",state.board.widgets[2].state) == "203 / Studio"
+    assert kit.bound("{saved}",state.board.widgets[2].state) == "{seats}"
+    let cmds = on(mut state,.Back,move cmds)
+    let _ = advance(mut state,0.05)
+    let cmds = on(mut state,.Toolkit,move cmds)
+    assert !state.toolkit
+    let _ = on(mut state,.Toolkit,move cmds)
+    assert kit.number(state.board.widgets[2].state,"seats") == 7
+}
+
+test "toolkit JSON compiles, round trips and renders every page at both widths" {
+    let state = State { board: parse_board(kit_json())? }
+    let json = board_json(state.board)
+    assert board_json(parse_board(json)?) == json
+    assert state.board.widgets.len() == 6
+    for width in [470.0f32,1080.0] {
+        let scene = ui.Scene.open<Msg>(256,width,790.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+        for i in 0..6u64 {
+            focus(mut state,i)
+            state.progress = 1.0
+            for tab in 0..3u64 {
+                for name in ["tab","step"] {
+                    if kit.binding(state.board.widgets[i].state,name) is .Some(j) {
+                        state.board.widgets[i].state[j].value = tab.to_i64()
+                    }
+                }
+                scene.invalidate()
+                let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+                assert scene.rect_of(ui.key("root").child("detail").child("page").child("body").child("kit").child("content")).is_some()
+            }
+        }
+    }
+}

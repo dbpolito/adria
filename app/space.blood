@@ -1,0 +1,252 @@
+namespace adria
+
+priv extern service Trackpad {
+    fn titlebar_left() -> f32 = "adria_titlebar_left"
+    fn titlebar_height() -> f32 = "adria_titlebar_height"
+    fn pinch() -> f32 = "adria_pinch"
+    fn open_gallery() -> i32 = "adria_open_gallery"
+    fn resize_cursor(enabled:i32) = "adria_resize_cursor"
+    fn document(kind:[u8],value:[u8],mut out:[u8]) -> i32 = "adria_document"
+}
+
+@derive(Copy)
+priv struct WindowSize { width: f32, height: f32, scale: f32 }
+
+priv fn depth_order(board: Board) -> Vec<u64> {
+    let order: Vec<u64> = []
+    for i in 0..board.widgets.len() { order.push(i) }
+    order.sort_by { a, b =>
+        let left = board.widgets[a].depth
+        let right = board.widgets[b].depth
+        if left < right { .Less } else if left > right { .Greater } else { .Equal }
+    }
+    move order
+}
+
+priv fn window_size(w: kit.Widget, zoom: f32) -> WindowSize {
+    let scale = (0.93 + w.depth * 0.14) * zoom
+    if zoom < 0.28 { return WindowSize { width: 18.0, height: 18.0, scale } }
+    if zoom < 0.66 { return WindowSize { width: 158.0, height: 44.0, scale } }
+    if !w.dimensions.is_empty() { return WindowSize { width:w.dimensions[0] * scale,height:w.dimensions[1] * scale,scale } }
+    WindowSize { width: (if w.wide { 346.0 } else { 280.0 }) * scale, height: 186.0 * scale, scale }
+}
+
+@derive(Copy)
+priv struct Camera {
+    pan: kit.Point = kit.Point {}
+    zoom: f32 = 1.0
+    width: f32 = 1080.0
+    height: f32 = 790.0
+    pointer: kit.Point = kit.Point { x: 540.0, y: 395.0 }
+}
+
+priv fn magnify(mut camera: Camera, factor: f32, anchor: kit.Point) {
+    let next = std.num.clamp(camera.zoom * factor, 0.001, 2.8)
+    let ratio = next / camera.zoom
+    camera.pan.x = camera.pan.x * ratio + (anchor.x - camera.width * 0.5) * (1.0 - ratio)
+    camera.pan.y = camera.pan.y * ratio + (anchor.y - camera.height * 0.5) * (1.0 - ratio)
+    camera.zoom = next
+}
+
+priv fn fit(mut s: State) {
+    let radius_x: f32 = 1.0
+    let radius_y: f32 = 1.0
+    for w in s.board.widgets {
+        let size = window_size(w, 1.0)
+        radius_x = std.num.max(radius_x, std.f32.abs(w.x) + size.width * 0.5 + 5.0)
+        radius_y = std.num.max(radius_y, std.f32.abs(w.y) + size.height * 0.5 + 5.0)
+    }
+    let x = (s.camera.width * 0.5 - 24.0) / radius_x
+    let y = (s.camera.height * 0.5 - 94.0) / radius_y
+    s.camera.zoom = std.num.clamp(std.num.min(x, y), 0.001, 1.0)
+    s.camera.pan = kit.Point {}
+}
+
+priv fn project(camera: Camera, w: kit.Widget) -> kit.Point {
+    let parallax = (w.depth - 0.5) * 0.027
+    kit.Point {
+        x: camera.width * 0.5 + camera.pan.x + w.x * camera.zoom + (camera.pointer.x - camera.width * 0.5) * parallax
+        y: camera.height * 0.5 + camera.pan.y + w.y * camera.zoom + (camera.pointer.y - camera.height * 0.5) * parallax
+    }
+}
+
+priv fn resize_corner(rect: ui.Rect, x: f32, y: f32) -> bool {
+    let dx = rect.x + rect.w - x
+    let dy = rect.y + rect.h - y
+    rect.w > 0.0 && rect.h > 0.0 && dx >= 0.0 && dy >= 0.0 && dx < 26.0 && dy < 26.0
+}
+
+priv fn resize_target(s: State, scene: ui.Scene<Msg>) -> Option<u64> {
+    if s.palette || s.flight.is_some() || s.camera.zoom < 0.66 { return .None }
+    if s.resizing { return s.held }
+    if scene.is_dragging() { return .None }
+    let id = scene.hovered()
+    let .Some(rect) = scene.rect_of(id) else { return .None }
+    if !resize_corner(rect,s.camera.pointer.x,s.camera.pointer.y) { return .None }
+    for i in 0..s.board.widgets.len() {
+        if id == ui.key("root").child("slot-$i").child("widget") { return .Some(i) }
+    }
+    .None
+}
+
+priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent) {
+    if s.flight.is_some() { return }
+    if event.kind is .Start {
+        s.held = index
+        s.wake = kit.Point {}
+        s.dragged = false
+        s.resizing = false
+        s.origin = s.camera.pan
+        if index is .Some(i) {
+            s.origin = kit.Point { x: s.board.widgets[i].x, y: s.board.widgets[i].y }
+            s.resizing = s.camera.zoom >= 0.66 && resize_corner(event.rect,event.x,event.y)
+            s.front = .Some(i)
+        }
+        return
+    }
+    let resizing = s.resizing
+    if event.kind is .Cancel || event.kind is .End {
+        s.held = .None
+        s.resizing = false
+    }
+    if event.kind is .Cancel { return }
+    if event.dx * event.dx + event.dy * event.dy > 16.0 { s.dragged = true }
+    if !s.dragged {
+        if !resizing && event.kind is .End && index is .Some(i) { focus(mut s, i) }
+        return
+    }
+    if index is .Some(i) {
+        if resizing {
+            let scale = window_size(s.board.widgets[i],s.camera.zoom).scale
+            let width = std.num.clamp((event.rect.w + event.dx) / scale,180.0,900.0)
+            let height = std.num.clamp((event.rect.h + event.dy) / scale,100.0,700.0)
+            s.board.widgets[i].dimensions = [width,height]
+            s.board.widgets[i].x = std.num.clamp(s.origin.x + (width * scale - event.rect.w) * 0.5 / s.camera.zoom,-50000.0,50000.0)
+            s.board.widgets[i].y = std.num.clamp(s.origin.y + (height * scale - event.rect.h) * 0.5 / s.camera.zoom,-50000.0,50000.0)
+            return
+        }
+        if event.kind is .End && drop_widget(mut s,i,event.x,event.y) { return }
+        let old = project(s.camera, s.board.widgets[i])
+        s.board.widgets[i].x = std.num.clamp(s.origin.x + event.dx / s.camera.zoom, -50000.0, 50000.0)
+        s.board.widgets[i].y = std.num.clamp(s.origin.y + event.dy / s.camera.zoom, -50000.0, 50000.0)
+        if s.snap_grid {
+            s.board.widgets[i].x = std.f32.round(s.board.widgets[i].x / 20.0) * 20.0
+            s.board.widgets[i].y = std.f32.round(s.board.widgets[i].y / 20.0) * 20.0
+        }
+        let next = project(s.camera, s.board.widgets[i])
+        s.wake.x = std.num.clamp(s.wake.x + old.x - next.x, -100.0, 100.0)
+        s.wake.y = std.num.clamp(s.wake.y + old.y - next.y, -90.0, 90.0)
+    } else {
+        s.camera.pan = kit.Point { x: s.origin.x + event.dx, y: s.origin.y + event.dy }
+    }
+}
+
+priv fn drop_widget(mut s: State,source: u64,x: f32,y: f32) -> bool {
+    let order = depth_order(s.board)
+    for j in 0..order.len() {
+        let index = order[order.len() - 1 - j]
+        if index == source { continue }
+        let target = s.board.widgets[index]
+        let p = project(s.camera,target)
+        let size = window_size(target,s.camera.zoom)
+        if std.f32.abs(x - p.x) > size.width * 0.5 || std.f32.abs(y - p.y) > size.height * 0.5 { continue }
+        let .Some(slot) = kit.binding(target.state,target.drop) else { return false }
+        let id = s.board.widgets[source].id.clone()
+        let notice = "Dropped $id on ${target.title}"
+        s.board.widgets[index].state[slot].text = .Some(id.clone())
+        s.board.widgets[source].x = s.origin.x
+        s.board.widgets[source].y = s.origin.y
+        s.front = .Some(index)
+        s.notice = move notice
+        return true
+    }
+    false
+}
+
+priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
+    let a = ev.a.to_f32() / 16.0
+    let b = ev.b.to_f32() / 16.0
+    if ev.kind == ui.engine.EV_RESIZE {
+        s.camera.width = a
+        s.camera.height = b
+    }
+    if s.flight.is_some() || s.palette { return false }
+    if ev.kind == ui.engine.EV_MOVE {
+        s.camera.pointer = kit.Point { x: a, y: b }
+        return true
+    }
+    if ev.kind != ui.engine.EV_SCROLL { return false }
+    if (ev.mods & 1) != 0 || (ev.mods & ui.engine.WHEEL_PRECISE) == 0 {
+        let anchor = s.camera.pointer
+        magnify(mut s.camera, std.f32.exp(std.num.clamp(b * 0.009, -0.7, 0.7)), anchor)
+    } else {
+        s.camera.pan.x += a
+        s.camera.pan.y += b
+    }
+    true
+}
+
+priv fn clear_motion(mut s: State) {
+    s.popovers.clear()
+    s.picker = .None
+    s.toasts.clear()
+    s.overlay = .None
+    s.feedback = ""
+    s.pending_action = .None
+    s.inspect = false
+    s.code = SourceCode {}
+    s.flight = .None
+    s.progress = 0.0
+    s.held = .None
+    s.resizing = false
+    s.resize_hover = .None
+    s.wake = kit.Point {}
+}
+
+priv fn focus(mut s: State, i: u64) {
+    s.popovers.clear()
+    s.picker = .None
+    if s.selected.is_some() && s.selected != .Some(i) && s.progress == 1.0 { s.progress = 0.68 }
+    s.board.widgets[i].theme = kit.appearance(s.light,s.accent)
+    s.overlay = .None
+    s.selected = .Some(i)
+    s.flight = .Some(i)
+    s.front = .Some(i)
+}
+
+priv fn advance(mut s: State, dt: f32) -> bool {
+    if s.palette { return false }
+    if s.progress == 1.0 && s.selected.is_some() { return false }
+    s.phase += dt * 0.7
+    let decay = std.f32.exp(-9.0 * dt)
+    s.wake.x *= decay
+    s.wake.y *= decay
+    if s.flight.is_some() {
+        let speed = if s.selected.is_some() { 1.95 } else { -2.35 }
+        s.progress = std.num.clamp(s.progress + dt * speed, 0.0, 1.0)
+        if s.progress == 0.0 {
+            for w in mut s.board.widgets { w.theme = kit.Theme {} }
+            s.flight = .None
+        }
+    }
+    true
+}
+
+priv fn ease(t: f32) -> f32 { t * t * (3.0 - 2.0 * t) }
+
+// Preserve the user's navigation camera while flying in and out of a detail view.
+priv fn flight_camera(s: State, width: f32, height: f32) -> Camera {
+    let cam = s.camera
+    cam.width = width
+    cam.height = height
+    let .Some(i) = s.flight else { return cam }
+    let t = ease(s.progress)
+    let item = s.board.widgets[i]
+    let start = project(cam, item)
+    let target = std.num.max(cam.zoom * 1.6, std.num.min(width / 290.0, height / 160.0))
+    cam.zoom += (target - cam.zoom) * t * t
+    let scaled = project(cam, item)
+    cam.pan.x += start.x + (width * 0.5 - start.x) * t - scaled.x
+    cam.pan.y += start.y + (height * 0.5 - start.y) * t - scaled.y
+    cam
+}

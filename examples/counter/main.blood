@@ -1,0 +1,26 @@
+namespace counter
+
+priv fn counter_view() -> kit.Widget {
+    kit.mount(kit.column([
+        kit.text("Count: {count}").size("title"),
+        kit.button("Add one").primary().key("add").on_click(kit.increment("count")),
+        kit.button("Reset",kit.set_number("count",0)).variant("ghost").key("reset")
+    ]).gap(8.0))
+}
+
+priv fn draw(w: kit.Widget,mut v: ui.View<kit.Msg>) {
+    let width = v.width() - 40.0
+    v.col("page",ui.Box { pad:ui.Insets.all(20.0) }) { mut v =>
+        w.view(width,mut v)
+    }
+}
+
+priv fn update(mut w: kit.Widget,move msg: kit.Msg,mut _cmds: ui.Cmds<kit.Msg>) {
+    if move msg is .Act(_,action) { let _ = kit.apply(mut w.state,action) }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        ui.app.run("Counter",320.0,200.0,counter_view(),draw,update)
+    }
+}

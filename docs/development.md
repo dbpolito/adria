@@ -1,10 +1,23 @@
 # Development
 
+## Blood workspace
+
+`app/` contains the Adria client. `kit/` is a reusable Blood library shared by the desktop and browser builds. `examples/counter/` is a standalone desktop app that depends on Kit and Blood UI. Run `blood run counter.main` from the repository root to try it.
+
+```blood
+let w = kit.mount(kit.column([
+    kit.text("Count: {count}").size("title"),
+    kit.button("Add one").primary().on_click(kit.increment("count"))
+]).gap(8.0))
+```
+
+Retain `w` in application state. Draw with `w.view(width,mut v)` and handle `.Act(_,action)` with `kit.apply(mut w.state,action)`. See `kit/README.md` for more events and integration details. `blood test kit` exercises the constructors and renderer independently.
+
 ## How a scene reaches the screen
 
 1. `main.blood` selects the CLI mode. `feed.blood` reads a local scene or watches a producer. `server.blood` supplies the component catalog to OpenCode. Inspect the instructions with `./adria --scripts --catalog`.
-2. `board.blood` validates the document and bindings. `primitives.blood` lists the component names shared by the SDK, OpenCode and the documentation. The original JSON for each supplied view is kept for serialization.
-3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. The Metal UI draws native nodes through `components.blood` and specialized renderers. `design.blood` holds appearance tokens. `pinch.m` bridges AppKit gestures, window geometry and native panels.
+2. `app/board.blood` validates the document and bindings. `kit/primitives.blood` lists the component names shared by the SDK, OpenCode and the documentation. The original JSON for each supplied view is kept for serialization.
+3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. `app/components.blood` maps Kit events into Adria messages. `kit/components.blood` dispatches to specialized renderers. `kit/design.blood` holds appearance tokens. `pinch.m` bridges AppKit gestures, window geometry and native panels.
 4. Input updates local bindings or dispatches an action. `scripts.blood` exchanges JSON with the separate `adria-ps` worker for script actions. The host validates returned updates before installing them. See [runtime boundaries](scripting.md).
 
 ## OpenCode requests
@@ -47,7 +60,7 @@ The editor runs one page in a dedicated browser worker with a fresh Wasm instanc
 
 `npm run docs:wasm` rebuilds both modules, verifies zero host imports, mounts every page at two widths and exercises pointer events and worker callbacks. Use `node web/build.mjs --ui` or `node web/build.mjs --worker` to rebuild one module during development. The docs commands use `--if-needed` to skip compilation when the generated files are current.
 
-Edit the landing page, schema and this guide directly in `docs/`. The component entries in `scripts/catalog.mjs` supply the descriptions, schema notes, starting state and detail nodes. `scripts/docs.mjs` checks catalog coverage against `primitives.blood`, writes the navigation, component pages, runnable PsychoScript and native fixtures, and imports the actions, scripting and data guides from README.md and APPLICATIONS.md.
+Edit the landing page, schema and this guide directly in `docs/`. The component entries in `scripts/catalog.mjs` supply the descriptions, schema notes, starting state and detail nodes. `scripts/docs.mjs` checks catalog coverage against `kit/primitives.blood`, writes the navigation, component pages, runnable PsychoScript and native fixtures, and imports the actions, scripting and data guides from README.md and APPLICATIONS.md.
 
 ### Sharing a component demo
 

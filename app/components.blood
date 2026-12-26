@@ -1,0 +1,92 @@
+namespace adria
+
+// The application owns navigation, persistence, and the script worker.
+priv fn from_kit(move event: kit.Msg) -> Msg {
+    match move event {
+        .Act(i,a) => .Act(i,move a)
+        .Input(i,k,v) => .Input(i,move k,move v)
+        .Change(i,k,v,a) => .Change(i,move k,move v,move a)
+        .Layer(n) => .Layer(move n)
+        .CloseLayer => .CloseLayer
+        .OpenPopover(i,id,n) => .OpenPopover(i,id,move n)
+        .PickItem(j) => .PickItem(j)
+        .ClosePopover => .ClosePopover
+        .PickDate(n) => .PickDate(move n)
+        .BrowseMonth(delta) => .BrowseMonth(delta)
+        .PickDay(day) => .PickDay(day)
+        .Document(i,k,v) => .Document(i,move k,move v)
+        .Cards(i,n,ev) => .Cards(i,move n,ev)
+        .Back => .Back
+    }
+}
+
+priv fn render(w: kit.Widget,n: kit.Node,i: u64,key: str,width: f32,scale: f32,live: bool,mut v: ui.View<Msg>) {
+    v.scope("kit",from_kit) { mut view =>
+        kit.render(w,n,i,key,width,scale,live,mut view)
+    }
+}
+
+priv fn component_action(mut s: State, i: u64, a: kit.Action, mut cmds: ui.Cmds<Msg>) {
+    if s.busy || s.palette || s.inspect || s.pending_action.is_some() || s.selected != .Some(i) || i >= s.board.widgets.len() { return }
+    for name in a.required {
+        let .Some(j) = kit.binding(s.board.widgets[i].state,name) else { return }
+        let b = s.board.widgets[i].state[j]
+        let missing = match b.text { .Some(t) => t.trim().is_empty(), .None => b.value == 0 }
+        if missing {
+            s.feedback = "Required: $name"
+            return
+        }
+    }
+    if !a.confirm.is_empty() { s.pending_action = .Some(a.clone()); return }
+    // Successful scripts install a fresh view. Keep the form open on errors.
+    if a.dismiss_layer && a.kind != "script" { s.overlay = .None }
+    if a.kind == "sequence" {
+        for step in a.sequence { component_action(mut s,i,step,mut cmds) }
+        return
+    }
+    s.feedback = ""
+    if a.kind == "script" || a.kind == "evaluate" {
+        if !s.scripts { s.feedback = "Custom actions require --scripts from the trusted Adria project."; return }
+        if board_json(s.board).len() > MAX_JSON { s.feedback = "Canvas too large to run."; return }
+        s.request = a.name.clone()
+        s.result_field = if a.kind == "evaluate" { a.text.clone() ?? "" } else { "" }
+        s.stage = .Script
+        s.busy = true
+        return
+    }
+    if a.kind == "open" {
+        if find_widget(s.board,a.name) is .Some(index) {
+            if index != i {
+                if s.history.len() >= 32 { let _ = s.history.remove(0) ?? "" }
+                s.history.push(s.board.widgets[i].id.clone())
+                focus(mut s,index)
+            }
+        }
+        else { s.feedback = "That page is no longer on the canvas." }
+        return
+    }
+    // A dropdown or select already dismissed its own panel before dispatch.
+    if !a.keep_parent && (a.kind == "notify" || a.kind == "toast") {
+        if !s.popovers.is_empty() { close_popover(mut s,mut cmds) }
+        else { s.overlay = .None }
+    }
+    if a.kind == "notify" {
+        s.feedback = kit.bound(a.name,s.board.widgets[i].state)
+        return
+    }
+    if a.kind == "toast" {
+        let text = kit.bound(a.name,s.board.widgets[i].state)
+        if s.toasts.len() == 3 { let _ = s.toasts.remove(0) ?? "" }
+        s.toasts.push(move text)
+        return
+    }
+    if a.kind == "ask" {
+        let w = s.board.widgets[i]
+        s.prompt = "${kit.bound(a.name, w.state)} (from ${w.id})"
+        s.notice = ""
+        s.palette = true
+        cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
+        return
+    }
+    let _ = kit.apply(mut s.board.widgets[i].state,a)
+}

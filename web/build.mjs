@@ -6,6 +6,7 @@ import {
 } from 'node:fs'
 import {homedir} from 'node:os'
 import {delimiter, dirname, join} from 'node:path'
+import {sources, stageWorkspace} from '../scripts/workspace.mjs'
 
 const web = import.meta.dirname
 const root = dirname(web)
@@ -14,14 +15,13 @@ const out = join(root, 'docs/assets/live')
 const worker = join(root, 'scripts/build-worker.mjs')
 const hostModules = ['render', 'editor', 'abi', 'trap', 'host', 'window']
 const uiOnly = process.argv.includes('--ui')
-const sources = globSync('*.blood', {cwd: root})
 const read = path => readFileSync(path, 'utf8').replace(/\r\n?/g, '\n')
 
 if (process.argv.includes('--if-needed')) {
   const inputs = [
     ...sources.map(name => join(root, name)),
     ...globSync('*.txt', {cwd: web}).map(name => join(web, name)),
-    import.meta.filename, worker, join(root, 'scripts/worker.blood.in'),
+    import.meta.filename, join(root,'scripts/workspace.mjs'), worker, join(root, 'scripts/worker.blood.in'),
     ...globSync('scripts/*.js', {cwd: root}).map(name => join(root, name)),
   ]
   const stamp = Math.max(...inputs.map(path => statSync(path).mtimeMs))
@@ -31,15 +31,9 @@ if (process.argv.includes('--if-needed')) {
   }
 }
 
-mkdirSync(src, {recursive: true})
+stageWorkspace(src)
 mkdirSync(out, {recursive: true})
-for (const name of globSync('*.blood', {cwd: src})) unlinkSync(join(src, name))
-for (const name of sources) {
-  if (!name.endsWith('_tests.blood') && name !== 'package.blood') {
-    copyFileSync(join(root, name), join(src, name))
-  }
-}
-copyFileSync(join(web, 'package.txt'), join(src, 'package.blood'))
+copyFileSync(join(web, 'package.txt'), join(src, 'app/package.blood'))
 let surface = read(join(web, 'surface.txt'))
 const readers = {
   quads: 'QuadInst', tris: 'TriInst', icons: 'IconRun', runs: 'TextRun', glyphs: 'GlyphInst',
@@ -58,7 +52,7 @@ pub fn read_${name}(id:u64,mut out:[${element}]) -> u32 {
 }
 `
 }
-writeFileSync(join(src, 'surface.blood'), surface)
+writeFileSync(join(src, 'app/surface.blood'), surface)
 const lock = join(src, 'package.lock')
 if (!existsSync(lock)) execFileSync('blood', ['pkg', 'lock'], {cwd: src, stdio: 'inherit'})
 

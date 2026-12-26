@@ -1,0 +1,356 @@
+namespace adria
+
+test "hover card stays open across gaps, text and child controls" {
+    let s = State { board:updated(toolkit_board(),"""
+        {"update":"orders","detail":{"hoverCard":[{"text":"Details"},{"button":"Save","onClick":{"set":"order","to":4}}],"label":"Review"}}
+        """)? }
+    focus(mut s,0)
+    s.progress = 1.0
+    let scene = ui.Scene.open<Msg>(256,470.0,790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let trigger = page_id().child("trigger")
+    let text = page_id().child("n0")
+    let button = page_id().child("n1")
+    assert scene.rect_of(text).is_none()
+    let .Some(label) = scene.rect_of(trigger) else { assert false; return }
+    let x = label.x + 10.0
+    scene.input_with(mut s,.Move { x,y:label.y + label.h / 2.0 },draw,on)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let .Some(details) = scene.rect_of(text) else { assert false; return }
+    let .Some(save) = scene.rect_of(button) else { assert false; return }
+    let y = save.y + save.h / 2.0
+    for cy in [details.y - 3.0,details.y + details.h / 2.0,y] {
+        scene.input_with(mut s,.Move { x,y:cy },draw,on)
+        let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert scene.rect_of(button).is_some()
+        let .Some(current) = scene.rect_of(trigger) else { assert false; return }
+        assert current.y == label.y && current.h == label.h
+    }
+    scene.input_with(mut s,.Down { x,y },draw,on)
+    scene.input_with(mut s,.Up { x,y },draw,on)
+    assert kit.number(s.board.widgets[0].state,"order") == 4 && s.overlay.is_none()
+    scene.input_with(mut s,.Move { x:1.0,y:1.0 },draw,on)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(text).is_none()
+    let tap = label.y + label.h / 2.0
+    scene.input_with(mut s,.Down { x,y:tap },draw,on)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Up { x,y:tap },draw,on)
+    assert s.popovers.len() == 1 && s.popovers[0].trigger == trigger
+    assert sync_popovers(mut s,scene)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Key { key:.Escape },draw,on)
+    assert s.popovers.is_empty()
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Activate { id:trigger },draw,on)
+    assert s.popovers.len() == 1 && s.popovers[0].trigger == trigger
+}
+
+test "direct components preserve styling and bindings through serialization" {
+    let board = updated(toolkit_board(),"""
+        {"update":"orders","detail":{"column":[
+          {"text":"Accounts","size":"title","key":"title"},
+          {"card":[{"input":"query","hint":"Search…"}]},
+          {"bars":[2,3,5],"color":"accent"},
+          {"dialog":[{"callout":"Hello","tone":"success"}],"label":"Open"}
+        ]}}
+        """)?
+    let root = board.widgets[0].detail
+    assert root.kind == "column" && root.kids[0].kind == "text" && root.kids[0].size == "title"
+    assert root.kids[1].kids[0].kind == "input" && root.kids[2].kind == "bars"
+    assert root.kids[3].kids[0].kind == "callout"
+    assert root.kids[3].kids[0].color == "mint"
+    assert board_json(board).contains("\"hint\":\"Search…\"")
+    let s = State { board:move board,light:true,accent:"#be123c" }
+    focus(mut s,0)
+    s.progress = 1.0
+    assert kit.tone(s.board.widgets[0].theme,"accent") == 0xbe123cu32
+    let scene = ui.Scene.open<Msg>(256,470.0,790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(page_id().child("key-title")).is_some()
+    scene.input_with(mut s,.Key { key:.Char { ch:'l' },mods:ui.Mods { cmd:true } },draw,on)
+    assert !s.light && !s.board.widgets[0].theme.light
+}
+
+test "widget resize, hex accent and drop bindings persist" {
+    let s = State { board:updated(toolkit_board(),"""
+        {"update":"orders","drop":"query","dimensions":[300,190],"color":"#52ABef"}
+        """)? }
+    assert kit.tint(s.board.widgets[0].color) == 0x52abefu32
+    let center = project(s.camera,s.board.widgets[0])
+    s.origin = kit.Point { x:5.0,y:2.0 }
+    assert drop_widget(mut s,1,center.x,center.y)
+    let widget = parse_board(board_json(s.board))?.widgets[0]
+    assert kit.string_value(widget,"query") == "analytics"
+    assert widget.dimensions[1] == 190.0
+}
+
+test "widget resize wash appears only during hover and drag" {
+    let s = State { board:demo_board() }
+    s.board.widgets[0].dimensions = [300.0,190.0]
+    let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let .Some(rect) = scene.rect_of(ui.key("root").child("slot-0").child("widget")) else { assert false; return }
+    let wash = ui.key("root").child("corner-0").child("wash")
+    assert scene.rect_of(wash).is_none()
+    let x = rect.x + rect.w - 14.0
+    let y = rect.y + rect.h - 14.0
+    s.camera.pointer = kit.Point { x,y }
+    scene.input_with(mut s,.Move { x,y },draw,on)
+    assert resize_target(s,scene) == .Some(0)
+    s.resize_hover = .Some(0)
+    scene.invalidate()
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(wash).is_some()
+    scene.input_with(mut s,.Down { x,y },draw,on)
+    assert s.resizing
+    s.resize_hover = .None
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(wash).is_some()
+    s.camera.pointer = kit.Point { x:x + 40.0,y:y + 12.0 }
+    scene.input_with(mut s,.Move { x:x + 40.0,y:y + 12.0 },draw,on)
+    assert resize_target(s,scene) == .Some(0)
+    scene.input_with(mut s,.Up { x:x + 40.0,y:y + 12.0 },draw,on)
+    assert !s.resizing && s.held.is_none()
+    assert resize_target(s,scene).is_none()
+    assert s.board.widgets[0].dimensions[0] > 330.0
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(wash).is_none()
+}
+
+test "change and submit read the current typed value" {
+    let state = State { board:updated(toolkit_board(),"""
+        {"update":"orders","detail":{"input":"query","onChange":{"set":"order","to":4},"onSubmit":{"notify":"Search {query}"}}}
+        """)? }
+    focus(mut state,0)
+    state.progress = 1.0
+    let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    let .Some(field) = scene.rect_of(page_id().child("field")) else { assert false; return }
+    scene.input_with(mut state,.Down { x:field.x + 15.0,y:field.y + 18.0 },draw,on)
+    scene.input_with(mut state,.Up { x:field.x + 15.0,y:field.y + 18.0 },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut state,.Key { key:.Char { ch:'a' } },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert kit.number(state.board.widgets[0].state,"order") == 4
+    scene.input_with(mut state,.Key { key:.Enter },draw,on)
+    assert state.feedback == "Search a"
+}
+
+test "custom programs and structured data survive state edits and serialization" {
+    let b = updated(toolkit_board(),"""
+        {"update":"orders","program":"return update({state:{order:1}})",
+         "state":{"customers":[{"name":"Ana","balance":1234.52,"active":true},null]},
+         "detail":{"button":"Run","onClick":{"script":"choose"}}}
+        """)?
+    let json = board_json(b)
+    let state = State { board:parse_board(json)? }
+    assert json == board_json(state.board)
+    focus(mut state,0)
+    let run = state.board.widgets[0].detail.action.clone()
+    let cmds = on(mut state,.Act(0,run.clone()),ui.Cmds.new<Msg>())
+    assert !state.busy && state.feedback.contains("--scripts")
+    state.scripts = true
+    let _ = on(mut state,.Act(0,move run),move cmds)
+    assert state.busy && state.stage is .Script && state.request == "choose"
+    assert state.feedback.is_empty()
+}
+
+test "script execution and feedback leave the clicked control in place" {
+    let state = State { scripts:true,board:updated(toolkit_board(),"""
+        {"update":"orders","detail":{"button":"Run","onClick":{"script":"choose"}}}
+        """)? }
+    focus(mut state,0)
+    state.progress = 1.0
+    let scene = ui.Scene.open<Msg>(256,470.0,790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    let .Some(before) = scene.rect_of(page_id()) else { assert false; return }
+    scene.input_with(mut state,.Activate { id:page_id() },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert state.busy && state.feedback.is_empty()
+    let .Some(during) = scene.rect_of(page_id()) else { assert false; return }
+    assert before.y == during.y
+    state.busy = false
+    state.feedback = "Custom action timed out."
+    scene.invalidate()
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    let .Some(after) = scene.rect_of(page_id()) else { assert false; return }
+    assert before.y == after.y
+    let toast = ui.key("root").child("toasts").child("feedback")
+    assert scene.rect_of(toast).is_some()
+    scene.input_with(mut state,.Activate { id:toast.child("dismiss") },draw,on)
+    assert state.feedback.is_empty()
+}
+
+test "dialog footer alignment and required fields on narrow windows" {
+    for align in ["left","right","split"] {
+        let state = State { board:updated(toolkit_board(),"""
+            {"update":"orders","detail":{"dialog":[{"input":"query"}],"label":"Edit",
+             "secondary":"Cancel","actionsAlign":"$align","primary":{"button":"Submit",
+             "required":["query"],"onClick":{"set":"order","to":3}}}}
+            """)? }
+        focus(mut state,0)
+        state.progress = 1.0
+        let scene = ui.Scene.open<Msg>(256,420.0,380.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+        scene.input_with(mut state,.Activate { id:page_id() },draw,on)
+        let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+        let footer = ui.key("root").child("kit").child("layer").child("panel").child("actions")
+        let submit = footer.child("primary")
+        let .Some(a) = scene.rect_of(footer.child("secondary")) else { assert false; return }
+        let .Some(b) = scene.rect_of(submit) else { assert false; return }
+        assert a.x + a.w <= b.x && b.x + b.w <= 420.0 && b.y + b.h <= 380.0
+        assert (a.x < 80.0) == (align != "right")
+        assert (b.x + b.w > 340.0) == (align != "left")
+        scene.input_with(mut state,.Activate { id:submit },draw,on)
+        assert state.overlay.is_some() && state.feedback == "Required: query"
+        let _ = on(mut state,.Input(0,"query","Pine"),ui.Cmds.new<Msg>())
+        scene.input_with(mut state,.Activate { id:submit },draw,on)
+        assert state.overlay.is_none() && kit.number(state.board.widgets[0].state,"order") == 3
+    }
+}
+
+test "ordered actions, dialog dismissal and navigation preserve prior page" {
+    let state = State { board:updated(toolkit_board(),"""
+        {"update":"orders","detail":{"dialog":[{"button":"Apply","onClick":[
+         {"set":"order","to":2},{"increment":"order","by":1},{"notify":"Order {order}"}]}],"label":"Order"}}
+        """)? }
+    focus(mut state,0)
+    state.progress = 1.0
+    let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut state,.Activate { id:page_id() },draw,on)
+    assert state.overlay.is_some()
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    let apply = ui.key("root").child("kit").child("layer").child("panel").child("contents").child("n0")
+    scene.input_with(mut state,.Activate { id:apply },draw,on)
+    assert state.overlay.is_none() && state.feedback == "Order 3"
+    let cmds = on(mut state,.Act(0,kit.Action { kind:"open",name:"studio" }),ui.Cmds.new<Msg>())
+    assert state.selected == .Some(0)
+    let cmds = on(mut state,.Act(0,kit.Action { kind:"open",name:"brief" }),move cmds)
+    assert state.selected == .Some(2)
+    let _ = on(mut state,.Back,move cmds)
+    assert state.selected == .Some(0)
+}
+
+test "bulk selection, editable records, visible columns and expanded rows" {
+    let state = State { board:updated(toolkit_board(),"""
+        {"update":"orders","state":{"picked":"","shown":"0,1","sizes":"60,120","owner":"Ana"},
+         "detail":{"table":[["Project","Owner","Status"],["Atlas","{owner}","Paid"],["Luna","Sam","Pending"]],
+          "selection":"picked","visible":"shown","widths":"sizes","editable":true,"bind":"order","expanded":["A","B"]}}
+        """)? }
+    focus(mut state,0)
+    state.progress = 1.0
+    let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    let t = page_id()
+    assert scene.rect_of(t.index(1).child("c1").child("edit")).is_some()
+    assert scene.rect_of(t.index(1).child("c2")).is_none()
+    scene.input_with(mut state,.Activate { id:t.child("headers").child("all") },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert kit.string_value(state.board.widgets[0],"picked") == "1,2"
+    scene.input_with(mut state,.Activate { id:t.index(1) },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(t.child("expanded1")).is_some()
+    let w = state.board.widgets[0]
+    let widths = kit.column_sizes(w,w.detail,600.0)
+    assert widths[0] == 200.0 && widths[1] == 400.0 && widths[2] == 0.0
+}
+
+test "date picker browses without changing state and returns to the parent dialog" {
+    let state = State { board:updated(toolkit_board(),"""
+        {"update":"orders","state":{"query":"2023-12-31"},"detail":{"dialog":[
+         {"datePicker":"query","onChange":{"increment":"order"}}],"label":"Edit"}}
+        """)? }
+    focus(mut state,0)
+    state.progress = 1.0
+    let scene = ui.Scene.open<Msg>(512,480.0,550.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut state,.Activate { id:page_id() },draw,on)
+    let field = ui.key("root").child("kit").child("layer").child("panel").child("contents").child("n0").child("date")
+    let cal = ui.key("root").child("kit").child("picker").child("panel").child("body").child("calendar")
+    for cancel in [true,false] {
+        let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+        scene.input_with(mut state,.Activate { id:field },draw,on)
+        for month in 1..=2u64 {
+            let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+            scene.input_with(mut state,.Activate { id:cal.child("month").child("next") },draw,on)
+            let .Some(view) = state.picker else { assert false; return }
+            assert view.year == 2024 && view.month == month
+            assert kit.bound("{query}",state.board.widgets[0].state) == "2023-12-31"
+        }
+        let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+        if cancel {
+            scene.input_with(mut state,.Key { key:.Escape,mods:ui.Mods {} },draw,on)
+            assert state.picker.is_none()
+        } else {
+            assert scene.rect_of(cal.index(4).child("d29")).is_some()
+            scene.input_with(mut state,.Activate { id:cal.index(4).child("d29") },draw,on)
+        }
+        assert state.overlay.is_some() && state.picker.is_none()
+    }
+    assert kit.bound("{query}",state.board.widgets[0].state) == "2024-02-29"
+    assert kit.number(state.board.widgets[0].state,"order") == 1
+}
+
+test "date picker ignores stale and busy opens and rejects out-of-range year jumps" {
+    let state = State { board:toolkit_board() }
+    let field = kit.Node { kind:"datePicker",text:"query",year:1900,month:7 }
+    focus(mut state,0)
+    state.progress = 1.0
+    let cmds = on(mut state,.Back,ui.Cmds.new<Msg>())
+    let cmds = on(mut state,.PickDate(field.clone()),move cmds)
+    assert state.picker.is_none()
+    focus(mut state,0)
+    state.busy = true
+    state.stage = .GenerateBoard
+    let cmds = on(mut state,.PickDate(field.clone()),move cmds)
+    assert state.picker.is_none()
+    state.busy = false
+    let cmds = on(mut state,.PickDate(move field),move cmds)
+    let cmds = on(mut state,.BrowseMonth(-12),move cmds)
+    let .Some(first) = state.picker else { assert false; return }
+    assert first.year == 1900 && first.month == 7
+    let cmds = on(mut state,.Back,move cmds)
+    let cmds = on(mut state,.PickDate(kit.Node { kind:"datePicker",text:"query",year:2400,month:7 }),move cmds)
+    let _ = on(mut state,.BrowseMonth(12),move cmds)
+    let .Some(last) = state.picker else { assert false; return }
+    assert last.year == 2400 && last.month == 7
+}
+
+test "advanced input bounds and invalid component shapes" {
+    assert kit.parse_date("2024-02-29").is_some() && kit.parse_date("2026-02-29").is_none()
+    assert kit.time_value("23:59",0,1) == "00:59"
+    let board = toolkit_board()
+    for node in [
+        "{\"dialog\":[{\"text\":\"A\"}],\"primary\":{\"text\":\"Bad\"}}",
+        "{\"dialog\":[{\"text\":\"A\"}],\"actionsAlign\":\"bad\"}",
+        "{\"column\":[{\"text\":\"A\"}],\"secondary\":\"Cancel\"}",
+        "{\"search\":\"query\"}", "{\"heading\":\"Title\"}", "{\"field\":\"query\"}",
+        "{\"toolbar\":[{\"text\":\"X\"}]}", "{\"text\":\"X\",\"variant\":\"heading\"}",
+        "{\"list\":[\"A\"],\"style\":\"chips\"}", "{\"list\":[\"A\"],\"style\":\"unknown\"}",
+        "{\"row\":[{\"text\":\"X\"}],\"minWidth\":0}", "{\"text\":\"X\",\"minWidth\":100}",
+        "{\"text\":\"bad\",\"variant\":\"kanban\"}",
+        "{\"column\":[{\"text\":\"a\",\"key\":\"x\"},{\"text\":\"b\",\"key\":\"x\"}]}",
+        "{\"chart\":[2,3],\"type\":\"area\",\"variant\":\"bars\"}",
+        "{\"multiLine\":[[1,2],[3]]}", "{\"candlestick\":[[1,2]]}",
+        "{\"workflow\":\"query\",\"options\":[\"x\"]}", "{\"split\":[{\"text\":\"x\"}],\"bind\":\"sort\"}",
+        "{\"button\":\"Run\",\"onClick\":[{\"script\":\"foo\"},{\"clear\":\"query\"}]}",
+        "{\"table\":[[\"A\"]],\"expanded\":[\"bad\"]}"
+    ] {
+        let rejected = try {
+            let _ = updated(board,"{\"update\":\"orders\",\"detail\":$node}")?
+            false
+        } catch { kit.InvalidBoard {} | std.json.Bad { .. } => true }
+        assert rejected
+    }
+}

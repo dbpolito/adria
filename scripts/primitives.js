@@ -3,7 +3,7 @@ import {containers, modifiers, pageModifiers} from "./modifiers.js"
 
 export {containers, modifiers, pageModifiers}
 
-const source = readFileSync(new URL("../primitives.blood", import.meta.url), "utf8")
+const source = readFileSync(new URL("../kit/primitives.blood", import.meta.url), "utf8")
 
 function keys(name) {
   const match = source.match(new RegExp(`fn ${name}\\(\\)\\s*->\\s*Vec<str>\\s*\\{([^}]*)\\}`))

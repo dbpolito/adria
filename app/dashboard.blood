@@ -1,0 +1,295 @@
+namespace adria
+
+priv fn glass(tone: u32, alpha: f32) -> ui.Style {
+    ui.Style {
+        radius: 23.0, corners: .Squircle, glass: .Surface
+        glass_rim: .Some(ui.GlassRim { glow: 0.045, sheen: 0.38, corner: 0.5, wash: 0.012 })
+        bg: .Some(ui.Color.from_rgb(0x192039, alpha))
+        hover_bg: .Some(ui.Color.from_rgb(0x293150, 0.82))
+        border_w: 1.0, border: .Some(ui.Color.from_rgb(tone, 0.24)), hover_border: .Some(kit.ink(tone))
+        shadow_blur: 22.0, shadow_dy: 9.0, shadow_alpha: 0.32
+    }
+}
+
+priv fn draw(s: State, mut v: ui.View<Msg>) {
+    let width = std.num.max(1.0, v.width())
+    let height = std.num.max(1.0, v.height())
+    let root = v.style(ui.Style { bg: .Some(kit.ink(0x060911)), clip_children: true })
+    let cam = flight_camera(s, width, height)
+    v.stack("root", ui.Box { h: .Fill, style: root }) { mut v =>
+        if !s.palette && s.pending_action.is_none() {
+            v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
+            if s.flight.is_none() { v.key(.Char { ch:'g' },ui.Mods { cmd:true },.Grid) }
+            v.key(.Escape, ui.Mods {}, .Back)
+        }
+        if s.progress < 0.8 {
+            v.canvas_static("sky", ui.Size { w: width, h: height }) { mut c => sky(s, cam, mut c) }
+            liquid(s, cam, mut v)
+        }
+        // Never composite two differently sized text layouts over one another.
+        if s.progress < 0.5 {
+            v.rect("pan", ui.Box.fill())
+            v.on_drag { ev => .Some(.Drag(.None, ev)) }
+            let order = depth_order(s.board)
+            for i in order {
+                if s.front != .Some(i) { floating(s, i, cam, mut v) }
+            }
+            if s.front is .Some(i) { floating(s, i, cam, mut v) }
+            if s.flight.is_none() { hud(s, width, mut v) }
+        } else if s.flight is .Some(i) {
+            detail(s, i, width, mut v)
+        }
+        show_layer(s,width,height,mut v)
+        if s.selected is .Some(i) && s.board.widgets[i].card_drag is .Some(drag) && drag.moving {
+            let w = s.board.widgets[i]
+            v.col("lift",ui.Box { w:.Fixed(drag.x + drag.width),h:.Fixed(drag.y + drag.height),align:.End,justify:.End }) { mut v =>
+                kit.task_card("floating",drag.title,drag.description,drag.width,drag.height,w.theme,true,mut v)
+            }
+        }
+        if s.selected is .Some(i) && (!s.toasts.is_empty() || !s.feedback.is_empty()) {
+            let t = s.board.widgets[i].theme
+            let box = ui.Box { w:.Fixed(std.num.min(width - 36.0,360.0)),gap:10.0,align:.Center,
+                pad:ui.Insets.xy(12.0,8.0),style:v.style(kit.surface(t,10.0)) }
+            v.col("toasts",ui.Box { h:.Fill,align:.End,justify:.End,gap:6.0,pad:ui.Insets.all(18.0) }) { mut v =>
+                for j in 0..s.toasts.len() {
+                    v.row_ix(j,box) { mut v =>
+                        v.text_box("message",s.toasts[j],.Fill,.Hug,kit.font(mut v,13.0,t.text,false))
+                        kit.nav_action(mut v,t,"dismiss","×",.ClearToast(j))
+                    }
+                }
+                if !s.feedback.is_empty() {
+                    v.row("feedback",box) { mut v =>
+                        v.text_box("message",s.feedback,.Fill,.Hug,kit.font(mut v,13.0,t.text,false))
+                        kit.nav_action(mut v,t,"dismiss","×",.Dismiss)
+                    }
+                }
+            }
+        }
+        if s.palette { composer(s, width, mut v) }
+        if s.pending_action is .Some(a) && s.selected is .Some(i) {
+            let shade = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0x040713, 0.75)) })
+            v.col("confirm", ui.Box { h: .Fill, style: shade, justify: .Center, align: .Center }) { mut v =>
+                v.key(.Escape, ui.Mods {}, .Dismiss)
+                v.col("dialog", ui.Box { w: .Fixed(std.num.min(440.0,width - 48.0)), pad: ui.Insets.all(24.0), gap: 20.0, style: v.style(glass(kit.LILAC,1.0)) }) { mut v =>
+                    v.text_box("message", kit.bound(a.confirm,s.board.widgets[i].state), .Fill, .Hug, kit.font(mut v,18.0,kit.INK,true))
+                    v.row("buttons",ui.Box { gap: 12.0 }) { mut v =>
+                        v.space()
+                        kit.toolbar_button(mut v,"cancel","Cancel",false,.Dismiss)
+                        kit.toolbar_button(mut v,"apply","Confirm",true,.Confirm)
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
+    let w = s.board.widgets[i]
+    let p = project(cam, w)
+    // The flight camera moves the window centers and liquid field. Keep the
+    // preview layout at its original scale so each frame reuses cached glyphs.
+    let z = s.camera.zoom
+    let size = window_size(w, z)
+    let scale = size.scale
+    let compact = z < 0.66
+    let dot = z < 0.28
+    let cw = size.width
+    let ch = size.height
+    let right = p.x + cw * 0.5
+    let bottom = p.y + ch * 0.5
+    if right < 0.0 || bottom < 0.0 || right - cw > cam.width || bottom - ch > cam.height { return }
+    let tone = kit.tint(w.color)
+    let fade = if s.flight == .Some(i) { (s.progress - 0.31) / 0.19 } else { s.progress / 0.38 }
+    if fade >= 1.0 { return }
+    let id = ui.key("root").child("slot-$i").child("widget")
+    let active = !s.palette && s.flight.is_none() &&
+        (s.held == .Some(i) || (s.held.is_none() && v.hover_within(id)))
+    let light = v.spring("light-$i", if active { 1.0 } else { 0.0 }, ui.motion.SNAP)
+    let opacity = 1.0 - ease(std.num.clamp(fade, 0.0, 1.0))
+    let st = if dot {
+        v.style(ui.Style { opacity, radius: 9.0, bg: .Some(kit.ink(tone)), hover_bg: .Some(kit.ink(kit.INK)) })
+    } else {
+        v.style(ui.Style {
+            opacity, clip_children: true, corners: .Squircle
+            radius: if compact { 22.0 } else { 29.0 * scale }
+            bg: .Some(ui.Color.from_rgb(tone, 0.003 + 0.029 * light))
+            border_w: 1.0, border: .Some(ui.Color.from_rgb(tone, 0.016 + 0.13 * light))
+            glass: .Surface
+            glass_rim: .Some(ui.GlassRim {
+                glow: 0.001 + 0.014 * light, sheen: 0.018 + 0.16 * light
+                corner: 0.04 + 0.22 * light, wash: 0.0005
+            })
+            shadow_blur: 24.0, shadow_dy: 5.0 + 4.0 * light, shadow_alpha: 0.02 + 0.13 * light
+        })
+    }
+    // End alignment permits negative origins while a window straddles the viewport.
+    v.col("slot-$i", ui.Box { w: .Fixed(right), h: .Fixed(bottom), align: .End, justify: .End }) { mut v =>
+        let pad = if dot { 0.0 } else if compact { 12.0 } else { 19.0 * scale }
+        v.col("widget", ui.Box { w: .Fixed(cw), h: .Fixed(ch), style: st, pad: ui.Insets.all(pad), gap: 9.0 * scale, justify: .Center }) { mut v =>
+            v.on_click(.Open(i))
+            v.on_drag { ev => .Some(.Drag(.Some(i), ev)) }
+            if !dot {
+                if compact {
+                    render(w, w.compact, i, "compact", cw - 2.0 * pad, 0.9, false, mut v)
+                } else {
+                    render(w, w.preview, i, "preview", cw - 2.0 * pad, scale, false, mut v)
+                }
+            }
+        }
+    }
+    // Paint above the preview without adding a second drag target.
+    let pressed = s.resizing && s.held == .Some(i)
+    if !compact && s.flight.is_none() && !s.palette && (pressed || s.resize_hover == .Some(i)) {
+        let radius = 29.0 * scale
+        let alpha = if pressed { 0.42 } else { 0.25 }
+        v.col("corner-$i",ui.Box { w:.Fixed(right),h:.Fixed(bottom),align:.End,justify:.End }) { mut v =>
+            v.canvas_static("wash",ui.Size { w:radius,h:radius }) { mut c =>
+                // Follow the squircle, fading inward and toward both ends of the curve.
+                let clear = ui.Color.from_rgb(tone,0.0)
+                let last = kit.pt(radius,0.0)
+                let color = clear
+                for j in 1..17u64 {
+                    let a = std.f32.TAU * j.to_f32() / 64.0
+                    let x = std.num.max(0.0,std.f32.cos(a))
+                    let y = std.f32.sin(a)
+                    let next = kit.pt(radius * std.f32.sqrt(x),radius * std.f32.sqrt(y))
+                    let tint = ui.Color.from_rgb(tone,alpha * 2.0 * x * y)
+                    c.tri(kit.pt(0.0,0.0),last,next,clear,color,tint,0)
+                    last = next
+                    color = tint
+                }
+            }
+        }
+    }
+}
+
+priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
+    let bar = v.style(ui.Style { radius: 24.0, pad: ui.Insets.xy(7.0, 6.0), ..glass(kit.LILAC, 0.95) })
+    v.col("hud", ui.Box { h: .Fill, pad: ui.Insets { left:22.0,right:22.0,bottom:22.0 } }) { mut v =>
+        let inset = std.num.max(0.0,s.titlebar_left - 22.0)
+        v.row("head", ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left:inset },align: .Center, gap: 12.0 }) { mut v =>
+            v.text("name", "◈  Adria", kit.font(mut v, 17.0, kit.INK, true))
+            if width - inset > 540.0 {
+                v.text("slash", "/", kit.font(mut v, 16.0, kit.MUTED, false))
+                v.text_box("title", s.board.title, .Fill, .Hug, kit.font(mut v, 15.0, kit.MUTED, false))
+            } else { v.space() }
+            if width > 780.0 { v.text("source", s.source, kit.font(mut v, 12.0, kit.MINT, true)) }
+            if !s.busy {
+                let compact = width - inset < 540.0
+                let kit_label = if s.toolkit { if s.external || compact { "←  Canvas" } else { "←  Playground" } }
+                    else if compact { "Kit" } else { "Component kit  →" }
+                kit.toolbar_button(mut v,"toolkit",kit_label,false,.Toolkit)
+                kit.toolbar_button(mut v,"gallery","Gallery ↗",false,.Gallery)
+            }
+            kit.toolbar_button(mut v, "fit", "Fit", false, .Fit)
+        }
+        v.space()
+        v.row("dock-row", ui.Box { align: .Center }) { mut v =>
+            v.space()
+            v.col("dock-area", ui.Box { w: .Hug, gap: 10.0, align: .Center }) { mut v =>
+                if s.busy {
+                    v.text("busy", "Composing your canvas…", kit.font(mut v, 13.0, kit.LILAC, true))
+                } else if !s.notice.is_empty() {
+                    v.text_box("notice", s.notice, .Fixed(310.0), .Hug, kit.font(mut v, 12.0, kit.AMBER, false))
+                }
+                v.row("dock", ui.Box { w: .Hug, style: bar, gap: 8.0, align: .Center }) { mut v =>
+                    kit.toolbar_button(mut v, "minus", "−", false, .Zoom(0.8))
+                    v.text("zoom", "${std.f32.round(s.camera.zoom * 100.0).to_u64()}%", kit.font(mut v, 12.0, kit.INK, true))
+                    kit.toolbar_button(mut v, "plus", "+", false, .Zoom(1.25))
+                    kit.toolbar_button(mut v, "ask", "✦   Ask OpenCode    ⌘K", true, .Palette)
+                }
+                v.text("hint", if s.snap_grid { "Grid snap on   ·   ⌘G to turn off" } else { "Drag to move   ·   Drag corner to resize   ·   ⌘G to snap" }, kit.font(mut v, 11.0, kit.MUTED, false))
+            }
+            v.space()
+        }
+    }
+}
+
+priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
+    let w = s.board.widgets[i]
+    let t = w.theme
+    let opacity = ease(std.num.clamp((s.progress - 0.5) / 0.3, 0.0, 1.0))
+    let gallery: Option<str> = if s.inspect { .None } else { gallery_component(s,w) }
+    let max_width = if gallery.is_some() { 880.0 } else { 1120.0 }
+    let margin = std.num.max(if width < 700.0 { 18.0 } else { 40.0 },(width - max_width) * 0.5)
+    v.col("detail", ui.Box { h: .Fill, style: v.style(ui.Style { opacity,bg:.Some(kit.ink(t.paper)) }) }) { mut v =>
+        if !s.palette && s.overlay.is_none() && s.pending_action.is_none() {
+            if !w.program.is_empty() { v.key(.Char { ch:'i' },ui.Mods { cmd:true },.Inspect) }
+            if s.scripts { v.key(.Char { ch:'e' },ui.Mods { cmd:true },.EditPage) }
+            v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance)
+        }
+        let left = std.num.max(16.0,s.titlebar_left)
+        let compact = width - left < 450.0
+        v.row("nav", ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left,right:16.0 },align: .Center, gap: 10.0 }) { mut v =>
+            kit.nav_action(mut v,t,"back",if s.inspect { "←  Preview" } else if !s.history.is_empty() { "←  Back" } else { "←  Canvas" },.Back)
+            if width - left > 660.0 {
+                v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
+                v.text("group",s.board.title,kit.font(mut v,13.0,t.muted,false))
+            }
+            v.space()
+            kit.nav_action(mut v,t,"appearance",if t.light { "Dark" } else { "Light" },.Appearance)
+            if !s.inspect && !w.program.is_empty() { kit.nav_action(mut v,t,"code","‹ ›",.Inspect) }
+            if !s.busy && s.inspect {
+                if s.scripts {
+                    let state_edit = s.code.part == "State" && w.program.trim().starts_with("export default function")
+                    kit.nav_action(mut v,t,"edit",if state_edit { "Edit state" } else { "Edit code" },.EditPage)
+                }
+                kit.nav_action(mut v,t,"remix","Remix",.Remix)
+            }
+            if !s.inspect { kit.nav_action(mut v,t,"ask",if compact { "⌘K" } else { "OpenCode   ⌘K" },.Palette) }
+        }
+        v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
+        v.col("page", ui.Box { h: .Fill, pad: ui.Insets.xy(margin,24.0) }) { mut v =>
+            let content_width = width - margin * 2.0
+            if s.inspect {
+                inspector(s,w,content_width,mut v)
+                return
+            }
+            if gallery is .Some(name) {
+                gallery_view(s,w,i,name,content_width,mut v)
+                return
+            }
+            v.scroll("body",ui.Box { h:.Fill,gap:18.0 }) { mut v =>
+                v.text_box("title", w.title, .Fill, .Hug, kit.font(mut v, 26.0, t.text, true))
+                render(w,w.detail,i,"content",content_width - 8.0,1.0,true,mut v)
+            }
+        }
+    }
+}
+
+priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
+    let shade = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0x040713, 0.64)) })
+    v.col("shade", ui.Box { style: shade, h: .Fill, justify: .Center, align: .Center }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Back)
+        v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
+        let panel = v.style(ui.Style { fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0), ..kit.surface(kit.Theme {},12.0) })
+        v.col("palette", ui.Box { w: .Fixed(std.num.min(620.0, width - 44.0)), gap: 16.0, style: panel }) { mut v =>
+            v.row("heading", ui.Box { align: .Center }) { mut v =>
+                v.text("title","✦   Ask OpenCode",kit.font(mut v,19.0,kit.INK,true))
+                v.space()
+                kit.toolbar_button(mut v, "close", "Esc   ×", false, .Back)
+            }
+            let field = v.style(ui.Style { bg: .Some(kit.ink(0x1b1d21)), radius: 8.0, color: .Some(kit.ink(kit.INK)), pad: ui.Insets.xy(14.0, 8.0) })
+            v.field("prompt", if s.selected.is_some() { "Change this page…" } else { "Build a new page…" }, s.prompt, ui.FieldSpec { style: field, h: .Fixed(46.0) },
+                { move text => .Edit(move text) })
+            if !s.busy && s.selected is .Some(index) {
+                v.row("context",ui.Box { gap:8.0 }) { mut v =>
+                    kit.toolbar_button(mut v,"remix","Remix ${s.board.widgets[index].title}",false,.Remix)
+                    if s.scripts { kit.toolbar_button(mut v,"local","Edit code   ⌘E",false,.EditPage) }
+                }
+            }
+            let hint = if !s.notice.is_empty() { s.notice.clone() } else if s.selected.is_some() { "⌘I   Inspect page      ⌘L   Switch appearance" } else { "Try: Build an interactive savings goal with a slider and a progress ring." }
+            v.text_box("hint", hint, .Fill, .Hug, kit.font(mut v, 13.0, kit.MUTED, false))
+            v.text_box("scope", "Sending includes the current canvas, form text and control values.", .Fill, .Hug, kit.font(mut v, 12.0, kit.MUTED, false))
+            v.row("actions", ui.Box { align: .Center }) { mut v =>
+                if !s.busy {
+                    if !s.external || s.toolkit { kit.toolbar_button(mut v, "reset", "Reset demo", false, .Reset) }
+                    v.space()
+                    kit.toolbar_button(mut v, "send", "Generate   ↵", true, .Generate)
+                }
+            }
+            v.key(.Enter, ui.Mods {}, .Generate)
+            v.key(.Enter, ui.Mods { cmd: true }, .Generate)
+        }
+    }
+}

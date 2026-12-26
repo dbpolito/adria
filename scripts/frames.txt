@@ -27,21 +27,21 @@ pub fn main() -> u8 {
             if !snap("light-$id.ppm",s) { ok = false }
             let _ = on(mut s,.Appearance,ui.Cmds.new<Msg>())
             if i == 0 { let _ = on(mut s,.Input(i,"name","New account"),ui.Cmds.new<Msg>()) }
-            if i == 1 { let _ = on(mut s,set_value(i,"period",2),ui.Cmds.new<Msg>()) }
+            if i == 1 { let _ = on(mut s,from_kit(kit.set_value(i,"period",2)),ui.Cmds.new<Msg>()) }
             if i == 2 { let _ = on(mut s,.Input(i,"task","Review release"),ui.Cmds.new<Msg>()) }
             let action = ["onClick:add","mount","onClick:create","onClick:confirm"][i]
-            let _ = on(mut s,.Act(i,Action { kind:"script",name:action.clone() }),ui.Cmds.new<Msg>())
+            let _ = on(mut s,.Act(i,kit.Action { kind:"script",name:action.clone() }),ui.Cmds.new<Msg>())
             while s.busy {
                 let _ = poll_request(mut s,mut worker)
                 std.time.sleep(std.time.millis(5))
             }
-            std.sys.Stdio.eprintln("$id ${s.feedback} ${state_json(s.board.widgets[i].state)}")
+            std.sys.Stdio.eprintln("$id ${s.feedback} ${kit.state_json(s.board.widgets[i].state)}")
             if !s.feedback.is_empty() || !snap("after-$id.ppm",s) { ok = false }
             if id == "projects" {
                 let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
                 let shell = ui.FakeShell {}
                 let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
-                let board = ui.key("root").child("detail").child("page").child("body").child("content").child("key-board").child("lanes")
+                let board = ui.key("root").child("detail").child("page").child("body").child("kit").child("content").child("key-board").child("lanes")
                 if scene.rect_of(board.child("lane1").child("cards").child("task2")) is .Some(from) &&
                     scene.rect_of(board.child("lane2").child("cards").child("task5")) is .Some(to) {
                     let x = to.x + 30.0
@@ -56,9 +56,9 @@ pub fn main() -> u8 {
                         let _ = poll_request(mut s,mut worker)
                         std.time.sleep(std.time.millis(5))
                     }
-                    std.sys.Stdio.eprintln("Drop ${s.feedback} ${state_json(s.board.widgets[i].state)}")
+                    std.sys.Stdio.eprintln("Drop ${s.feedback} ${kit.state_json(s.board.widgets[i].state)}")
                     if !widget_json(s.board.widgets[i]).contains("3 of 7 tasks complete") ||
-                        !state_json(s.board.widgets[i].state).contains("\"id\":\"import\",\"name\":\"Import contacts\",\"description\":\"Map CSV fields\",\"column\":\"done\"") || !snap("drop.ppm",s) { ok = false }
+                        !kit.state_json(s.board.widgets[i].state).contains("\"id\":\"import\",\"name\":\"Import contacts\",\"description\":\"Map CSV fields\",\"column\":\"done\"") || !snap("drop.ppm",s) { ok = false }
                 } else { std.sys.Stdio.eprintln("Missing card. Board visible: ${scene.rect_of(board).is_some()}"); ok = false }
             }
         }
@@ -81,7 +81,7 @@ pub fn main() -> u8 {
             std.time.sleep(std.time.millis(2))
         }
         if !s.feedback.is_empty() || s.board.widgets[0].detail.text != "9" { ok = false }
-        if !ok || number(s.board.widgets[1].state,"customers") != 9 || !widget_json(s.board.widgets[2]).contains("7 tasks") { return 3 }
+        if !ok || kit.number(s.board.widgets[1].state,"customers") != 9 || !widget_json(s.board.widgets[2]).contains("7 tasks") { return 3 }
         for group in ["kit","demo","apps"] {
             s.board = if group == "kit" { toolkit_board() } else if group == "demo" { demo_board() } else { parse_board(load_document("examples/apps.json") ?? "") ?? demo_board() }
             for i in 0..s.board.widgets.len() {
@@ -93,7 +93,7 @@ pub fn main() -> u8 {
                     let bind = root.bind.clone()
                     let count = root.kids.len()
                     for j in 1..count {
-                        let _ = on(mut s,set_value(i,bind,j.to_i64()),ui.Cmds.new<Msg>())
+                        let _ = on(mut s,from_kit(kit.set_value(i,bind,j.to_i64())),ui.Cmds.new<Msg>())
                         if !snap("$group-$i-$j.ppm",s) { return 5 }
                     }
                 }
@@ -108,7 +108,7 @@ pub fn main() -> u8 {
         let scene = ui.Scene.open<Msg>(512,1080.0,790.0)
         let shell = ui.FakeShell {}
         let _ = scene.step_with(demo,mut shell,ui.OutlineText {},draw)
-        let picker = ui.key("root").child("detail").child("page").child("body").child("content").child("n0").index(0).child("key-gallery-example").child("selected")
+        let picker = ui.key("root").child("detail").child("page").child("body").child("kit").child("content").child("n0").index(0).child("key-gallery-example").child("selected")
         scene.input_with(mut demo,.Activate { id:picker },draw,on)
         if !sync_popovers(mut demo,scene) || !snap("gallery-picker.ppm",demo) { return 8 }
         demo.popovers.clear()
@@ -116,7 +116,7 @@ pub fn main() -> u8 {
         if !snap("light-gallery.ppm",demo) { return 8 }
         let _ = on(mut demo,.Appearance,ui.Cmds.new<Msg>())
         // Navigate backwards from the first example to exercise a selection above 100.
-        let _ = on(mut demo,.Act(0,Action { kind:"script",name:"onClick:previous" }),ui.Cmds.new<Msg>())
+        let _ = on(mut demo,.Act(0,kit.Action { kind:"script",name:"onClick:previous" }),ui.Cmds.new<Msg>())
         while demo.busy {
             let _ = poll_request(mut demo,mut worker)
             std.time.sleep(std.time.millis(2))

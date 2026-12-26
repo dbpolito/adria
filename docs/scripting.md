@@ -307,7 +307,7 @@ views rerun on their own events.
 The SDK includes `ui.dashboard`, `ui.resourceList`, `ui.resourceDetail`,
 `ui.settings`, `ui.masterDetail`, `ui.editor` and `ui.workspace`. See
 sdk.js (`scripts/sdk.js`) for signatures. Each helper composes the same
-native components (`primitives.blood`) listed by `./adria --catalog`.
+native components (`kit/primitives.blood`) listed by `./adria --catalog`.
 
 ### Common patterns
 

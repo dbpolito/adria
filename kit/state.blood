@@ -1,0 +1,36 @@
+namespace kit
+
+/// Apply a local scalar action. The host handles confirmation and external effects.
+pub fn apply(mut state: Vec<Binding>,a: Action) -> bool {
+    if !a.confirm.is_empty() || !one_of(a.kind,["increment","set","clear","toggle"]) { return false }
+    for name in a.required {
+        let .Some(index) = binding(state,name) else { return false }
+        if match state[index].text { .Some(t) => t.trim().is_empty(), .None => state[index].value == 0 } { return false }
+    }
+    let .Some(j) = binding(state,a.name) else { return false }
+    if state[j].text.is_some() {
+        if a.kind != "clear" && a.text.is_none() { return false }
+        let value = if a.text is .Some(t) { bound(t,state) } else { "" }
+        if value.len() > 1024 { return false }
+        state[j].text = .Some(move value)
+        return true
+    }
+    if a.text.is_some() { return false }
+    let old = state[j].value
+    let next = if a.kind == "increment" { old + a.amount }
+        else if a.kind == "toggle" { if old == 0 { 1 } else { 0 } }
+        else { a.amount }
+    state[j].value = std.num.clamp(next,0,state[j].ceiling)
+    true
+}
+
+/// Commit an input event; numeric fields are accepted only for Change events.
+pub fn edit(mut state: Vec<Binding>,name: str,move value: str,allow_number: bool = false) -> bool {
+    if value.len() > 1024 { return false }
+    let .Some(j) = binding(state,name) else { return false }
+    if state[j].text.is_some() { state[j].text = .Some(move value) }
+    else if allow_number {
+        state[j].value = std.num.clamp(std.num.parse_i64(value) ?? 0,0,state[j].ceiling)
+    } else { return false }
+    true
+}
