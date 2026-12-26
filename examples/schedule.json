@@ -1,0 +1,143 @@
+{
+  "title": "Schedule",
+  "widgets": [
+    {
+      "id": "calendar",
+      "title": "Team calendar",
+      "position": [
+        0,
+        -135,
+        0.55
+      ],
+      "wide": true,
+      "color": "mint",
+      "state": {
+        "day": 25,
+        "month": 12,
+        "year": "2026",
+        "time": "14:00",
+        "title": "",
+        "count": 1
+      },
+      "data": [
+        {
+          "day": 25,
+          "month": 12,
+          "year": "2026",
+          "time": "09:30",
+          "title": "Design review"
+        }
+      ],
+      "preview": {
+        "column": [
+          {
+            "heading": "{year} / {month} / {day}"
+          },
+          {
+            "status": "{count} events",
+            "color": "mint"
+          }
+        ]
+      },
+      "detail": {
+        "column": [
+          {
+            "row": [
+              {
+                "button": "←  Previous",
+                "onClick": {
+                  "script": "prev"
+                },
+                "color": "mint",
+                "size": "small"
+              },
+              {
+                "heading": "{year} / {month}",
+                "align": "center"
+              },
+              {
+                "button": "Next  →",
+                "onClick": {
+                  "script": "next"
+                },
+                "color": "mint",
+                "size": "small"
+              }
+            ]
+          },
+          {
+            "row": [
+              {
+                "column": [
+                  {
+                    "key": "month",
+                    "calendar": "day",
+                    "month": 12,
+                    "year": 2026,
+                    "color": "mint",
+                    "onChange": {
+                      "script": "list"
+                    }
+                  }
+                ]
+              },
+              {
+                "column": [
+                  {
+                    "heading": "Day {day}"
+                  },
+                  {
+                    "key": "events",
+                    "column": [
+                      {
+                        "row": [
+                          {
+                            "text": "09:30 · Design review"
+                          },
+                          {
+                            "button": "Remove",
+                            "onClick": {
+                              "script": "remove:0"
+                            },
+                            "color": "rose",
+                            "confirm": "Remove this local event?",
+                            "size": "small"
+                          }
+                        ]
+                      }
+                    ],
+                    "show": "day",
+                    "equals": 25
+                  },
+                  {
+                    "input": "title",
+                    "hint": "Event title"
+                  },
+                  {
+                    "timePicker": "time",
+                    "label": "Start time"
+                  },
+                  {
+                    "button": "Add event",
+                    "onClick": {
+                      "script": "add"
+                    },
+                    "color": "mint",
+                    "required": [
+                      "title"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "caption": "Select a day to see its events. Events are local to this workspace.",
+            "color": "muted"
+          }
+        ]
+      },
+      "program": "let {month,year,day}=state\nif (event===\"prev\"||event===\"next\") {\n month += event===\"prev\" ? -1 : 1\n if(month===0){month=12;year=String(Number(year)-1)}\n if(month===13){month=1;year=String(Number(year)+1)}\n day=1\n}\nconst same = item => item.month===month && item.year===year && item.day===day\nif(event===\"add\"){\n if(!state.title.trim())throw Error(\"Enter a title\")\n if(data.length>=60)throw Error(\"Schedule full\")\n data.push({month,year,day,time:state.time,title:state.title.trim().slice(0,100)})\n}\nif (event.startsWith(\"remove:\")) {\n const ix=Number(event.slice(7))\n if(!data[ix] || !same(data[ix])) throw Error(\"Refresh the selected day first\")\n data.splice(ix,1)\n}\nconst items=data.map((item,ix)=>({...item,ix})).filter(same).sort((a,b)=>a.time<b.time?-1:a.time>b.time?1:0)\nif(items.length>16)throw Error(\"Choose another day\")\nreturn batch(\n update({state:{day,month,year,count:items.length,title:event===\"add\"?\"\":state.title},data}),\n replace(\"month\",{key:\"month\",calendar:\"day\",year:Number(year),month,color:\"mint\",onChange:{script:\"list\"}}),\n replace(\"events\",{key:\"events\",show:\"day\",equals:day,...repeat(items,item=>({row:[\n   {text:item.time+\" · \"+literal(item.title)},\n   {button:\"Remove\",confirm:\"Remove this local event?\",size:\"small\",color:\"rose\",onClick:{script:\"remove:\"+item.ix}}\n ]}))})\n)"
+    }
+  ]
+}

@@ -1,0 +1,296 @@
+namespace adria
+
+priv fn edit_document(mut s: State) needs { Trackpad } {
+    let request = std.mem.replace(mut s.document,.None)
+    let .Some((i,kind,name)) = move request else { return }
+    if s.selected != .Some(i) || i >= s.board.widgets.len() { return }
+    let .Some(index) = binding(s.board.widgets[i].state,name) else { return }
+    let value = s.board.widgets[i].state[index].text.clone() ?? ""
+    let mode = std.bytes.of_str(kind)
+    let bytes = std.bytes.of_str(value)
+    let out = [0u8;1024]
+    let size = Trackpad.document(mode.view_of(),bytes.view_of(),mut out)
+    if size == -2 { s.feedback = "The text exceeds the 1,024-byte field limit." }
+    if size < 0 { return }
+    let result = std.bytes.to_str(out[0..size.to_u64()]) ?? ""
+    let _ = on(mut s,.Input(i,name,move result),ui.Cmds.new<Msg>())
+}
+
+priv fn show_layer(w: Widget,n: Node,i: u64,width: f32,height: f32,mut v: ui.View<Msg>) {
+    let drawer = n.kind == "drawer"
+    let size = std.num.min(width - 32.0,if drawer { 390.0 } else if n.kind == "dialog" { 560.0 } else { 360.0 })
+    let shade = v.style(ui.Style { overlay:true,bg:.Some(ui.Color.from_rgb(0x030513,0.7)) })
+    v.col("layer",ui.Box { h:.Fill,align:if drawer { .End } else { .Center },justify:.Center,style:shade }) { mut v =>
+        v.col("panel",ui.Box { w:.Fixed(size),h:.Fixed(if drawer { height } else { std.num.min(n.height + 100.0,height - 44.0) }),
+            style:v.style(surface(w.theme,12.0)),pad:ui.Insets.all(20.0),gap:16.0 }) { mut v =>
+            v.row("head",ui.Box { align:.Center }) { mut v =>
+                v.text_box("title",bound(n.label,w.state),.Fill,.Hug,font(mut v,18.0,w.theme.text,true))
+                button(mut v,"close","Close",false,.CloseLayer)
+            }
+            v.scroll("contents",ui.Box { h:.Fill,gap:n.gap }) { mut v =>
+                for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",size - 48.0,1.0,true,mut v) }
+            }
+        }
+    }
+}
+
+priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: bool,mut v: ui.View<Msg>) -> bool {
+    let k = n.kind
+    let color = tone(w.theme,n.color)
+    let INK = w.theme.text
+    let MUTED = w.theme.muted
+    let MINT = tone(w.theme,"mint")
+    let BLUE = tone(w.theme,"blue")
+    if !n.series.is_empty() {
+        plot(w,n,i,key,width,scale,live,mut v)
+    } else if k == "sticky" {
+        v.col(key,ui.Box { w:.Fixed(width),gap:n.gap }) { mut v =>
+            render(w,n.kids[0],i,"header",width,scale,live,mut v)
+            v.scroll("scroll",ui.Box { h:.Fixed(n.height) }) { mut v =>
+                render(w,n.kids[1],i,"contents",width - 8.0,scale,live,mut v)
+            }
+        }
+    } else if k == "contextMenu" {
+        v.col(key,ui.Box { w:.Fixed(width) }) { mut v =>
+            if live { v.on_click(.Layer(n.clone())) }
+            v.text_box("title",bound(n.label,w.state),.Fill,.Hug,font(mut v,15.0,color,true))
+        }
+        if live {
+            v.on_input { move ev =>
+                match ev.kind {
+                    .Down { button:.Right,.. } => .Send(.Layer(n.clone()))
+                    _ => .Pass
+                }
+            }
+        }
+    } else if k == "dialog" || k == "drawer" || k == "popover" || k == "menu" {
+        let suffix = if k == "menu" || k == "popover" { "   ▾" } else { "   ↗" }
+        chip(key,"${bound(n.label,w.state)}$suffix",width,color,false,live,.Layer(n.clone()),mut v)
+    } else if k == "hoverCard" || k == "tooltip" {
+        v.col(key,ui.Box { w:.Fixed(width),gap:6.0 }) { mut v =>
+            v.text_box("trigger","${bound(n.label,w.state)}   ⓘ",.Fill,.Hug,font(mut v,14.0,color,true))
+            if live && v.hover_within(v.last_id()) {
+                if k == "tooltip" { v.text_box("tip",bound(n.text,w.state),.Fill,.Hug,font(mut v,13.0,MUTED,false)) }
+                else { for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",width,scale,live,mut v) } }
+            }
+        }
+    } else if k == "sidebar" || k == "verticalTabs" || k == "appShell" || k == "split" {
+        let stacked = width < n.breakpoint
+        let split = k == "split"
+        let tabs = k == "sidebar" || k == "verticalTabs"
+        let value = number(w.state,n.bind)
+        let index = if tabs { std.num.min(n.kids.len() - 1,value.to_u64()) } else { 1u64 }
+        let gap = if split { 18.0 } else { n.gap }
+        let left = if split { (width - gap) * std.num.clamp(value,20,80).to_f32() * 0.01 } else { std.num.min(224.0,width * 0.28) }
+        if stacked {
+            v.col(key,ui.Box { w:.Fixed(width),gap:n.gap }) { mut v =>
+                if tabs { option_grid(w,n,i,"nav",n.bind,width,live,mut v) }
+                else { render(w,n.kids[0],i,"left",width,scale,live,mut v) }
+                render(w,n.kids[index],i,"page-$index",width,scale,live,mut v)
+            }
+        } else {
+            v.row(key,ui.Box { w:.Fixed(width),gap:if split { 0.0 } else { gap } }) { mut v =>
+                if tabs {
+                    v.col("nav",ui.Box { w:.Fixed(left),gap:5.0 }) { mut v =>
+                        for j in 0..n.options.len() {
+                            let st = v.style(ui.Style { radius:8.0,bg:.Some(ui.Color.from_rgb(color,if j == index { 0.12 } else { 0.0 })),
+                                hover_bg:.Some(ui.Color.from_rgb(color,0.08)) })
+                            v.col("nav$j",ui.Box { style:st,pad:ui.Insets.all(11.0) }) { mut v =>
+                                if live { v.on_click(set_value(i,n.bind,j.to_i64())) }
+                                v.text_box("item",bound(n.options[j],w.state),.Fill,.Hug,font(mut v,14.0,if j == index { color } else { MUTED },true))
+                            }
+                        }
+                    }
+                } else { render(w,n.kids[0],i,"left",left,scale,live,mut v) }
+                if split {
+                    v.col("handle",ui.Box { w:.Fixed(gap),h:.Fixed(n.height),align:.Center }) { mut v =>
+                        if live {
+                            v.on_drag { ev =>
+                                let x = std.num.clamp(value.to_f32() + ev.dx * 100.0 / (width - gap),20.0,80.0)
+                                .Some(set_value(i,n.bind,std.f32.round(x).to_i64()))
+                            }
+                        }
+                        v.rect("rule",ui.Box { w:.Fixed(3.0),h:.Fill,style:v.style(ui.Style { radius:2.0,bg:.Some(ui.Color.from_rgb(color,0.19)) }) })
+                    }
+                }
+                render(w,n.kids[index],i,"page-$index",width - left - gap,scale,live,mut v)
+            }
+        }
+    } else if k == "textarea" || k == "codeEditor" || k == "image" || k == "gallery" || k == "compare" ||
+        k == "dateRange" || k == "monthPicker" || k == "richText" || k == "map" ||
+        k == "attachment" || k == "pdf" || k == "audio" || k == "video" {
+        let current = w.state[binding(w.state,n.text) ?? 0].text.clone() ?? ""
+        let title = if n.label.is_empty() { k.clone() } else { bound(n.label,w.state) }
+        v.col(key,ui.Box { w:.Fixed(width),gap:6.0 }) { mut v =>
+            chip("choose","$title    ↗",width,color,false,live,.Document(i,k.clone(),n.text.clone()),mut v)
+            if !current.is_empty() {
+                let style = if k == "codeEditor" { v.style(ui.Style { font:ui.Font.sized(13.0,ui.FACE_MONO),color:.Some(ink(INK)) }) } else { font(mut v,14.0,MUTED,false) }
+                v.text_box("value",current,.Fill,.Hug,style)
+            }
+        }
+    } else if k == "combo" || k == "command" || k == "multiSelect" || k == "transfer" || k == "colorPicker" ||
+        k == "datePicker" || k == "timePicker" || k == "kanban" || k == "reorder" || k == "sheet" {
+        let current = w.state[binding(w.state,n.text) ?? 0].text.clone() ?? ""
+        v.col(key,ui.Box { w:.Fixed(width),gap:9.0 }) { mut v =>
+            if !n.label.is_empty() { v.text_box("label",bound(n.label,w.state),.Fill,.Hug,font(mut v,14.0,MUTED,true)) }
+            if k == "combo" || k == "command" {
+                if live {
+                    v.field("query",n.hint,current,ui.FieldSpec { style:v.style(ui.Style {
+                        radius:9.0,bg:.Some(ui.Color.from_rgb(INK,0.05)),color:.Some(ink(INK)),pad:ui.Insets.xy(10.0,5.0)
+                    }) },{ move text => .Input(i,n.text.clone(),move text) })
+                }
+                for j in 0..n.options.len() {
+                    let text = bound(n.options[j],w.state)
+                    if !std.text.lower(text).contains(std.text.lower(current)) { continue }
+                    let msg = if k == "command" { set_value(i,n.bind,j.to_i64()) } else { Msg.Input(i,n.text.clone(),text.clone()) }
+                    chip("pick$j",text,width,color,if k == "combo" { current == text } else { number(w.state,n.bind) == j.to_i64() },live,move msg,mut v)
+                }
+            } else if k == "datePicker" || k == "timePicker" {
+                date_control(n,i,current,width,live,color,mut v)
+            } else if k == "colorPicker" {
+                let colors = ["mint","blue","lilac","rose","amber","ink","muted"]
+                v.row("palette",ui.Box { gap:4.0 }) { mut v =>
+                    for name in colors {
+                        let side = std.num.min((width - 24.0) / 7.0,38.0)
+                        v.col(name,ui.Box { w:.Fixed(side),h:.Fixed(side),justify:.Center,style:v.style(ui.Style {
+                            radius:side * 0.5,bg:.Some(ink(tint(name))) }) }) { mut v =>
+                            if live { v.on_click(.Input(i,n.text.clone(),name.clone())) }
+                            if current == name { v.text_box("check","✓",.Fill,.Hug,centered(mut v,14.0,0x121425)) }
+                        }
+                    }
+                }
+            } else if k == "kanban" || k == "reorder" || k == "sheet" {
+                records(w,n,i,current,width,live,mut v)
+            } else {
+                let selected = parts(current,44)
+                let lanes = if k == "transfer" { 2u64 } else { 1u64 }
+                let cell = (width + 10.0) / lanes.to_f32() - 10.0
+                v.row("groups",ui.Box { gap:10.0 }) { mut v =>
+                    for lane in 0..lanes {
+                        v.col("lane$lane",ui.Box { w:.Fixed(cell),gap:5.0 }) { mut v =>
+                            if lanes == 2 { v.text("side",if lane == 0 { "Available" } else { "Selected" },font(mut v,13.0,MUTED,true)) }
+                            for j in 0..n.options.len() {
+                                let active = one_of("$j",selected)
+                                if lanes == 2 && active != (lane == 1) { continue }
+                                let next: Vec<str> = []
+                                for item in selected { if !item.is_empty() && item != "$j" { next.push(item.clone()) } }
+                                if !active { next.push("$j") }
+                                let mark = if active { "✓" } else { "+" }
+                                chip("pick$j","$mark   ${bound(n.options[j],w.state)}",cell,color,active,live,.Input(i,n.text.clone(),std.text.join(next,",")),mut v)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else if k == "jsonViewer" {
+        let expanded = number(w.state,n.bind) > 0
+        let json = if n.text == "state" { state_json(w.state) } else if w.data.is_empty() { "null" } else { w.data.clone() }
+        let label = if expanded { "▾   ${n.text}" } else { "▸   ${n.text}" }
+        v.col(key,ui.Box { w:.Fixed(width),gap:10.0 }) { mut v =>
+            chip("header",label,width,color,expanded,live,.Act(i,Action { kind:"toggle",name:n.bind.clone() }),mut v)
+            if expanded {
+                let source = std.json.format_pretty(json) ?? json.clone()
+                v.scroll("json",ui.Box { h:.Fixed(n.height),gap:2.0 }) { mut v =>
+                    let lines = parts(source,10)
+                    for j in 0..std.num.min(lines.len(),250u64) {
+                        let line = lines[j]
+                        let tone = if line.contains(":") { BLUE } else if line.contains("\"") { MINT } else { MUTED }
+                        v.text_box("l$j",line,.Fill,.Hug,v.style(ui.Style { font:ui.Font.sized(13.0,ui.FACE_MONO),color:.Some(ink(tone)) }))
+                    }
+                    if lines.len() > 250 { v.text("more","Showing the first 250 lines.",font(mut v,13.0,MUTED,false)) }
+                }
+            }
+        }
+    } else if k == "console" {
+        let code = string_value(w,n.text)
+        let output = string_value(w,n.bind)
+        v.col(key,ui.Box { w:.Fixed(width),gap:10.0,pad:ui.Insets.all(14.0),style:v.style(ui.Style {
+            radius:10.0,bg:.Some(ink(w.theme.surface)) }) }) { mut v =>
+            v.text("scope","PsychoScript   /   local expression",font(mut v,13.0,MINT,true))
+            if live {
+                v.field("code","Enter JavaScript expression",code,ui.FieldSpec { style:v.style(ui.Style {
+                    font:ui.Font.sized(14.0,ui.FACE_MONO),color:.Some(ink(INK)),bg:.Some(ui.Color.from_rgb(INK,0.055))
+                }) },{ move text => .Input(i,n.text.clone(),move text) })
+                let action = Action { kind:"evaluate",name:n.text.clone(),text:.Some(n.bind.clone()) }
+                v.on_key(.Enter,ui.Mods {},.Act(i,action.clone()))
+                button(mut v,"run","Evaluate   ↵",true,.Act(i,move action))
+            }
+            v.text_box("result",output,.Fill,.Hug,v.style(ui.Style { font:ui.Font.sized(13.0,ui.FACE_MONO),color:.Some(ink(MINT)) }))
+        }
+    } else if k == "virtualList" {
+        let max = n.options.len() - std.num.min(n.limit,n.options.len())
+        let first = std.num.min(std.num.parse_u64(string_value(w,n.page)) ?? 0,max)
+        v.col(key,ui.Box { w:.Fixed(width),gap:7.0 }) { mut v =>
+            for j in first..std.num.min(n.options.len(),first + n.limit) {
+                v.text_box("row$j",bound(n.options[j],w.state),.Fill,.Hug,font(mut v,14.0,color,false))
+                table_rule("rule$j",w.theme,mut v)
+            }
+            v.text("range","${first + 1}–${std.num.min(first + n.limit,n.options.len())} / ${n.options.len()}",font(mut v,12.0,MUTED,false))
+        }
+        if live {
+            v.on_input { move ev =>
+                match ev.kind {
+                    .Wheel { dy,.. } => {
+                        let next = std.num.clamp(first.to_i64() + (if dy > 0.0 { 1 } else { -1 }),0,max.to_i64())
+                        if next == first.to_i64() || dy == 0.0 { .Pass }
+                        else { .Send(.Input(i,n.page.clone(),"$next")) }
+                    }
+                    _ => .Pass
+                }
+            }
+        }
+    } else if k == "drawing" || k == "workflow" {
+        sketch(w,n,i,key,width,live,mut v)
+    } else if k == "spinner" {
+        v.row(key,ui.Box { w:.Fixed(width),align:.Center,gap:8.0 }) { mut v =>
+            v.canvas("spin",ui.Size { w:20.0,h:20.0 }) { mut c,t =>
+                let angle = (t.ns % 1000000000).to_f32() * 0.000000006283
+                c.arc(pt(10.0,10.0),8.0,angle,angle + 4.4,stroke(color,0.95,2.5))
+            }
+            v.text_box("label",bound(n.text,w.state),.Fill,.Hug,font(mut v,14.0,color,false))
+        }
+    } else if k == "kpi" || k == "error" || k == "message" || k == "delta" || k == "swatch" {
+        let text = bound(n.text,w.state)
+        let tone = if k == "error" || (k == "delta" && text.starts_with("-")) { 0xff95b5u32 }
+            else if k == "swatch" { tint(text) } else if k == "delta" { MINT } else { color }
+        let prefix = if k == "error" { "!    " } else { "" }
+        v.col(key,ui.Box { w:.Fixed(width),gap:6.0,pad:ui.Insets.all(n.pad * scale),style:v.style(ui.Style {
+            bg:.Some(ui.Color.from_rgb(tone,if k == "swatch" { 0.25 } else if k == "kpi" || k == "delta" { 0.0 } else { 0.05 })),radius:n.radius }) }) { mut v =>
+            if !n.label.is_empty() { v.text_box("name",bound(n.label,w.state),.Fill,.Hug,font(mut v,13.0 * scale,MUTED,true)) }
+            v.text_box("value","$prefix$text",.Fill,.Hug,font(mut v,if k == "kpi" { 32.0 * scale } else { 15.0 * scale },tone,k != "message"))
+        }
+    } else { return false }
+    true
+}
+
+priv fn two_digits(n: i64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+priv fn date_value(value: str,date: bool,field: u64,amount: i64) -> str {
+    let tokens = parts(value,if date { 45 } else { 58 })
+    let vals: Vec<i64> = if date { [2026,1,1] } else { [0,0] }
+    for j in 0..std.num.min(tokens.len(),vals.len()) { vals[j] = std.num.clamp(std.num.parse_i64(tokens[j]) ?? vals[j],0,2400) }
+    vals[field] += amount
+    if date {
+        let year = std.num.clamp(vals[0],1900,2400)
+        let month = std.num.clamp(vals[1],1,12)
+        let day = std.num.clamp(vals[2],1,month_days(year.to_u64(),month.to_u64()).to_i64())
+        return "$year-${two_digits(month)}-${two_digits(day)}"
+    }
+    "${two_digits((vals[0] + 24) % 24)}:${two_digits((vals[1] + 60) % 60)}"
+}
+
+priv fn date_control(n: Node,i: u64,current: str,width: f32,live: bool,color: u32,mut v: ui.View<Msg>) {
+    let date = n.kind == "datePicker"
+    let values = parts(date_value(current,date,0,0),if date { 45 } else { 58 })
+    let cell = (width + 6.0) / values.len().to_f32() - 6.0
+    v.row("values",ui.Box { gap:6.0 }) { mut v =>
+        for j in 0..values.len() {
+            v.col("part$j",ui.Box { w:.Fixed(cell),gap:6.0 }) { mut v =>
+                chip("up","⌃",cell,color,false,live,.Input(i,n.text.clone(),date_value(current,date,j,1)),mut v)
+                v.text_box("value",values[j],.Fill,.Hug,centered(mut v,15.0,color))
+                chip("down","⌄",cell,color,false,live,.Input(i,n.text.clone(),date_value(current,date,j,-1)),mut v)
+            }
+        }
+    }
+}

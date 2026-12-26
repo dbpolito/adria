@@ -1,0 +1,74 @@
+pub fn main() -> u8 {
+    provide { ui.WindowHost,std.sys.Host } {
+        let s = State { board:demo_board(),scripts:true }
+        let feed = Feed {}
+        if configure(["--scene","examples/showcase.json"],mut s,mut feed).is_some() { return 1 }
+        if !snap("canvas.ppm",s) { return 2 }
+        let worker: Option<std.sys.IoChild> = .None
+        let ok = true
+        for i in 0..s.board.widgets.len() {
+            focus(mut s,i)
+            s.progress = 1.0
+            let id = s.board.widgets[i].id.clone()
+            if !snap("$id.ppm",s) || !snap("small-$id.ppm",s) { ok = false }
+            let _ = on(mut s,.Appearance,ui.Cmds.new<Msg>())
+            if !snap("light-$id.ppm",s) { ok = false }
+            let _ = on(mut s,.Appearance,ui.Cmds.new<Msg>())
+            if i == 0 { let _ = on(mut s,.Input(i,"name","New account"),ui.Cmds.new<Msg>()) }
+            if i == 1 { let _ = on(mut s,set_value(i,"period",2),ui.Cmds.new<Msg>()) }
+            if i == 2 { let _ = on(mut s,.Input(i,"task","Review release"),ui.Cmds.new<Msg>()) }
+            let action = ["onClick:add","mount","onClick:create","onClick:confirm"][i]
+            let _ = on(mut s,.Act(i,Action { kind:"script",name:action.clone() }),ui.Cmds.new<Msg>())
+            while s.busy {
+                let _ = poll_request(mut s,mut worker)
+                std.time.sleep(std.time.millis(5))
+            }
+            std.sys.Stdio.eprintln("$id ${s.feedback} ${state_json(s.board.widgets[i].state)}")
+            if !s.feedback.is_empty() || !snap("after-$id.ppm",s) { ok = false }
+            if id == "projects" {
+                let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+                let shell = ui.FakeShell {}
+                let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+                let board = ui.key("root").child("detail").child("page").child("body").child("content").child("key-board").child("lanes")
+                if scene.rect_of(board.child("lane1").child("cards").child("task2")) is .Some(from) &&
+                    scene.rect_of(board.child("lane2").child("cards").child("task5")) is .Some(to) {
+                    let x = to.x + 30.0
+                    let y = to.y + 8.0
+                    scene.input_with(mut s,.Down { x:from.x + 140.0,y:from.y + 20.0 },draw,on)
+                    scene.input_with(mut s,.Move { x,y },draw,on)
+                    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+                    std.sys.Stdio.eprintln("Dragging: ${s.board.widgets[i].card_drag.is_some()}")
+                    if !snap("drag.ppm",s) { ok = false }
+                    scene.input_with(mut s,.Up { x,y },draw,on)
+                    while s.busy {
+                        let _ = poll_request(mut s,mut worker)
+                        std.time.sleep(std.time.millis(5))
+                    }
+                    std.sys.Stdio.eprintln("Drop ${s.feedback} ${state_json(s.board.widgets[i].state)}")
+                    if number(s.board.widgets[i].state,"finished") != 3 ||
+                        string_value(s.board.widgets[i],"order") != "0,1,6,3,4,2,5" || !snap("drop.ppm",s) { ok = false }
+                } else { std.sys.Stdio.eprintln("Missing card. Board visible: ${scene.rect_of(board).is_some()}"); ok = false }
+            }
+        }
+        match move worker { .Some(c) => std.sys.IoChild.abort(move c), .None => () }
+        if !ok || number(s.board.widgets[1].state,"customers") != 9 || number(s.board.widgets[2].state,"count") != 7 { return 3 }
+        for group in ["kit","demo","apps"] {
+            s.board = if group == "kit" { toolkit_board() } else if group == "demo" { demo_board() } else { parse_board(load_document("examples/apps.json") ?? "") ?? demo_board() }
+            for i in 0..s.board.widgets.len() {
+                focus(mut s,i)
+                s.progress = 1.0
+                if !snap("$group-$i.ppm",s) { return 4 }
+                let root = s.board.widgets[i].detail
+                if root.kind == "tabs" || root.kind == "sidebar" {
+                    let bind = root.bind.clone()
+                    let count = root.kids.len()
+                    for j in 1..count {
+                        let _ = on(mut s,set_value(i,bind,j.to_i64()),ui.Cmds.new<Msg>())
+                        if !snap("$group-$i-$j.ppm",s) { return 5 }
+                    }
+                }
+            }
+        }
+        0
+    }
+}

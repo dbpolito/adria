@@ -1,0 +1,1706 @@
+{
+ "title": "Application studio",
+ "widgets": [
+  {
+   "id": "pipeline",
+   "title": "Sales pipeline",
+   "color": "mint",
+   "position": [
+    -340,
+    -145,
+    0.5
+   ],
+   "state": {
+    "lane": "0,0,1,1,2",
+    "order": "",
+    "view": 0,
+    "revenue": "$3,200",
+    "won": 1
+   },
+   "preview": {
+    "column": [
+     {
+      "caption": "CLOSED REVENUE",
+      "color": "muted"
+     },
+     {
+      "metric": "{revenue}",
+      "color": "mint"
+     },
+     {
+      "status": "{won} won · 5 opportunities",
+      "color": "mint"
+     }
+    ]
+   },
+   "detail": {
+    "column": [
+     {
+      "kanban": "lane",
+      "bind": "order",
+      "columns": 3,
+      "hint": "Qualified|Negotiating|Won",
+      "options": [
+       "Atlas   ·   $8,400",
+       "Glow   ·   $2,800",
+       "Oak   ·   $4,200",
+       "Nova   ·   $1,100",
+       "Iris   ·   $3,200"
+      ]
+     },
+     {
+      "caption": "Drag deals between stages. Publish to update both dashboards.",
+      "color": "muted"
+     },
+     {
+      "row": [
+       {
+        "button": "Publish forecast",
+        "onClick": {
+         "script": "publish"
+        },
+        "color": "mint"
+       },
+       {
+        "link": "View revenue",
+        "bind": "revenue",
+        "color": "blue"
+       }
+      ]
+     },
+     {
+      "key": "summary",
+      "callout": "Current forecast: $3,200 closed.",
+      "color": "mint"
+     }
+    ]
+   },
+   "data": {
+    "deals": [
+     8400,
+     2800,
+     4200,
+     1100,
+     3200
+    ]
+   },
+   "program": "const lanes=state.lane.split(\",\").map(Number)\nconst amounts=[0,1,2].map(stage=>data.deals.reduce((sum,amount,i)=>sum+(lanes[i]===stage?amount:0),0))\nconst won=lanes.filter(x=>x===2).length\nconst revenue=\"$\"+amounts[2].toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g,\",\")\nreturn batch(update({state:{revenue,won}}),\n  replace(\"summary\",{key:\"summary\",callout:won+\" won · \"+revenue+\" closed.\",color:\"mint\"}),\n  update({state:{revenue,won},data:{amounts}},\"revenue\"),\n  replace(\"deals\",{key:\"deals\",bars:amounts,color:\"mint\"},\"revenue\"))"
+  },
+  {
+   "id": "revenue",
+   "title": "Revenue lab",
+   "color": "blue",
+   "position": [
+    0,
+    -165,
+    0.8
+   ],
+   "state": {
+    "revenue": "$3,200",
+    "won": 1,
+    "tab": 0,
+    "sample": 1
+   },
+   "preview": {
+    "column": [
+     {
+      "status": "Revenue lab",
+      "color": "blue"
+     },
+     {
+      "multiLine": [
+       [
+        22,
+        39,
+        44,
+        35,
+        54,
+        65,
+        61,
+        80
+       ],
+       [
+        12,
+        25,
+        20,
+        40,
+        30,
+        49,
+        42,
+        55
+       ]
+      ]
+     }
+    ]
+   },
+   "detail": {
+    "sidebar": [
+     {
+      "column": [
+       {
+        "row": [
+         {
+          "kpi": "{revenue}",
+          "label": "Closed",
+          "color": "mint"
+         },
+         {
+          "kpi": "{won} / 5",
+          "label": "Won"
+         }
+        ]
+       },
+       {
+        "key": "deals",
+        "bars": [
+         11200,
+         5300,
+         3200
+        ],
+        "color": "mint"
+       },
+       {
+        "caption": "Qualified    /    Negotiating    /    Won",
+        "color": "muted"
+       },
+       {
+        "link": "Open pipeline",
+        "bind": "pipeline",
+        "color": "mint"
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "multiLine": [
+         [
+          22,
+          39,
+          44,
+          35,
+          54,
+          65,
+          61,
+          80
+         ],
+         [
+          12,
+          25,
+          20,
+          40,
+          30,
+          49,
+          42,
+          55
+         ]
+        ],
+        "bind": "sample",
+        "options": [
+         "New",
+         "Returning"
+        ]
+       },
+       {
+        "stackedBars": [
+         [
+          22,
+          39,
+          44,
+          35,
+          54,
+          65,
+          61,
+          80
+         ],
+         [
+          12,
+          25,
+          20,
+          40,
+          30,
+          49,
+          42,
+          55
+         ]
+        ],
+        "bind": "sample",
+        "options": [
+         "New",
+         "Returning"
+        ]
+       },
+       {
+        "caption": "Drag across either chart to inspect the same period.",
+        "color": "muted"
+       }
+      ]
+     },
+     {
+      "grid": [
+       {
+        "card": [
+         {
+          "candlestick": [
+           [
+            35,
+            50,
+            30,
+            45
+           ],
+           [
+            45,
+            53,
+            32,
+            38
+           ],
+           [
+            38,
+            60,
+            33,
+            55
+           ],
+           [
+            55,
+            76,
+            42,
+            70
+           ],
+           [
+            70,
+            79,
+            50,
+            56
+           ]
+          ],
+          "bind": "sample"
+         }
+        ],
+        "label": "OHLC"
+       },
+       {
+        "card": [
+         {
+          "waterfall": [
+           [
+            35,
+            0
+           ],
+           [
+            0,
+            12
+           ],
+           [
+            30,
+            0
+           ],
+           [
+            0,
+            6
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "bind": "sample"
+         }
+        ],
+        "label": "Net change"
+       }
+      ],
+      "columns": 2
+     },
+     {
+      "column": [
+       {
+        "grid": [
+         {
+          "card": [
+           {
+            "bubble": [
+             [
+              10,
+              12,
+              5
+             ],
+             [
+              20,
+              56,
+              23
+             ],
+             [
+              38,
+              22,
+              32
+             ],
+             [
+              57,
+              42,
+              29
+             ],
+             [
+              72,
+              64,
+              18
+             ],
+             [
+              90,
+              35,
+              14
+             ]
+            ]
+           }
+          ],
+          "label": "Reach"
+         },
+         {
+          "card": [
+           {
+            "radar": [
+             [
+              80,
+              55,
+              90,
+              75,
+              45
+             ],
+             [
+              50,
+              78,
+              40,
+              50,
+              90
+             ]
+            ]
+           }
+          ],
+          "label": "Scores"
+         }
+        ],
+        "columns": 2
+       },
+       {
+        "grid": [
+         {
+          "card": [
+           {
+            "treemap": [
+             [
+              44,
+              22
+             ],
+             [
+              24,
+              40
+             ],
+             [
+              18,
+              8
+             ],
+             [
+              14,
+              22
+             ]
+            ]
+           }
+          ],
+          "label": "Regions"
+         },
+         {
+          "card": [
+           {
+            "funnel": [
+             [
+              100,
+              0
+             ],
+             [
+              83,
+              0
+             ],
+             [
+              65,
+              0
+             ],
+             [
+              29,
+              0
+             ],
+             [
+              11,
+              0
+             ]
+            ]
+           }
+          ],
+          "label": "Conversion"
+         }
+        ],
+        "columns": 2
+       }
+      ]
+     },
+     {
+      "grid": [
+       {
+        "card": [
+         {
+          "scatter": [
+           [
+            12,
+            22
+           ],
+           [
+            20,
+            40
+           ],
+           [
+            24,
+            31
+           ],
+           [
+            28,
+            50
+           ],
+           [
+            33,
+            45
+           ],
+           [
+            35,
+            56
+           ],
+           [
+            42,
+            63
+           ],
+           [
+            68,
+            66
+           ]
+          ]
+         }
+        ],
+        "label": "Scatter"
+       },
+       {
+        "card": [
+         {
+          "network": [
+           [
+            10,
+            55,
+            1,
+            2
+           ],
+           [
+            40,
+            85,
+            2,
+            3
+           ],
+           [
+            42,
+            20,
+            3,
+            4
+           ],
+           [
+            80,
+            75,
+            4,
+            1
+           ],
+           [
+            100,
+            35,
+            0,
+            3
+           ]
+          ]
+         }
+        ],
+        "label": "Dependencies"
+       }
+      ],
+      "columns": 2
+     }
+    ],
+    "options": [
+     "Forecast",
+     "Trends",
+     "Markets",
+     "Segments",
+     "Distribution"
+    ],
+    "bind": "tab",
+    "color": "blue"
+   },
+   "data": {
+    "amounts": [
+     11200,
+     5300,
+     3200
+    ]
+   }
+  },
+  {
+   "id": "studio",
+   "title": "Component studio",
+   "color": "lilac",
+   "position": [
+    340,
+    -145,
+    0.5
+   ],
+   "state": {
+    "page": 0,
+    "split": 41,
+    "tags": "0,2",
+    "role": "",
+    "members": "1",
+    "tone": "blue",
+    "q": "",
+    "choice": 0,
+    "priority": "0,1,2,3",
+    "date": "2026-12-25",
+    "time": "13:30",
+    "asset": "",
+    "note": "",
+    "code": "return update({state:{tone:'mint'}})",
+    "sort": 0,
+    "selected": "",
+    "shown": "0,1,2",
+    "widths": "120,100,80",
+    "record": 0,
+    "owner1": "Ivy",
+    "owner2": "Sam",
+    "owner3": "Ana",
+    "query": "",
+    "range": "",
+    "month": "",
+    "location": "37.7749,-122.4194",
+    "summary": "**Review** the proposed timeline.",
+    "pattern": 0,
+    "loading": 0
+   },
+   "preview": {
+    "column": [
+     {
+      "heading": "Component studio"
+     },
+     {
+      "swatch": "{tone}",
+      "pad": 10
+     },
+     {
+      "caption": "Layout   /   Forms   /   Overlays",
+      "color": "muted"
+     }
+    ]
+   },
+   "detail": {
+    "sidebar": [
+     {
+      "column": [
+       {
+        "split": [
+         {
+          "card": [
+           {
+            "text": "Drag the divider to resize the preview."
+           }
+          ],
+          "label": "Inspector"
+         },
+         {
+          "card": [
+           {
+            "swatch": "{tone}"
+           },
+           {
+            "delta": "+18% this week"
+           }
+          ],
+          "label": "Preview"
+         }
+        ],
+        "bind": "split",
+        "height": 155,
+        "breakpoint": 420
+       },
+       {
+        "colorPicker": "tone",
+        "label": "Accent"
+       },
+       {
+        "tooltip": "The divider stacks the panels in narrow windows.",
+        "label": "Responsive behavior",
+        "color": "blue"
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "row": [
+         {
+          "combo": "role",
+          "hint": "Search roles",
+          "label": "Role",
+          "options": [
+           "Designer",
+           "Engineer",
+           "Manager"
+          ]
+         },
+         {
+          "multiSelect": "tags",
+          "label": "Access",
+          "options": [
+           "Reports",
+           "Billing",
+           "Settings"
+          ]
+         }
+        ]
+       },
+       {
+        "transfer": "members",
+        "label": "Team",
+        "options": [
+         "Ivy",
+         "Ana",
+         "Sam",
+         "Jo"
+        ],
+        "color": "mint"
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "row": [
+         {
+          "datePicker": "date",
+          "label": "Date"
+         },
+         {
+          "timePicker": "time",
+          "label": "Time"
+         }
+        ]
+       },
+       {
+        "banner": "{date}  ·  {time}",
+        "color": "blue"
+       },
+       {
+        "row": [
+         {
+          "dateRange": "range",
+          "label": "Choose date range"
+         },
+         {
+          "monthPicker": "month",
+          "label": "Choose month"
+         },
+         {
+          "map": "location",
+          "label": "Apple Maps"
+         }
+        ]
+       },
+       {
+        "reorder": "priority",
+        "label": "Run of show",
+        "options": [
+         "Introductions",
+         "Review",
+         "Planning",
+         "Next steps"
+        ]
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "toolbar": [
+         {
+          "dialog": [
+           {
+            "heading": "Team permissions"
+           },
+           {
+            "multiSelect": "tags",
+            "options": [
+             "Reports",
+             "Billing",
+             "Settings"
+            ]
+           },
+           {
+            "button": "Done",
+            "onClick": {
+             "toast": "Permissions updated locally."
+            }
+           }
+          ],
+          "label": "Permissions",
+          "height": 290
+         },
+         {
+          "drawer": [
+           {
+            "colorPicker": "tone",
+            "label": "Accent"
+           },
+           {
+            "swatch": "{tone}"
+           },
+           {
+            "transfer": "members",
+            "options": [
+             "Ivy",
+             "Ana",
+             "Sam",
+             "Jo"
+            ]
+           }
+          ],
+          "label": "Preferences"
+         },
+         {
+          "menu": [
+           {
+            "button": "Open inbox",
+            "onClick": {
+             "open": "messages"
+            }
+           },
+           {
+            "button": "Open pipeline",
+            "onClick": {
+             "open": "pipeline"
+            }
+           }
+          ],
+          "label": "Navigate"
+         }
+        ]
+       },
+       {
+        "popover": [
+         {
+          "command": "q",
+          "hint": "Filter sections",
+          "options": [
+           "Layout",
+           "Fields",
+           "Schedule",
+           "Overlays"
+          ],
+          "bind": "page"
+         }
+        ],
+        "label": "Find section",
+        "height": 320
+       },
+       {
+        "hoverCard": [
+         {
+          "caption": "The preview uses the current accent.",
+          "color": "muted"
+         },
+         {
+          "swatch": "{tone}"
+         }
+        ],
+        "label": "Preview theme",
+        "color": "lilac"
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "row": [
+         {
+          "search": "query",
+          "hint": "Filter projects…"
+         },
+         {
+          "popover": [
+           {
+            "multiSelect": "shown",
+            "options": [
+             "Project",
+             "Owner",
+             "Status"
+            ]
+           }
+          ],
+          "label": "Columns"
+         }
+        ]
+       },
+       {
+        "table": [
+         [
+          "Project",
+          "Owner",
+          "Status"
+         ],
+         [
+          "Atlas",
+          "{owner1}",
+          "Active"
+         ],
+         [
+          "Luna",
+          "{owner2}",
+          "Pending"
+         ],
+         [
+          "Nimbus",
+          "{owner3}",
+          "Review"
+         ]
+        ],
+        "editable": true,
+        "selection": "selected",
+        "widths": "widths",
+        "visible": "shown",
+        "bind": "record",
+        "filter": "query",
+        "sort": "sort",
+        "expanded": [
+         "Atlas · Design system",
+         "Luna · Mobile app",
+         "Nimbus · Client dashboard"
+        ],
+        "color": "mint"
+       },
+       {
+        "caption": "Select a row to expand it. Edit owners inline or drag header dividers to resize columns.",
+        "color": "muted"
+       },
+       {
+        "text": "Selected records: {selected}"
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "textarea": "note",
+        "label": "Edit notes"
+       },
+       {
+        "richText": "summary",
+        "label": "Edit formatted summary"
+       },
+       {
+        "codeEditor": "code",
+        "label": "Edit code as text"
+       },
+       {
+        "caption": "Choose local files to preview. Only names you accept are shared with the canvas.",
+        "color": "muted"
+       },
+       {
+        "grid": [
+         {
+          "image": "asset",
+          "label": "image"
+         },
+         {
+          "gallery": "asset",
+          "label": "gallery"
+         },
+         {
+          "compare": "asset",
+          "label": "compare"
+         },
+         {
+          "audio": "asset",
+          "label": "audio"
+         },
+         {
+          "video": "asset",
+          "label": "video"
+         },
+         {
+          "pdf": "asset",
+          "label": "pdf"
+         },
+         {
+          "attachment": "asset",
+          "label": "attachment"
+         }
+        ],
+        "columns": 3
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "verticalTabs": [
+         {
+          "appShell": [
+           {
+            "panel": [
+             {
+              "heading": "Inbox"
+             },
+             {
+              "caption": "Sample activity"
+             }
+            ],
+            "color": "blue"
+           },
+           {
+            "sticky": [
+             {
+              "heading": "Recent updates"
+             },
+             {
+              "feed": [
+               [
+                "9:00",
+                "Review started"
+               ],
+               [
+                "10:00",
+                "Comment added"
+               ],
+               [
+                "11:00",
+                "Build finished"
+               ],
+               [
+                "12:00",
+                "Review started"
+               ],
+               [
+                "13:00",
+                "Comment added"
+               ],
+               [
+                "14:00",
+                "Build finished"
+               ],
+               [
+                "15:00",
+                "Review started"
+               ],
+               [
+                "16:00",
+                "Comment added"
+               ],
+               [
+                "17:00",
+                "Build finished"
+               ],
+               [
+                "18:00",
+                "Review started"
+               ]
+              ]
+             }
+            ],
+            "height": 154
+           }
+          ]
+         },
+         {
+          "column": [
+           {
+            "buttonGroup": [
+             {
+              "iconButton": "bell.fill",
+              "color": "amber",
+              "onClick": {
+               "toast": "New review request."
+              }
+             },
+             {
+              "button": "Toggle loading",
+              "onClick": {
+               "toggle": "loading"
+              }
+             },
+             {
+              "button": "Send",
+              "loading": "loading",
+              "onClick": {
+               "toast": "Local preview sent."
+              }
+             }
+            ]
+           },
+           {
+            "spinner": "Fetching sample data…",
+            "show": "loading",
+            "color": "mint"
+           },
+           {
+            "error": "Example of an inline error.",
+            "show": "loading",
+            "equals": 0
+           }
+          ]
+         }
+        ],
+        "options": [
+         "Shell",
+         "Feedback"
+        ],
+        "bind": "pattern",
+        "color": "mint"
+       }
+      ]
+     }
+    ],
+    "options": [
+     "Layout",
+     "Fields",
+     "Schedule",
+     "Overlays",
+     "Records",
+     "Documents",
+     "Patterns"
+    ],
+    "bind": "page",
+    "color": "blue"
+   }
+  },
+  {
+   "id": "budget",
+   "title": "Budget sheet",
+   "color": "amber",
+   "position": [
+    -340,
+    130,
+    0.4
+   ],
+   "state": {
+    "cells": "Design|12|95|Engineering|28|120|Research|8|80",
+    "total": "$5,140",
+    "timeline": 0,
+    "phase": 0
+   },
+   "preview": {
+    "column": [
+     {
+      "caption": "PROJECT BUDGET",
+      "color": "muted"
+     },
+     {
+      "metric": "{total}",
+      "color": "amber"
+     },
+     {
+      "sparkline": [
+       4,
+       5,
+       3,
+       8,
+       10,
+       9,
+       14
+      ],
+      "color": "amber"
+     }
+    ]
+   },
+   "detail": {
+    "column": [
+     {
+      "sheet": "cells",
+      "limit": 3,
+      "options": [
+       "Discipline",
+       "Hours",
+       "Rate ($)"
+      ]
+     },
+     {
+      "button": "Recalculate",
+      "onClick": {
+       "script": "calculate"
+      },
+      "color": "amber"
+     },
+     {
+      "key": "result",
+      "column": [
+       {
+        "kpi": "{total}",
+        "label": "Projected cost",
+        "color": "amber"
+       },
+       {
+        "bars": [
+         1140,
+         3360,
+         640
+        ],
+        "color": "amber"
+       }
+      ]
+     },
+     {
+      "accordion": [
+       {
+        "gantt": [
+         [
+          0,
+          4
+         ],
+         [
+          2,
+          9
+         ],
+         [
+          5,
+          11
+         ]
+        ],
+        "options": [
+         "Design",
+         "Engineering",
+         "Research"
+        ],
+        "bind": "phase"
+       }
+      ],
+      "bind": "timeline",
+      "label": "Delivery timeline"
+     }
+    ]
+   },
+   "program": "const items=state.cells.split(\"|\")\nconst costs=[0,3,6].map(i=>Number(items[i+1])*Number(items[i+2]))\nif(!costs.every(x=>Number.isSafeInteger(x)&&x>=0))return replace(\"result\",{key:\"result\",error:\"Use nonnegative whole dollar costs.\"})\nconst total=\"$\"+costs.reduce((a,b)=>a+b,0).toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g,\",\")\nreturn batch(update({state:{total},data:{costs}}),replace(\"result\",{key:\"result\",column:[\n {kpi:total,label:\"Projected cost\",color:\"amber\"},{bars:costs,color:\"amber\"},\n repeat(costs,(cost,j)=>({text:literal(items[j*3])+\"     $\"+cost}))]}))"
+  },
+  {
+   "id": "messages",
+   "title": "Team thread",
+   "color": "rose",
+   "position": [
+    0,
+    155,
+    0.65
+   ],
+   "state": {
+    "draft": "",
+    "count": 2
+   },
+   "preview": {
+    "column": [
+     {
+      "caption": "TEAM THREAD",
+      "color": "rose"
+     },
+     {
+      "heading": "{count} messages"
+     },
+     {
+      "text": "Release review"
+     }
+    ]
+   },
+   "detail": {
+    "column": [
+     {
+      "key": "thread",
+      "column": [
+       {
+        "message": "Can we ship the new report?",
+        "label": "Ana"
+       },
+       {
+        "message": "Checking the forecast.",
+        "label": "Ivy",
+        "color": "blue"
+       }
+      ]
+     },
+     {
+      "input": "draft",
+      "hint": "Write a message…",
+      "onSubmit": {
+       "script": "post"
+      }
+     },
+     {
+      "button": "Post locally",
+      "onClick": {
+       "script": "post"
+      },
+      "color": "rose",
+      "required": [
+       "draft"
+      ]
+     },
+     {
+      "caption": "Local thread. No messages leave this canvas.",
+      "color": "muted"
+     }
+    ]
+   },
+   "data": [
+    [
+     "Ana",
+     "Can we ship the new report?"
+    ],
+    [
+     "Ivy",
+     "Checking the forecast."
+    ]
+   ],
+   "program": "if(!state.draft.trim()) throw Error(\"Write a message first\")\nconst messages=[...data,[\"You\",state.draft.slice(0,150)]].slice(-12)\nreturn batch(update({data:messages,state:{count:messages.length,draft:\"\"}}),\n replace(\"thread\",{key:\"thread\",...repeat(messages,([label,message])=>({message:literal(message),label,color:label===\"You\"?\"rose\":\"blue\"}))}))"
+  },
+  {
+   "id": "custom",
+   "title": "Custom components",
+   "color": "blue",
+   "position": [
+    340,
+    130,
+    0.5
+   ],
+   "state": {
+    "seed": 5,
+    "arms": 7,
+    "mode": 0,
+    "drawing": "",
+    "points": "12,40,42,20,65,75,88,50",
+    "node": 1,
+    "offset": "0",
+    "inspect": 0,
+    "source": "pipeline",
+    "expr": "widget(state.source).data",
+    "out": ""
+   },
+   "preview": {
+    "column": [
+     {
+      "heading": "PsychoScript"
+     },
+     {
+      "caption": "Drop source: {source}",
+      "color": "blue"
+     },
+     {
+      "sparkline": [
+       2,
+       8,
+       1,
+       6,
+       3,
+       7,
+       2
+      ]
+     }
+    ]
+   },
+   "detail": {
+    "tabs": [
+     {
+      "column": [
+       {
+        "key": "art",
+        "canvas": [
+         {
+          "circle": [
+           50,
+           50,
+           38
+          ],
+          "color": "blue"
+         }
+        ]
+       },
+       {
+        "stepper": "arms",
+        "min": 3,
+        "max": 20,
+        "label": "Vertices"
+       },
+       {
+        "stepper": "seed",
+        "min": 1,
+        "max": 15,
+        "label": "Stride"
+       },
+       {
+        "button": "Draw component",
+        "onClick": {
+         "script": "draw"
+        },
+        "color": "blue"
+       },
+       {
+        "caption": "A confined program returns a new native canvas using the two controls.",
+        "color": "muted"
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "drawing": "drawing",
+        "height": 300,
+        "color": "mint"
+       },
+       {
+        "button": "Clear sketch",
+        "size": "small",
+        "onClick": [
+         {
+          "clear": "drawing"
+         },
+         {
+          "notify": "Sketch cleared"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "workflow": "points",
+        "bind": "node",
+        "options": [
+         "Intake",
+         "Review",
+         "Test",
+         "Release"
+        ],
+        "height": 300,
+        "color": "blue"
+       },
+       {
+        "caption": "Select a step and drag on the canvas to move it.",
+        "color": "muted"
+       },
+       {
+        "contextMenu": [
+         {
+          "button": "Reset",
+          "onClick": [
+           {
+            "set": "points",
+            "to": ""
+           },
+           {
+            "notify": "Layout reset"
+           }
+          ]
+         }
+        ],
+        "label": "Layout options   ⋯"
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "caption": "Scroll to inspect the event log.",
+        "color": "muted"
+       },
+       {
+        "virtualList": [
+         "Event 1   ·   Document loaded",
+         "Event 2   ·   Rendered",
+         "Event 3   ·   Updated",
+         "Event 4   ·   Document loaded",
+         "Event 5   ·   Rendered",
+         "Event 6   ·   Updated",
+         "Event 7   ·   Document loaded",
+         "Event 8   ·   Rendered",
+         "Event 9   ·   Updated",
+         "Event 10   ·   Document loaded",
+         "Event 11   ·   Rendered",
+         "Event 12   ·   Updated",
+         "Event 13   ·   Document loaded",
+         "Event 14   ·   Rendered",
+         "Event 15   ·   Updated",
+         "Event 16   ·   Document loaded",
+         "Event 17   ·   Rendered",
+         "Event 18   ·   Updated",
+         "Event 19   ·   Document loaded",
+         "Event 20   ·   Rendered",
+         "Event 21   ·   Updated",
+         "Event 22   ·   Document loaded",
+         "Event 23   ·   Rendered",
+         "Event 24   ·   Updated",
+         "Event 25   ·   Document loaded",
+         "Event 26   ·   Rendered",
+         "Event 27   ·   Updated",
+         "Event 28   ·   Document loaded",
+         "Event 29   ·   Rendered",
+         "Event 30   ·   Updated",
+         "Event 31   ·   Document loaded",
+         "Event 32   ·   Rendered",
+         "Event 33   ·   Updated",
+         "Event 34   ·   Document loaded",
+         "Event 35   ·   Rendered",
+         "Event 36   ·   Updated",
+         "Event 37   ·   Document loaded",
+         "Event 38   ·   Rendered",
+         "Event 39   ·   Updated",
+         "Event 40   ·   Document loaded",
+         "Event 41   ·   Rendered",
+         "Event 42   ·   Updated",
+         "Event 43   ·   Document loaded",
+         "Event 44   ·   Rendered",
+         "Event 45   ·   Updated",
+         "Event 46   ·   Document loaded",
+         "Event 47   ·   Rendered",
+         "Event 48   ·   Updated",
+         "Event 49   ·   Document loaded",
+         "Event 50   ·   Rendered",
+         "Event 51   ·   Updated",
+         "Event 52   ·   Document loaded",
+         "Event 53   ·   Rendered",
+         "Event 54   ·   Updated",
+         "Event 55   ·   Document loaded",
+         "Event 56   ·   Rendered",
+         "Event 57   ·   Updated",
+         "Event 58   ·   Document loaded",
+         "Event 59   ·   Rendered",
+         "Event 60   ·   Updated",
+         "Event 61   ·   Document loaded",
+         "Event 62   ·   Rendered",
+         "Event 63   ·   Updated",
+         "Event 64   ·   Document loaded",
+         "Event 65   ·   Rendered",
+         "Event 66   ·   Updated",
+         "Event 67   ·   Document loaded",
+         "Event 68   ·   Rendered",
+         "Event 69   ·   Updated",
+         "Event 70   ·   Document loaded",
+         "Event 71   ·   Rendered",
+         "Event 72   ·   Updated",
+         "Event 73   ·   Document loaded",
+         "Event 74   ·   Rendered",
+         "Event 75   ·   Updated",
+         "Event 76   ·   Document loaded",
+         "Event 77   ·   Rendered",
+         "Event 78   ·   Updated",
+         "Event 79   ·   Document loaded",
+         "Event 80   ·   Rendered",
+         "Event 81   ·   Updated",
+         "Event 82   ·   Document loaded",
+         "Event 83   ·   Rendered",
+         "Event 84   ·   Updated",
+         "Event 85   ·   Document loaded",
+         "Event 86   ·   Rendered",
+         "Event 87   ·   Updated",
+         "Event 88   ·   Document loaded",
+         "Event 89   ·   Rendered",
+         "Event 90   ·   Updated",
+         "Event 91   ·   Document loaded",
+         "Event 92   ·   Rendered",
+         "Event 93   ·   Updated",
+         "Event 94   ·   Document loaded",
+         "Event 95   ·   Rendered",
+         "Event 96   ·   Updated",
+         "Event 97   ·   Document loaded",
+         "Event 98   ·   Rendered",
+         "Event 99   ·   Updated",
+         "Event 100   ·   Document loaded",
+         "Event 101   ·   Rendered",
+         "Event 102   ·   Updated",
+         "Event 103   ·   Document loaded",
+         "Event 104   ·   Rendered",
+         "Event 105   ·   Updated",
+         "Event 106   ·   Document loaded",
+         "Event 107   ·   Rendered",
+         "Event 108   ·   Updated",
+         "Event 109   ·   Document loaded",
+         "Event 110   ·   Rendered",
+         "Event 111   ·   Updated",
+         "Event 112   ·   Document loaded",
+         "Event 113   ·   Rendered",
+         "Event 114   ·   Updated",
+         "Event 115   ·   Document loaded",
+         "Event 116   ·   Rendered",
+         "Event 117   ·   Updated",
+         "Event 118   ·   Document loaded",
+         "Event 119   ·   Rendered",
+         "Event 120   ·   Updated",
+         "Event 121   ·   Document loaded",
+         "Event 122   ·   Rendered",
+         "Event 123   ·   Updated",
+         "Event 124   ·   Document loaded",
+         "Event 125   ·   Rendered",
+         "Event 126   ·   Updated",
+         "Event 127   ·   Document loaded",
+         "Event 128   ·   Rendered",
+         "Event 129   ·   Updated",
+         "Event 130   ·   Document loaded",
+         "Event 131   ·   Rendered",
+         "Event 132   ·   Updated",
+         "Event 133   ·   Document loaded",
+         "Event 134   ·   Rendered",
+         "Event 135   ·   Updated",
+         "Event 136   ·   Document loaded",
+         "Event 137   ·   Rendered",
+         "Event 138   ·   Updated",
+         "Event 139   ·   Document loaded",
+         "Event 140   ·   Rendered",
+         "Event 141   ·   Updated",
+         "Event 142   ·   Document loaded",
+         "Event 143   ·   Rendered",
+         "Event 144   ·   Updated",
+         "Event 145   ·   Document loaded",
+         "Event 146   ·   Rendered",
+         "Event 147   ·   Updated",
+         "Event 148   ·   Document loaded",
+         "Event 149   ·   Rendered",
+         "Event 150   ·   Updated",
+         "Event 151   ·   Document loaded",
+         "Event 152   ·   Rendered",
+         "Event 153   ·   Updated",
+         "Event 154   ·   Document loaded",
+         "Event 155   ·   Rendered",
+         "Event 156   ·   Updated",
+         "Event 157   ·   Document loaded",
+         "Event 158   ·   Rendered",
+         "Event 159   ·   Updated",
+         "Event 160   ·   Document loaded",
+         "Event 161   ·   Rendered",
+         "Event 162   ·   Updated",
+         "Event 163   ·   Document loaded",
+         "Event 164   ·   Rendered",
+         "Event 165   ·   Updated",
+         "Event 166   ·   Document loaded",
+         "Event 167   ·   Rendered",
+         "Event 168   ·   Updated",
+         "Event 169   ·   Document loaded",
+         "Event 170   ·   Rendered",
+         "Event 171   ·   Updated",
+         "Event 172   ·   Document loaded",
+         "Event 173   ·   Rendered",
+         "Event 174   ·   Updated",
+         "Event 175   ·   Document loaded",
+         "Event 176   ·   Rendered",
+         "Event 177   ·   Updated",
+         "Event 178   ·   Document loaded",
+         "Event 179   ·   Rendered",
+         "Event 180   ·   Updated",
+         "Event 181   ·   Document loaded",
+         "Event 182   ·   Rendered",
+         "Event 183   ·   Updated",
+         "Event 184   ·   Document loaded",
+         "Event 185   ·   Rendered",
+         "Event 186   ·   Updated",
+         "Event 187   ·   Document loaded",
+         "Event 188   ·   Rendered",
+         "Event 189   ·   Updated",
+         "Event 190   ·   Document loaded",
+         "Event 191   ·   Rendered",
+         "Event 192   ·   Updated",
+         "Event 193   ·   Document loaded",
+         "Event 194   ·   Rendered",
+         "Event 195   ·   Updated",
+         "Event 196   ·   Document loaded",
+         "Event 197   ·   Rendered",
+         "Event 198   ·   Updated",
+         "Event 199   ·   Document loaded",
+         "Event 200   ·   Rendered",
+         "Event 201   ·   Updated",
+         "Event 202   ·   Document loaded",
+         "Event 203   ·   Rendered",
+         "Event 204   ·   Updated",
+         "Event 205   ·   Document loaded",
+         "Event 206   ·   Rendered",
+         "Event 207   ·   Updated",
+         "Event 208   ·   Document loaded",
+         "Event 209   ·   Rendered",
+         "Event 210   ·   Updated",
+         "Event 211   ·   Document loaded",
+         "Event 212   ·   Rendered",
+         "Event 213   ·   Updated",
+         "Event 214   ·   Document loaded",
+         "Event 215   ·   Rendered",
+         "Event 216   ·   Updated",
+         "Event 217   ·   Document loaded",
+         "Event 218   ·   Rendered",
+         "Event 219   ·   Updated",
+         "Event 220   ·   Document loaded",
+         "Event 221   ·   Rendered",
+         "Event 222   ·   Updated",
+         "Event 223   ·   Document loaded",
+         "Event 224   ·   Rendered",
+         "Event 225   ·   Updated",
+         "Event 226   ·   Document loaded",
+         "Event 227   ·   Rendered",
+         "Event 228   ·   Updated",
+         "Event 229   ·   Document loaded",
+         "Event 230   ·   Rendered",
+         "Event 231   ·   Updated",
+         "Event 232   ·   Document loaded",
+         "Event 233   ·   Rendered",
+         "Event 234   ·   Updated",
+         "Event 235   ·   Document loaded",
+         "Event 236   ·   Rendered",
+         "Event 237   ·   Updated",
+         "Event 238   ·   Document loaded",
+         "Event 239   ·   Rendered",
+         "Event 240   ·   Updated",
+         "Event 241   ·   Document loaded",
+         "Event 242   ·   Rendered",
+         "Event 243   ·   Updated",
+         "Event 244   ·   Document loaded",
+         "Event 245   ·   Rendered",
+         "Event 246   ·   Updated",
+         "Event 247   ·   Document loaded",
+         "Event 248   ·   Rendered",
+         "Event 249   ·   Updated",
+         "Event 250   ·   Document loaded"
+        ],
+        "page": "offset",
+        "limit": 9
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "caption": "Drop another widget on this one to change the source. Current source: {source}",
+        "color": "muted"
+       },
+       {
+        "console": "expr",
+        "bind": "out"
+       },
+       {
+        "jsonViewer": "state",
+        "bind": "inspect"
+       }
+      ]
+     }
+    ],
+    "options": [
+     "PsychoScript",
+     "Sketch",
+     "Workflow",
+     "Event log",
+     "Console"
+    ],
+    "bind": "mode",
+    "color": "blue"
+   },
+   "drop": "source",
+   "program": "const point=j=>[50+34*Math.cos(j*2*Math.PI/state.arms),50+44*Math.sin(j*2*Math.PI/state.arms)]\nconst canvas=Array.from({length:state.arms},(_,j)=>({line:[...point(j),...point(j+state.seed)],color:[\"mint\",\"blue\",\"rose\",\"lilac\"][j%4]}))\nreturn replace(\"art\",{key:\"art\",canvas})"
+  }
+ ]
+}

@@ -1,0 +1,59 @@
+namespace adria
+
+priv fn nav_action(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg: Msg) {
+    let style = v.style(ui.Style { bg:.Some(ui.Color.clear()),hover_bg:.Some(ink(t.elevated)),
+        radius:6.0,pad:ui.Insets.xy(8.0,6.0),font:ui.Font.sized(13.0,0),color:.Some(ink(t.text)) })
+    v.button_styled(key,label,style,move msg)
+}
+
+priv const INK: u32 = 0xecedef
+priv const MUTED: u32 = 0x92969f
+priv const LILAC: u32 = 0xa89bff
+priv const MINT: u32 = 0x68ceaa
+priv const AMBER: u32 = 0xe8b674
+priv const BLUE: u32 = 0x89b4fa
+
+@derive(Copy)
+priv struct Theme {
+    light: bool = false
+    paper: u32 = 0x0c0d0f
+    surface: u32 = 0x141518
+    elevated: u32 = 0x1b1d21
+    text: u32 = INK
+    muted: u32 = MUTED
+    accent: u32 = LILAC
+}
+
+priv fn appearance(light: bool,accent: str) -> Theme {
+    if light {
+        return Theme { light:true,paper:0xf8f9fa,surface:0xffffff,elevated:0xedeef1,text:0x202126,
+            muted:0x626672,accent:if accent.is_empty() { 0x6150c5 } else { tint(accent) } }
+    }
+    Theme { accent:if accent.is_empty() { LILAC } else { tint(accent) } }
+}
+
+priv fn tone(t: Theme,name: str) -> u32 {
+    if name == "lilac" || name == "accent" { return t.accent }
+    if name == "ink" { return t.text }
+    if name == "muted" { return t.muted }
+    if t.light {
+        if name == "mint" { return 0x087859 }
+        if name == "blue" { return 0x295fc0 }
+        if name == "rose" { return 0xb93256 }
+        if name == "amber" { return 0x975712 }
+    }
+    tint(name)
+}
+
+priv fn surface(t: Theme,radius: f32) -> ui.Style {
+    ui.Style { bg:.Some(ink(t.surface)),border:.Some(ui.Color.from_rgb(t.text,0.08)),border_w:1.0,radius }
+}
+
+priv fn control(color: u32,active: bool) -> ui.Style {
+    ui.Style {
+        bg:.Some(ui.Color.from_rgb(color,if active { 0.12 } else { 0.035 }))
+        hover_bg:.Some(ui.Color.from_rgb(color,0.10)),radius:7.0
+        border:.Some(ui.Color.from_rgb(color,if active { 0.22 } else { 0.08 })),border_w:1.0
+        pad:ui.Insets.xy(6.0,7.0)
+    }
+}

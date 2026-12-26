@@ -1,0 +1,49 @@
+namespace adria
+
+test "kanban follows the pointer, previews insertion and commits only on release" {
+    for width in [470.0f32,1080.0f32] {
+        let s = State { board:updated(toolkit_board(),"""
+            {"update":"orders","state":{"lanes":"0,0,1","sequence":"","moves":0},
+             "detail":{"kanban":"lanes","bind":"sequence","options":["Alpha","Beta","Gamma"],
+             "columns":3,"hint":"Queue|Doing|Done","onChange":{"increment":"moves","by":1}}}
+            """)? }
+        focus(mut s,0)
+        s.progress = 1.0
+        let scene = ui.Scene.open<Msg>(256,width,790.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let board = page_id().child("lanes")
+        let queue = board.child("lane0").child("cards")
+        let .Some(a) = scene.rect_of(queue.child("task0")) else { assert false; return }
+        let .Some(b) = scene.rect_of(queue.child("task1")) else { assert false; return }
+        let .Some(done) = scene.rect_of(board.child("lane2")) else { assert false; return }
+        let x = a.x + 12.0
+        let y = a.y + 12.0
+        scene.input_with(mut s,.Down { x,y },draw,on)
+        scene.input_with(mut s,.Move { x,y:b.y + b.h - 2.0 },draw,on)
+        let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let .Some(lift) = scene.rect_of(ui.key("root").child("lift").child("floating")) else { assert false; return }
+        assert std.f32.abs(lift.y - (b.y + b.h - 14.0)) < 2.0
+        assert scene.rect_of(queue.child("gap")).is_some()
+        assert string_value(s.board.widgets[0],"sequence").is_empty()
+        scene.input_with(mut s,.Up { x,y:b.y + b.h - 2.0 },draw,on)
+        let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert string_value(s.board.widgets[0],"sequence") == "1,0,2"
+        assert number(s.board.widgets[0].state,"moves") == 1
+        scene.input_with(mut s,.Down { x,y },draw,on)
+        scene.input_with(mut s,.Move { x:done.x + 15.0,y },draw,on)
+        let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert scene.rect_of(board.child("lane2").child("cards").child("gap")).is_some()
+        scene.input_with(mut s,.Up { x:done.x + 15.0,y },draw,on)
+        let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert string_value(s.board.widgets[0],"lanes") == "0,2,1"
+        assert number(s.board.widgets[0].state,"moves") == 2
+        assert scene.rect_of(board.child("lane2").child("cards").child("task1")).is_some()
+        scene.input_with(mut s,.Down { x,y },draw,on)
+        scene.input_with(mut s,.Move { x:done.x + 10.0,y },draw,on)
+        scene.input_with(mut s,.Up { x:done.x + 10.0,y:done.y - 12.0 },draw,on)
+        assert s.board.widgets[0].card_drag.is_none()
+        assert number(s.board.widgets[0].state,"moves") == 2
+        assert string_value(s.board.widgets[0],"lanes") == "0,2,1"
+    }
+}

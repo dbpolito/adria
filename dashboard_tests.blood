@@ -1,0 +1,284 @@
+namespace adria
+
+test "macOS window controls have room in both headers" {
+    for width in [470.0f32,1080.0f32] {
+        let s = State { board:demo_board(),titlebar_left:96.0 }
+        let scene = ui.Scene.open<Msg>(256,width,790.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let head = ui.key("root").child("hud").child("head")
+        let .Some(name) = scene.rect_of(head.child("name")) else { assert false; return }
+        assert name.x >= 96.0
+        assert std.f32.abs(name.y + name.h * 0.5 - 26.0) <= 0.5
+        focus(mut s,0)
+        s.progress = 1.0
+        scene.invalidate()
+        let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let nav = ui.key("root").child("detail").child("nav")
+        let .Some(back) = scene.rect_of(nav.child("back")) else { assert false; return }
+        let .Some(ask) = scene.rect_of(nav.child("ask")) else { assert false; return }
+        assert back.x >= 96.0 && ask.x + ask.w <= width
+        assert std.f32.abs(back.y + back.h * 0.5 - 26.0) <= 0.5
+        s.titlebar_left = 0.0
+        scene.invalidate()
+        let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let .Some(full) = scene.rect_of(nav.child("back")) else { assert false; return }
+        assert full.x == 16.0
+    }
+}
+
+test "focus moves the preview without rasterizing a new font size each frame" {
+    let state = State { board: demo_board() }
+    let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
+    let shell = ui.FakeShell {}
+    let label = ui.key("root").child("slot-5").child("widget").child("preview").child("n0")
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    let .Some(start) = scene.rect_of(label) else { assert false; return }
+    focus(mut state, 5)
+    for t in [0.15f32, 0.3, 0.4, 0.45] {
+        state.progress = t
+        scene.invalidate()
+        let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+        let .Some(frame) = scene.rect_of(label) else { assert false; return }
+        assert std.f32.abs(frame.h - start.h) < 0.01
+        assert frame.y < start.y
+    }
+}
+
+test "zoom shows only one text layout at a time in both directions" {
+    let state = State { board: demo_board() }
+    let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
+    let shell = ui.FakeShell {}
+    let preview_id = ui.key("root").child("slot-0").child("widget").child("preview").child("n1")
+    let detail_id = ui.key("root").child("detail").child("page").child("body").child("content").child("n0")
+    focus(mut state, 0)
+    for t in [0.4f32, 0.49, 0.5, 0.58, 0.65, 1.0, 0.55, 0.45] {
+        if t == 1.0 { state.selected = .None }
+        state.progress = t
+        scene.invalidate()
+        let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+        assert scene.rect_of(preview_id).is_some() == (t < 0.5)
+        assert scene.rect_of(detail_id).is_some() == (t >= 0.5)
+    }
+}
+
+test "gallery exercises every component and supports narrow detail views" {
+    let state = State { board: parse_board(gallery())? }
+    let json = board_json(state.board)
+    for kind in ["row","column","stack","grid","wrap","scroll","space","divider","icon","code","badge","heading","text","metric","chart","sparkline","slider","progress","button","toggle","checkbox","canvas","line","circle","ring","rings"] {
+        assert json.contains("\"$kind\":")
+    }
+    let scene = ui.Scene.open<Msg>(128, 470.0, 480.0)
+    let shell = ui.FakeShell {}
+    state.progress = 1.0
+    for i in 0..state.board.widgets.len() {
+        focus(mut state, i)
+        scene.invalidate()
+        let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+        assert scene.rect_of(ui.key("root").child("detail").child("page").child("body")).is_some()
+    }
+}
+
+test "activity values survive inspecting and cancelling a remix" {
+    let state = State { board: demo_board() }
+    focus(mut state, 4)
+    state.progress = 1.0
+    let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
+    let shell = ui.FakeShell {}
+    let detail_id = ui.key("root").child("detail")
+    let nav = detail_id.child("nav")
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Activate { id: detail_id.child("page").child("body").child("content").child("n2").index(0).child("n0").child("n1") }, draw, on)
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Activate { id: nav.child("json") }, draw, on)
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    assert scene.rect_of(detail_id.child("page").child("inspector").child("source")).is_some()
+    scene.input_with(mut state, .Activate { id: nav.child("remix") }, draw, on)
+    assert state.palette && !state.busy && state.prompt.starts_with("Edit only “Activity goals”")
+    for _ in 0..2u64 {
+        let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+        scene.input_with(mut state, .Key { key: .Escape }, draw, on)
+    }
+    assert !state.palette && !state.inspect && state.selected == .Some(4)
+    assert bound("{move} · {exercise} · {stand}", state.board.widgets[4].state) == "100 · 64 · 39"
+}
+
+test "native controls update the same panel, preview and reviewed follow-up" {
+    let state = State { board: parse_board(board_json(demo_board()))? }
+    focus(mut state, 1)
+    state.progress = 1.0
+    let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    let body = ui.key("root").child("detail").child("page").child("body").child("content")
+    let controls = body.child("n1").index(0).child("n0")
+    let slider = controls.child("n1")
+    let .Some(rect) = scene.rect_of(slider) else { assert false; return }
+    let y = rect.y + 16.0
+    scene.input_with(mut state, .Down { x: rect.x + 9.0, y }, draw, on)
+    scene.input_with(mut state, .Move { x: rect.x + rect.w * 0.5, y }, draw, on)
+    scene.input_with(mut state, .Up { x: rect.x + rect.w * 0.5, y }, draw, on)
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Activate { id: controls.child("n2").index(0).child("n1") }, draw, on)
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Activate { id: body.child("n2") }, draw, on)
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    let w = state.board.widgets[1]
+    assert bound("{invited}%", w.state) == "55%"
+    assert w.state[1].value == 1
+    scene.input_with(mut state, .Activate { id: body.child("n3") }, draw, on)
+    assert state.palette && !state.busy
+    assert state.prompt.contains("55% invited")
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Key { key: .Enter }, draw, on)
+    assert state.busy && state.request == state.prompt
+}
+
+test "reject invalid component edges, actions, coordinates and bindings" {
+    let example = gallery()
+    for bad in [
+        example.replace("\"column\":", "\"unknown\":"),
+        example.replace("\"ask\":", "\"exec\":"),
+        example.replace("[46,50,49,57]", "[500,50,49,57]"),
+        example.replace("{invited}", "{missing}")
+    ] {
+        let rejected = try {
+            let _ = parse_board(bad)?
+            false
+        } catch {
+            InvalidBoard {} => true
+            _ => ?
+        }
+        assert rejected
+    }
+}
+
+test "a widget opens from the dashboard and Escape returns to it" {
+    let state = State { board: demo_board() }
+    let scene = ui.Scene.open<Msg>(64, 1080.0, 790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    let row = ui.key("root").child("slot-0")
+    scene.input_with(mut state, .Activate { id: row.child("widget") }, draw, on)
+    assert state.selected == .Some(0)
+    for _ in 0..12u64 { let _ = advance(mut state, 0.05) }
+    scene.invalidate()
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    assert scene.rect_of(ui.key("root").child("detail").child("page")).is_some()
+    scene.input_with(mut state, .Key { key: .Escape }, draw, on)
+    assert state.selected.is_none()
+}
+
+test "focus centers the clicked content and preserves the navigation camera" {
+    let state = State { board: demo_board() }
+    state.camera.pan = Point { x: 85.0, y: -36.0 }
+    state.camera.zoom = 0.57
+    focus(mut state, 3)
+    for _ in 0..5u64 { let _ = advance(mut state, 0.05) }
+    let mid = flight_camera(state, 1080.0, 790.0)
+    assert mid.zoom > 0.57
+    let _ = on(mut state, .Back, ui.Cmds.new<Msg>())
+    let reverse = flight_camera(state, 1080.0, 790.0)
+    assert reverse.zoom == mid.zoom
+    assert reverse.pan.x == mid.pan.x
+    for _ in 0..6u64 { let _ = advance(mut state, 0.05) }
+    assert state.flight.is_none()
+    focus(mut state, 3)
+    for _ in 0..12u64 { let _ = advance(mut state, 0.05) }
+    let full = flight_camera(state, 1080.0, 790.0)
+    let center = project(full, state.board.widgets[3])
+    assert std.f32.abs(center.x - 540.0) < 0.01
+    assert std.f32.abs(center.y - 395.0) < 0.01
+    let _ = on(mut state, .Back, ui.Cmds.new<Msg>())
+    for _ in 0..10u64 { let _ = advance(mut state, 0.05) }
+    let restored = flight_camera(state, 1080.0, 790.0)
+    assert restored.pan.x == 85.0 && restored.pan.y == -36.0
+    assert restored.zoom == 0.57
+}
+
+test "nearby drops join while separated drops leave a gap" {
+    let left = drop(Point {}, 100.0, 100.0, MINT, 1.0, 0.0)
+    let right = drop(Point { x: 130.0 }, 100.0, 100.0, LILAC, 1.0, 0.0)
+    assert sample([left], 65.0, 0.0).density < 0.27
+    assert sample([left, right], 65.0, 0.0).density > 0.27
+    assert sample([left, right], 260.0, 0.0).density == 0.0
+}
+
+test "model output has to describe supported widgets" {
+    let example = board_json(demo_board())
+    let parsed = parse_board(example)?
+    assert parsed.widgets.len() == 6
+    assert parsed.widgets[0].wide
+    let invalid = example.replace("\"heading\"", "\"unknown\"")
+    let rejected = try {
+        let _ = parse_board(invalid)?
+        false
+    } catch {
+        InvalidBoard {} => true
+        _ => ?
+    }
+    assert rejected
+}
+
+test "drag moves the window, a click opens it, and background drag pans" {
+    let state = State { board: demo_board() }
+    let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Down { x: 250.0, y: 230.0 }, draw, on)
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Move { x: 310.0, y: 260.0 }, draw, on)
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Up { x: 310.0, y: 260.0 }, draw, on)
+    assert state.board.widgets[0].x == -275.0
+    assert state.board.widgets[0].y == -115.0
+    assert state.selected.is_none()
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Down { x: 45.0, y: 400.0 }, draw, on)
+    scene.input_with(mut state, .Up { x: 85.0, y: 430.0 }, draw, on)
+    assert state.camera.pan.x == 40.0
+    assert state.camera.pan.y == 30.0
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Down { x: 310.0, y: 260.0 }, draw, on)
+    scene.input_with(mut state, .Up { x: 310.0, y: 260.0 }, draw, on)
+    assert state.selected == .Some(0)
+}
+
+test "palette gives focus to the prompt and closes with Escape" {
+    let state = State { board: demo_board() }
+    let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Key { key: .Char { ch: 'k' }, mods: ui.Mods { cmd: true } }, draw, on)
+    assert state.palette
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    assert scene.focused() == ui.key("root").child("shade").child("palette").child("prompt")
+    scene.input_with(mut state, .Key { key: .Escape }, draw, on)
+    assert !state.palette
+}
+
+test "zoom stays anchored and fit brings the workspace back" {
+    let state = State { board: demo_board() }
+    let pivot = project(state.camera, state.board.widgets[0])
+    magnify(mut state.camera, 1.5, pivot)
+    let after = project(state.camera, state.board.widgets[0])
+    assert std.f32.abs(after.x - pivot.x) < 0.01
+    assert std.f32.abs(after.y - pivot.y) < 0.01
+    fit(mut state)
+    assert state.camera.pan.x == 0.0
+    assert state.camera.zoom == 1.0
+}
+
+test "palette accepts a request and Return starts generation" {
+    let state = State { board: demo_board() }
+    let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    ui.dispatch_with(mut scene, mut state, .Palette, draw, on)
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Key { key: .Char { ch: 'a' } }, draw, on)
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Key { key: .Enter }, draw, on)
+    assert state.busy
+    assert state.request == "a"
+}

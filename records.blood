@@ -1,0 +1,65 @@
+namespace adria
+
+priv fn reordered(i: u64,n: Node,positions: Vec<str>) -> Msg {
+    let text = std.text.join(positions,",")
+    if n.change is .Some(action) { return .Change(i,n.text.clone(),move text,action.clone()) }
+    .Input(i,n.text.clone(),move text)
+}
+
+priv fn records(w: Widget,n: Node,i: u64,current: str,width: f32,live: bool,mut v: ui.View<Msg>) {
+    let INK = w.theme.text
+    let MUTED = w.theme.muted
+    if n.kind == "sheet" {
+        let cols = n.options.len()
+        let values = parts(current,124)
+        let count = std.num.min(96u64,std.num.max(values.len(),cols * n.limit))
+        if values.len() < count {
+            values.reserve(count - values.len())
+            while values.len() < count { values.push("") }
+        }
+        let cell = (width + 2.0) / cols.to_f32() - 2.0
+        v.row("head",ui.Box { gap:2.0 }) { mut v =>
+            for j in 0..cols {
+                v.text_box("h$j",n.options[j],.Fixed(cell),.Hug,font(mut v,13.0,MUTED,true))
+            }
+        }
+        for row in 0..(count + cols - 1) / cols {
+            v.row_ix(row,ui.Box { gap:2.0 }) { mut v =>
+                for index in row * cols..std.num.min(count,(row + 1) * cols) {
+                    let value = values[index]
+                    if live {
+                        let style = v.style(ui.Style { bg:.Some(ui.Color.from_rgb(INK,0.065)),color:.Some(ink(INK)),pad:ui.Insets.xy(6.0,4.0) })
+                        v.field("cell$index",n.options[index % cols],value,ui.FieldSpec { w:.Fixed(cell),style },
+                            { move text =>
+                                let next = values.clone()
+                                next[index] = text.replace("|"," ")
+                                .Input(i,n.text.clone(),std.text.join(next,"|"))
+                            })
+                    } else { v.text_box("cell$index",value,.Fixed(cell),.Hug,font(mut v,13.0,INK,false)) }
+                }
+            }
+        }
+        return
+    }
+    if n.kind == "kanban" { kanban(w,n,i,width,live,mut v); return }
+    let tokens = parts(current,44)
+    let positions: Vec<str> = []
+    for j in 0..n.options.len() {
+        let token = if j < tokens.len() { std.num.parse_u64(tokens[j]) ?? 0 } else { 0u64 }
+        if token < n.options.len() && !one_of("$token",positions) { positions.push("$token") }
+    }
+    for j in 0..n.options.len() { if !one_of("$j",positions) { positions.push("$j") } }
+    for j in 0..positions.len() {
+        let index = std.num.parse_u64(positions[j]) ?? 0
+        v.row_ix(j,ui.Box { align:.Center,gap:6.0 }) { mut v =>
+            v.text_box("item",bound(n.options[index],w.state),.Fill,.Hug,font(mut v,14.0,INK,false))
+            for direction in ["↑","↓"] {
+                let next = positions.clone()
+                let dest = if direction == "↑" { std.num.max(1u64,j) - 1 } else { std.num.min(j + 1,positions.len() - 1) }
+                next[j] = positions[dest].clone()
+                next[dest] = positions[j].clone()
+                chip(direction,direction,34.0,tone(w.theme,n.color),false,live && j != dest,reordered(i,n,next),mut v)
+            }
+        }
+    }
+}

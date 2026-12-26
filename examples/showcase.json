@@ -1,0 +1,815 @@
+{
+ "title": "Meridian",
+ "widgets": [
+  {
+   "id": "customers",
+   "title": "Customers",
+   "position": [
+    -210,
+    -132,
+    0.5
+   ],
+   "wide": true,
+   "color": "mint",
+   "state": {
+    "query": "",
+    "sort": 0,
+    "page": 0,
+    "selected": "",
+    "record": 0,
+    "name": "",
+    "value": 12,
+    "count": 8
+   },
+   "data": {
+    "accounts": [
+     [
+      "Arbor Studio",
+      "Maya Chen",
+      18400,
+      "Active"
+     ],
+     [
+      "Northwind",
+      "Eli Park",
+      9600,
+      "Trial"
+     ],
+     [
+      "Forma",
+      "Rae Ellis",
+      22000,
+      "Active"
+     ],
+     [
+      "Parallel",
+      "Maya Chen",
+      6700,
+      "Pending"
+     ],
+     [
+      "Daylight",
+      "Eli Park",
+      14200,
+      "Active"
+     ],
+     [
+      "Bureau",
+      "Rae Ellis",
+      8500,
+      "Active"
+     ],
+     [
+      "Sora",
+      "Maya Chen",
+      6300,
+      "Trial"
+     ],
+     [
+      "Octave",
+      "Eli Park",
+      12100,
+      "Pending"
+     ]
+    ]
+   },
+   "program": "export default function Customers({ui,state,data,literal,share}) {\n  const rows = data.accounts\n  const total = rows.reduce((sum,row)=>sum+row[2],0)\n  const active = rows.filter(r=>r[3]===\"Active\").length\n  const add = () => {\n    const name = state.name.trim()\n    if(!name || rows.some(r=>r[0]===name)) throw Error(\"Enter a unique company name\")\n    rows.push([name,\"You\",state.value*100,\"Trial\"])\n    state.name = \"\"\n    state.query = \"\"\n    state.count = rows.length\n    state.page = 0\n    share(\"analytics\",{state:{customers:rows.length}})\n  }\n  return ui.dashboard([\n    ui.kpi(String(rows.length),{label:\"Companies\",pad:0}),\n    ui.kpi(\"$\"+total.toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g,\",\"),{label:\"Pipeline value\",pad:0}),\n    ui.kpi(String(active),{label:\"Active accounts\",pad:0})\n  ],ui.divider(true),ui.resourceList([\n    ui.search(\"query\",{hint:\"Search…\"}),\n    ui.link(\"Revenue report\",{bind:\"analytics\",align:\"center\",color:\"muted\"}),\n    ui.dialog([ui.input(\"name\",{label:\"Company\",hint:\"Company name\"}),\n      ui.stepper(\"value\",{label:\"Value in $100 units\",max:100,reactive:false}),\n      ui.button(\"Add company\",{key:\"add\",onClick:add,required:[\"name\"],color:\"accent\"})],\n      {label:\"+   Company\",color:\"accent\",height:200})\n  ],ui.table([[\"Company\",\"Owner\",\"Value\",\"Stage\"],...rows.map(r=>r.map(literal))],{\n    key:\"accounts\",options:[\"text\",\"text\",\"usd\",\"status\"],filter:\"query\",sort:\"sort\",\n    selection:\"selected\",page:\"page\",bind:\"record\",limit:6,color:\"accent\",\n    expanded:rows.map(r=>literal(r[0])+\"   /   Account lead: \"+literal(r[1])+\"   /   \"+r[3])\n  })))\n}",
+   "preview": {
+    "flex": [
+     {
+      "text": "Relationships",
+      "variant": "caption",
+      "color": "muted"
+     },
+     {
+      "text": "{count} companies",
+      "variant": "metric"
+     },
+     {
+      "text": "Accounts and opportunities",
+      "variant": "caption",
+      "color": "mint"
+     }
+    ]
+   },
+   "detail": {
+    "column": [
+     {
+      "row": [
+       {
+        "kpi": "8",
+        "label": "Companies",
+        "pad": 0
+       },
+       {
+        "kpi": "$97,800",
+        "label": "Pipeline value",
+        "pad": 0
+       },
+       {
+        "kpi": "4",
+        "label": "Active accounts",
+        "pad": 0
+       }
+      ]
+     },
+     {
+      "divider": true
+     },
+     {
+      "column": [
+       {
+        "toolbar": [
+         {
+          "search": "query",
+          "hint": "Search…"
+         },
+         {
+          "link": "Revenue report",
+          "bind": "analytics",
+          "align": "center",
+          "color": "muted"
+         },
+         {
+          "dialog": [
+           {
+            "input": "name",
+            "label": "Company",
+            "hint": "Company name"
+           },
+           {
+            "stepper": "value",
+            "label": "Value in $100 units",
+            "max": 100
+           },
+           {
+            "button": "Add company",
+            "key": "add",
+            "onClick": {
+             "script": "onClick:add"
+            },
+            "required": [
+             "name"
+            ],
+            "color": "accent"
+           }
+          ],
+          "label": "+   Company",
+          "color": "accent",
+          "height": 200
+         }
+        ]
+       },
+       {
+        "table": [
+         [
+          "Company",
+          "Owner",
+          "Value",
+          "Stage"
+         ],
+         [
+          "Arbor Studio",
+          "Maya Chen",
+          "18400",
+          "Active"
+         ],
+         [
+          "Northwind",
+          "Eli Park",
+          "9600",
+          "Trial"
+         ],
+         [
+          "Forma",
+          "Rae Ellis",
+          "22000",
+          "Active"
+         ],
+         [
+          "Parallel",
+          "Maya Chen",
+          "6700",
+          "Pending"
+         ],
+         [
+          "Daylight",
+          "Eli Park",
+          "14200",
+          "Active"
+         ],
+         [
+          "Bureau",
+          "Rae Ellis",
+          "8500",
+          "Active"
+         ],
+         [
+          "Sora",
+          "Maya Chen",
+          "6300",
+          "Trial"
+         ],
+         [
+          "Octave",
+          "Eli Park",
+          "12100",
+          "Pending"
+         ]
+        ],
+        "key": "accounts",
+        "options": [
+         "text",
+         "text",
+         "usd",
+         "status"
+        ],
+        "filter": "query",
+        "sort": "sort",
+        "selection": "selected",
+        "page": "page",
+        "bind": "record",
+        "limit": 6,
+        "color": "accent",
+        "expanded": [
+         "Arbor Studio   /   Account lead: Maya Chen   /   Active",
+         "Northwind   /   Account lead: Eli Park   /   Trial",
+         "Forma   /   Account lead: Rae Ellis   /   Active",
+         "Parallel   /   Account lead: Maya Chen   /   Pending",
+         "Daylight   /   Account lead: Eli Park   /   Active",
+         "Bureau   /   Account lead: Rae Ellis   /   Active",
+         "Sora   /   Account lead: Maya Chen   /   Trial",
+         "Octave   /   Account lead: Eli Park   /   Pending"
+        ]
+       }
+      ]
+     }
+    ],
+    "gap": 20
+   }
+  },
+  {
+   "id": "analytics",
+   "title": "Revenue overview",
+   "position": [
+    210,
+    -132,
+    0.5
+   ],
+   "wide": true,
+   "color": "lilac",
+   "state": {
+    "period": 0,
+    "sample": 11,
+    "customers": 8
+   },
+   "data": {
+    "periods": [
+     [
+      [
+       12,
+       16,
+       15,
+       22,
+       24,
+       29,
+       26,
+       32,
+       37,
+       36,
+       41,
+       48
+      ],
+      [
+       9,
+       12,
+       13,
+       14,
+       20,
+       19,
+       22,
+       23,
+       27,
+       26,
+       33,
+       39
+      ]
+     ],
+     [
+      [
+       20,
+       31,
+       28,
+       48,
+       59,
+       52,
+       66,
+       79,
+       82,
+       78,
+       89,
+       94
+      ],
+      [
+       18,
+       23,
+       28,
+       32,
+       43,
+       48,
+       55,
+       59,
+       62,
+       69,
+       70,
+       77
+      ]
+     ],
+     [
+      [
+       28,
+       42,
+       51,
+       64,
+       76,
+       93,
+       119,
+       108,
+       136,
+       162,
+       175,
+       198
+      ],
+      [
+       19,
+       31,
+       35,
+       46,
+       65,
+       80,
+       87,
+       97,
+       110,
+       106,
+       128,
+       141
+      ]
+     ]
+    ],
+    "channels": [
+     [
+      56,
+      39,
+      21,
+      18
+     ],
+     [
+      44,
+      31,
+      35,
+      12
+     ],
+     [
+      68,
+      44,
+      37,
+      29
+     ]
+    ]
+   },
+   "program": "export default function Analytics({ui,state,data}) {\n  const series = data.periods[state.period]\n  const last = series[0][series[0].length-1]\n  const previous = series[1][series[1].length-1]\n  return ui.column([\n    ui.row([ui.segmented(\"period\",{options:[\"3 mo\",\"6 mo\",\"1 yr\"],color:\"accent\"}),\n      ui.link(\"View companies\",{bind:\"customers\",align:\"end\",color:\"muted\"})]),\n    ui.dashboard([\n      ui.kpi(\"$\"+last+\"k\",{label:\"Revenue\",pad:0}),\n      ui.kpi(\"+\"+Math.round(100*(last/previous-1))+\"%\",{label:\"Growth\",color:\"mint\",pad:0}),\n      ui.kpi(\"{customers}\",{label:\"Companies\",pad:0})\n    ],ui.panel([ui.chart(series,{type:\"multiLine\",bind:\"sample\",options:[\"Current · $k\",\"Previous · $k\"],height:180})],{label:\"Revenue by period\"}),\n    ui.row([ui.section([ui.bars(data.channels[state.period],{color:\"accent\",height:104}),ui.caption(\"Direct   /   Referral   /   Search   /   Partners\",{color:\"muted\"})],{label:\"Acquisition\"}),\n    ui.section([ui.keyValue([[\"Subscription\",\"68%\"],[\"Services\",\"24%\"],[\"Other\",\"8%\"]])],{label:\"Revenue mix\"})]))\n  ],{gap:22})\n}",
+   "preview": {
+    "flex": [
+     {
+      "text": "Revenue overview",
+      "variant": "caption",
+      "color": "muted"
+     },
+     {
+      "text": "{pick:period,$48k,$94k,$198k}",
+      "variant": "metric"
+     },
+     {
+      "text": "{customers} companies",
+      "variant": "caption",
+      "color": "lilac"
+     }
+    ]
+   },
+   "detail": {
+    "column": [
+     {
+      "row": [
+       {
+        "segmented": "period",
+        "options": [
+         "3 mo",
+         "6 mo",
+         "1 yr"
+        ],
+        "color": "accent",
+        "onChange": {
+         "script": "mount"
+        }
+       },
+       {
+        "link": "View companies",
+        "bind": "customers",
+        "align": "end",
+        "color": "muted"
+       }
+      ]
+     },
+     {
+      "column": [
+       {
+        "row": [
+         {
+          "kpi": "$48k",
+          "label": "Revenue",
+          "pad": 0
+         },
+         {
+          "kpi": "+23%",
+          "label": "Growth",
+          "color": "mint",
+          "pad": 0
+         },
+         {
+          "kpi": "{customers}",
+          "label": "Companies",
+          "pad": 0
+         }
+        ]
+       },
+       {
+        "panel": [
+         {
+          "chart": [
+           [
+            12,
+            16,
+            15,
+            22,
+            24,
+            29,
+            26,
+            32,
+            37,
+            36,
+            41,
+            48
+           ],
+           [
+            9,
+            12,
+            13,
+            14,
+            20,
+            19,
+            22,
+            23,
+            27,
+            26,
+            33,
+            39
+           ]
+          ],
+          "type": "multiLine",
+          "bind": "sample",
+          "options": [
+           "Current · $k",
+           "Previous · $k"
+          ],
+          "height": 180
+         }
+        ],
+        "label": "Revenue by period"
+       },
+       {
+        "row": [
+         {
+          "section": [
+           {
+            "bars": [
+             56,
+             39,
+             21,
+             18
+            ],
+            "color": "accent",
+            "height": 104
+           },
+           {
+            "caption": "Direct   /   Referral   /   Search   /   Partners",
+            "color": "muted"
+           }
+          ],
+          "label": "Acquisition"
+         },
+         {
+          "section": [
+           {
+            "keyValue": [
+             [
+              "Subscription",
+              "68%"
+             ],
+             [
+              "Services",
+              "24%"
+             ],
+             [
+              "Other",
+              "8%"
+             ]
+            ]
+           }
+          ],
+          "label": "Revenue mix"
+         }
+        ]
+       }
+      ],
+      "gap": 20
+     }
+    ],
+    "gap": 22
+   }
+  },
+  {
+   "id": "projects",
+   "title": "Product roadmap",
+   "position": [
+    -210,
+    132,
+    0.5
+   ],
+   "wide": true,
+   "color": "blue",
+   "state": {
+    "task": "",
+    "lanes": "0,0,1,1,2,2",
+    "order": "",
+    "count": 6,
+    "finished": 2
+   },
+   "data": {
+    "tasks": [
+     "Keyboard navigation",
+     "Usage reports",
+     "Import contacts",
+     "Project templates",
+     "Account roles",
+     "Billing history"
+    ]
+   },
+   "program": "export default function Projects({ui,state,data,literal}) {\n  const done = state.lanes.split(\",\").filter(x=>x===\"2\").length\n  const add = () => {\n    if(!state.task.trim()) throw Error(\"Enter a task\")\n    if(data.tasks.length>=12) throw Error(\"Board limit reached\")\n    data.tasks.push(state.task.trim())\n    state.lanes += \",0\"\n    state.task = \"\"\n    state.count = data.tasks.length\n  }\n  return ui.column([\n    ui.row([ui.input(\"task\",{hint:\"New task…\",key:\"entry\",onSubmit:add}),\n      ui.button(\"+   Add task\",{onClick:add,key:\"create\",color:\"accent\",required:[\"task\"]}),\n      ui.link(\"Settings\",{bind:\"settings\",color:\"muted\",align:\"end\"})]),\n    ui.divider(true),\n    ui.kanban(\"lanes\",{bind:\"order\",columns:3,hint:\"Backlog|In progress|Completed\",options:data.tasks.map(literal),\n      key:\"board\",onChange:()=>{state.finished=done}}),\n    ui.progress(String(Math.round(done*100/data.tasks.length)),{color:\"mint\"}),\n    ui.caption(done+\" of \"+data.tasks.length+\" tasks complete\",{color:\"muted\"})\n  ],{gap:16})\n}",
+   "preview": {
+    "flex": [
+     {
+      "text": "Product roadmap",
+      "variant": "caption",
+      "color": "muted"
+     },
+     {
+      "text": "{count} tasks",
+      "variant": "metric"
+     },
+     {
+      "text": "{finished} completed",
+      "variant": "caption",
+      "color": "blue"
+     }
+    ]
+   },
+   "detail": {
+    "column": [
+     {
+      "row": [
+       {
+        "input": "task",
+        "hint": "New task…",
+        "key": "entry",
+        "onSubmit": {
+         "script": "onSubmit:entry"
+        }
+       },
+       {
+        "button": "+   Add task",
+        "onClick": {
+         "script": "onClick:create"
+        },
+        "key": "create",
+        "color": "accent",
+        "required": [
+         "task"
+        ]
+       },
+       {
+        "link": "Settings",
+        "bind": "settings",
+        "color": "muted",
+        "align": "end"
+       }
+      ]
+     },
+     {
+      "divider": true
+     },
+     {
+      "kanban": "lanes",
+      "bind": "order",
+      "columns": 3,
+      "hint": "Backlog|In progress|Completed",
+      "options": [
+       "Keyboard navigation",
+       "Usage reports",
+       "Import contacts",
+       "Project templates",
+       "Account roles",
+       "Billing history"
+      ],
+      "key": "board",
+      "onChange": {
+       "script": "onChange:board"
+      }
+     },
+     {
+      "progress": "33",
+      "color": "mint"
+     },
+     {
+      "caption": "2 of 6 tasks complete",
+      "color": "muted"
+     }
+    ],
+    "gap": 16
+   }
+  },
+  {
+   "id": "settings",
+   "title": "Settings",
+   "position": [
+    210,
+    132,
+    0.5
+   ],
+   "wide": true,
+   "color": "amber",
+   "state": {
+    "tab": 0,
+    "name": "Meridian",
+    "owner": "team@example.org",
+    "week": 0,
+    "compact": 1,
+    "reviews": 1,
+    "mentions": 0,
+    "saved": 0
+   },
+   "data": {},
+   "program": "export default function Settings({ui,state}) {\n  const save = () => { state.saved=1 }\n  return ui.workspace(\"tab\",{\n    General:ui.settings([\n      [\"Workspace\",ui.input(\"name\",{label:\"Display name\"}),ui.input(\"owner\",{label:\"Contact email\"})],\n      [\"Preferences\",ui.segmented(\"week\",{label:\"First day of the week\",options:[\"Monday\",\"Sunday\"],color:\"accent\"}),\n        ui.switch(\"compact\",{label:\"Use a compact activity summary\",color:\"accent\"}),\n        state.compact ? ui.caption(\"3 updates today\",{color:\"muted\"}) : ui.feed([[\"09:12\",\"Board revised\"],[\"10:28\",\"Review added\"],[\"11:16\",\"Report published\"]])]\n    ]),\n    Notifications:ui.settings([[\"In-app notifications\",\n      ui.switch(\"reviews\",{label:\"Review requests\",color:\"accent\"}),\n      ui.switch(\"mentions\",{label:\"Direct mentions\",color:\"accent\"}),\n      ui.caption(\"These preferences are local to this example.\",{color:\"muted\"})]]),\n    Profile:ui.column([ui.heading(\"Profile\"),ui.keyValue([[\"Name\",\"{name}\"],[\"Email\",\"{owner}\"]]),\n      ui.button(\"Confirm profile\",{key:\"confirm\",onClick:save,color:\"accent\"}),\n      ui.status(\"Profile confirmed\",{show:\"saved\",color:\"mint\"})])\n  })\n}",
+   "preview": {
+    "flex": [
+     {
+      "text": "Settings",
+      "variant": "caption",
+      "color": "muted"
+     },
+     {
+      "text": "{name}",
+      "variant": "metric"
+     },
+     {
+      "text": "Workspace preferences",
+      "variant": "caption",
+      "color": "amber"
+     }
+    ]
+   },
+   "detail": {
+    "sidebar": [
+     {
+      "column": [
+       {
+        "section": [
+         {
+          "input": "name",
+          "label": "Display name"
+         },
+         {
+          "input": "owner",
+          "label": "Contact email"
+         }
+        ],
+        "label": "Workspace",
+        "gap": 16
+       },
+       {
+        "section": [
+         {
+          "segmented": "week",
+          "label": "First day of the week",
+          "options": [
+           "Monday",
+           "Sunday"
+          ],
+          "color": "accent",
+          "onChange": {
+           "script": "mount"
+          }
+         },
+         {
+          "switch": "compact",
+          "label": "Use a compact activity summary",
+          "color": "accent",
+          "onChange": {
+           "script": "mount"
+          }
+         },
+         {
+          "caption": "3 updates today",
+          "color": "muted"
+         }
+        ],
+        "label": "Preferences",
+        "gap": 16
+       }
+      ],
+      "gap": 24
+     },
+     {
+      "column": [
+       {
+        "section": [
+         {
+          "switch": "reviews",
+          "label": "Review requests",
+          "color": "accent",
+          "onChange": {
+           "script": "mount"
+          }
+         },
+         {
+          "switch": "mentions",
+          "label": "Direct mentions",
+          "color": "accent",
+          "onChange": {
+           "script": "mount"
+          }
+         },
+         {
+          "caption": "These preferences are local to this example.",
+          "color": "muted"
+         }
+        ],
+        "label": "In-app notifications",
+        "gap": 16
+       }
+      ],
+      "gap": 24
+     },
+     {
+      "column": [
+       {
+        "heading": "Profile"
+       },
+       {
+        "keyValue": [
+         [
+          "Name",
+          "{name}"
+         ],
+         [
+          "Email",
+          "{owner}"
+         ]
+        ]
+       },
+       {
+        "button": "Confirm profile",
+        "key": "confirm",
+        "onClick": {
+         "script": "onClick:confirm"
+        },
+        "color": "accent"
+       },
+       {
+        "status": "Profile confirmed",
+        "show": "saved",
+        "color": "mint"
+       }
+      ]
+     }
+    ],
+    "bind": "tab",
+    "options": [
+     "General",
+     "Notifications",
+     "Profile"
+    ],
+    "color": "accent"
+   }
+  }
+ ]
+}

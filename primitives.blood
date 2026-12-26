@@ -1,0 +1,37 @@
+namespace adria
+
+// The first variant is the default. Each alias compiles to an existing renderer.
+priv fn families() -> Vec<Vec<str>> {
+    [
+        ["text","variant","text","heading","caption","hero","metric","price","code","quote","kpi","delta","message","badge","status","kbd","markdown"],
+        ["container","appearance","section","card","panel","form","scroll","sticky","appShell","split"],
+        ["flex","direction","column","row","wrap","stack","toolbar","buttonGroup"],
+        ["notice","severity","callout","alert","banner","error","empty"],
+        ["button","variant","button","iconButton","link"],
+        ["chart","type","chart","area","sparkline","bars","donut","pie","heatmap","histogram","multiLine","stackedBars","radar","scatter","bubble","gantt","candlestick","waterfall","funnel","treemap","network"],
+        ["overlay","placement","dialog","drawer","popover","menu","contextMenu","hoverCard"],
+        ["choice","variant","select","radio","segmented","multiSelect","combo","transfer","command"],
+        ["field","variant","input","number","search","textarea","richText","codeEditor","slider","stepper","rating","switch","toggle","checkbox","datePicker","timePicker","dateRange","monthPicker","colorPicker"],
+        ["navigation","variant","tabs","sidebar","verticalTabs","accordion","tree"],
+        ["records","variant","table","sheet","kanban","reorder","list","virtualList","logs","feed","keyValue","timeline","diff"],
+        ["media","type","image","gallery","compare","pdf","video","audio","attachment","map"]
+    ]
+}
+
+priv fn primitive_catalog() -> str {
+    let out = "\nPrefer these families. Use the first column as payload key, second as optional selector, then a listed value (first is default). Example: {\"flex\":[{\"text\":\"Totals\",\"variant\":\"heading\"}],\"direction\":\"row\"}. Legacy keys work directly. Use color:accent for primary actions; use neutral ink and muted elsewhere.\n"
+    for family in families() { out.push("${std.text.join(family," ")}\n") }
+    move out
+}
+
+priv fn primitive(c: std.json.Cursor,kind: str,selector: str) -> str fails { InvalidBoard,std.json.Bad } {
+    if selector.is_empty() && !one_of(kind,["container","flex","notice","overlay","choice","field","navigation","records","media"]) { return kind.clone() }
+    for f in families() {
+        if f[0] != kind { continue }
+        if selector.is_empty() { return f[2].clone() }
+        if f[1] != selector { fail InvalidBoard {} }
+        let value = c.field(selector)?.as_str()?
+        for j in 2..f.len() { if f[j] == value { return move value } }
+    }
+    fail InvalidBoard {}
+}

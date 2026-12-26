@@ -1,0 +1,88 @@
+{
+  "title": "Service overview · sample data",
+  "widgets": [
+    {
+      "id": "traffic",
+      "title": "Traffic",
+      "position": [-224, -122, 0.7],
+      "wide": true,
+      "color": "blue",
+      "state": { "rate": "1,204", "load": 61 },
+      "compact": { "text": "{rate} req/s", "size": "small", "align": "center" },
+      "preview": {
+        "column": [
+          { "heading": "{rate} req/s", "color": "blue" },
+          { "sparkline": [7, 8, 12, 9, 11, 16, 14, 18, 21, 15, 19, 24] },
+          { "progress": "{load}", "color": "blue" }
+        ]
+      },
+      "detail": {
+        "column": [
+          { "card": [
+            { "metric": "{rate} req/s", "color": "blue" },
+            { "caption": "Current rate · sample history below" },
+            { "area": [7, 8, 12, 9, 11, 16, 14, 18, 21, 15, 19, 24], "color": "blue" }
+          ] },
+          { "heading": "{load}% capacity in use" },
+          { "progress": "{load}", "color": "mint" },
+          { "link": "View incidents", "bind": "incidents", "color": "amber" }
+        ]
+      }
+    },
+    {
+      "id": "incidents",
+      "title": "Incident queue",
+      "position": [225, -118, 0.3],
+      "wide": true,
+      "color": "amber",
+      "state": { "query": "", "sort": 0, "chosen": 0, "page": 0 },
+      "preview": {
+        "column": [
+          { "status": "Incident queue", "color": "amber" },
+          { "timeline": [["09:15", "API latency"], ["10:40", "Retry burst"]], "color": "amber" }
+        ]
+      },
+      "detail": {
+        "column": [
+          { "search": "query", "hint": "Filter by service or status" },
+          {
+            "table": [
+              ["Time", "Service", "Issue", "Status"],
+              ["09:15", "Gateway", "API latency", "Monitoring"],
+              ["10:40", "Jobs", "Retry burst", "Investigating"]
+            ],
+            "filter": "query", "sort": "sort", "bind": "chosen", "page": "page", "limit": 5
+          },
+          { "button": "Draft a status update", "color": "amber",
+            "onClick": { "ask": "Summarize incident {chosen}. If 0, summarize both sample incidents." }
+          }
+        ]
+      }
+    },
+    {
+      "id": "capacity",
+      "title": "Capacity planner",
+      "position": [0, 160, 0.6],
+      "wide": true,
+      "color": "mint",
+      "state": { "workers": 8, "price": 14 },
+      "preview": {
+        "column": [
+          { "caption": "MONTHLY ESTIMATE", "color": "mint" },
+          { "metric": "$ {mul:workers,price}" },
+          { "text": "{workers} workers × $ {price}" }
+        ]
+      },
+      "detail": {
+        "column": [
+          { "metric": "$ {mul:workers,price} / month", "color": "mint" },
+          { "bars": ["{mul:workers,price}", "{mul:workers,20}", "{mul:workers,30}"], "color": "mint" },
+          { "caption": "Monthly costs at the current price, $20 and $30 per worker" },
+          { "stepper": "workers", "label": "Workers", "min": 1, "max": 32 },
+          { "number": "price", "label": "Monthly price per worker (USD)", "min": 1 },
+          { "callout": "This is a local estimate. Adjustments do not change infrastructure.", "color": "blue" }
+        ]
+      }
+    }
+  ]
+}

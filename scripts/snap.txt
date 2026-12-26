@@ -1,0 +1,24 @@
+priv fn snap(path: str,state: State) -> bool needs { ui.WindowHost,std.sys.Fs } {
+    let width: f32 = if path.starts_with("small") { 470.0 } else { 1080.0 }
+    let window = ui.Window.open(width,790.0,"Adria",.Dark,.Headless { scale:.Scale1x })
+    if !window.is_open() { return false }
+    defer window.close()
+    let scene = ui.Scene.new<Msg>(width,790.0)
+    let frame = scene.step_host_with(state,mut window,draw)
+    let _ = window.present_offscreen(mut scene,frame,false)
+    let size = window.pixel_size()
+    let total = size.byte_len()
+    if total == 0 { return false }
+    let pixels: buf<u8> = std.buf.filled<u8>(total,0)
+    let bytes = std.buf.slice_u8_mut(mut pixels,0,total)
+    if window.read_pixels(mut bytes) != total { return false }
+    let ppm = std.bytes.Bytes.with_capacity(64 + size.w.to_u64() * size.h.to_u64() * 3)
+    ppm.push_str("P6\n${size.w} ${size.h}\n255\n")
+    for i in 0..total / 4 {
+        ppm.push_byte(bytes[i * 4 + 2])
+        ppm.push_byte(bytes[i * 4 + 1])
+        ppm.push_byte(bytes[i * 4])
+    }
+    std.sys.Fs.write(path,std.bytes.Bytes.into_vec(move ppm)) catch { std.sys.IoError { .. } => return false }
+    true
+}

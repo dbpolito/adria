@@ -1,0 +1,97 @@
+namespace adria
+
+priv fn pt(x: f32, y: f32) -> ui.canvas.Pt { ui.canvas.Pt.new(x, y) }
+
+priv fn stroke(color: u32, alpha: f32, width: f32) -> ui.canvas.StrokeStyle {
+    ui.canvas.StrokeStyle { ink: ui.Color.from_rgb(color, alpha), width, caps: ui.CAP_ROUND }
+}
+
+priv fn halo(mut c: ui.canvas.Ctx, x: f32, y: f32, rx: f32, ry: f32, rgb: u32, alpha: f32) {
+    let rim = ui.Color.from_rgb(rgb, 0.0)
+    let center = ui.Color.from_rgb(rgb, alpha)
+    let last = pt(x + rx, y)
+    for i in 1..25u64 {
+        let a = i.to_f32() * std.f32.TAU / 24.0
+        let next = pt(x + std.f32.cos(a) * rx, y + std.f32.sin(a) * ry)
+        c.tri(pt(x, y), last, next, center, rim, rim, 0)
+        last = next
+    }
+}
+
+priv fn wrap(value: f32, limit: f32) -> f32 {
+    value - std.f32.floor(value / limit) * limit
+}
+
+priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
+    let width = cam.width
+    let height = cam.height
+    let x = width * 0.5 + cam.pan.x
+    let y = height * 0.5 + cam.pan.y
+    let z = cam.zoom
+    halo(mut c, width * 0.18, height * 0.16, width * 0.76, height * 0.76, 0x463098, 0.18)
+    halo(mut c, width * 0.84, height * 0.82, width * 0.7, height * 0.85, 0x105783, 0.18)
+    halo(mut c, x, y, 340.0 * z, 300.0 * z, 0x7354ec, 0.13)
+    for i in 0..62u64 {
+        let layer = 0.08 + (i % 5).to_f32() * 0.07
+        let px = wrap((i * 1177 % 1877).to_f32() * 0.63 + cam.pan.x * layer, width)
+        let py = wrap((i * i * 83 + 13 * i).to_f32() * 0.034 + cam.pan.y * layer, height)
+        c.line(pt(px, py), pt(px + 0.3, py), stroke(0xc2d4ff, layer * 0.55, 0.6 + layer * 2.0))
+    }
+    if s.progress >= 0.38 { return }
+    c.set_alpha(1.0 - ease(s.progress / 0.38))
+    let r = std.num.clamp(z, 0.25, 1.6)
+    halo(mut c, x, y, 108.0 * r, 108.0 * r, 0x846aff, 0.39)
+    halo(mut c, x, y, 38.0 * r, 38.0 * r, 0x80baff, 0.7)
+    let t = s.phase * (if s.busy { 3.0 } else { 1.0 })
+    for i in 0..4u64 {
+        let k = i.to_f32() * 0.55
+        let last = pt(x, y)
+        for j in 0..45u64 {
+            let a = std.f32.TAU * j.to_f32() / 44.0
+            let radius = r * (23.0 + k * 6.0 + 4.8 * std.f32.sin(3.0 * a + k + t) + 3.0 * std.f32.cos(a * 2.0 - t))
+            let next = pt(x + radius * std.f32.cos(a), y + radius * std.f32.sin(a))
+            if j > 0 {
+                c.line(last, next, stroke(if i % 2 == 0 { MINT } else { LILAC }, 0.42 + 0.32 * std.f32.cos(a * 2.0 + k + t), 1.2))
+            }
+            last = next
+        }
+    }
+    c.line(pt(x, y), pt(x + 0.25, y), stroke(0xdceeff, 0.98, 12.0 * r))
+}
+
+priv fn resolve_samples(n: Node,state: Vec<Binding>) -> Node {
+    let resolved = n.clone()
+    for (index,template) in n.dynamic_samples {
+        resolved.samples[index] = std.num.parse_u64(bound(template,state)) ?? 0
+    }
+    move resolved
+}
+
+priv fn draw_trend(key: str,n: Node,width: f32,scale: f32,interactive: bool,t: Theme,mut v: ui.View<Msg>) {
+    let height = if n.kind == "sparkline" { if key == "compact" { 19.0 } else { 42.0 } }
+        else if interactive { 180.0 } else { 68.0 }
+    trend(key,n,width,height * scale,t,mut v)
+}
+
+priv fn trend(key: str, w: Node, width: f32, height: f32,t: Theme, mut v: ui.View<Msg>) {
+    let color = if w.color == "ink" { t.accent } else { tone(t,w.color) }
+    let high: u64 = 1
+    for n in w.samples { high = std.num.max(high, n) }
+    v.canvas_static(key, ui.Size { w: width, h: height }) { mut c =>
+        let last = pt(0.0, height)
+        for j in 0..w.samples.len() {
+            let x = 3.0 + (width - 6.0) * j.to_f32() / (w.samples.len() - 1).to_f32()
+            let y = height - 3.0 - (height - 6.0) * w.samples[j].to_f32() / high.to_f32()
+            let next = pt(x, y)
+            if j > 0 {
+                let wash = ui.Color.from_rgb(color, 0.26)
+                let clear = ui.Color.from_rgb(color, 0.0)
+                c.tri(last, next, pt(x, height), wash, wash, clear, 0)
+                c.tri(last, pt(x, height), pt(last.x, height), wash, clear, clear, 0)
+                c.line(last, next, stroke(color, 0.95, 2.0))
+            }
+            last = next
+        }
+        c.line(last, pt(last.x + 0.25, last.y), stroke(0xeeffff, 1.0, 5.0))
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "adria-components",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.2" },
+  "scripts": { "test": "node --test scripts/*.test.mjs", "examples": "node scripts/gallery.mjs" }
+}

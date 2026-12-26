@@ -1,0 +1,108 @@
+namespace adria
+
+priv fn toolkit_board() -> Board {
+    parse_board(kit_json()) ?? Board { title: "Invalid toolkit", widgets: [] }
+}
+
+priv fn kit_json() -> str {
+    """
+    {"title":"Component kit","widgets":[
+      {"id":"orders","title":"Orders","wide":true,"position":[-335,-145,0.55],"color":"mint",
+       "state":{"query":"","sort":0,"page":0,"order":0,"view":0},
+       "compact":{"text":"Orders / #{order}","align":"center","size":"small"},
+       "preview":{"column":[{"status":"Orders    /    8 records","color":"mint"},{"keyValue":[["#001","Pine Studio"],["#002","Orbit Labs"],["#003","Halo Press"]]}],"gap":6},
+       "detail":{"column":[
+         {"row":[{"search":"query","hint":"Search orders…"},{"link":"Open analytics","bind":"analytics","color":"mint","align":"end"}],"align":"center"},
+         {"table":[["Account","Amount","Status","Owner"],["Pine Studio","4200","Paid","Ana"],["Orbit Labs","840","Pending","Sam"],["Halo Press","280","Paid","Ivy"],["Lake Works","2150","Paid","Sam"],["North & Co","630","Review","Ana"],["Paper Mill","210","Pending","Ivy"],["Aero","1540","Paid","Ana"],["Lotus","890","Review","Ivy"]],
+          "filter":"query","sort":"sort","page":"page","limit":4,"bind":"order","color":"mint","options":["text","usd","status","text"]},
+         {"card":[{"heading":"Pine Studio   /   $4,200"},{"status":"Paid  ·  Ana","color":"mint"}],"show":"order","equals":1},
+         {"card":[{"heading":"Orbit Labs   /   $840"},{"status":"Pending  ·  Sam","color":"amber"}],"show":"order","equals":2},
+         {"card":[{"heading":"Halo Press   /   $280"},{"status":"Paid  ·  Ivy","color":"mint"}],"show":"order","equals":3},
+         {"text":"Lake Works · Paid · Sam","show":"order","equals":4},
+         {"text":"North & Co · Review · Ana","show":"order","equals":5},
+         {"text":"Paper Mill · Pending · Ivy","show":"order","equals":6},
+         {"text":"Aero · Paid · Ana","show":"order","equals":7},
+         {"text":"Lotus · Review · Ivy","show":"order","equals":8},
+         {"button":"Draft account follow-up","color":"blue","onClick":{"ask":"Draft a follow-up for order {order} using the orders table. If no row is selected, summarize outstanding orders."},"align":"start","size":"small"}
+       ],"gap":14}},
+      {"id":"analytics","title":"Analytics","position":[5,-169,0.85],"color":"blue",
+       "state":{"tab":0,"period":4,"goal":72},
+       "compact":{"sparkline":[6,14,9,22,17,30,27,39]},
+       "preview":{"column":[{"row":[{"text":"Analytics","weight":"medium"},{"status":"Sample","color":"blue","align":"end","size":"small"}]},{"bars":[6,14,9,22,17,30,27,39],"bind":"period","color":"blue"}]},
+       "detail":{"column":[
+         {"caption":"Sample data  /  Select a tab to explore each chart family.","color":"muted"},
+         {"tabs":[
+            {"column":[
+              {"grid":[{"card":[{"metric":"1,284","color":"mint"},{"caption":"Sessions"}]},{"card":[{"metric":"18%","color":"blue"},{"caption":"Growth"}]},{"card":[{"metric":"{goal}%","color":"amber"},{"caption":"Target"}]}],"columns":3},
+              {"row":[{"section":[{"bars":[6,14,9,22,17,30,27,39],"bind":"period","color":"blue"},{"caption":"Drag across the bars. Selected index: {period}"}],"label":"By period"},{"section":[{"area":[8,18,16,24,19,28,33,44],"color":"mint"},{"caption":"Trailing eight periods"}],"label":"Trend"}]},
+              {"link":"Browse orders","bind":"orders","color":"blue"}
+            ]},
+            {"grid":[
+              {"section":[{"donut":[45,28,17,10]},{"caption":"Organic · Referral · Search · Other"}],"label":"Traffic mix"},
+              {"section":[{"pie":[38,32,30]},{"caption":"Desktop · Mobile · Tablet"}],"label":"Devices"},
+              {"section":[{"histogram":[2,8,12,25,42,30,13,7,3],"color":"rose"}],"label":"Session duration"},
+              {"section":[{"heatmap":[1,5,2,4,2,6,3,8,4,1,5,9,2,3,6,2,1,2,7,4,2,1,4,9],"columns":6,"color":"mint"}],"label":"Activity"}
+            ]},
+            {"row":[{"gauge":"{goal}","color":"amber"},{"column":[{"hero":"{goal}%","color":"amber"},{"slider":"goal","color":"amber"},{"button":"Reset target","onClick":{"set":"goal","to":72}}]}],"align":"center"}
+         ],"bind":"tab","options":["Overview","Distribution","Gauge"],"color":"blue"}
+       ]}},
+      {"id":"brief","title":"Project brief","position":[339,-134,0.4],"color":"lilac",
+       "state":{"name":"Nova","plan":1,"priority":0,"seats":6,"accepted":0,"score":4,"saved":"","months":3},
+       "compact":{"text":"{name}","align":"center","size":"small"},
+       "preview":{"column":[{"caption":"PROJECT BRIEF","color":"lilac"},{"heading":"{name}"},{"text":"{seats} seats   ·   {score} / 5 stars","color":"muted"}]},
+       "detail":{"column":[
+         {"row":[
+           {"form":[{"input":"name","label":"Project name","hint":"Name your project"},{"select":"plan","label":"Plan","options":["Starter","Studio","Business"],"color":"lilac"},{"stepper":"seats","label":"Seats","min":1,"max":50,"color":"blue"},{"rating":"score","color":"amber"}],"label":"Configuration","color":"lilac"},
+           {"form":[{"radio":"priority","label":"Delivery","options":["Standard","Expedited"],"color":"mint"},{"alert":"Expedited delivery needs approval.","show":"priority","equals":1,"color":"amber"},{"number":"months","label":"Months (1–12)","min":1,"max":12},{"switch":"accepted","label":"Ready for review","color":"mint"},{"status":"Ready to share","show":"accepted","color":"mint"}],"label":"Review","color":"mint"}
+         ]},
+         {"price":"$ {mul:seats,12} / month","show":"plan","equals":0},
+         {"price":"$ {mul:seats,29} / month","show":"plan","equals":1},
+         {"price":"$ {mul:seats,49} / month","show":"plan","equals":2},
+         {"caption":"{pick:plan,Starter,Studio,Business} · {mul:seats,months} seat-months","color":"muted"},
+         {"text":"Saved name: {saved}","color":"muted"},
+         {"row":[{"button":"Save name locally","required":["name"],"onClick":{"set":"saved","to":"{name}"},"color":"mint"},{"button":"Clear saved name","confirm":"Clear the saved project name?","onClick":{"clear":"saved"},"color":"rose"},{"button":"Draft proposal","required":["name","accepted"],"onClick":{"ask":"Draft a proposal for {name}, {seats} seats for {months} months, {pick:plan,Starter,Studio,Business} plan, {pick:priority,standard,expedited} delivery."},"color":"blue"}]}
+       ]}},
+      {"id":"planner","title":"Planner","position":[-348,119,0.35],"color":"amber",
+       "state":{"day":12,"time":1,"step":0,"page":1,"note":"Design review"},
+       "compact":{"text":"Dec {day}","size":"small","align":"center","color":"amber"},
+       "preview":{"column":[{"caption":"DECEMBER 2026","color":"amber"},{"metric":"{day}","color":"amber"},{"text":"{note}"}],"gap":6},
+       "detail":{"column":[
+         {"steps":["Choose date","Details","Review"],"bind":"step","color":"amber"},
+         {"row":[{"calendar":"day","year":2026,"month":12,"color":"amber"},{"section":[{"heading":"December {day}"},{"timeline":[["09:00","Studio sync"],["13:00","Lunch"],["16:00","Open slot"]],"color":"amber"},{"button":"Continue","onClick":{"set":"step","to":1}}],"label":"Sample agenda"}],"show":"step","equals":0},
+         {"form":[{"input":"note","label":"Event title"},{"segmented":"time","options":["09:30","14:00","16:00"],"color":"blue"},{"button":"Review details","onClick":{"set":"step","to":2}}],"show":"step","equals":1},
+         {"card":[{"heading":"{note}"},{"text":"December {day}, 2026"},{"text":"09:30","show":"time","equals":0},{"text":"14:00","show":"time","equals":1},{"text":"16:00","show":"time","equals":2},{"button":"Preview confirmation","confirm":"Confirm this local preview? No calendar event will be sent.","onClick":{"notify":"Preview confirmed: {note}, December {day}."},"color":"mint"}],"show":"step","equals":2}
+       ]}},
+      {"id":"release","title":"Release desk","position":[-13,161,0.2],"color":"rose",
+       "state":{"tab":0,"folder":1,"details":0,"file":0,"stage":1,"path":1},
+       "compact":{"text":"Release","size":"small","align":"center"},
+       "preview":{"column":[{"status":"Release desk","color":"rose"},{"diff":[["−","legacy layout"],["+","native components"]]}]},
+       "detail":{"column":[
+         {"breadcrumbs":["Workspace","Client","Release"],"bind":"path","color":"rose"},
+         {"text":"Workspace / 3 projects","show":"path","equals":0},{"text":"Client / Blood + Metal","show":"path","equals":1},{"text":"Release / Preview build","show":"path","equals":2},
+         {"tabs":[
+           {"grid":[{"tree":[{"list":["board.blood","components.blood","server.blood"],"bind":"file","color":"blue"}],"label":"src","bind":"folder"},{"column":[
+             {"diff":[["-","flat parent IDs"],["+","nested component nodes"]],"show":"file","equals":0},
+             {"diff":[["-","fixed widgets"],["+","responsive layouts"]],"show":"file","equals":1},
+             {"diff":[["-","regenerate canvas"],["+","apply patch"]],"show":"file","equals":2},
+             {"accordion":[{"code":"{ \\"update\\": \\"release\\", \\"state\\": { \\"stage\\": 2 } }"}],"bind":"details","label":"Show sample patch"}
+           ]}]},
+           {"column":[{"logs":["Loading demo…","Validating components","Ready for review"],"color":"mint"},{"pagination":"stage","min":1,"max":3},{"text":"Stage {stage} of 3"},{"button":"Mark reviewed","confirm":"Update this demo’s review status?","onClick":{"set":"stage","to":3},"color":"mint"}]},
+           {"feed":[["Ana","Opened the layout review"],["Ivy","Checked the narrow view"],["Sam","Requested a demo"]],"color":"lilac"}
+         ],"bind":"tab","options":["Changes","Build log","Activity"],"color":"rose"},
+         {"callout":"Local sample data. No repository or shell access.","color":"muted"},
+         {"markdown":"## Release notes\\n- Responsive layouts\\n- Named bindings\\n> Preview build for local use.","color":"rose"}
+       ]}},
+      {"id":"library","title":"Style library","wide":true,"position":[330,134,0.6],"color":"lilac",
+       "state":{"tab":0,"tag":1},
+       "compact":{"text":"Styles","size":"small","align":"center"},
+       "preview":{"column":[{"text":"Style library","weight":"medium"},{"row":[{"avatar":"AP","color":"lilac"},{"avatar":"DB","color":"blue"},{"avatar":"IV","color":"mint"}]},{"caption":"Typography   /   Feedback   /   Symbols","color":"muted"}]},
+       "detail":{"column":[
+         {"tabs":[
+           {"column":[{"hero":"Build in layers."},{"quote":"The canvas responds to the state you change.","color":"lilac"},{"bullets":["A heading sets the hierarchy.","A caption gives context."]},{"numbered":["Pick a component","Bind a value","Remix the page"]},{"tags":["Design","Product","Engineering"],"bind":"tag","color":"blue"},{"caption":"Selected tag index: {tag}","color":"muted"}]},
+           {"column":[{"banner":"Your preview is ready.","color":"mint"},{"alert":"Two records still need review.","color":"amber"},{"callout":"Select a banner or alert color using semantic names.","color":"blue"},{"empty":"No attachments yet.","color":"muted"},{"skeleton":true},{"button":"Show notification","onClick":{"notify":"This feedback message can be dismissed."},"color":"lilac"}]},
+           {"column":[{"grid":[{"symbol":"chart.bar.fill","color":"mint"},{"symbol":"heart.fill","color":"rose"},{"symbol":"calendar","color":"amber"},{"symbol":"star.fill","color":"lilac"}],"columns":4},{"kbd":"⌘ K   /   Ask OpenCode"},{"avatar":"AP","color":"blue"},{"link":"Open project brief","bind":"brief","color":"lilac"}]}
+         ],"bind":"tab","options":["Type","Feedback","Identity"],"color":"lilac"}
+       ]}}
+    ]}
+    """
+}

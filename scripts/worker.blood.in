@@ -1,0 +1,112 @@
+namespace worker
+
+priv fn execute(source: str,input: str,output: str) -> str needs { std.sys.Clock } {
+    provide { ps.NoHost,ps.InternalSecrets } {
+        let spec = ps.run_spec_default()
+        spec.bindings = [.Value { name:"inputJSON",value:ps.str(input) },.Value { name:"outputJSON",value:ps.str(output) }]
+        spec.limits.timeout_ms = .Some(350)
+        spec.limits.max_array_length = .Some(100000)
+        spec.limits.max_source_bytes = .Some(48000)
+        spec.limits.max_output_bytes = .Some(48000)
+        spec.limits.max_result_bytes = .Some(48000)
+        spec.limits.max_heap_bytes = .Some(33554432)
+        spec.limits.max_value_depth = .Some(64)
+        let out = ps.run_pure(spec,ps.Script { name:"component.js",code:source.clone() })
+        match out.result {
+            .Done { value } => {
+                if value is .Str { value:text,.. } { return text.clone() }
+                "!Expected a JSON result"
+            }
+            .Failed { error } => "!${error.message}"
+        }
+    }
+}
+
+priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad } {
+    let bytes = std.bytes.of_str(line)
+    let doc = std.json.Cursor.new(bytes.view_of())
+    let id = doc.field("id")?.as_str()?
+    let event = doc.field("action")?.as_str()?
+    let field = doc.str_or("resultField","")?
+    let items = doc.field("widgets")?
+    let snapshot = std.json.Writer.new()
+    snapshot.begin_object()
+    snapshot.field_str("id",id)
+    snapshot.field_str("event",event)
+    snapshot.key("widgets")
+    snapshot.begin_array()
+    let code = ""
+    while items.next_elem()? is .Some(w) {
+        let key = w.field("id")?.as_str()?
+        if key == id {
+            code = w.str_or("program","")?.trim()
+            if code.is_empty() { code = event.clone() }
+            if !field.is_empty() {
+                let expression = w.field("state")?.field(event)?.as_str()?
+                code = "return ($expression\n)"
+            }
+        }
+        snapshot.begin_object()
+        snapshot.field_str("id",key)
+        for name in ["state","data"] {
+            snapshot.key(name)
+            if w.get_field(name)? is .Some(item) { snapshot.raw(std.json.Value.parse_bytes(item.raw()?)?.encode())? }
+            else { snapshot.raw("{}")? }
+        }
+        snapshot.end_object()
+    }
+    snapshot.end_array()
+    snapshot.end_object()
+    if code.is_empty() { return "!Missing action" }
+    let source = context()
+    if code.starts_with("export default function") {
+        if code.ends_with(";") { code = code[0..code.len() - 1].clone() }
+        source.push(sdk())
+        source.push("\nreturn JSON.stringify(renderPage((${code[15..code.len()]}\n),{state,data,event,widget,update,batch,literal}))")
+    } else {
+        source.push("\nconst result=(()=>{\n$code\n})(); return JSON.stringify(result) ?? 'null'")
+    }
+    let result = execute(source,std.json.Writer.finish(move snapshot),"")
+    if result.starts_with("!") { return move result }
+    let _ = std.json.Value.parse(result)?
+    if !field.is_empty() {
+        if result.len() > 1024 { return "!Result exceeds 1024 bytes" }
+        let patch = std.json.Writer.new()
+        patch.begin_object()
+        patch.field_str("update",id)
+        patch.key("state")
+        patch.begin_object()
+        patch.field_str(field,result)
+        patch.end_object()
+        patch.end_object()
+        return std.json.Writer.finish(move patch)
+    }
+    // Separate VM: component code cannot modify the patch validator or see other programs.
+    execute(normalize(),line,result)
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let line = std.bytes.Bytes.new()
+        loop {
+            let chunk = std.bytes.Bytes.new()
+            if std.sys.Stdio.read_in(mut chunk)? == 0 { break }
+            for b in chunk.view_of() {
+                if b != 10 {
+                    if line.len() >= 64000 { return 2 }
+                    line.push_byte(b)
+                    continue
+                }
+                let result = request(line.to_str() ?? "") ?? "!Invalid input"
+                line.clear()
+                if result.starts_with("!") {
+                    let end = result.floor_char_boundary(std.num.min(300u64,result.len()))
+                    result = result[0..end].clone().replace("\n"," ").replace("\r"," ")
+                } else if result.len() > 48000 { result = "!Update exceeds 48 KB" }
+                else if result.contains("\n") || result.contains("\r") { result = "!Invalid worker frame" }
+                std.sys.Stdio.write_out("$result\n")?
+            }
+        }
+        0
+    }
+}

@@ -1,0 +1,241 @@
+namespace adria
+
+priv fn control_value(i: u64,n: Node,value: i64) -> Msg {
+    if n.change is .Some(after) { return .Change(i,n.text.clone(),"$value",after.clone()) }
+    set_value(i,n.text,value)
+}
+
+priv fn toggle_control(i: u64,n: Node,enabled: bool) -> Msg {
+    if n.change.is_some() { return control_value(i,n,if enabled { 0 } else { 1 }) }
+    .Act(i,Action { kind:"toggle",name:n.text.clone() })
+}
+
+priv fn component_action(mut s: State, i: u64, a: Action, mut cmds: ui.Cmds<Msg>) {
+    if s.busy || s.palette || s.inspect || s.pending_action.is_some() || s.selected != .Some(i) || i >= s.board.widgets.len() { return }
+    for name in a.required {
+        let .Some(j) = binding(s.board.widgets[i].state,name) else { return }
+        let b = s.board.widgets[i].state[j]
+        let missing = match b.text { .Some(t) => t.trim().is_empty(), .None => b.value == 0 }
+        if missing {
+            s.feedback = "Required: $name"
+            return
+        }
+    }
+    if !a.confirm.is_empty() { s.pending_action = .Some(a.clone()); return }
+    if a.kind == "sequence" {
+        for step in a.sequence { component_action(mut s,i,step,mut cmds) }
+        return
+    }
+    s.feedback = ""
+    if a.kind == "menu" {
+        let open = s.board.widgets[i].menu == a.name
+        s.board.widgets[i].menu = if open { "" } else { a.name.clone() }
+        return
+    }
+    s.board.widgets[i].menu = ""
+    if a.kind == "script" || a.kind == "evaluate" {
+        if !s.scripts { s.feedback = "Custom actions require --scripts from the trusted Adria project."; return }
+        if board_json(s.board).len() > MAX_JSON { s.feedback = "Canvas too large to run."; return }
+        s.request = a.name.clone()
+        s.result_field = if a.kind == "evaluate" { a.text.clone() ?? "" } else { "" }
+        s.stage = .Script
+        s.busy = true
+        return
+    }
+    if a.kind == "open" {
+        if find_widget(s.board,a.name) is .Some(index) {
+            if index != i {
+                if s.history.len() >= 32 { let _ = s.history.remove(0) ?? "" }
+                s.history.push(s.board.widgets[i].id.clone())
+                focus(mut s,index)
+            }
+        }
+        else { s.feedback = "That page is no longer on the canvas." }
+        return
+    }
+    if a.kind == "notify" {
+        s.overlay = .None
+        s.feedback = bound(a.name,s.board.widgets[i].state)
+        return
+    }
+    if a.kind == "toast" {
+        s.overlay = .None
+        let text = bound(a.name,s.board.widgets[i].state)
+        if s.toasts.len() == 3 { let _ = s.toasts.remove(0) ?? "" }
+        s.toasts.push(move text)
+        return
+    }
+    if a.kind == "ask" {
+        let w = s.board.widgets[i]
+        s.prompt = "${bound(a.name, w.state)} (from ${w.id})"
+        s.notice = ""
+        s.palette = true
+        cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
+        return
+    }
+    let .Some(j) = binding(s.board.widgets[i].state, a.name) else { return }
+    if s.board.widgets[i].state[j].text.is_some() {
+        let value = if a.text is .Some(t) { bound(t,s.board.widgets[i].state) } else { "" }
+        if value.len() <= 1024 { s.board.widgets[i].state[j].text = .Some(move value) }
+        return
+    }
+    let old = s.board.widgets[i].state[j].value
+    let next = if a.kind == "increment" { old + a.amount }
+        else if a.kind == "toggle" { if old == 0 { 1 } else { 0 } }
+        else { a.amount }
+    s.board.widgets[i].state[j].value = std.num.clamp(next, 0, 100)
+}
+
+priv fn draw_shapes(n: Node, w: Widget, width: f32, height: f32, mut c: ui.canvas.Ctx) {
+    let side = std.num.min(width, height)
+    let center = pt(width * 0.5, height * 0.5)
+    if n.kind == "canvas" {
+        for shape in n.kids {
+            let p = shape.points
+            let start = pt(width * p[0] * 0.01, height * p[1] * 0.01)
+            let pen = stroke(tint(shape.color), 0.95, 2.5)
+            if shape.kind == "line" { c.line(start, pt(width * p[2] * 0.01, height * p[3] * 0.01), pen) }
+            else { c.arc(start, side * p[2] * 0.01, 0.0, std.f32.TAU, pen) }
+        }
+        return
+    }
+    let palette = [AMBER, MINT, LILAC, BLUE, 0xff95b5u32]
+    let multi = n.kind == "rings"
+    let count = if multi { n.kids.len() } else { 1u64 }
+    let pitch = side * 0.41 / (count.to_f32() + 0.45)
+    let thickness = std.num.min(pitch * 0.7, side * 0.083)
+    for j in 0..count {
+        let color = if multi { palette[j] } else { tint(n.color) }
+        let text = if multi { n.kids[j].text } else { n.text }
+        let value = std.num.min(100u64,std.num.parse_u64(bound(text, w.state)) ?? 0)
+        let radius = side * 0.43 - pitch * j.to_f32()
+        c.arc(center, radius, 0.0, std.f32.TAU, stroke(color, 0.13, thickness))
+        if value > 0 {
+            c.arc(center, radius, -1.571, -1.571 + std.f32.TAU * value.to_f32() / 100.0, stroke(color, 1.0, thickness))
+        }
+    }
+}
+
+priv fn render(w: Widget, n: Node, i: u64, fallback: str, width: f32, scale: f32, interactive: bool, mut v: ui.View<Msg>) {
+    if !n.show.is_empty() && number(w.state,n.show) != n.equals { return }
+    let k = n.kind
+    let key = if n.key.is_empty() { fallback.clone() } else { "key-${n.key}" }
+    let color = if interactive { tone(w.theme,n.color) } else { tint(n.color) }
+    let gap = n.gap * scale
+    let count = n.kids.len()
+    let label = if k == "code" { n.text.clone() } else { bound(n.text, w.state) }
+    if advanced(w,n,i,key,width,scale,interactive,mut v) { return }
+    if !n.dynamic_samples.is_empty() {
+        let resolved = resolve_samples(n,w.state)
+        if k == "chart" || k == "sparkline" { draw_trend(key,resolved,width,scale,interactive,w.theme,mut v) }
+        else { graph(w,resolved,i,key,width,scale,interactive,mut v) }
+        return
+    }
+    if toolkit_node(w,n,i,key,width,scale,interactive,mut v) { return }
+    if k == "row" || k == "grid" || k == "wrap" || k == "toolbar" || k == "buttonGroup" {
+        let want = if k == "grid" { n.columns } else { count }
+        let min_width = if k == "wrap" { 135.0 } else { 88.0 }
+        let capacity = std.num.max(1u64, ((width + gap) / (min_width * scale + gap)).to_u64())
+        let cols = std.num.min(want, capacity)
+        let cell = (width + gap) / cols.to_f32() - gap
+        v.col(key, ui.Box { w: .Fixed(width), gap }) { mut v =>
+            for row in 0..(count + cols - 1) / cols {
+                let align: ui.Align = if n.align == "end" { .End } else if n.align == "center" { .Center } else { .Start }
+                v.row_ix(row, ui.Box { gap, align }) { mut v =>
+                    for j in row * cols..std.num.min(count, (row + 1) * cols) {
+                        render(w, n.kids[j], i, "n$j", cell, scale, interactive, mut v)
+                    }
+                }
+            }
+        }
+    } else if k == "column" || k == "scroll" || k == "stack" {
+        let box = ui.Box { w: .Fixed(width), gap }
+        if k == "stack" {
+            v.stack(key, box) { mut v =>
+                for j in 0..count { render(w, n.kids[j], i, "n$j", width, scale, interactive, mut v) }
+            }
+        } else if k == "scroll" && interactive {
+            v.scroll(key, ui.Box { h: .Fixed(n.height), ..box }) { mut v =>
+                for j in 0..count { render(w, n.kids[j], i, "n$j", width, scale, interactive, mut v) }
+            }
+        } else {
+            v.col(key, box) { mut v =>
+                for j in 0..count { render(w, n.kids[j], i, "n$j", width, scale, interactive, mut v) }
+            }
+        }
+    } else if k == "space" { v.space() }
+    else if k == "divider" {
+        v.rect(key, ui.Box { w: .Fixed(width), h: .Fixed(1.0), style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(color, 0.15)) }) })
+    } else if k == "chart" || k == "sparkline" {
+        draw_trend(key,n,width,scale,interactive,w.theme,mut v)
+    } else if k == "ring" || k == "rings" || k == "canvas" {
+        let height = std.num.min(width, (if interactive { 200.0 } else { 96.0 }) * scale)
+        v.canvas_static(key, ui.Size { w: width, h: height }) { mut c =>
+            draw_shapes(n, w, width, height, mut c)
+        }
+    } else if k == "slider" || k == "progress" {
+        let slot = binding(w.state, n.text) ?? 0
+        let range = (n.max - n.min).to_f32()
+        let value = if k == "slider" { (std.num.clamp(w.state[slot].value,n.min,n.max) - n.min).to_f32() * 100.0 / range }
+            else { std.num.min(std.num.parse_u64(label) ?? 0,100).to_f32() }
+        let h = if k == "slider" { 32.0 } else { 12.0 * scale }
+        let pad = if k == "slider" { 9.0 } else { 3.0 }
+        v.canvas_static(key, ui.Size { w: width, h }) { mut c =>
+            let start = pt(pad, h * 0.5)
+            let end = pt(pad + (width - 2.0 * pad) * value * 0.01, h * 0.5)
+            c.line(start, pt(width - pad, h * 0.5), stroke(color, 0.18, 5.0))
+            if value > 0.0 { c.line(start, end, stroke(color, 1.0, 5.0)) }
+            if k == "slider" { c.line(end, pt(end.x + 0.1, end.y), stroke(INK, 1.0, 16.0)) }
+        }
+        if interactive && k == "slider" {
+            v.on_drag { ev =>
+                let pct = std.num.clamp((ev.x - ev.rect.x - pad) / (width - 2.0 * pad), 0.0, 1.0)
+                if ev.kind is .Cancel { .None }
+                else {
+                    let next = std.num.min(n.max,n.min + std.f32.round(pct * range / n.step.to_f32()).to_i64() * n.step)
+                    if ev.kind is .End { .Some(control_value(i,n,next)) } else { .Some(set_value(i,n.text,next)) }
+                }
+            }
+        }
+    } else if k == "button" || k == "iconButton" || k == "toggle" || k == "checkbox" {
+        let check = k == "toggle" || k == "checkbox"
+        let loading = number(w.state,n.loading) > 0
+        let disabled = loading || number(w.state,n.disabled) > 0
+        let on = check && w.state[binding(w.state, n.text) ?? 0].value > 0
+        let prefix = if check { if on { "✓   " } else { "○   " } } else if n.action.kind == "ask" { "✦   " } else { "" }
+        let text = if check && !n.label.is_empty() { bound(n.label, w.state) } else { label.clone() }
+        let style = v.style(if interactive { ui.Style { opacity:if disabled { 0.52 } else { 1.0 },
+            ..control(color,on || n.color == "accent") } } else { ui.Style {} })
+        let small = (k == "button" && n.size == "small") || k == "iconButton"
+        v.col(key, ui.Box { w: if small { .Hug } else { .Fixed(width) }, style }) { mut v =>
+            if interactive && !disabled {
+                if check { v.on_click(toggle_control(i,n,on)) } else { v.on_click(.Act(i,n.action.clone())) }
+            }
+            if loading { v.text("loading","Working…",font(mut v,13.0,color,true)) }
+            else if k == "iconButton" { v.system_symbol_styled("icon",n.text,20.0,16.0,1,.StyleInk,font(mut v,16.0,color,false)) }
+            else if small { v.text("label","$prefix$text",font(mut v,13.0 * scale,color,true)) }
+            else if k == "checkbox" {
+                v.text_box("label", "$prefix$text", .Fill, .Hug, font(mut v, 14.0 * scale, if on { color } else { w.theme.text }, false))
+            } else { v.text_box("label", "$prefix$text", .Fill, .Hug, centered(mut v, 13.0 * scale, color)) }
+        }
+    } else if k == "badge" {
+        let pill = v.style(ui.Style {
+            bg: .Some(ui.Color.from_rgb(color, 0.09)), corners: .Capsule,
+            radius: 16.0, pad: ui.Insets.all(6.0 * scale)
+        })
+        v.col(key, ui.Box { w: .Fixed(width), style: pill }) { mut v =>
+            v.text_box("label", label, .Fill, .Hug, centered(mut v, 13.0 * scale, color))
+        }
+    } else {
+        let size = if n.size == "display" || (n.size.is_empty() && k == "metric") { 32.0 }
+            else if n.size == "title" || (n.size.is_empty() && k == "heading") { 18.0 }
+            else if n.size == "small" || k == "code" { 13.0 } else { 14.0 }
+        let bold = n.weight == "medium" || (n.weight.is_empty() && k != "text")
+        let face = if k == "code" { ui.FACE_MONO } else if bold { ui.FACE_SEMIBOLD } else { 0u8 }
+        let align: ui.TextAlign = if n.align == "center" { .Center } else if n.align == "end" { .Right } else { .Left }
+        let style = v.style(ui.Style {
+            color: .Some(ink(color)), font: ui.Font.aligned(size * scale, face, align)
+        })
+        v.text_box(key, label, .Fixed(width), .Hug, style)
+    }
+}

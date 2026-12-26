@@ -1,0 +1,116 @@
+namespace adria
+
+priv fn demo_board() -> Board {
+    parse_board(gallery()) ?? Board { title: "Invalid demo", widgets: [] }
+}
+
+priv fn gallery() -> str {
+    """
+    {"title":"Generative UI playground","widgets":[
+      {"id":"guide","title":"Start here","wide":true,"position":[-335,-145,0.55],
+       "compact":{"text":"✦  Start here","color":"lilac","size":"small","align":"center"},
+       "preview":{"column":[
+         {"text":"01    /    PLAYGROUND","color":"lilac","size":"small","weight":"medium"},
+         {"heading":"One canvas. Six little apps to make your own.","weight":"regular"}
+       ]},
+       "detail":{"column":[
+         {"heading":"Explore the canvas","color":"lilac"},
+         {"text":"Open an example to use its controls. Press Esc to see the result on the canvas, then zoom out to see its compact view."},
+         {"divider":true},
+         {"grid":[
+           {"column":[{"badge":"01   /   STATE","color":"mint"},{"text":"In Activity goals, move a slider. The number, bar and ring read the same value."}]},
+           {"column":[{"badge":"02   /   LAYOUT","color":"blue"},{"text":"Resize the window in Layout studio. The grid and rows adjust to the available space."}]},
+           {"column":[{"badge":"03   /   SOURCE","color":"amber"},{"text":"Open JSON to see the nested layout with your latest values. Esc returns to the preview."}]},
+           {"column":[{"badge":"04   /   REMIX","color":"rose"},{"text":"Choose Edit JSON to apply a local change, or Remix to draft a request for OpenCode."}]}
+         ],"gap":22},
+         {"button":"Design a new habit tracker","color":"lilac","onClick":{"ask":"Replace guide with a daily habit tracker using checkboxes and a progress slider."}}
+       ],"gap":20}},
+      {"id":"rollout","title":"Beta rollout","color":"mint","position":[339,-134,0.4],
+       "state":{"invited":75,"drill":0},
+       "compact":{"text":"Beta  {invited}%","align":"center","size":"small","color":"mint"},
+       "preview":{"column":[{"text":"Beta rollout","weight":"medium"},
+         {"row":[{"ring":"{invited}","color":"mint"},{"column":[{"metric":"{invited}%","color":"mint","size":"title"},{"text":"Invited  ↗","size":"small","color":"muted"}]}],"align":"center"}
+       ]},
+       "detail":{"column":[
+         {"text":"Set the invitation percentage. These controls only change the local simulation.","color":"muted"},
+         {"row":[
+           {"column":[{"heading":"{invited}% invited","color":"mint"},{"slider":"invited","color":"mint"},
+             {"row":[{"button":"− 5%","onClick":{"increment":"invited","by":-5}},{"button":"+ 5%","onClick":{"increment":"invited","by":5}},{"button":"Reset","onClick":{"set":"invited","to":75}}]}
+           ]},
+           {"stack":[{"ring":"{invited}","color":"mint"},{"canvas":[{"line":[46,50,49,57],"color":"mint"},{"line":[49,57,55,42],"color":"mint"},{"circle":[50,50,22],"color":"mint"}]}]}
+         ],"align":"center"},
+         {"toggle":"drill","label":"Include a rollback drill","color":"amber"},
+         {"button":"Draft launch plan","color":"mint","onClick":{"ask":"Draft a launch plan at {invited}% invited. Include rollback drill if this flag is 1: {drill}."}}
+       ],"gap":18}},
+      {"id":"tasks","title":"Studio checklist","position":[-348,119,0.35],"color":"amber",
+       "state":{"tune":1,"review":0,"send":0},
+       "compact":{"text":"Studio tasks","size":"small","color":"amber","align":"center"},
+       "preview":{"column":[{"heading":"Studio checklist","color":"amber","size":"body"},
+         {"checkbox":"tune","label":"Tune the rings","color":"amber"},
+         {"checkbox":"review","label":"Inspect the JSON","color":"amber"},
+         {"checkbox":"send","label":"Remix an example","color":"amber"}
+       ]},
+       "detail":{"column":[
+         {"text":"Your checks stay in sync across the preview, detail page and inspector.","color":"muted"},
+         {"checkbox":"tune","label":"Tune the rings in Activity goals","color":"amber"},
+         {"checkbox":"review","label":"Inspect any example’s JSON","color":"amber"},
+         {"checkbox":"send","label":"Remix an example with OpenCode","color":"amber"},
+         {"button":"Toggle remix task","onClick":{"toggle":"send"},"color":"lilac"}
+       ]}},
+      {"id":"focus","title":"Focus trends","wide":true,"color":"blue","position":[330,134,0.6],
+       "state":{"goal":90},
+       "compact":{"sparkline":[32,40,37,50,46,63,55,62,71,68,80,86]},
+       "preview":{"column":[{"row":[{"metric":"86 min","size":"title","color":"blue"},{"text":"Weekly focus","size":"small"}],"align":"center"},
+         {"chart":[32,40,37,50,46,63,55,62,71,68,80,86]},
+         {"text":"Weekly target   /   {goal} min","size":"small","color":"muted"}
+       ],"gap":8},
+       "detail":{"column":[
+         {"text":"Illustrative focus time over twelve weeks.","color":"muted"},
+         {"grid":[{"metric":"32 min","color":"muted"},{"metric":"86 min","color":"blue"},{"metric":"{goal} min","color":"mint"}],"columns":3},
+         {"row":[{"text":"First week"},{"text":"Latest week"},{"text":"Target"}]},
+         {"chart":[32,40,37,50,46,63,55,62,71,68,80,86]},
+         {"heading":"Next week   /   {goal} minutes","color":"blue"},
+         {"slider":"goal","color":"blue"},
+         {"button":"Plan my focus blocks","color":"blue","onClick":{"ask":"Create a weekly schedule for {goal} minutes of focused work."}}
+       ]}},
+      {"id":"activity","title":"Activity goals","color":"mint","position":[5,-169,0.85],
+       "state":{"move":82,"exercise":64,"stand":39},
+       "compact":{"progress":"{move}","color":"amber"},
+       "preview":{"column":[{"text":"Activity goals","weight":"medium"},
+         {"row":[{"rings":["{move}","{exercise}","{stand}"]},{"column":[{"text":"{move} · {exercise} · {stand}","color":"mint","weight":"medium"},{"text":"Open controls  ↗","size":"small","color":"muted"}]}],"align":"center"}
+       ]},
+       "detail":{"column":[
+         {"text":"Each slider drives a ring, a progress bar and the canvas preview.","color":"muted"},
+         {"row":[{"rings":["{move}","{exercise}","{stand}"]},{"column":[
+           {"heading":"Move   {move}%","color":"amber"},{"slider":"move","color":"amber"},
+           {"heading":"Exercise   {exercise}%","color":"mint"},{"slider":"exercise","color":"mint"},
+           {"heading":"Stand   {stand}%","color":"lilac"},{"slider":"stand","color":"lilac"}
+         ]}],"align":"center"},
+         {"grid":[
+           {"column":[{"progress":"{move}","color":"amber"},{"button":"Complete Move","color":"amber","onClick":{"set":"move","to":100}}]},
+           {"column":[{"progress":"{exercise}","color":"mint"},{"button":"Complete Exercise","color":"mint","onClick":{"set":"exercise","to":100}}]},
+           {"column":[{"progress":"{stand}","color":"lilac"},{"button":"Complete Stand","color":"lilac","onClick":{"set":"stand","to":100}}]}
+         ],"columns":3},
+         {"button":"Plan my next session","color":"blue","onClick":{"ask":"Suggest a session given Move {move}%, Exercise {exercise}%, Stand {stand}%."}}
+       ],"gap":18}},
+      {"id":"studio","title":"Layout studio","position":[-13,161,0.2],"color":"rose",
+       "compact":{"text":"Layouts","size":"small","color":"rose","align":"center"},
+       "preview":{"column":[{"text":"Layout studio","weight":"medium","align":"center"},
+          {"grid":[{"badge":"Row","color":"rose"},{"badge":"Stack","color":"blue"},{"badge":"Grid","color":"mint"},{"badge":"Wrap","color":"amber"}],"gap":8}
+       ]},
+       "detail":{"column":[
+         {"heading":"Responsive layouts","color":"rose"},
+         {"row":[{"icon":"✦","color":"rose","size":"title"},{"space":true},{"text":"Row with a spacer","align":"end"}],"align":"center"},
+         {"divider":true},
+         {"wrap":[{"badge":"Column","color":"lilac"},{"badge":"Row","color":"blue"},{"badge":"Wrap","color":"amber"},{"badge":"Grid","color":"mint"},{"badge":"Stack","color":"rose"},{"badge":"Scroll","color":"lilac"}]},
+         {"grid":[
+           {"column":[{"heading":"Stack","color":"mint"},{"stack":[{"ring":"75","color":"mint"},{"canvas":[{"circle":[50,50,26],"color":"blue"},{"circle":[50,50,12],"color":"lilac"}]}]}]},
+           {"column":[{"heading":"Scrollable column","color":"blue"},{"scroll":[
+             {"code":"row → equal columns"},{"code":"column → vertical flow"},{"code":"wrap → responsive lines"},{"code":"grid → column limit"},{"code":"stack → layers"},{"code":"scroll → local viewport"},{"code":"space → flexible gap"},{"code":"divider → hairline"}
+           ],"gap":18}]}
+         ],"gap":24},
+         {"button":"Design a different layout","color":"rose","onClick":{"ask":"Rearrange studio into a grid with a different color for each example."}}
+       ],"gap":18}}
+    ]}
+    """
+}
