@@ -11,6 +11,7 @@ priv struct State {
     board: Board
     alternate: Option<Board> = .None
     toolkit: bool = false
+    open_gallery: bool = false
     external: bool = false
     scripts: bool = false
     result_field: str = ""
@@ -18,6 +19,8 @@ priv struct State {
     worker: bool = false
     history: Vec<str> = []
     overlay: Option<Node> = .None
+    popovers: Vec<Popover> = []
+    picker: Option<Node> = .None
     document: Option<(u64,str,str)> = .None
     save_path: str = ""
     saved: str = ""
@@ -28,11 +31,19 @@ priv struct State {
     origin: Point = Point {}
     dragged: bool = false
     resizing: bool = false
+    resize_hover: Option<u64> = .None
     snap_grid: bool = false
     front: Option<u64> = .None
     palette: bool = false
     inspect: bool = false
-    local: bool = false
+    gallery: Map<str,GallerySample> = Map.new()
+    gallery_part: str = "Script"
+    source_top: u64 = 0
+    code: SourceCode = SourceCode {}
+    copy_source: Option<str> = .None
+    edit_page: bool = false
+    draft: Option<(Board,u64)> = .None
+    protect_draft_state: bool = false
     selected: Option<u64> = .None
     flight: Option<u64> = .None
     progress: f32 = 0.0
@@ -43,6 +54,7 @@ priv struct State {
     source: str = "Demo"
     prompt: str = ""
     request: str = ""
+    generation_target: Option<u64> = .None
     notice: str = ""
     busy: bool = false
     stage: RequestStage = .CreateSession
@@ -57,8 +69,15 @@ priv enum Msg {
     ClearToast(u64)
     Layer(Node)
     CloseLayer
+    OpenPopover(u64,ui.Id,Node)
+    PickItem(u64)
+    ClosePopover
+    PickDate(Node)
+    BrowseMonth(i64)
+    PickDay(u64)
     Document(u64,str,str)
     Toolkit
+    Gallery
     Drag(Option<u64>, ui.DragEvent)
     Cards(u64,Node,ui.DragEvent)
     Zoom(f32)
@@ -66,8 +85,10 @@ priv enum Msg {
     Grid
     Palette
     Inspect
+    InspectPart(str)
+    CopySource
     Appearance
-    Patch
+    EditPage
     Remix
     Open(u64)
     Back
@@ -84,7 +105,7 @@ priv fn begin_request(mut s: State, mut pending: Option<std.sys.IoChild>)
             create_session()?
         } else {
             s.stage = .GenerateBoard
-            start_generation(s.session, s.request, s.board,s.scripts)?
+            start_generation(s.session, s.request, s.board,s.generation_target)?
         }
     } catch {
         std.sys.IoError { .. } => {
@@ -116,6 +137,12 @@ priv fn poll_request(mut s: State, mut pending: Option<std.sys.IoChild>) -> bool
         return true
     }
     let done = try { child.wait_within(1_000_000)? } catch {
+        std.sys.IoError { kind:.TimedOut,.. } => {
+            std.sys.IoChild.abort(move child)
+            s.notice = "OpenCode timed out after 120 seconds. Try a smaller request."
+            s.busy = false
+            return true
+        }
         std.sys.IoError { .. } => {
             std.sys.IoChild.abort(move child)
             s.notice = "OpenCode did not finish the request. Try again."
@@ -152,13 +179,14 @@ priv fn poll_request(mut s: State, mut pending: Option<std.sys.IoChild>) -> bool
             begin_request(mut s, mut pending)
         }
         .GenerateBoard => {
-            let board = try { updated(s.board, response_text(output.stdout, "text")?)? } catch {
-                InvalidBoard {} | std.json.Bad { .. } => {
-                    s.notice = "OpenCode returned an invalid layout. Your current board was kept."
-                    return true
-                }
+            let source = response_text(output.stdout,"text") catch { std.json.Bad { .. } => {
+                s.notice = "OpenCode response is missing the page text."
+                return true
+            } }
+            stage_generated_page(mut s,source,s.generation_target) catch {
+                InvalidBoard { message } => { s.notice = if message.is_empty() { "Invalid page state or layout." } else { message } }
+                std.json.Bad { .. } => { s.notice = "Invalid generated state. Expected a JSON object matching the page schema." }
             }
-            install(mut s, move board, "OpenCode")
         }
     }
     true
@@ -166,6 +194,12 @@ priv fn poll_request(mut s: State, mut pending: Option<std.sys.IoChild>) -> bool
 
 priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     if s.busy && s.stage is .Script { return move cmds }
+    if !s.popovers.is_empty() && one_of(s.popovers[s.popovers.len()-1].node.kind,["select","dropdown"]) &&
+        !(msg is .PickItem) && !(msg is .ClosePopover) && !(msg is .Back) { return move cmds }
+    if s.picker.is_some() && !(msg is .BrowseMonth) && !(msg is .PickDay) {
+        if msg is .Back { s.picker = .None }
+        return move cmds
+    }
     if s.selected is .Some(i) && s.board.widgets[i].card_drag.is_some() && !(msg is .Cards) {
         s.board.widgets[i].card_drag = .None
         if msg is .Back { return move cmds }
@@ -177,7 +211,10 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 binding(s.board.widgets[i].state,name) is .Some(j) {
                 if s.board.widgets[i].state[j].text.is_some() {
                     s.board.widgets[i].state[j].text = .Some(move text)
-                } else { s.board.widgets[i].state[j].value = std.num.clamp(std.num.parse_i64(text) ?? 0,0,100) }
+                } else {
+                    let ceiling = s.board.widgets[i].state[j].ceiling
+                    s.board.widgets[i].state[j].value = std.num.clamp(std.num.parse_i64(text) ?? 0,0,ceiling)
+                }
                 component_action(mut s,i,after,mut cmds)
             }
         }
@@ -198,10 +235,56 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .Dismiss => { s.feedback = ""; s.pending_action = .None }
         .ClearToast(index) => { let _ = s.toasts.remove(index) ?? "" }
-        .Layer(node) => { s.overlay = .Some(move node) }
+        .Layer(node) => { s.popovers.clear(); s.overlay = .Some(move node) }
         .CloseLayer => { s.overlay = .None }
+        .OpenPopover(i,trigger,node) => {
+            if s.selected == .Some(i) && !s.busy && !s.palette && !s.inspect && s.pending_action.is_none() {
+                s.popovers.push(Popover { trigger,node:move node })
+            }
+        }
+        .ClosePopover => close_popover(mut s,mut cmds)
+        .PickItem(index) => {
+            if !s.popovers.is_empty() && s.selected is .Some(i) {
+                let n = s.popovers[s.popovers.len()-1].node
+                let next = if n.kind == "select" && index < n.options.len() {
+                    control_value(i,n,index.to_i64())
+                } else if n.kind == "dropdown" && index < n.kids.len() {
+                    Msg.Act(i,n.kids[index].action.clone())
+                } else { return move cmds }
+                close_popover(mut s,mut cmds)
+                return on(mut s,move next,move cmds)
+            }
+        }
+        .PickDate(node) => {
+            if s.selected.is_some() && !s.busy && !s.palette && s.pending_action.is_none() {
+                s.picker = .Some(move node)
+            }
+        }
+        .BrowseMonth(delta) => {
+            if s.picker is .Some(node) {
+                let index = (node.year * 12 + node.month - 1).to_i64() + delta
+                if index < 1900 * 12 || index >= 2401 * 12 { return move cmds }
+                let next = node.clone()
+                next.year = index.to_u64() / 12
+                next.month = index.to_u64() % 12 + 1
+                s.picker = .Some(move next)
+            }
+        }
+        .PickDay(day) => {
+            if s.picker is .Some(node) && s.selected is .Some(i) {
+                if day == 0 || day > month_days(node.year,node.month) { return move cmds }
+                let date = iso_date(node.year,node.month,day)
+                let next = if node.change is .Some(action) { Msg.Change(i,node.text.clone(),move date,action.clone()) }
+                    else { Msg.Input(i,node.text.clone(),move date) }
+                s.picker = .None
+                return on(mut s,move next,move cmds)
+            }
+        }
         .Document(i,kind,name) => {
             if s.selected == .Some(i) && !s.busy { s.document = .Some((i,move kind,move name)) }
+        }
+        .Gallery => {
+            if !s.busy && s.flight.is_none() && !s.palette { s.open_gallery = true }
         }
         .Toolkit => {
             if s.busy || s.flight.is_some() { return move cmds }
@@ -226,18 +309,40 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .Fit => fit(mut s)
         .Grid => { s.snap_grid = !s.snap_grid }
-        .Inspect => { s.inspect = !s.inspect }
+        .Inspect => {
+            if s.selected is .Some(i) && !s.board.widgets[i].program.is_empty() {
+                s.inspect = !s.inspect
+                s.source_top = 0
+                s.code = if s.inspect { source_code(s.board.widgets[i]) } else { SourceCode {} }
+            }
+        }
+        .InspectPart(part) => {
+            if s.inspect && s.selected is .Some(i) {
+                s.code = source_code(s.board.widgets[i],part)
+                s.source_top = 0
+            } else if s.selected is .Some(i) && gallery_component(s,s.board.widgets[i]).is_some() && one_of(part,["Script","Initial","State"]) {
+                s.gallery_part = part.clone()
+                s.source_top = 0
+            }
+        }
+        .CopySource => {
+            if s.inspect && s.selected is .Some(i) {
+                s.copy_source = .Some(inspect_text(s.board.widgets[i],s.code.part))
+            } else if s.selected is .Some(i) && gallery_component(s,s.board.widgets[i]) is .Some(name) {
+                s.copy_source = .Some(gallery_text(s,s.board.widgets[i],name))
+            }
+        }
         .Appearance => {
             s.light = !s.light
-            if s.selected is .Some(i) { s.board.widgets[i].theme = appearance(s.light,s.accent) }
+            if s.selected is .Some(i) {
+                s.board.widgets[i].theme = appearance(s.light,s.accent)
+                if s.inspect { s.code = source_code(s.board.widgets[i],s.code.part) }
+            }
         }
-        .Patch => {
-            if s.selected is .Some(i) && !s.busy {
-                s.prompt = patch_example(s.board.widgets[i])
-                s.local = true
-                s.palette = true
-                s.notice = ""
-                cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
+        .EditPage => {
+            if s.scripts && s.selected.is_some() && !s.busy {
+                s.edit_page = true
+                s.palette = false
             }
         }
         .Remix => {
@@ -250,18 +355,17 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             }
         }
         .Palette => {
-            if s.local { s.prompt = ""; s.local = false; s.notice = "" }
             s.palette = !s.palette
             if s.palette { cmds.focus(ui.key("root").child("shade").child("palette").child("prompt")) }
         }
         .Open(i) => focus(mut s, i)
         .Back => {
             if s.pending_action.is_some() { s.pending_action = .None; return move cmds }
+            if !s.palette && !s.popovers.is_empty() { close_popover(mut s,mut cmds); return move cmds }
             s.feedback = ""
             if s.palette {
                 s.palette = false
-                if s.local { s.prompt = ""; s.local = false; s.notice = "" }
-            } else if s.inspect { s.inspect = false } else {
+            } else if s.inspect { s.inspect = false; s.code = SourceCode {} } else {
                 if s.overlay.is_some() { s.overlay = .None; return move cmds }
                 while !s.history.is_empty() {
                     let id = s.history.pop() ?? ""
@@ -273,19 +377,18 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .Edit(text) => { s.prompt = move text }
         .Generate => {
             if s.busy { return move cmds }
-            if s.local {
-                let next = try { updated(s.board, s.prompt)? } catch {
-                    InvalidBoard {} | std.json.Bad { .. } => {
-                        s.notice = "Invalid edit. Check the widget ID, state names and component syntax."
-                        return move cmds
-                    }
-                }
-                install(mut s, move next, "Local edit")
+            if !s.scripts {
+                s.notice = "Generating a page requires PsychoScript. Open this snapshot with --scripts."
+                return move cmds
+            }
+            s.generation_target = s.selected
+            if s.selected.is_none() && s.board.widgets.len() >= MAX_WIDGETS {
+                s.notice = "Canvas already has $MAX_WIDGETS pages. Edit or remove a page first."
                 return move cmds
             }
             let request = s.prompt.trim()
             if board_json(s.board).len() > MAX_JSON {
-                s.notice = "Canvas too large to send. Shorten form text or remove a widget."
+                s.notice = "Canvas exceeds $MAX_JSON bytes. Shorten form text or remove a widget."
                 return move cmds
             }
             if request.is_empty() || request.len() > 2000 {
@@ -301,7 +404,6 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             if s.busy { return move cmds }
             s.board = if s.toolkit { toolkit_board() } else { demo_board() }
             s.history.clear()
-            s.local = false
             s.palette = false
             s.front = .None
             fit(mut s)
@@ -330,21 +432,39 @@ pub fn main() -> u8 {
             offset += 1
         }
         if offset > 0 { args = args.slice(offset,args.len()) }
+        if args.is_empty() { args = ["--showcase"] }
         if !args.is_empty() {
             if args[0] == "--scripts" {
                 state.scripts = true
                 let _ = args.remove(0) ?? ""
             }
             if args.len() == 1 && args[0] == "--showcase" {
-                args = ["--scene","examples/showcase.json"]
+                if load_pages(mut state,showcase_paths(),"Meridian",false) is .Some(status) { return status }
+                args = []
+            } else if args.len() == 1 && args[0] == "--gallery" {
+                if load_pages(mut state,["examples/showcase.js","examples/report.js"],"Gallery",false) is .Some(status) { return status }
+                state.gallery = load_gallery_sources() catch { _ => {
+                    std.sys.Stdio.eprintln("Gallery sample inspector unavailable. Check examples/gallery-sources.json.")
+                    Map.new<str,GallerySample>()
+                } }
+                focus(mut state,0)
+                state.progress = 1.0
+                args = []
+            } else if !args.is_empty() && (args[0] == "--page" || args[0] == "--compile-page") {
+                if load_pages(mut state,args.slice(1,args.len()),"Adria",args[0] == "--compile-page") is .Some(status) { return status }
+                args = []
+            } else if args.len() == 1 && args[0] == "--playground" {
                 state.scripts = true
+                args = []
             }
+            if args.len() == 1 && args[0] == "--kit" { state.scripts = true }
             if args.len() == 1 && args[0] == "--apps" {
                 args = ["--scene","examples/apps.json"]
                 state.scripts = true
             }
             let result: Option<u8> = if args.is_empty() { .None } else { configure(args,mut state,mut feed) }
             if result is .Some(code) { return code }
+            if mount_workspace(mut state) is .Some(code) { return code }
         }
         let window = ui.Window.open(1080.0, 790.0, "Adria", .Dark, .Standard { unified_toolbar:true, min_w_pt: 470.0, min_h_pt: 480.0 })
         if !window.is_open() { return 2 }
@@ -386,10 +506,18 @@ pub fn main() -> u8 {
                 page = move current
                 scene.invalidate()
             }
+            if state.inspect || !state.gallery.is_empty() { sync_source_scroll(mut state,mut scene) }
+            if sync_popovers(mut state,scene) { scene.invalidate() }
             let frame = scene.step_host_with(state, mut window, draw)
             if !(frame is .Idle) || window.has_pending_submit() {
                 let _ = window.present(mut scene, frame, scene.wants_frame())
             }
+            let corner = resize_target(state,scene)
+            if state.resize_hover != corner {
+                state.resize_hover = corner
+                scene.invalidate()
+            }
+            Trackpad.resize_cursor(if corner.is_some() { 1 } else { 0 })
             let n = window.poll_window(16, mut events, mut scene, ui.OutlineText {})
             for i in 0..n {
                 if camera_event(mut state, events[i]) { scene.invalidate() }
@@ -398,6 +526,17 @@ pub fn main() -> u8 {
                     break
                 }
             }
+            if std.mem.replace(mut state.copy_source,.None) is .Some(text) {
+                state.feedback = if window.clipboard_write(text) { "Copied to clipboard" } else { "Could not copy source." }
+                scene.invalidate()
+            }
+            if std.mem.replace(mut state.open_gallery,false) {
+                if Trackpad.open_gallery() == 0 {
+                    state.notice = "Could not open Gallery. Check the example scripts, showcase.state.json and adria-ps."
+                    scene.invalidate()
+                }
+            }
+            if state.edit_page { edit_page(mut state); scene.invalidate() }
             if state.document.is_some() {
                 edit_document(mut state)
                 scene.invalidate()

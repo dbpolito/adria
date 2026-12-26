@@ -1,0 +1,32 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "list",
+      "title": "list",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "current": 1
+      },
+      "program": "export default function List({ ui, state }) {\n  return ui\n    .list([\"Design\", \"Engineering\", \"Research\"])\n    .bind(\"current\")\n    .style(\"chips\")\n}",
+      "preview": {
+        "text": "List",
+        "size": "title"
+      },
+      "detail": {
+        "list": [
+          "Design",
+          "Engineering",
+          "Research"
+        ],
+        "bind": "current",
+        "style": "chips"
+      }
+    }
+  ]
+}

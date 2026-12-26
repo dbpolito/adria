@@ -1,0 +1,46 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "candlestick",
+      "title": "candlestick",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "sample": 0
+      },
+      "program": "export default function Candlestick({ ui, state }) {\n  return ui\n    .candlestick([\n      [10, 28, 6, 20],\n      [20, 36, 10, 14],\n      [14, 40, 12, 36],\n    ])\n    .bind(\"sample\")\n}",
+      "preview": {
+        "text": "Candlestick",
+        "size": "title"
+      },
+      "detail": {
+        "candlestick": [
+          [
+            10,
+            28,
+            6,
+            20
+          ],
+          [
+            20,
+            36,
+            10,
+            14
+          ],
+          [
+            14,
+            40,
+            12,
+            36
+          ]
+        ],
+        "bind": "sample"
+      }
+    }
+  ]
+}

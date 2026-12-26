@@ -1,0 +1,114 @@
+namespace adria
+
+priv struct Preview {
+    surface: ui.web.Surface<Msg>
+    app: State
+}
+
+priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
+    let width = std.num.max(1.0,v.width() - 32.0)
+    let i = s.selected ?? 0
+    let w = s.board.widgets[i]
+    let t = w.theme
+    v.stack("preview",ui.Box { h:.Fill,style:v.style(ui.Style { bg:.Some(ink(t.paper)),clip_children:true }) }) { mut v =>
+        v.key(.Escape,ui.Mods {},.Back)
+        v.col("content",ui.Box { pad:ui.Insets.all(16.0),gap:10.0 }) { mut v =>
+            if !s.history.is_empty() { button(mut v,"back","← Back",false,.Back) }
+            render(w,w.detail,i,"example",width,1.0,true,mut v)
+            if s.overlay.is_none() && !s.feedback.is_empty() { v.text("feedback",s.feedback,font(mut v,14.0,t.text,false)) }
+            if !s.toasts.is_empty() {
+                v.text("notice",s.toasts[s.toasts.len()-1],font(mut v,14.0,t.text,false))
+            }
+        }
+        show_layer(s,v.width(),v.height(),mut v)
+        if s.overlay.is_some() && !s.feedback.is_empty() {
+            v.row("validation",ui.Box { h:.Fixed(22.0),justify:.Center,style:v.style(ui.Style { overlay:true,bg:.Some(ink(t.paper)) }) }) { mut v =>
+                v.text("message",s.feedback,font(mut v,13.0,t.text,false))
+            }
+        }
+        if s.pending_action is .Some(action) {
+            v.col("confirm",ui.Box { h:.Fill,pad:ui.Insets.all(12.0),style:v.style(ui.Style { overlay:true,bg:.Some(ink(t.paper)) }) }) { mut v =>
+                v.text("prompt",bound(action.confirm,w.state),font(mut v,14.0,t.text,false))
+                v.row("choices",ui.Box { gap:10.0 }) { mut v =>
+                    button(mut v,"cancel","Cancel",false,.Dismiss)
+                    button(mut v,"apply","Confirm",true,.Confirm)
+                }
+            }
+        }
+        if w.card_drag is .Some(d) && d.moving {
+            v.col("lift",ui.Box { w:.Fixed(d.x+d.width),h:.Fixed(d.y+d.height),align:.End,justify:.End }) { mut v =>
+                task_card("floating",d.title,d.description,d.width,d.height,t,true,mut v)
+            }
+        }
+    }
+}
+
+priv fn preview_on(mut s:State, move msg:Msg, move cmds:ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    if msg is .Back && s.popovers.is_empty() && s.board.widgets[s.selected ?? 0].card_drag.is_none() && s.overlay.is_none() && s.picker.is_none() && s.pending_action.is_none() && s.history.is_empty() { return move cmds }
+    on(mut s,move msg,move cmds)
+}
+
+@export("open_surface")
+pub fn browser_open(width:f32,height:f32,reduced:u32) -> u64 {
+    std.hot.box_new(Preview { surface:ui.web.Surface.open<Msg>(width,height,reduced!=0),app:State { board:demo_board() } })
+}
+
+@export("close_surface")
+pub fn browser_close(id:u64) { std.hot.box_drop<Preview>(id) }
+
+@export("load_scene")
+pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
+    let text = std.text.from_utf8_slice(bytes) catch { _ => return 0 }
+    let board = parse_board(text) catch { _ => return 0 }
+    if board.widgets.is_empty() { return 0 }
+    let p = std.hot.box_take<Preview>(id)
+    p.app = State { board:move board,light:light!=0,scripts:true }
+    focus(mut p.app,0)
+    p.app.progress = 1.0
+    p.surface.win.invalidate()
+    std.hot.box_put(id,move p)
+    1
+}
+
+@export("read_state")
+pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
+    let p = std.hot.box_take<Preview>(id)
+    let json = std.json.Writer.new()
+    json.begin_object()
+    json.field_raw("state",state_json(p.app.board.widgets[0].state)) ?? ()
+    if p.app.busy {
+        json.field_str("action",p.app.request)
+        json.field_str("resultField",p.app.result_field)
+    }
+    if p.app.document is .Some((_,kind,name)) {
+        json.field_str("panel",kind)
+        json.field_str("binding",name)
+    }
+    p.app.document = .None
+    json.end_object()
+    let text = std.json.Writer.finish(move json)
+    std.hot.box_put(id,move p)
+    if text.len()>out.len { return 0 }
+    for i in 0..text.len() { out[i] = text.byte(i) }
+    text.len().to_u32()
+}
+
+@export("step_surface")
+pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]) -> u32 {
+    let p = std.hot.box_take<Preview>(id)
+    let h = p.surface.step_with(mut p.app,ns,kind,mods,a,b,preview_draw,preview_on)
+    if sync_popovers(mut p.app,p.surface.win) {
+        p.surface.win.invalidate()
+        h = p.surface.step_with(mut p.app,ns,ui.engine.EV_TICK,0,0,0,preview_draw,preview_on)
+    }
+    std.hot.box_put(id,move p)
+    ui.web.write_header(h,mut header)
+}
+
+@export("edit_surface")
+pub fn browser_edit(id:u64,target:u64,ns:u64,basis:u64,command:u32,anchor:u32,caret:u32,data:[u8]) -> u32 {
+    let p = std.hot.box_take<Preview>(id)
+    let ok = p.surface.edit_with(mut p.app,target,ns,basis,command,anchor,caret,data,preview_draw,preview_on)
+    std.hot.box_put(id,move p)
+    if ok { 1 } else { 0 }
+}

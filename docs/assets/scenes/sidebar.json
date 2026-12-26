@@ -1,0 +1,40 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "sidebar",
+      "title": "sidebar",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "tab": 0
+      },
+      "program": "export default function Sidebar({ ui, state }) {\n  return ui\n    .sidebar(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"tab\")\n    .options([\"Overview\", \"Updates\"])\n}",
+      "preview": {
+        "text": "Sidebar",
+        "size": "title"
+      },
+      "detail": {
+        "sidebar": [
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          }
+        ],
+        "bind": "tab",
+        "options": [
+          "Overview",
+          "Updates"
+        ]
+      }
+    }
+  ]
+}

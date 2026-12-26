@@ -1,0 +1,66 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "scroll",
+      "title": "scroll",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Scroll({ ui, state }) {\n  return ui\n    .scroll(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .height(130)\n}",
+      "preview": {
+        "text": "Scroll",
+        "size": "title"
+      },
+      "detail": {
+        "scroll": [
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          },
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          },
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          },
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          },
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          }
+        ],
+        "height": 130
+      },
+      "state": {}
+    }
+  ]
+}

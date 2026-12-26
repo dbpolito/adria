@@ -97,7 +97,8 @@ priv fn table_rule(key: str,t: Theme,mut v: ui.View<Msg>) {
 
 priv fn tick_box(checked: bool,color: u32,mut v: ui.View<Msg>) {
     v.row("check",ui.Box { justify:.Center,align:.Center,h:.Fixed(22.0) }) { mut v =>
-        v.system_symbol_styled("mark",if checked { "checkmark.square.fill" } else { "square" },16.0,14.0,0,.StyleInk,font(mut v,14.0,color,false))
+        if std.os.target() is .Wasm { v.text("mark",if checked { "☑" } else { "☐" },font(mut v,14.0,color,false)) }
+        else { v.system_symbol_styled("mark",if checked { "checkmark.square.fill" } else { "square" },16.0,14.0,0,.StyleInk,font(mut v,14.0,color,false)) }
     }
 }
 
@@ -268,15 +269,13 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
 }
 
 priv fn collection(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: bool,mut v: ui.View<Msg>) {
-    let k = n.kind
-    if k == "tags" || k == "breadcrumbs" || k == "steps" {
-        if !n.bind.is_empty() { option_grid(w,n,i,key,n.bind,width,live,mut v); return }
-    }
+    let k = n.list_style
+    if k == "chips" { option_grid(w,n,i,key,n.bind,width,live,mut v); return }
     let current = number(w.state,n.bind).to_u64()
     v.col(key,ui.Box { w:.Fixed(width),gap:6.0 }) { mut v =>
         for j in 0..n.options.len() {
             let text = bound(n.options[j],w.state)
-            let prefix = if k == "numbered" || k == "steps" { "${j + 1}.   " }
+            let prefix = if k == "numbered" { "${j + 1}.   " }
                 else if k == "bullets" { "•   " } else if k == "logs" { ">  " } else { "" }
             if !n.bind.is_empty() {
                 chip("item$j",text,width,tone(w.theme,n.color),current == j,live,set_value(i,n.bind,j.to_i64()),mut v)

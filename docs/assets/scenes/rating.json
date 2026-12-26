@@ -1,0 +1,29 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "rating",
+      "title": "rating",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": 4
+      },
+      "program": "export default function Rating({ ui, state }) {\n  return ui.rating(\"value\")\n}",
+      "preview": {
+        "text": "Rating",
+        "size": "title"
+      },
+      "detail": {
+        "rating": "value",
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

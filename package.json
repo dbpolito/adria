@@ -2,6 +2,30 @@
   "name": "adria-components",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24.2" },
-  "scripts": { "test": "node --test scripts/*.test.mjs", "examples": "node scripts/gallery.mjs" }
+  "engines": {
+    "node": ">=24.2"
+  },
+  "scripts": {
+    "docs:editor": "esbuild web/code.mjs --bundle --format=esm --minify --outfile=docs/assets/live/code.js",
+    "docs": "npm run docs:editor && node web/build.mjs --if-needed && docmd dev --no-open",
+    "docs:wasm": "node web/build.mjs && node --test web/*.test.mjs",
+    "docs:build": "npm run docs:editor && node web/build.mjs --if-needed && rm -rf site-web/components site/components && DOCMD_PROJECT_OUT=site-web docmd build --strict && docmd build --offline --strict && node web/offline.mjs && node scripts/check-docs.mjs",
+    "demos": "node scripts/docs.mjs --validate",
+    "docs:refresh": "npm run demos && npm run docs:wasm && npm run docs:build",
+    "test": "node --test scripts/*.test.mjs",
+    "bench:fluent": "node scripts/benchmark-fluent.mjs",
+    "examples": "node scripts/gallery.mjs && node scripts/showcase-page.mjs"
+  },
+  "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@docmd/core": "^0.11.0",
+    "@lezer/highlight": "^1.2.5",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.3"
+  }
 }

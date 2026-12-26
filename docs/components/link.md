@@ -1,0 +1,36 @@
+---
+title: link
+---
+# link
+
+Open another widget on the canvas. Escape returns to the previous page.
+
+<iframe title="Interactive link playground" src="../../assets/live/preview.html?link" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
+
+Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
+
+## Run in Adria
+
+```sh
+./adria --page docs/assets/pages/link.js docs/assets/pages/report.js
+```
+
+## Modifiers
+
+Type a dot after `ui.link(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.bind(…)`, `.align(…)`.
+
+## Snapshot schema
+
+**link** · Text and required `bind`: destination widget ID
+
+### Detail
+
+```json
+{
+  "link": "View report",
+  "bind": "report",
+  "color": "accent"
+}
+```
+
+[Page source](/assets/pages/link.js) · [Native fixture](/assets/scenes/link.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Actions and navigation and all components](index.md)

@@ -1,0 +1,42 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "grid",
+      "title": "grid",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Grid({ ui, state }) {\n  return ui\n    .grid(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .gap(10)\n}",
+      "preview": {
+        "text": "Grid",
+        "size": "title"
+      },
+      "detail": {
+        "grid": [
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          },
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          }
+        ],
+        "gap": 10
+      },
+      "state": {}
+    }
+  ]
+}

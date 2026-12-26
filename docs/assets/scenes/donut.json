@@ -1,0 +1,34 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "donut",
+      "title": "donut",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Donut({ ui, state }) {\n  return ui\n    .donut([8, 15, 11, 23, 16, 32, 28, 40])\n    .color(\"blue\")\n}",
+      "preview": {
+        "text": "Donut",
+        "size": "title"
+      },
+      "detail": {
+        "donut": [
+          8,
+          15,
+          11,
+          23,
+          16,
+          32,
+          28,
+          40
+        ],
+        "color": "blue"
+      },
+      "state": {}
+    }
+  ]
+}

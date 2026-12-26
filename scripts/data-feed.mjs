@@ -15,9 +15,9 @@ export function toPatch(id,rows) {
     return text
   }
   const table=[keys.map(cell),...rows.map(row=>keys.map(k=>cell(Object.hasOwn(row,k)?row[k]:"")))]
-  const patch=JSON.stringify({update:id,preview:{column:[{caption:"LIVE RECORDS"},{metric:String(rows.length)}]},
-    detail:{column:[{search:"query",hint:"Filter records…"},{table,filter:"query",sort:"sort",page:"page",limit:8,bind:"chosen"}]}})
-  if (Buffer.byteLength(patch)>48000) throw Error("Exceeded 48 KB patch limit")
+  const patch=JSON.stringify({update:id,preview:{column:[{size:"small",text:"LIVE RECORDS"},{size:"display",text:String(rows.length)}]},
+    detail:{column:[{input:"query",hint:"Filter records…"},{table,filter:"query",sort:"sort",page:"page",limit:8,bind:"chosen"}]}})
+  if (Buffer.byteLength(patch)>524288) throw Error("Exceeded 512 KiB patch limit")
   return patch
 }
 

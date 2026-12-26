@@ -1,0 +1,43 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "text",
+      "title": "text",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Text({ ui, state }) {\n  return ui.column(\n    ui.text(\"Quarterly revenue\").size(\"title\"),\n    ui.text(\"$48,300\").size(\"display\"),\n    ui\n      .text(\"Updated 12 minutes ago\")\n      .size(\"small\")\n      .color(\"muted\"),\n    ui\n      .text(\"“Make the next step clear.”\")\n      .size(\"title\")\n      .weight(\"regular\"),\n  )\n}",
+      "preview": {
+        "text": "Text",
+        "size": "title"
+      },
+      "detail": {
+        "column": [
+          {
+            "text": "Quarterly revenue",
+            "size": "title"
+          },
+          {
+            "text": "$48,300",
+            "size": "display"
+          },
+          {
+            "text": "Updated 12 minutes ago",
+            "size": "small",
+            "color": "muted"
+          },
+          {
+            "text": "“Make the next step clear.”",
+            "size": "title",
+            "weight": "regular"
+          }
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

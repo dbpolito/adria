@@ -1,0 +1,29 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "stepper",
+      "title": "stepper",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": 4
+      },
+      "program": "export default function Stepper({ ui, state }) {\n  return ui.stepper(\"value\")\n}",
+      "preview": {
+        "text": "Stepper",
+        "size": "title"
+      },
+      "detail": {
+        "stepper": "value",
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

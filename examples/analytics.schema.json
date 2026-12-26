@@ -1,0 +1,17 @@
+{
+  "period": "integer",
+  "sample": "integer",
+  "customers": "integer",
+  "periods": [
+    [
+      [
+        "integer"
+      ]
+    ]
+  ],
+  "channels": [
+    [
+      "integer"
+    ]
+  ]
+}

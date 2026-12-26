@@ -1,0 +1,31 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "slider",
+      "title": "slider",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": 65
+      },
+      "program": "export default function Slider({ ui, state }) {\n  return ui.slider(\"value\").color(\"accent\").step(1)\n}",
+      "preview": {
+        "text": "Slider",
+        "size": "title"
+      },
+      "detail": {
+        "slider": "value",
+        "color": "accent",
+        "step": 1,
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

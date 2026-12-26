@@ -1,0 +1,25 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "badge",
+      "title": "badge",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Badge({ ui, state }) {\n  return ui.badge(\"Beta\").color(\"mint\")\n}",
+      "preview": {
+        "text": "Badge",
+        "size": "title"
+      },
+      "detail": {
+        "badge": "Beta",
+        "color": "mint"
+      },
+      "state": {}
+    }
+  ]
+}

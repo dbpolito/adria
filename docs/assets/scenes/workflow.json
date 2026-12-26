@@ -1,0 +1,33 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "workflow",
+      "title": "workflow",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "points": "15,40,50,70,85,30",
+        "index": 0
+      },
+      "program": "export default function Workflow({ ui, state }) {\n  return ui\n    .workflow(\"points\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n    .bind(\"index\")\n}",
+      "preview": {
+        "text": "Workflow",
+        "size": "title"
+      },
+      "detail": {
+        "workflow": "points",
+        "options": [
+          "Design",
+          "Engineering",
+          "Research"
+        ],
+        "bind": "index"
+      }
+    }
+  ]
+}

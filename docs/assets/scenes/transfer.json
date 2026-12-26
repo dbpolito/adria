@@ -1,0 +1,31 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "transfer",
+      "title": "transfer",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": "1"
+      },
+      "program": "export default function Transfer({ ui, state }) {\n  return ui\n    .transfer(\"value\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+      "preview": {
+        "text": "Transfer",
+        "size": "title"
+      },
+      "detail": {
+        "transfer": "value",
+        "options": [
+          "Design",
+          "Engineering",
+          "Research"
+        ]
+      }
+    }
+  ]
+}

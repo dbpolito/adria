@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "progress",
+      "title": "progress",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "used": 72
+      },
+      "program": "export default function Progress({ ui, state }) {\n  return ui.progress(\"{used}\").color(\"mint\")\n}",
+      "preview": {
+        "text": "Progress",
+        "size": "title"
+      },
+      "detail": {
+        "progress": "{used}",
+        "color": "mint"
+      }
+    }
+  ]
+}

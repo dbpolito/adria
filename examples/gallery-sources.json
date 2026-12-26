@@ -1,0 +1,593 @@
+{
+  "column": {
+    "source": "export default function Column({ ui, state }) {\n  return ui\n    .column(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .gap(10)\n}",
+    "fields": []
+  },
+  "row": {
+    "source": "export default function Row({ ui, state }) {\n  return ui\n    .row(\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n      ui\n        .button(\"Cancel\")\n        .variant(\"subtle\")\n        .onClick({ toast: \"Cancelled\" }),\n    )\n    .minWidth(135)\n}",
+    "fields": []
+  },
+  "grid": {
+    "source": "export default function Grid({ ui, state }) {\n  return ui\n    .grid(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .gap(10)\n}",
+    "fields": []
+  },
+  "section": {
+    "source": "export default function Section({ ui, state }) {\n  return ui\n    .section(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .label(\"Workspace\")\n}",
+    "fields": []
+  },
+  "card": {
+    "source": "export default function Card({ ui, state }) {\n  return ui\n    .card(\n      ui.input(\"name\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" })\n        .required([\"name\"]),\n    )\n    .label(\"Workspace\")\n}",
+    "fields": [
+      "name"
+    ]
+  },
+  "scroll": {
+    "source": "export default function Scroll({ ui, state }) {\n  return ui\n    .scroll(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .height(130)\n}",
+    "fields": []
+  },
+  "stack": {
+    "source": "export default function Stack({ ui, state }) {\n  return ui.stack(\n    ui.ring(\"72\").color(\"mint\"),\n    ui.text(\"72% complete\").size(\"small\"),\n  )\n}",
+    "fields": []
+  },
+  "appShell": {
+    "source": "export default function AppShell({ ui, state }) {\n  return ui.appShell(\n    ui.text(\"Account\").size(\"title\"),\n    ui.text(\"Profile and preferences\"),\n  )\n}",
+    "fields": []
+  },
+  "split": {
+    "source": "export default function Split({ ui, state }) {\n  return ui\n    .split(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"ratio\")\n}",
+    "fields": [
+      "ratio"
+    ]
+  },
+  "sticky": {
+    "source": "export default function Sticky({ ui, state }) {\n  return ui\n    .sticky(\n      ui.text(\"Teams\").size(\"title\"),\n      ui.column(\n        ui.text(\"Product\").size(\"title\"),\n        ui.text(\"Release notes\").color(\"muted\"),\n        ui.text(\"Product\").size(\"title\"),\n        ui.text(\"Release notes\").color(\"muted\"),\n        ui.text(\"Product\").size(\"title\"),\n        ui.text(\"Release notes\").color(\"muted\"),\n        ui.text(\"Product\").size(\"title\"),\n        ui.text(\"Release notes\").color(\"muted\"),\n      ),\n    )\n    .height(140)\n}",
+    "fields": []
+  },
+  "space": {
+    "source": "export default function Space({ ui, state }) {\n  return ui.column(\n    ui.text(\"Product\").size(\"title\"),\n    ui.space(true),\n    ui.text(\"Release notes\").color(\"muted\"),\n  )\n}",
+    "fields": []
+  },
+  "divider": {
+    "source": "export default function Divider({ ui, state }) {\n  return ui.column(\n    ui.text(\"Product\").size(\"title\"),\n    ui.divider(true),\n    ui.text(\"Release notes\").color(\"muted\"),\n  )\n}",
+    "fields": []
+  },
+  "kpi": {
+    "source": "export default function Kpi({ ui, state }) {\n  return ui.kpi(\"$48,300\").label(\"Revenue\")\n}",
+    "fields": []
+  },
+  "delta": {
+    "source": "export default function Delta({ ui, state }) {\n  return ui.delta(\"-8.2%\").label(\"Revenue\")\n}",
+    "fields": []
+  },
+  "badge": {
+    "source": "export default function Badge({ ui, state }) {\n  return ui.badge(\"Beta\").color(\"mint\")\n}",
+    "fields": []
+  },
+  "status": {
+    "source": "export default function Status({ ui, state }) {\n  return ui.status(\"Operational\").color(\"mint\")\n}",
+    "fields": []
+  },
+  "avatar": {
+    "source": "export default function Avatar({ ui, state }) {\n  return ui.avatar(\"AP\").color(\"mint\")\n}",
+    "fields": []
+  },
+  "swatch": {
+    "source": "export default function Swatch({ ui, state }) {\n  return ui.swatch(\"mint\")\n}",
+    "fields": []
+  },
+  "text": {
+    "source": "export default function Text({ ui, state }) {\n  return ui.column(\n    ui.text(\"Quarterly revenue\").size(\"title\"),\n    ui.text(\"$48,300\").size(\"display\"),\n    ui\n      .text(\"Updated 12 minutes ago\")\n      .size(\"small\")\n      .color(\"muted\"),\n    ui\n      .text(\"“Make the next step clear.”\")\n      .size(\"title\")\n      .weight(\"regular\"),\n  )\n}",
+    "fields": []
+  },
+  "symbol": {
+    "source": "export default function Symbol({ ui, state }) {\n  return ui.symbol(\"heart.fill\").color(\"rose\")\n}",
+    "fields": []
+  },
+  "code": {
+    "source": "export default function Code({ ui, state }) {\n  return ui.code(\"const total = hours * rate\")\n}",
+    "fields": []
+  },
+  "markdown": {
+    "source": "export default function Markdown({ ui, state }) {\n  return ui.markdown(\n    \"## Release notes\\n- New reports\\n> Local preview\",\n  )\n}",
+    "fields": []
+  },
+  "list": {
+    "source": "export default function List({ ui, state }) {\n  return ui\n    .list([\"Design\", \"Engineering\", \"Research\"])\n    .bind(\"current\")\n    .style(\"chips\")\n}",
+    "fields": [
+      "current"
+    ]
+  },
+  "button": {
+    "source": "export default function Button({ ui, state }) {\n  return ui\n    .button(\"Clicks: \" + state.clicks)\n    .key(\"count\")\n    .variant(\"primary\")\n    .onClick(() => (state.clicks = (state.clicks + 1) % 101))\n}",
+    "fields": [
+      "clicks"
+    ]
+  },
+  "iconButton": {
+    "source": "export default function IconButton({ ui, state }) {\n  return ui\n    .iconButton(\"checkmark\")\n    .variant(\"ghost\")\n    .onClick({ toast: \"Saved\" })\n}",
+    "fields": []
+  },
+  "dropdown": {
+    "source": "export default function Dropdown({ ui, state }) {\n  return ui\n    .dropdown(\n      ui\n        .button(\"Duplicate\")\n        .onClick({ toast: \"Draft duplicated\" }),\n      ui\n        .button(\"Archive\")\n        .onClick({ toast: \"Draft archived\" }),\n    )\n    .label(\"Draft actions\")\n}",
+    "fields": []
+  },
+  "buttonGroup": {
+    "source": "export default function ButtonGroup({ ui, state }) {\n  return ui.buttonGroup(\n    ui\n      .button(\"Save\")\n      .variant(\"primary\")\n      .onClick({ toast: \"Saved\" }),\n    ui.button(\"Preview\").onClick({ toast: \"Preview opened\" }),\n    ui\n      .dropdown(\n        ui\n          .button(\"Duplicate\")\n          .onClick({ toast: \"Draft duplicated\" }),\n        ui\n          .button(\"Archive\")\n          .onClick({ toast: \"Draft archived\" }),\n      )\n      .label(\"More\"),\n  )\n}",
+    "fields": []
+  },
+  "link": {
+    "source": "export default function Link({ ui, state }) {\n  return ui.link(\"View report\").bind(\"report\").color(\"accent\")\n}",
+    "fields": []
+  },
+  "tabs": {
+    "source": "export default function Tabs({ ui, state }) {\n  return ui\n    .tabs(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"tab\")\n    .options([\"Overview\", \"Updates\"])\n}",
+    "fields": [
+      "tab"
+    ]
+  },
+  "sidebar": {
+    "source": "export default function Sidebar({ ui, state }) {\n  return ui\n    .sidebar(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"tab\")\n    .options([\"Overview\", \"Updates\"])\n}",
+    "fields": [
+      "tab"
+    ]
+  },
+  "accordion": {
+    "source": "export default function Accordion({ ui, state }) {\n  return ui\n    .accordion(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"open\")\n    .label(\"Workspace\")\n}",
+    "fields": [
+      "open"
+    ]
+  },
+  "callout": {
+    "source": "export default function Callout({ ui, state }) {\n  return ui.column(\n    ui.callout(\"Changes stay on this device.\"),\n    ui.callout(\"Two invoices need review.\").tone(\"warning\"),\n    ui.callout(\"Enter a project name.\").tone(\"error\"),\n    ui.callout(\"Report published.\").tone(\"success\"),\n    ui\n      .callout(\"Ready for review.\")\n      .tone(\"neutral\")\n      .label(\"Ana\"),\n    ui\n      .callout(\"No results found\")\n      .tone(\"neutral\")\n      .align(\"center\")\n      .color(\"muted\"),\n  )\n}",
+    "fields": []
+  },
+  "spinner": {
+    "source": "export default function Spinner({ ui, state }) {\n  return ui.spinner(\"Loading reports\").color(\"blue\")\n}",
+    "fields": []
+  },
+  "skeleton": {
+    "source": "export default function Skeleton({ ui, state }) {\n  return ui.skeleton(true)\n}",
+    "fields": []
+  },
+  "dialog": {
+    "source": "export default function Dialog({ ui, state }) {\n  return ui\n    .dialog(\n      ui.text(\n        \"Submit this draft for review? Your team will be notified.\",\n      ),\n    )\n    .label(\"Review draft\")\n    .title(\"Submit for review\")\n    .height(82)\n    .actionsAlign(\"right\")\n    .secondary(\"Cancel\")\n    .primary(\n      ui\n        .button(\"Submit\")\n        .onClick({ toast: \"Draft submitted\" }),\n    )\n}",
+    "fields": []
+  },
+  "drawer": {
+    "source": "export default function Drawer({ ui, state }) {\n  return ui\n    .drawer(\n      ui.input(\"draft\").label(\"Project name\"),\n      ui\n        .text(\"Use a short name your team will recognize.\")\n        .size(\"small\")\n        .color(\"muted\"),\n    )\n    .label(\"Edit {project}\")\n    .title(\"Edit project\")\n    .actionsAlign(\"right\")\n    .secondary(\"Cancel\")\n    .primary(\n      ui\n        .button(\"Save\")\n        .required([\"draft\"])\n        .onClick({ set: \"project\", to: \"{draft}\" }),\n    )\n}",
+    "fields": [
+      "project",
+      "draft"
+    ]
+  },
+  "contextMenu": {
+    "source": "export default function ContextMenu({ ui, state }) {\n  return ui\n    .contextMenu(\n      ui.text(\"Review the draft\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n    )\n    .label(\"Review draft\")\n}",
+    "fields": []
+  },
+  "popover": {
+    "source": "export default function Popover({ ui, state }) {\n  return ui\n    .popover(\n      ui.text(\"Rename report\").size(\"title\"),\n      ui.input(\"reportName\").hint(\"Report name\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n    )\n    .label(\"Report options\")\n    .height(160)\n}",
+    "fields": [
+      "reportName"
+    ]
+  },
+  "hoverCard": {
+    "source": "export default function HoverCard({ ui, state }) {\n  return ui\n    .hoverCard(\n      ui.text(\"Review the draft\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n    )\n    .label(\"Review draft\")\n}",
+    "fields": []
+  },
+  "tooltip": {
+    "source": "export default function Tooltip({ ui, state }) {\n  return ui\n    .tooltip(\"Includes archived projects.\")\n    .label(\"Total projects\")\n}",
+    "fields": []
+  },
+  "input": {
+    "source": "export default function Input({ ui, state }) {\n  return ui.column(\n    ui.input(\"query\").hint(\"Search accounts…\"),\n    ui\n      .table([\n        [\"Account\", \"City\"],\n        [\"Pine\", \"Oslo\"],\n        [\"Halo\", \"Lima\"],\n      ])\n      .filter(\"query\"),\n  )\n}",
+    "fields": [
+      "query"
+    ]
+  },
+  "number": {
+    "source": "export default function Number({ ui, state }) {\n  return ui\n    .number(\"value\")\n    .label(\"Seats\")\n    .onSubmit({ toast: \"Accepted\" })\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "slider": {
+    "source": "export default function Slider({ ui, state }) {\n  return ui.slider(\"value\").color(\"accent\").step(1)\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "stepper": {
+    "source": "export default function Stepper({ ui, state }) {\n  return ui.stepper(\"value\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "pagination": {
+    "source": "export default function Pagination({ ui, state }) {\n  return ui.pagination(\"value\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "rating": {
+    "source": "export default function Rating({ ui, state }) {\n  return ui.rating(\"value\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "calendar": {
+    "source": "export default function Calendar({ ui, state }) {\n  return ui.calendar(\"value\").year(2026).month(12)\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "checkbox": {
+    "source": "export default function Checkbox({ ui, state }) {\n  return ui.checkbox(\"value\").label(\"Send updates\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "switch": {
+    "source": "export default function Switch({ ui, state }) {\n  return ui.switch(\"value\").label(\"Send updates\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "toggle": {
+    "source": "export default function Toggle({ ui, state }) {\n  return ui.toggle(\"value\").label(\"Send updates\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "select": {
+    "source": "export default function Select({ ui, state }) {\n  return ui.select(\"team\").options([\n    { label: \"Product\", options: [\"Design\", \"Engineering\"] },\n    { label: \"Insights\", options: [\"Research\", \"Analytics\"] },\n  ])\n}",
+    "fields": [
+      "team"
+    ]
+  },
+  "radio": {
+    "source": "export default function Radio({ ui, state }) {\n  return ui\n    .radio(\"team\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+    "fields": [
+      "team"
+    ]
+  },
+  "segmented": {
+    "source": "export default function Segmented({ ui, state }) {\n  return ui\n    .segmented(\"team\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+    "fields": [
+      "team"
+    ]
+  },
+  "combo": {
+    "source": "export default function Combo({ ui, state }) {\n  return ui\n    .combo(\"value\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "command": {
+    "source": "export default function Command({ ui, state }) {\n  return ui\n    .command(\"value\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n    .bind(\"index\")\n}",
+    "fields": [
+      "value",
+      "index"
+    ]
+  },
+  "multiSelect": {
+    "source": "export default function MultiSelect({ ui, state }) {\n  return ui\n    .multiSelect(\"value\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "transfer": {
+    "source": "export default function Transfer({ ui, state }) {\n  return ui\n    .transfer(\"value\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "reorder": {
+    "source": "export default function Reorder({ ui, state }) {\n  return ui\n    .reorder(\"value\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "datePicker": {
+    "source": "export default function DatePicker({ ui, state }) {\n  return ui.column(\n    ui\n      .datePicker(\"due\")\n      .label(\"Due date\")\n      .hint(\"Choose a date\"),\n    ui.text(\"Selected: {due}\").size(\"small\").color(\"muted\"),\n  )\n}",
+    "fields": [
+      "due"
+    ]
+  },
+  "timePicker": {
+    "source": "export default function TimePicker({ ui, state }) {\n  return ui.timePicker(\"value\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "colorPicker": {
+    "source": "export default function ColorPicker({ ui, state }) {\n  return ui.colorPicker(\"value\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "textarea": {
+    "source": "export default function Textarea({ ui, state }) {\n  return ui.textarea(\"value\").label(\"textarea\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "codeEditor": {
+    "source": "export default function CodeEditor({ ui, state }) {\n  return ui.codeEditor(\"value\").label(\"codeEditor\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "richText": {
+    "source": "export default function RichText({ ui, state }) {\n  return ui.richText(\"value\").label(\"richText\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "dateRange": {
+    "source": "export default function DateRange({ ui, state }) {\n  return ui.dateRange(\"value\").label(\"dateRange\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "monthPicker": {
+    "source": "export default function MonthPicker({ ui, state }) {\n  return ui.monthPicker(\"value\").label(\"monthPicker\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "map": {
+    "source": "export default function Map({ ui, state }) {\n  return ui.map(\"value\").label(\"map\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "attachment": {
+    "source": "export default function Attachment({ ui, state }) {\n  return ui.attachment(\"value\").label(\"attachment\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "image": {
+    "source": "export default function Image({ ui, state }) {\n  return ui.image(\"value\").label(\"image\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "gallery": {
+    "source": "export default function Gallery({ ui, state }) {\n  return ui.gallery(\"value\").label(\"gallery\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "compare": {
+    "source": "export default function Compare({ ui, state }) {\n  return ui.compare(\"value\").label(\"compare\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "pdf": {
+    "source": "export default function Pdf({ ui, state }) {\n  return ui.pdf(\"value\").label(\"pdf\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "audio": {
+    "source": "export default function Audio({ ui, state }) {\n  return ui.audio(\"value\").label(\"audio\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "video": {
+    "source": "export default function Video({ ui, state }) {\n  return ui.video(\"value\").label(\"video\")\n}",
+    "fields": [
+      "value"
+    ]
+  },
+  "table": {
+    "source": "export default function Table({ ui, state }) {\n  return ui\n    .table([\n      [\"Account\", \"Revenue\", \"Status\"],\n      [\"Pine\", \"4200\", \"Paid\"],\n      [\"Halo\", \"280\", \"Pending\"],\n      [\"Lotus\", \"120\", \"Paid\"],\n    ])\n    .options([\"text\", \"usd\", \"status\"])\n    .bind(\"row\")\n    .sort(\"sort\")\n    .selection(\"checked\")\n    .page(\"page\")\n    .limit(2)\n}",
+    "fields": [
+      "row",
+      "sort",
+      "checked",
+      "page"
+    ]
+  },
+  "keyValue": {
+    "source": "export default function KeyValue({ ui, state }) {\n  return ui.keyValue([\n    [\"Owner\", \"Ana\"],\n    [\"Status\", \"Active\"],\n  ])\n}",
+    "fields": []
+  },
+  "timeline": {
+    "source": "export default function Timeline({ ui, state }) {\n  return ui.timeline([\n    [\"09:00\", \"Kickoff\"],\n    [\"11:30\", \"Review\"],\n  ])\n}",
+    "fields": []
+  },
+  "diff": {
+    "source": "export default function Diff({ ui, state }) {\n  return ui.diff([\n    [\"-\", \"Old title\"],\n    [\"+\", \"New title\"],\n  ])\n}",
+    "fields": []
+  },
+  "feed": {
+    "source": "export default function Feed({ ui, state }) {\n  return ui.feed([\n    [\"Ana\", \"Published the report\"],\n    [\"Sam\", \"Added a comment\"],\n  ])\n}",
+    "fields": []
+  },
+  "virtualList": {
+    "source": "export default function VirtualList({ ui, state }) {\n  return ui\n    .virtualList([\n      \"Record 1\",\n      \"Record 2\",\n      \"Record 3\",\n      \"Record 4\",\n      \"Record 5\",\n      \"Record 6\",\n      \"Record 7\",\n      \"Record 8\",\n      \"Record 9\",\n      \"Record 10\",\n      \"Record 11\",\n      \"Record 12\",\n    ])\n    .page(\"offset\")\n    .limit(4)\n}",
+    "fields": [
+      "offset"
+    ]
+  },
+  "sheet": {
+    "source": "export default function Sheet({ ui, state }) {\n  return ui\n    .sheet(\"cells\")\n    .options([\"Item\", \"Units\", \"Cost\"])\n    .columns(3)\n    .limit(2)\n}",
+    "fields": [
+      "cells"
+    ]
+  },
+  "kanban": {
+    "source": "export default function Kanban({ ui, state }) {\n  return ui.kanban(\"tasks\").bind(\"columns\")\n}",
+    "fields": [
+      "columns",
+      "tasks"
+    ]
+  },
+  "jsonViewer": {
+    "source": "export default function JsonViewer({ ui, state }) {\n  return ui.jsonViewer(\"state\").bind(\"open\")\n}",
+    "fields": [
+      "open",
+      "team"
+    ]
+  },
+  "console": {
+    "source": "export default function Console({ ui, state }) {\n  return ui.console(\"query\").bind(\"result\")\n}",
+    "fields": [
+      "query",
+      "result"
+    ]
+  },
+  "chart": {
+    "source": "export default function Chart({ ui, state }) {\n  return ui\n    .chart([8, 15, 11, 23, 16, 32, 28, 40])\n    .bind(\"sample\")\n    .height(180)\n    .options([\"Visitors\"])\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "sparkline": {
+    "source": "export default function Sparkline({ ui, state }) {\n  return ui\n    .sparkline([8, 15, 11, 23, 16, 32, 28, 40])\n    .color(\"blue\")\n}",
+    "fields": []
+  },
+  "area": {
+    "source": "export default function Area({ ui, state }) {\n  return ui\n    .area([8, 15, 11, 23, 16, 32, 28, 40])\n    .color(\"blue\")\n}",
+    "fields": []
+  },
+  "bars": {
+    "source": "export default function Bars({ ui, state }) {\n  return ui\n    .bars([8, 15, 11, 23, 16, 32, 28, 40])\n    .color(\"blue\")\n}",
+    "fields": []
+  },
+  "histogram": {
+    "source": "export default function Histogram({ ui, state }) {\n  return ui\n    .histogram([8, 15, 11, 23, 16, 32, 28, 40])\n    .color(\"blue\")\n}",
+    "fields": []
+  },
+  "heatmap": {
+    "source": "export default function Heatmap({ ui, state }) {\n  return ui\n    .heatmap([8, 15, 11, 23, 16, 32, 28, 40])\n    .columns(4)\n    .color(\"mint\")\n}",
+    "fields": []
+  },
+  "pie": {
+    "source": "export default function Pie({ ui, state }) {\n  return ui.pie([8, 15, 11, 23, 16, 32, 28, 40]).color(\"blue\")\n}",
+    "fields": []
+  },
+  "donut": {
+    "source": "export default function Donut({ ui, state }) {\n  return ui\n    .donut([8, 15, 11, 23, 16, 32, 28, 40])\n    .color(\"blue\")\n}",
+    "fields": []
+  },
+  "multiLine": {
+    "source": "export default function MultiLine({ ui, state }) {\n  return ui\n    .multiLine([\n      [12, 32, 20, 45, 38],\n      [28, 18, 40, 26, 50],\n    ])\n    .bind(\"sample\")\n    .options([\"Studio\", \"Pro\"])\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "stackedBars": {
+    "source": "export default function StackedBars({ ui, state }) {\n  return ui\n    .stackedBars([\n      [12, 32, 20, 45, 38],\n      [28, 18, 40, 26, 50],\n    ])\n    .bind(\"sample\")\n    .options([\"Studio\", \"Pro\"])\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "radar": {
+    "source": "export default function Radar({ ui, state }) {\n  return ui\n    .radar([\n      [12, 32, 20, 45, 38],\n      [28, 18, 40, 26, 50],\n    ])\n    .bind(\"sample\")\n    .options([\"Studio\", \"Pro\"])\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "scatter": {
+    "source": "export default function Scatter({ ui, state }) {\n  return ui\n    .scatter([\n      [10, 30],\n      [25, 15],\n      [32, 40],\n      [48, 28],\n    ])\n    .bind(\"sample\")\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "bubble": {
+    "source": "export default function Bubble({ ui, state }) {\n  return ui\n    .bubble([\n      [10, 30, 12],\n      [25, 15, 25],\n      [32, 40, 8],\n      [48, 28, 16],\n    ])\n    .bind(\"sample\")\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "gantt": {
+    "source": "export default function Gantt({ ui, state }) {\n  return ui\n    .gantt([\n      [0, 12],\n      [8, 26],\n      [15, 32],\n      [24, 40],\n    ])\n    .bind(\"sample\")\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "candlestick": {
+    "source": "export default function Candlestick({ ui, state }) {\n  return ui\n    .candlestick([\n      [10, 28, 6, 20],\n      [20, 36, 10, 14],\n      [14, 40, 12, 36],\n    ])\n    .bind(\"sample\")\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "waterfall": {
+    "source": "export default function Waterfall({ ui, state }) {\n  return ui\n    .waterfall([\n      [15, 0],\n      [10, 0],\n      [0, 8],\n      [12, 0],\n    ])\n    .bind(\"sample\")\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "funnel": {
+    "source": "export default function Funnel({ ui, state }) {\n  return ui\n    .funnel([\n      [85, 0],\n      [62, 0],\n      [34, 0],\n      [12, 0],\n    ])\n    .bind(\"sample\")\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "treemap": {
+    "source": "export default function Treemap({ ui, state }) {\n  return ui\n    .treemap([\n      [50, 25],\n      [30, 15],\n      [20, 8],\n    ])\n    .bind(\"sample\")\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "network": {
+    "source": "export default function Network({ ui, state }) {\n  return ui\n    .network([\n      [10, 18, 1],\n      [22, 35, 2],\n      [32, 8, 0],\n    ])\n    .bind(\"sample\")\n}",
+    "fields": [
+      "sample"
+    ]
+  },
+  "progress": {
+    "source": "export default function Progress({ ui, state }) {\n  return ui.progress(\"{used}\").color(\"mint\")\n}",
+    "fields": [
+      "used"
+    ]
+  },
+  "gauge": {
+    "source": "export default function Gauge({ ui, state }) {\n  return ui.gauge(\"{used}\").color(\"mint\")\n}",
+    "fields": [
+      "used"
+    ]
+  },
+  "ring": {
+    "source": "export default function Ring({ ui, state }) {\n  return ui.ring(\"{used}\").color(\"mint\")\n}",
+    "fields": [
+      "used"
+    ]
+  },
+  "rings": {
+    "source": "export default function Rings({ ui, state }) {\n  return ui.rings([\"{used}\", \"50\", \"30\"]).color(\"mint\")\n}",
+    "fields": [
+      "used"
+    ]
+  },
+  "canvas": {
+    "source": "export default function Canvas({ ui, state }) {\n  return ui.canvas(\n    ui.line([20, 80, 80, 20]).color(\"mint\"),\n    ui.circle([50, 50, 24]).color(\"lilac\"),\n  )\n}",
+    "fields": []
+  },
+  "line": {
+    "source": "export default function Line({ ui, state }) {\n  return ui.canvas(ui.line([20, 80, 80, 20]).color(\"mint\"))\n}",
+    "fields": []
+  },
+  "circle": {
+    "source": "export default function Circle({ ui, state }) {\n  return ui.canvas(ui.circle([50, 50, 24]).color(\"lilac\"))\n}",
+    "fields": []
+  },
+  "drawing": {
+    "source": "export default function Drawing({ ui, state }) {\n  return ui.drawing(\"points\").color(\"mint\")\n}",
+    "fields": [
+      "points"
+    ]
+  },
+  "workflow": {
+    "source": "export default function Workflow({ ui, state }) {\n  return ui\n    .workflow(\"points\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n    .bind(\"index\")\n}",
+    "fields": [
+      "points",
+      "index"
+    ]
+  }
+}

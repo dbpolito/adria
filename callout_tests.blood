@@ -1,0 +1,48 @@
+namespace adria
+
+test "callout tones choose themed defaults and preserve explicit overrides" {
+    let board = updated(toolkit_board(),"""
+        {"update":"orders","detail":{"column":[
+          {"callout":"Note"},
+          {"callout":"Check","tone":"warning"},
+          {"callout":"Failed","tone":"error"},
+          {"callout":"Saved","tone":"success"},
+          {"callout":"Hello","tone":"neutral","label":"Ana"},
+          {"callout":"No results","tone":"neutral","align":"center","color":"muted"},
+          {"callout":"Note","tone":"info","color":"ink","align":"end"}
+        ]}}
+        """)?
+    let nodes = board.widgets[0].detail.kids
+    let colors = ["blue","amber","rose","mint","ink","muted","ink"]
+    let icons = ["ⓘ","⚠","⊗","✓","","","ⓘ"]
+    for i in 0..colors.len() {
+        assert nodes[i].color == colors[i]
+        assert nodes[i].callout_prefix.trim() == icons[i]
+    }
+    assert nodes[4].label == "Ana"
+    assert nodes[5].align == "center" && nodes[6].align == "end"
+    let state = State { board:move board }
+    focus(mut state,0)
+    state.progress = 1.0
+    let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(page_id().child("n4").child("label")).is_some()
+    assert scene.rect_of(page_id().child("n5").child("body")).is_some()
+}
+
+test "callout rejects invalid tones and replaces retired components" {
+    let board = toolkit_board()
+    let invalid: Vec<str> = [r#"{"callout":"Test","tone":"danger"}"#,r#"{"text":"Test","tone":"info"}"#]
+    for key in ["alert","banner","error","empty","message","quote"] {
+        assert !component_keys().contains(key)
+        invalid.push("{\"$key\":\"Test\"}")
+    }
+    for node in invalid {
+        let rejected = try {
+            let _ = updated(board,"{\"update\":\"orders\",\"detail\":$node}")?
+            false
+        } catch { InvalidBoard {} | std.json.Bad { .. } => true }
+        assert rejected
+    }
+}

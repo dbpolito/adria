@@ -1,0 +1,31 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "combo",
+      "title": "combo",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": ""
+      },
+      "program": "export default function Combo({ ui, state }) {\n  return ui\n    .combo(\"value\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+      "preview": {
+        "text": "Combo",
+        "size": "title"
+      },
+      "detail": {
+        "combo": "value",
+        "options": [
+          "Design",
+          "Engineering",
+          "Research"
+        ]
+      }
+    }
+  ]
+}

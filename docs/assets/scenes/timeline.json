@@ -1,0 +1,33 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "timeline",
+      "title": "timeline",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Timeline({ ui, state }) {\n  return ui.timeline([\n    [\"09:00\", \"Kickoff\"],\n    [\"11:30\", \"Review\"],\n  ])\n}",
+      "preview": {
+        "text": "Timeline",
+        "size": "title"
+      },
+      "detail": {
+        "timeline": [
+          [
+            "09:00",
+            "Kickoff"
+          ],
+          [
+            "11:30",
+            "Review"
+          ]
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

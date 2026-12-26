@@ -1,0 +1,33 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "sheet",
+      "title": "sheet",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "cells": "Paper|2|15|Ink|1|34"
+      },
+      "program": "export default function Sheet({ ui, state }) {\n  return ui\n    .sheet(\"cells\")\n    .options([\"Item\", \"Units\", \"Cost\"])\n    .columns(3)\n    .limit(2)\n}",
+      "preview": {
+        "text": "Sheet",
+        "size": "title"
+      },
+      "detail": {
+        "sheet": "cells",
+        "options": [
+          "Item",
+          "Units",
+          "Cost"
+        ],
+        "columns": 3,
+        "limit": 2
+      }
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "select",
+      "title": "select",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "team": 1
+      },
+      "program": "export default function Select({ ui, state }) {\n  return ui.select(\"team\").options([\n    { label: \"Product\", options: [\"Design\", \"Engineering\"] },\n    { label: \"Insights\", options: [\"Research\", \"Analytics\"] },\n  ])\n}",
+      "preview": {
+        "text": "Select",
+        "size": "title"
+      },
+      "detail": {
+        "select": "team",
+        "options": [
+          {
+            "label": "Product",
+            "options": [
+              "Design",
+              "Engineering"
+            ]
+          },
+          {
+            "label": "Insights",
+            "options": [
+              "Research",
+              "Analytics"
+            ]
+          }
+        ],
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

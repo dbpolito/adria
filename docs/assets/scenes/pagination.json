@@ -1,0 +1,26 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "pagination",
+      "title": "pagination",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": 2
+      },
+      "program": "export default function Pagination({ ui, state }) {\n  return ui.pagination(\"value\")\n}",
+      "preview": {
+        "text": "Pagination",
+        "size": "title"
+      },
+      "detail": {
+        "pagination": "value"
+      }
+    }
+  ]
+}

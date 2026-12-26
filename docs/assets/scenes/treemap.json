@@ -1,0 +1,40 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "treemap",
+      "title": "treemap",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "sample": 0
+      },
+      "program": "export default function Treemap({ ui, state }) {\n  return ui\n    .treemap([\n      [50, 25],\n      [30, 15],\n      [20, 8],\n    ])\n    .bind(\"sample\")\n}",
+      "preview": {
+        "text": "Treemap",
+        "size": "title"
+      },
+      "detail": {
+        "treemap": [
+          [
+            50,
+            25
+          ],
+          [
+            30,
+            15
+          ],
+          [
+            20,
+            8
+          ]
+        ],
+        "bind": "sample"
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "task": "string",
+  "description": "string",
+  "column": "integer",
+  "manage": "integer",
+  "columnName": "string",
+  "columns": [{ "id": "string", "name": "string" }],
+  "tasks": [{ "id": "string", "name": "string", "description": "string", "column": "string" }]
+}

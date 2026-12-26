@@ -1,0 +1,10 @@
+@export("run_page")
+pub fn run_page(input:[u8],mut out:[u8]) -> u32 {
+    provide { std.sys.Clock.Fixed } {
+        let text = std.text.from_utf8_slice(input) catch { _ => return 0 }
+        let reply = request(text) ?? "!Invalid page"
+        if reply.len() > out.len { return 0 }
+        for i in 0..reply.len() { out[i] = reply.byte(i) }
+        reply.len().to_u32()
+    }
+}

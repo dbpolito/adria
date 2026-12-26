@@ -1,0 +1,44 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "scatter",
+      "title": "scatter",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "sample": 0
+      },
+      "program": "export default function Scatter({ ui, state }) {\n  return ui\n    .scatter([\n      [10, 30],\n      [25, 15],\n      [32, 40],\n      [48, 28],\n    ])\n    .bind(\"sample\")\n}",
+      "preview": {
+        "text": "Scatter",
+        "size": "title"
+      },
+      "detail": {
+        "scatter": [
+          [
+            10,
+            30
+          ],
+          [
+            25,
+            15
+          ],
+          [
+            32,
+            40
+          ],
+          [
+            48,
+            28
+          ]
+        ],
+        "bind": "sample"
+      }
+    }
+  ]
+}

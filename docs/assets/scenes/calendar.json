@@ -1,0 +1,31 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "calendar",
+      "title": "calendar",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": 14
+      },
+      "program": "export default function Calendar({ ui, state }) {\n  return ui.calendar(\"value\").year(2026).month(12)\n}",
+      "preview": {
+        "text": "Calendar",
+        "size": "title"
+      },
+      "detail": {
+        "calendar": "value",
+        "year": 2026,
+        "month": 12,
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

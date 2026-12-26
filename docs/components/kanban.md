@@ -1,0 +1,83 @@
+---
+title: kanban
+---
+# kanban
+
+Drag a card to change its column and position in the task array. Extra fields survive moves. Rename or reorder columns by changing the columns array. Move tasks before removing their column. Escape or dropping outside cancels. `onChange` runs once per changed drop. Try Manage columns in `./adria --page examples/projects.js`.
+
+<iframe title="Interactive kanban playground" src="../../assets/live/preview.html?kanban" loading="lazy" style="display:block;width:100%;height:788px;border:0;border-radius:12px"></iframe>
+
+Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
+
+## Run in Adria
+
+```sh
+./adria --page docs/assets/pages/kanban.js
+```
+
+Adria loads [kanban.state.json](/assets/pages/kanban.state.json) alongside the script. Keep both files in the same directory.
+
+## Modifiers
+
+Type a dot after `ui.kanban(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.label(…)`, `.bind(…)`, `.onChange(…)`, `.reactive(…)`.
+
+## Snapshot schema
+
+**kanban** · State array of 0–12 tasks with unique string `id`, `name`, optional `description` and `column` ID. `bind` names 2–6 columns with unique string `id` and `name`.
+
+Accepts one `onChange` action.
+
+### Widget state
+
+```json
+{
+  "columns": [
+    {
+      "id": "todo",
+      "name": "Backlog"
+    },
+    {
+      "id": "doing",
+      "name": "Active"
+    },
+    {
+      "id": "done",
+      "name": "Done"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "keys",
+      "name": "Keyboard navigation",
+      "description": "Add shortcuts",
+      "column": "todo"
+    },
+    {
+      "id": "csv",
+      "name": "Import contacts",
+      "description": "Map CSV fields",
+      "column": "doing"
+    },
+    {
+      "id": "billing",
+      "name": "Billing history",
+      "description": "Download invoices",
+      "column": "done"
+    }
+  ]
+}
+```
+
+### Detail
+
+```json
+{
+  "kanban": "tasks",
+  "bind": "columns",
+  "onChange": {
+    "script": "mount"
+  }
+}
+```
+
+[Page source](/assets/pages/kanban.js) · [Native fixture](/assets/scenes/kanban.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Records and all components](index.md)

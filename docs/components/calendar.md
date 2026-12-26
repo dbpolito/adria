@@ -1,0 +1,51 @@
+---
+title: calendar
+---
+# calendar
+
+Select a day of the month. `year` (1900–2400) and `month` (1–12) fix the calendar.
+
+<iframe title="Interactive calendar playground" src="../../assets/live/preview.html?calendar" loading="lazy" style="display:block;width:100%;height:630px;border:0;border-radius:12px"></iframe>
+
+Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
+
+## Run in Adria
+
+```sh
+./adria --page docs/assets/pages/calendar.js
+```
+
+Adria loads [calendar.state.json](/assets/pages/calendar.state.json) alongside the script. Keep both files in the same directory.
+
+## Modifiers
+
+Type a dot after `ui.calendar(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.year(…)`, `.month(…)`, `.onChange(…)`, `.reactive(…)`.
+
+## Snapshot schema
+
+**calendar** · Name of an integer state field
+
+Accepts one `onChange` action.
+
+### Widget state
+
+```json
+{
+  "value": 14
+}
+```
+
+### Detail
+
+```json
+{
+  "calendar": "value",
+  "year": 2026,
+  "month": 12,
+  "onChange": {
+    "script": "mount"
+  }
+}
+```
+
+[Page source](/assets/pages/calendar.js) · [Native fixture](/assets/scenes/calendar.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Fields and choices and all components](index.md)

@@ -1,0 +1,25 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "tooltip",
+      "title": "tooltip",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Tooltip({ ui, state }) {\n  return ui\n    .tooltip(\"Includes archived projects.\")\n    .label(\"Total projects\")\n}",
+      "preview": {
+        "text": "Tooltip",
+        "size": "title"
+      },
+      "detail": {
+        "tooltip": "Includes archived projects.",
+        "label": "Total projects"
+      },
+      "state": {}
+    }
+  ]
+}

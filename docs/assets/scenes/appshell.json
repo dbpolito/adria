@@ -1,0 +1,32 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "appshell",
+      "title": "appShell",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function AppShell({ ui, state }) {\n  return ui.appShell(\n    ui.text(\"Account\").size(\"title\"),\n    ui.text(\"Profile and preferences\"),\n  )\n}",
+      "preview": {
+        "text": "AppShell",
+        "size": "title"
+      },
+      "detail": {
+        "appShell": [
+          {
+            "text": "Account",
+            "size": "title"
+          },
+          {
+            "text": "Profile and preferences"
+          }
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

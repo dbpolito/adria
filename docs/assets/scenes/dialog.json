@@ -1,0 +1,39 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "dialog",
+      "title": "dialog",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Dialog({ ui, state }) {\n  return ui\n    .dialog(\n      ui.text(\n        \"Submit this draft for review? Your team will be notified.\",\n      ),\n    )\n    .label(\"Review draft\")\n    .title(\"Submit for review\")\n    .height(82)\n    .actionsAlign(\"right\")\n    .secondary(\"Cancel\")\n    .primary(\n      ui\n        .button(\"Submit\")\n        .onClick({ toast: \"Draft submitted\" }),\n    )\n}",
+      "preview": {
+        "text": "Dialog",
+        "size": "title"
+      },
+      "detail": {
+        "dialog": [
+          {
+            "text": "Submit this draft for review? Your team will be notified."
+          }
+        ],
+        "label": "Review draft",
+        "title": "Submit for review",
+        "height": 82,
+        "actionsAlign": "right",
+        "secondary": "Cancel",
+        "primary": {
+          "button": "Submit",
+          "onClick": {
+            "toast": "Draft submitted"
+          }
+        }
+      },
+      "state": {}
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "video",
+      "title": "video",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": ""
+      },
+      "program": "export default function Video({ ui, state }) {\n  return ui.video(\"value\").label(\"video\")\n}",
+      "preview": {
+        "text": "Video",
+        "size": "title"
+      },
+      "detail": {
+        "video": "value",
+        "label": "video"
+      }
+    }
+  ]
+}

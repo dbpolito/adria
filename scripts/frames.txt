@@ -1,16 +1,28 @@
 pub fn main() -> u8 {
     provide { ui.WindowHost,std.sys.Host } {
         let s = State { board:demo_board(),scripts:true }
-        let feed = Feed {}
-        if configure(["--scene","examples/showcase.json"],mut s,mut feed).is_some() { return 1 }
+        if load_pages(mut s,showcase_paths(),"Meridian",false).is_some() { return 1 }
         if !snap("canvas.ppm",s) { return 2 }
         let worker: Option<std.sys.IoChild> = .None
+        defer { if move worker is .Some(c) { std.sys.IoChild.abort(move c) } }
         let ok = true
         for i in 0..s.board.widgets.len() {
             focus(mut s,i)
             s.progress = 1.0
             let id = s.board.widgets[i].id.clone()
             if !snap("$id.ppm",s) || !snap("small-$id.ppm",s) { ok = false }
+            if id == "projects" {
+                let _ = on(mut s,.Inspect,ui.Cmds.new<Msg>())
+                if !snap("script.ppm",s) || !snap("small-script.ppm",s) { ok = false }
+                for part in ["Initial","State","Schema","Script"] {
+                    let _ = on(mut s,.InspectPart(part.clone()),ui.Cmds.new<Msg>())
+                    if part != "Script" && !snap("inspect-$part.ppm",s) { ok = false }
+                }
+                let _ = on(mut s,.Appearance,ui.Cmds.new<Msg>())
+                if !snap("light-script.ppm",s) { ok = false }
+                let _ = on(mut s,.Appearance,ui.Cmds.new<Msg>())
+                let _ = on(mut s,.Inspect,ui.Cmds.new<Msg>())
+            }
             let _ = on(mut s,.Appearance,ui.Cmds.new<Msg>())
             if !snap("light-$id.ppm",s) { ok = false }
             let _ = on(mut s,.Appearance,ui.Cmds.new<Msg>())
@@ -45,13 +57,31 @@ pub fn main() -> u8 {
                         std.time.sleep(std.time.millis(5))
                     }
                     std.sys.Stdio.eprintln("Drop ${s.feedback} ${state_json(s.board.widgets[i].state)}")
-                    if number(s.board.widgets[i].state,"finished") != 3 ||
-                        string_value(s.board.widgets[i],"order") != "0,1,6,3,4,2,5" || !snap("drop.ppm",s) { ok = false }
+                    if !widget_json(s.board.widgets[i]).contains("3 of 7 tasks complete") ||
+                        !state_json(s.board.widgets[i].state).contains("\"id\":\"import\",\"name\":\"Import contacts\",\"description\":\"Map CSV fields\",\"column\":\"done\"") || !snap("drop.ppm",s) { ok = false }
                 } else { std.sys.Stdio.eprintln("Missing card. Board visible: ${scene.rect_of(board).is_some()}"); ok = false }
             }
         }
-        match move worker { .Some(c) => std.sys.IoChild.abort(move c), .None => () }
-        if !ok || number(s.board.widgets[1].state,"customers") != 9 || number(s.board.widgets[2].state,"count") != 7 { return 3 }
+        // Exercise the same draft path as the editor and generated page replacements.
+        let before = board_json(s.board)
+        for code in ["export default function Test({ui}) { return ui.slider('missing') }",
+                     "export default function Test({ui}) { return ui.button('Old',{onClick:()=>0}) }",
+                     "export default function Test({ui,state}) { state.accounts.push(['Invalid']); return ui.text('bad') }",
+                     "export default function Test() { throw Error('invalid') }"] {
+            stage_page(mut s,code,.Some(0)) catch { _ => return 6 }
+            while s.busy {
+                let _ = poll_request(mut s,mut worker)
+                std.time.sleep(std.time.millis(2))
+            }
+            if s.feedback.is_empty() || board_json(s.board) != before || s.draft.is_some() { ok = false }
+        }
+        stage_page(mut s,"```js\nexport default function Test({ui,state}) { return ui.text(state.accounts.length) }\n```",.Some(0)) catch { _ => return 7 }
+        while s.busy {
+            let _ = poll_request(mut s,mut worker)
+            std.time.sleep(std.time.millis(2))
+        }
+        if !s.feedback.is_empty() || s.board.widgets[0].detail.text != "9" { ok = false }
+        if !ok || number(s.board.widgets[1].state,"customers") != 9 || !widget_json(s.board.widgets[2]).contains("7 tasks") { return 3 }
         for group in ["kit","demo","apps"] {
             s.board = if group == "kit" { toolkit_board() } else if group == "demo" { demo_board() } else { parse_board(load_document("examples/apps.json") ?? "") ?? demo_board() }
             for i in 0..s.board.widgets.len() {
@@ -69,6 +99,33 @@ pub fn main() -> u8 {
                 }
             }
         }
+        let demo = State { board:demo_board(),scripts:true }
+        if load_pages(mut demo,["examples/showcase.js","examples/report.js"],"Gallery",false).is_some() { return 8 }
+        demo.gallery = load_gallery_sources() catch { _ => return 8 }
+        focus(mut demo,0)
+        demo.progress = 1.0
+        if !snap("gallery.ppm",demo) { return 8 }
+        let scene = ui.Scene.open<Msg>(512,1080.0,790.0)
+        let shell = ui.FakeShell {}
+        let _ = scene.step_with(demo,mut shell,ui.OutlineText {},draw)
+        let picker = ui.key("root").child("detail").child("page").child("body").child("content").child("n0").index(0).child("key-gallery-example").child("selected")
+        scene.input_with(mut demo,.Activate { id:picker },draw,on)
+        if !sync_popovers(mut demo,scene) || !snap("gallery-picker.ppm",demo) { return 8 }
+        demo.popovers.clear()
+        let _ = on(mut demo,.Appearance,ui.Cmds.new<Msg>())
+        if !snap("light-gallery.ppm",demo) { return 8 }
+        let _ = on(mut demo,.Appearance,ui.Cmds.new<Msg>())
+        // Navigate backwards from the first example to exercise a selection above 100.
+        let _ = on(mut demo,.Act(0,Action { kind:"script",name:"onClick:previous" }),ui.Cmds.new<Msg>())
+        while demo.busy {
+            let _ = poll_request(mut demo,mut worker)
+            std.time.sleep(std.time.millis(2))
+        }
+        if !demo.feedback.is_empty() || gallery_component(demo,demo.board.widgets[0]) != .Some("workflow") { return 9 }
+        let _ = on(mut demo,.InspectPart("Initial"),ui.Cmds.new<Msg>())
+        if !snap("small-gallery-initial.ppm",demo) { return 9 }
+        let _ = on(mut demo,.InspectPart("State"),ui.Cmds.new<Msg>())
+        if !snap("small-gallery-state.ppm",demo) { return 9 }
         0
     }
 }

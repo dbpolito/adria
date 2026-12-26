@@ -1,5 +1,106 @@
 namespace adria
 
+test "inspector renders decoded JavaScript and copies the active source without changing it" {
+    let s = State { board:toolkit_board() }
+    let program = "export default function Page() {\n\n  // Review\n  return ui.text(\"Hello, 世界\")\n}"
+    s.board.widgets[0].program = program.clone()
+    let before = widget_json(s.board.widgets[0])
+    focus(mut s,0)
+    s.progress = 1.0
+    let scene = ui.Scene.open<Msg>(256,470.0,790.0)
+    let shell = ui.FakeShell {}
+    let page = ui.key("root").child("detail").child("page")
+    let tools = page.child("tools")
+    let _ = on(mut s,.Inspect,ui.Cmds.new<Msg>())
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(page.child("Script-orders").index(4).child("line")).is_some()
+    scene.input_with(mut s,.Activate { id:tools.child("copy") },draw,on)
+    assert s.copy_source == .Some(program.clone())
+    assert scene.rect_of(tools.child("JSON")).is_none()
+    scene.input_with(mut s,.Activate { id:tools.child("State") },draw,on)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(page.child("State-orders")).is_some()
+    scene.input_with(mut s,.Activate { id:tools.child("copy") },draw,on)
+    assert s.copy_source == .Some(std.json.format_pretty(state_json(s.board.widgets[0].state))?)
+    assert widget_json(s.board.widgets[0]) == before
+}
+
+test "a page without bindings can start editing its empty state" {
+    let s = State { board:toolkit_board(),scripts:true }
+    s.board.widgets[0].program = "export default function Page({ui}) { return ui.text(1) }"
+    s.board.widgets[0].state = []
+    focus(mut s,0)
+    s.progress = 1.0
+    let _ = on(mut s,.Inspect,ui.Cmds.new<Msg>())
+    let scene = ui.Scene.open<Msg>(256,470.0,790.0)
+    let shell = ui.FakeShell {}
+    let detail = ui.key("root").child("detail")
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Activate { id:detail.child("page").child("tools").child("State") },draw,on)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert s.code.part == "State" && inspect_text(s.board.widgets[0],"State") == "{}"
+    scene.input_with(mut s,.Activate { id:detail.child("nav").child("edit") },draw,on)
+    assert s.edit_page
+}
+
+test "a long script scrolls through line 64 to its last line without changing pages" {
+    let s = State { board:toolkit_board() }
+    for j in 0..300u64 { s.board.widgets[0].program.push("// line $j\n") }
+    s.board.widgets[0].program.push("return 42")
+    focus(mut s,0)
+    s.progress = 1.0
+    let _ = on(mut s,.Inspect,ui.Cmds.new<Msg>())
+    let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell = ui.FakeShell {}
+    let page = ui.key("root").child("detail").child("page")
+    let source = page.child("Script-orders")
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(page.child("pages")).is_none()
+    assert scene.rect_of(source.index(0)).is_some() && scene.rect_of(source.index(300)).is_none()
+    for delta in [1300.0f32,8000.0f32,-8000.0f32] {
+        scene.input_with(mut s,.Wheel { x:300.0,y:300.0,dy:delta },draw,on)
+        sync_source_scroll(mut s,mut scene)
+        let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let index: u64 = if delta < 0.0 { 0 } else if delta > 2000.0 { 300 } else { 64 }
+        let .Some(row) = scene.rect_of(source.index(index)) else { assert false; return }
+        assert row.y >= 100.0 && row.y + row.h <= 790.0
+    }
+}
+
+test "script highlighting keeps quoted comments and wrapped Unicode intact" {
+    let t = Theme {}
+    let mode: u8 = 0
+    let spans = highlight("const x = 'a // b' /* note",t,mut mode)
+    assert mode == 42 && spans[2].color == tone(t,"mint")
+    let more = highlight("end */ return 12",t,mut mode)
+    assert mode == 0 && more[0].color == t.muted
+    let line = "  const title = \"Review 世界 🌿 世界 🌿\""
+    let joined = ""
+    for row in source_rows([line.clone()],12) { joined.push(line[row.start..row.end]) }
+    assert joined == line
+}
+
+test "Gallery requests a separate window without changing the canvas" {
+    for width in [470.0f32,1080.0f32] {
+        let s = State { board:demo_board(),titlebar_left:96.0,prompt:"Unsaved draft" }
+        let scene = ui.Scene.open<Msg>(256,width,790.0)
+        let shell = ui.FakeShell {}
+        let head = ui.key("root").child("hud").child("head")
+        for kit in [false,true] {
+            if kit { let _ = on(mut s,.Toolkit,ui.Cmds.new<Msg>()); scene.invalidate() }
+            let before = board_json(s.board)
+            let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+            let .Some(gallery) = scene.rect_of(head.child("gallery")) else { assert false; return }
+            let .Some(fit_button) = scene.rect_of(head.child("fit")) else { assert false; return }
+            assert gallery.w > 0.0 && gallery.x + gallery.w <= fit_button.x && fit_button.x + fit_button.w <= width
+            scene.input_with(mut s,.Activate { id:head.child("gallery") },draw,on)
+            assert s.open_gallery && s.toolkit == kit && !s.scripts && board_json(s.board) == before
+            if !kit { assert s.prompt == "Unsaved draft" }
+            s.open_gallery = false
+        }
+    }
+}
+
 test "macOS window controls have room in both headers" {
     for width in [470.0f32,1080.0f32] {
         let s = State { board:demo_board(),titlebar_left:96.0 }
@@ -65,7 +166,7 @@ test "zoom shows only one text layout at a time in both directions" {
 test "gallery exercises every component and supports narrow detail views" {
     let state = State { board: parse_board(gallery())? }
     let json = board_json(state.board)
-    for kind in ["row","column","stack","grid","wrap","scroll","space","divider","icon","code","badge","heading","text","metric","chart","sparkline","slider","progress","button","toggle","checkbox","canvas","line","circle","ring","rings"] {
+    for kind in ["row","column","stack","grid","scroll","space","divider","code","badge","text","chart","sparkline","slider","progress","button","toggle","checkbox","canvas","line","circle","ring","rings"] {
         assert json.contains("\"$kind\":")
     }
     let scene = ui.Scene.open<Msg>(128, 470.0, 480.0)
@@ -81,6 +182,7 @@ test "gallery exercises every component and supports narrow detail views" {
 
 test "activity values survive inspecting and cancelling a remix" {
     let state = State { board: demo_board() }
+    state.board.widgets[4].program = "export default function Activity({ui}) { return ui.text(42) }"
     focus(mut state, 4)
     state.progress = 1.0
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
@@ -90,9 +192,9 @@ test "activity values survive inspecting and cancelling a remix" {
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
     scene.input_with(mut state, .Activate { id: detail_id.child("page").child("body").child("content").child("n2").index(0).child("n0").child("n1") }, draw, on)
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
-    scene.input_with(mut state, .Activate { id: nav.child("json") }, draw, on)
+    scene.input_with(mut state, .Activate { id: nav.child("code") }, draw, on)
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
-    assert scene.rect_of(detail_id.child("page").child("inspector").child("source")).is_some()
+    assert state.inspect
     scene.input_with(mut state, .Activate { id: nav.child("remix") }, draw, on)
     assert state.palette && !state.busy && state.prompt.starts_with("Edit only “Activity goals”")
     for _ in 0..2u64 {
@@ -104,7 +206,7 @@ test "activity values survive inspecting and cancelling a remix" {
 }
 
 test "native controls update the same panel, preview and reviewed follow-up" {
-    let state = State { board: parse_board(board_json(demo_board()))? }
+    let state = State { board: parse_board(board_json(demo_board()))?,scripts:true }
     focus(mut state, 1)
     state.progress = 1.0
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
@@ -132,6 +234,7 @@ test "native controls update the same panel, preview and reviewed follow-up" {
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
     scene.input_with(mut state, .Key { key: .Enter }, draw, on)
     assert state.busy && state.request == state.prompt
+    assert state.generation_target == .Some(1)
 }
 
 test "reject invalid component edges, actions, coordinates and bindings" {
@@ -209,7 +312,7 @@ test "model output has to describe supported widgets" {
     let parsed = parse_board(example)?
     assert parsed.widgets.len() == 6
     assert parsed.widgets[0].wide
-    let invalid = example.replace("\"heading\"", "\"unknown\"")
+    let invalid = example.replace("\"text\"", "\"unknown\"")
     let rejected = try {
         let _ = parse_board(invalid)?
         false
@@ -270,7 +373,7 @@ test "zoom stays anchored and fit brings the workspace back" {
 }
 
 test "palette accepts a request and Return starts generation" {
-    let state = State { board: demo_board() }
+    let state = State { board: demo_board(),scripts:true }
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
     let shell = ui.FakeShell {}
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)

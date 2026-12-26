@@ -1,0 +1,66 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "sticky",
+      "title": "sticky",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Sticky({ ui, state }) {\n  return ui\n    .sticky(\n      ui.text(\"Teams\").size(\"title\"),\n      ui.column(\n        ui.text(\"Product\").size(\"title\"),\n        ui.text(\"Release notes\").color(\"muted\"),\n        ui.text(\"Product\").size(\"title\"),\n        ui.text(\"Release notes\").color(\"muted\"),\n        ui.text(\"Product\").size(\"title\"),\n        ui.text(\"Release notes\").color(\"muted\"),\n        ui.text(\"Product\").size(\"title\"),\n        ui.text(\"Release notes\").color(\"muted\"),\n      ),\n    )\n    .height(140)\n}",
+      "preview": {
+        "text": "Sticky",
+        "size": "title"
+      },
+      "detail": {
+        "sticky": [
+          {
+            "text": "Teams",
+            "size": "title"
+          },
+          {
+            "column": [
+              {
+                "text": "Product",
+                "size": "title"
+              },
+              {
+                "text": "Release notes",
+                "color": "muted"
+              },
+              {
+                "text": "Product",
+                "size": "title"
+              },
+              {
+                "text": "Release notes",
+                "color": "muted"
+              },
+              {
+                "text": "Product",
+                "size": "title"
+              },
+              {
+                "text": "Release notes",
+                "color": "muted"
+              },
+              {
+                "text": "Product",
+                "size": "title"
+              },
+              {
+                "text": "Release notes",
+                "color": "muted"
+              }
+            ]
+          }
+        ],
+        "height": 140
+      },
+      "state": {}
+    }
+  ]
+}

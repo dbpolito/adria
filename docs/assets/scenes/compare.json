@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "compare",
+      "title": "compare",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": ""
+      },
+      "program": "export default function Compare({ ui, state }) {\n  return ui.compare(\"value\").label(\"compare\")\n}",
+      "preview": {
+        "text": "Compare",
+        "size": "title"
+      },
+      "detail": {
+        "compare": "value",
+        "label": "compare"
+      }
+    }
+  ]
+}

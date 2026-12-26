@@ -1,0 +1,28 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "jsonviewer",
+      "title": "jsonViewer",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "open": 1,
+        "team": "Studio"
+      },
+      "program": "export default function JsonViewer({ ui, state }) {\n  return ui.jsonViewer(\"state\").bind(\"open\")\n}",
+      "preview": {
+        "text": "JsonViewer",
+        "size": "title"
+      },
+      "detail": {
+        "jsonViewer": "state",
+        "bind": "open"
+      }
+    }
+  ]
+}

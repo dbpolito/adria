@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "image",
+      "title": "image",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": ""
+      },
+      "program": "export default function Image({ ui, state }) {\n  return ui.image(\"value\").label(\"image\")\n}",
+      "preview": {
+        "text": "Image",
+        "size": "title"
+      },
+      "detail": {
+        "image": "value",
+        "label": "image"
+      }
+    }
+  ]
+}

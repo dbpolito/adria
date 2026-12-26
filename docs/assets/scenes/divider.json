@@ -1,0 +1,36 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "divider",
+      "title": "divider",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Divider({ ui, state }) {\n  return ui.column(\n    ui.text(\"Product\").size(\"title\"),\n    ui.divider(true),\n    ui.text(\"Release notes\").color(\"muted\"),\n  )\n}",
+      "preview": {
+        "text": "Divider",
+        "size": "title"
+      },
+      "detail": {
+        "column": [
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "divider": true
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          }
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

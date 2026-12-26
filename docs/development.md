@@ -1,0 +1,65 @@
+# Development
+
+## How a scene reaches the screen
+
+1. `main.blood` selects the CLI mode. `feed.blood` reads a local scene or watches a producer. `server.blood` supplies the component catalog to OpenCode. Inspect the instructions with `./adria --scripts --catalog`.
+2. `board.blood` validates the document and bindings. `primitives.blood` lists the component names shared by the SDK, OpenCode and the documentation. The original JSON for each supplied view is kept for serialization.
+3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. The Metal UI draws native nodes through `components.blood` and specialized renderers. `design.blood` holds appearance tokens. `pinch.m` bridges AppKit gestures, window geometry and native panels.
+4. Input updates local bindings or dispatches an action. `scripts.blood` exchanges JSON with the separate `adria-ps` worker for script actions. The host validates returned updates before installing them. See [runtime boundaries](scripting.md).
+
+## OpenCode requests
+
+Keep the example in `server.blood` and the playground sources aligned with the fluent API for all 112 components. Page code chains modifiers on builders, passes children directly or as one array, and returns a component or `ui.page().detail(node)`. The SDK converts the result into snapshot JSON for validation and rendering. Keep fixtures and native patches in that [snapshot format](schema.md).
+
+Adria invokes `opencode api post` with a 120-second subprocess timeout. It creates an “Adria canvas” session at `/api/session` using the current working directory. Generation posts to `/api/session/{sessionID}/generate` with the catalog, page IDs, titles, state, schemas, focused source and submitted prompt. `pages.blood` mounts the returned function on a draft canvas. A failed render leaves the live page intact.
+
+If generation cannot start, check that the CLI is on PATH for the process launching Adria. If OpenCode rejects a request, check its server and default model. If the layout is invalid, the previous board stays visible. Inspect a widget with ⌘I and try a smaller update targeting one ID.
+
+## Checks
+
+From the repository root with Node 24.2+ and the [native prerequisites](index.md):
+
+```sh
+npm ci
+make test
+make frames
+```
+
+`make test` builds both binaries, runs Blood tests, checks and lint, runs protocol and producer tests and validates the shipped scenes. `make frames` uses ffmpeg and headless Metal to capture the galleries and scripted interactions in `examples/frames/`.
+
+Run `make` after editing the worker template, SDK, context or normalizer. Run `npm run examples` to regenerate the application scenes. Node supports development and the optional HTTP producer. The native app and worker run without it.
+
+## Maintaining the docs
+
+Install both Blood toolchains described in [Run Adria](index.md), Clang with WebAssembly support and a compatible `wasm-ld` (tested with LLVM 22 and LLD 23). Set `BLOOD_CC` and `BLOOD_WASM_LD` to explicit executable paths if needed. The first build fetches the pinned packages and PsychoScript source.
+
+```sh
+npm run docs
+```
+
+Follow the local URL printed by docmd for search and live edits. `npm run docs:build` creates a searchable web build in `site-web/` and an offline copy at `site/index.html`. For file URLs, `web/offline.mjs` embeds the catalog, shader, worker and both Wasm modules once in the shared preview HTML. docmd disables search on file URLs.
+
+### How previews work
+
+`node web/build.mjs` compiles the current Adria sources and `web/surface.txt` with Blood 0.0.23 and `ui.web`. It copies the locked browser host and WGSL shader and adds scene loading and state reporting. WebGPU renders shapes when available, with Canvas 2D fallback. `node scripts/build-worker.mjs --wasm` compiles the same PsychoScript interpreter, SDK and update validator as the desktop app with Blood 0.0.19.
+
+The editor runs one page in a dedicated browser worker with a fresh Wasm instance per evaluation, 2,000,000 interpreter steps, a 32 MiB interpreter heap and a five-second worker deadline. Scripts cannot access the DOM, network or filesystem. Each example gets its initial state from the catalog. The generator writes the same values to a `.state.json` file beside each stateful page. Invalid edits leave the last working preview available. The link example includes a read-only destination. Browser previews accept text for native panels, substitute text glyphs for system symbols and do not contact OpenCode.
+
+`npm run docs:wasm` rebuilds both modules, verifies zero host imports, mounts every page at two widths and exercises pointer events and worker callbacks. Use `node web/build.mjs --ui` or `node web/build.mjs --worker` to rebuild one module during development. The docs commands use `--if-needed` to skip compilation when the generated files are current.
+
+Edit the landing page, schema and this guide directly in `docs/`. The component entries in `scripts/catalog.mjs` supply the descriptions, schema notes, starting state and detail nodes. `scripts/docs.mjs` checks catalog coverage against `primitives.blood`, writes the navigation, component pages, runnable PsychoScript and native fixtures, and imports the actions, scripting and data guides from README.md and APPLICATIONS.md.
+
+### Sharing a component demo
+
+Edit the entry in `scripts/catalog.mjs`, then run `npm run demos` after `make`. This regenerates the native gallery and the documentation together. The generator compiles each standalone script with its starting state to produce the first frame shown in the playground and the downloadable scene. The browser editor and native gallery navigation stay outside the sample, so copying the script gives you just the example.
+
+The native gallery uses `examples/showcase.js` for navigation and rendering and `examples/showcase.state.json` for the starting selection and each example’s reset values. `examples/gallery-sources.json` supplies the selected script and the names of the live fields shown in State. Use `./adria --gallery` to check the result. The web tests compare each rendered gallery example with its standalone page and compiled snapshot.
+
+After changing a component, its documentation or the renderer, run:
+
+```sh
+make
+npm run docs:refresh
+```
+
+This validates the native examples, refreshes the live catalog, runs the Wasm tests and builds both sites. Keep the Markdown, page sources, fixtures, catalog and preview sources in version control. The compiled modules, copied host code, generated sites and docmd cache are disposable.

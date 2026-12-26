@@ -1,0 +1,40 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "chart",
+      "title": "chart",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "sample": 0
+      },
+      "program": "export default function Chart({ ui, state }) {\n  return ui\n    .chart([8, 15, 11, 23, 16, 32, 28, 40])\n    .bind(\"sample\")\n    .height(180)\n    .options([\"Visitors\"])\n}",
+      "preview": {
+        "text": "Chart",
+        "size": "title"
+      },
+      "detail": {
+        "chart": [
+          8,
+          15,
+          11,
+          23,
+          16,
+          32,
+          28,
+          40
+        ],
+        "bind": "sample",
+        "height": 180,
+        "options": [
+          "Visitors"
+        ]
+      }
+    }
+  ]
+}

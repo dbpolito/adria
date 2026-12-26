@@ -1,0 +1,28 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "console",
+      "title": "console",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "query": "6 * 7",
+        "result": ""
+      },
+      "program": "export default function Console({ ui, state }) {\n  return ui.console(\"query\").bind(\"result\")\n}",
+      "preview": {
+        "text": "Console",
+        "size": "title"
+      },
+      "detail": {
+        "console": "query",
+        "bind": "result"
+      }
+    }
+  ]
+}

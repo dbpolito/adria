@@ -1,0 +1,15 @@
+export default function Table({ ui, state }) {
+  return ui
+    .table([
+      ["Account", "Revenue", "Status"],
+      ["Pine", "4200", "Paid"],
+      ["Halo", "280", "Pending"],
+      ["Lotus", "120", "Paid"],
+    ])
+    .options(["text", "usd", "status"])
+    .bind("row")
+    .sort("sort")
+    .selection("checked")
+    .page("page")
+    .limit(2)
+}

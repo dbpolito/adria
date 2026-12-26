@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adria playground</title>
+<style>
+  *{box-sizing:border-box}
+  body{--fg:#f5f5f5;--paper:#121212;--bar:#191919;--line:#333;--muted:#a3a3a3;--accent:#fafafa;
+    --hover:#292929;--active:#1e1e1e;--error:#fca5a5;
+    margin:0;font:13px system-ui;color:var(--fg);background:var(--paper);color-scheme:dark}
+  body.light{--fg:#171717;--paper:#fff;--bar:#fafafa;--line:#e5e5e5;--muted:#666;--accent:#171717;
+    --hover:#eee;--active:#f5f5f5;--error:#b91c1c;color-scheme:light}
+  body{--string:#98d9b1;--number:#ffc27d;--call:#81c6ff;--property:#9fdce0;--operator:#f5a6c6}
+  body.light{--string:#137047;--number:#984d07;--call:#155cb1;--property:#086671;--operator:#b02860}
+  main{border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;height:100vh}
+  main>*{flex-shrink:0}
+  header,footer{display:flex;gap:6px;align-items:center;padding:8px 12px;background:var(--bar)}
+  header{border-bottom:1px solid var(--line)}
+  footer{border-top:1px solid var(--line);background:var(--paper);box-shadow:inset 0 -1px var(--line)}
+  strong{font-size:13px;font-weight:600;letter-spacing:-.015em;margin-right:auto}
+  :is(header,footer,nav,dialog) button{font:inherit;font-weight:500;color:var(--muted);border:1px solid transparent;background:transparent;padding:5px 9px;cursor:pointer;border-radius:6px}
+  :is(header,footer,nav,dialog) button:hover,header button[aria-pressed=true]{background:var(--hover);color:var(--fg)}
+  header button[aria-pressed=true]{border-color:var(--line)}
+  footer button[aria-pressed=true]{position:relative;color:var(--fg)}
+  footer button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 4px -9px;border-bottom:2px solid currentColor}
+  :is(header,footer,nav,dialog) button:focus-visible,nav select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  textarea:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  #format{margin-left:auto}
+  #run,dialog button[value=apply]{background:var(--fg);color:var(--paper);font-weight:600}
+  #run:hover,dialog button[value=apply]:hover{background:color-mix(in srgb,var(--fg) 85%,var(--paper))}
+  #format[hidden]+#run{margin-left:auto}
+  #status{font-size:11px;color:var(--muted);margin-right:8px}
+  #viewport{overflow:auto}
+  #surface{margin:auto;touch-action:none;user-select:none;outline:none}
+  #states:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr)}
+  #states>label,#states>span{padding:8px 14px;color:var(--muted);font-size:12px}
+  #state{margin:0;padding:12px 14px;border-left:1px solid var(--line);color:var(--accent);font:12.5px/1.6 ui-monospace,monospace;overflow:auto;white-space:pre}
+  #initial{height:100%;white-space:pre;overflow:auto}
+  textarea:not([hidden]){display:block;width:100%;height:200px;resize:none;padding:12px 14px;border:none;background:var(--paper);color:var(--fg);font:12.5px/1.6 ui-monospace,monospace;tab-size:2}
+  #error{color:var(--error);padding:10px;overflow-wrap:anywhere;white-space:pre-wrap;max-height:105px;overflow:auto}
+  nav:not([hidden]){display:flex;gap:8px;padding:10px;background:var(--bar);border-bottom:1px solid var(--line)}
+  #source,#states{flex:1 1 0;min-height:0}
+  #source .cm-editor{height:100%;color:var(--fg)}
+  #source .cm-focused{outline:1px solid var(--accent);outline-offset:-1px}
+  #source .cm-scroller{font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace}
+  #source .cm-content{padding:12px 0;caret-color:var(--accent)}
+  #source .cm-line{padding:0 14px}
+  #source .cm-gutters{color:var(--muted);background:var(--paper);border-color:var(--line)}
+  #source .cm-lineNumbers .cm-gutterElement{padding:0 10px;min-width:38px}
+  #source .cm-activeLine,#source .cm-activeLineGutter{background:var(--active)}
+  #source .cm-matchingBracket{background:var(--line);color:var(--accent)}
+  #source .cm-tooltip-autocomplete{color:var(--fg);background:var(--bar);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  #source .cm-tooltip-autocomplete ul{max-height:150px;font:12px/1.7 ui-monospace,monospace}
+  #source .cm-tooltip-autocomplete li[aria-selected="true"]{color:var(--fg);background:var(--line)}
+  #source .cm-completionMatchedText{color:var(--accent);text-decoration:none}
+  #source .cm-completionDetail{color:var(--muted);font-style:normal}
+  #source ::selection{background:color-mix(in srgb,var(--accent) 32%,transparent)}
+  select{flex:1;min-width:0;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:6px}
+  dialog{color:inherit;background:var(--bar);width:min(94%,420px);border:1px solid var(--line);border-radius:12px}
+  dialog::backdrop{background:#0008}
+  dialog textarea{margin:12px 0;height:100px}
+  dialog p{color:var(--muted)}
+  @media(max-width:520px){#status{display:none}header,footer{padding:8px}:is(header,footer,nav,dialog) button{padding:5px 6px}strong{font-size:12px}}
+</style>
+<main>
+  <nav hidden id="browse">
+    <button id="prev" aria-label="Previous component">←</button>
+    <select id="picker" aria-label="Component"></select>
+    <button id="next" aria-label="Next component">→</button>
+  </nav>
+  <header><strong>Live preview</strong><span id="status">Loading…</span>
+    <button id="width" aria-pressed="false">Narrow</button>
+    <button id="theme">Light</button>
+    <button id="reset">Reset</button>
+  </header>
+  <div id="viewport">
+    <div id="surface" aria-label="Live component"><canvas id="back"></canvas><canvas id="labels"></canvas><div id="access"></div></div>
+  </div>
+  <footer>
+    <button id="script" aria-pressed="true" aria-controls="source">PsychoScript</button>
+    <button id="values" aria-pressed="false" aria-controls="states">State</button>
+    <button id="format" title="Format PsychoScript">Format</button>
+    <button id="run" title="Run from initial state (⌘/Ctrl + Enter)">Run ↵</button>
+  </footer>
+  <div role="alert" hidden id="error"></div>
+  <div id="states" hidden>
+    <label for="initial">Initial JSON</label><span>Live values</span>
+    <textarea id="initial" spellcheck="false" autocapitalize="off"></textarea>
+    <pre id="state" tabindex="0" aria-label="Live values"></pre>
+  </div>
+  <div id="source"></div>
+</main>
+<dialog id="panel">
+  <form method="dialog">
+    <strong id="panel-title"></strong>
+    <p>Enter the value the macOS panel would return. This preview only stores text. It cannot open files or launch native apps.</p>
+    <textarea id="value" aria-label="Returned value" maxlength="1024"></textarea>
+    <button value="cancel">Cancel</button>
+    <button value="apply">Apply</button>
+  </form>
+</dialog>
+<script type="module" src="./preview.js"></script>
+</html>

@@ -1,0 +1,25 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "avatar",
+      "title": "avatar",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Avatar({ ui, state }) {\n  return ui.avatar(\"AP\").color(\"mint\")\n}",
+      "preview": {
+        "text": "Avatar",
+        "size": "title"
+      },
+      "detail": {
+        "avatar": "AP",
+        "color": "mint"
+      },
+      "state": {}
+    }
+  ]
+}

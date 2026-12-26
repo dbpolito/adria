@@ -1,0 +1,25 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "delta",
+      "title": "delta",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Delta({ ui, state }) {\n  return ui.delta(\"-8.2%\").label(\"Revenue\")\n}",
+      "preview": {
+        "text": "Delta",
+        "size": "title"
+      },
+      "detail": {
+        "delta": "-8.2%",
+        "label": "Revenue"
+      },
+      "state": {}
+    }
+  ]
+}

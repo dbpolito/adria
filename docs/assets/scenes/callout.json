@@ -1,0 +1,51 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "callout",
+      "title": "callout",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Callout({ ui, state }) {\n  return ui.column(\n    ui.callout(\"Changes stay on this device.\"),\n    ui.callout(\"Two invoices need review.\").tone(\"warning\"),\n    ui.callout(\"Enter a project name.\").tone(\"error\"),\n    ui.callout(\"Report published.\").tone(\"success\"),\n    ui\n      .callout(\"Ready for review.\")\n      .tone(\"neutral\")\n      .label(\"Ana\"),\n    ui\n      .callout(\"No results found\")\n      .tone(\"neutral\")\n      .align(\"center\")\n      .color(\"muted\"),\n  )\n}",
+      "preview": {
+        "text": "Callout",
+        "size": "title"
+      },
+      "detail": {
+        "column": [
+          {
+            "callout": "Changes stay on this device."
+          },
+          {
+            "callout": "Two invoices need review.",
+            "tone": "warning"
+          },
+          {
+            "callout": "Enter a project name.",
+            "tone": "error"
+          },
+          {
+            "callout": "Report published.",
+            "tone": "success"
+          },
+          {
+            "callout": "Ready for review.",
+            "tone": "neutral",
+            "label": "Ana"
+          },
+          {
+            "callout": "No results found",
+            "tone": "neutral",
+            "align": "center",
+            "color": "muted"
+          }
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

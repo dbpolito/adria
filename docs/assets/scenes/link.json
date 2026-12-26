@@ -1,0 +1,45 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "link",
+      "title": "link",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Link({ ui, state }) {\n  return ui.link(\"View report\").bind(\"report\").color(\"accent\")\n}",
+      "preview": {
+        "text": "Link",
+        "size": "title"
+      },
+      "detail": {
+        "link": "View report",
+        "bind": "report",
+        "color": "accent"
+      },
+      "state": {}
+    },
+    {
+      "id": "report",
+      "title": "Report",
+      "position": [
+        210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Report({ ui }) {\n  return ui.text(\"$420\").size(\"display\")\n}",
+      "preview": {
+        "text": "Report",
+        "size": "title"
+      },
+      "detail": {
+        "text": "$420",
+        "size": "display"
+      }
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "radio",
+      "title": "radio",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "team": 1
+      },
+      "program": "export default function Radio({ ui, state }) {\n  return ui\n    .radio(\"team\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+      "preview": {
+        "text": "Radio",
+        "size": "title"
+      },
+      "detail": {
+        "radio": "team",
+        "options": [
+          "Design",
+          "Engineering",
+          "Research"
+        ],
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

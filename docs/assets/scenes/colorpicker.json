@@ -1,0 +1,26 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "colorpicker",
+      "title": "colorPicker",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": "mint"
+      },
+      "program": "export default function ColorPicker({ ui, state }) {\n  return ui.colorPicker(\"value\")\n}",
+      "preview": {
+        "text": "ColorPicker",
+        "size": "title"
+      },
+      "detail": {
+        "colorPicker": "value"
+      }
+    }
+  ]
+}

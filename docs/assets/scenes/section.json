@@ -1,0 +1,34 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "section",
+      "title": "section",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Section({ ui, state }) {\n  return ui\n    .section(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .label(\"Workspace\")\n}",
+      "preview": {
+        "text": "Section",
+        "size": "title"
+      },
+      "detail": {
+        "section": [
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          }
+        ],
+        "label": "Workspace"
+      },
+      "state": {}
+    }
+  ]
+}

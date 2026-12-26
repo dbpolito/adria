@@ -1,0 +1,34 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "line",
+      "title": "line",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Line({ ui, state }) {\n  return ui.canvas(ui.line([20, 80, 80, 20]).color(\"mint\"))\n}",
+      "preview": {
+        "text": "Line",
+        "size": "title"
+      },
+      "detail": {
+        "canvas": [
+          {
+            "line": [
+              20,
+              80,
+              80,
+              20
+            ],
+            "color": "mint"
+          }
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

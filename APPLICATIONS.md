@@ -17,9 +17,179 @@ producer. Put `--scripts` first to enable scripts with either mode.
 
 ## Custom components
 
-PsychoScript runs JavaScript in response to a user action. Return the native
-component tree you want Adria to draw. Here's a full scene that updates a
-computed metric and the preview together:
+### Start with a page
+
+Run `./adria --page examples/counter.js` or supply several `.js` files to open
+a canvas. Each file starts with one named `export default function`. The
+lowercase name becomes its unique ID. The native worker mounts pages in
+argument order. On first render a page can read pages already mounted.
+
+### Fluent syntax
+
+Try `./adria --page examples/fluent.js`. Type a name and press Return or
+click **Greet**. All 112 components use fluent builders. Pass the value,
+field name or data to the constructor and chain modifiers for configuration
+and callbacks. A second properties object is invalid. Return the last call
+in the chain; no finalizer is needed.
+
+Put starting values in `counter.state.json`. Adria supplies them as
+`initialState` and gives the page a separate live `state`. Callbacks update
+`state`. Save both files together:
+
+`counter.state.json`
+
+```json
+{"count": 0}
+```
+
+`counter.js`
+
+```js
+export default function Counter({ ui, state, initialState }) {
+  return ui.column(
+    ui.text(state.count).size("display"),
+    ui.button("Increment")
+      .variant("primary")
+      .onClick(() => state.count = (state.count + 1) % 101),
+    ui.button("Reset").variant("subtle").onClick(() => state.count = initialState.count)
+  ).gap(12)
+}
+```
+
+Containers take children as separate arguments or a single array, so
+`ui.card(first, second)` and `ui.card([first, second])` are equivalent.
+Keep data arrays together: `ui.chart([4, 8, 6])` takes one series and
+`ui.select("team").options(["Design", "Research"])` binds a choice index.
+Pass handlers directly to modifiers such as `.onClick(save)` and
+`.onSubmit(search)`. A modifier can also take a component, as in
+`ui.dialog(form).label("Edit").primary(ui.button("Save").onClick(save))`.
+
+The same page runs in Adria and in the docs playground. Type a dot after
+`ui.button("Save")` in the playground to see available modifiers.
+
+Each modifier updates the
+same builder, so create a fresh one for each variation. Avoid spreading the
+builder or reading its properties as a plain object. Set `.key("save")`
+before or after `.onClick(save)`; both register the same handler.
+
+### Separate page inputs
+
+Run `./adria --page examples/projects.js`. Adria loads the initial state
+and optional schema beside the script. They share its filename stem:
+
+| File | Purpose |
+| --- | --- |
+| `projects.state.json` | Initial controls, drafts, columns and tasks |
+| `projects.schema.json` | Exact shape of the state object |
+
+For example, `ui.kanban("tasks").bind("columns")` can use this minimal state:
+
+```json
+{
+  "columns": [{"id":"todo","name":"To do"},{"id":"done","name":"Done"}],
+  "tasks": [{"id":"review","name":"Review design","description":"Check contrast","column":"todo"}]
+}
+```
+
+Its schema is:
+
+```json
+{
+  "columns": [{"id":"string","name":"string"}],
+  "tasks": [{"id":"string","name":"string","description":"string","column":"string"}]
+}
+```
+
+In Product roadmap, select a column to add tasks to it. Turn on **Manage columns**
+to rename, move, add or remove columns. Move all cards out before removing a
+column. The example keeps `done` for tracking progress, even if you rename it.
+
+Use ⌘I to open the inspector. **Initial** shows starting values, **State**
+shows live values and **Schema** shows declared types. Copy acts on the
+selected section. On **State**, press ⌘E to edit live JSON in memory.
+The original files stay untouched.
+
+Adria uses a compact type notation. Every specified object has exactly the
+declared keys. Omit the schema file for a page without a type contract.
+State supports `string`, `integer`,
+`number`, `boolean`, `null`, nested objects, lists such as `["string"]`,
+and fixed tuples such as `["string","integer"]`. For example,
+`[["string","integer"]]` is a list of name/amount pairs. Nesting is limited
+to 12 levels. The native board also checks IDs and column references.
+
+Supply matching initial values before mount. The host checks updates from
+callbacks, cross-page writes and patches before committing. To add a required
+field, change both the initial values and schema, then reopen the page.
+Stateless pages can omit both files. Without a state file the page receives
+an empty object. When a page renders again, it receives the current state.
+
+### Restoring a workspace
+
+To save changes across launches, compile the page once and open the resulting
+workspace. Only enable scripts for files you trust.
+
+```sh
+./adria --compile-page examples/counter.js > counter-workspace.json
+./adria --scripts --workspace counter-workspace.json
+```
+
+On later launches, run just the second command. The workspace holds its own
+copy of the starting values. On load Adria merges saved fields over those
+values. Objects merge recursively; a saved array replaces its starting array
+in full, including when it is empty. For example, if `initialState` contains
+`{"filters":{"query":"All","page":1},"items":["A"]}` and saved `state` is
+`{"filters":{"query":""},"items":[]}`, the page sees
+`{"filters":{"query":"","page":1},"items":[]}`. A reset handler can still
+read `initialState.filters.query` as `"All"`.
+
+### Custom preview
+
+`savings.state.json`
+
+```json
+{"goal": 40}
+```
+
+`savings.js`
+
+```js
+export default function Savings({ ui, state, initialState }) {
+  const value = state.goal + "%"
+  return ui.page()
+    .title("Savings")
+    .color("mint")
+    .wide(true)
+    .preview(ui.text(value).size("display"))
+    .compact(ui.text(value))
+    .detail(ui.column(
+      ui.text(value).size("display"),
+      ui.slider("goal"),
+      ui.button("Reset").onClick(() => state.goal = initialState.goal)
+    ))
+}
+```
+
+Return a component directly for a title-only preview. For a custom page,
+start with `ui.page()` and supply `.detail(node)`. The other page modifiers
+are optional. Calculate display values from state each time the page renders.
+Use integers 0–100 or strings up to 1,024 bytes for scalar control bindings.
+Grouped selects can bind indices up to 511.
+Each page supports 128 KiB (131,072 UTF-8 bytes) of source, 128 top-level
+state fields and 512 nodes across compact, preview and detail. The complete
+canvas, including JSON-escaped source, state and views, must fit in 512 KiB.
+For large galleries, render only the selected category on each event.
+
+Press ⌘E to edit in memory. Applying a page runs its first render on a
+draft and validates the result before replacing the current version.
+From the canvas, ⌘K asks OpenCode for a new function. On a focused page
+it requests a replacement. Generated code runs inside the same confined
+worker. Use ⌘I and Copy to take the script back to a source file.
+
+### Native action protocol
+
+The host stores rendered components as JSON nodes. Scripts embedded in
+these snapshots return native updates. Here's a full scene that updates
+a computed metric and the preview together:
 
 ```json
 {
@@ -28,21 +198,20 @@ computed metric and the preview together:
     "id": "parcel",
     "title": "Shipping estimate",
     "position": [0,-150,0.5],
-    "state": {"weight":8,"cost":0},
-    "data": {"base":5,"perPound":3},
-    "preview": {"metric":"${cost}"},
+    "state": {"weight":8,"cost":0,"base":5,"perPound":3},
+    "preview": {"text":"${cost}","size":"display"},
     "detail": {"column":[
       {"text":"Weight: {weight} lb"},
       {"slider":"weight","max":30,"color":"#77d7c4"},
-      {"button":"Calculate","onClick":{"script":"return update({state:{cost:Math.min(100,state.weight*data.perPound+data.base)}})"}},
-      {"metric":"${cost}"}
+      {"button":"Calculate","onClick":{"script":"return update({state:{cost:Math.min(100,state.weight*state.perPound+state.base)}})"}},
+      {"text":"${cost}","size":"display"}
     ]}
   }]
 }
 ```
 
-`state` holds native controls. `data` accepts JSON, including arrays, nested
-objects, decimals, booleans and null. Use `data` for larger values and records.
+`state` accepts JSON, including arrays, nested objects, decimals, booleans
+and null. Updates merge top-level fields and replace each changed array or object.
 Each invocation starts fresh. Only returned changes survive.
 
 For more than one handler, put the JS source in the widget's `program`. Then
@@ -51,20 +220,20 @@ For more than one handler, put the JS source in the widget's `program`. Then
 
 | API | Meaning |
 | --- | --- |
-| `id`, `event`, `state`, `data` | Current widget and action snapshot. |
-| `widget(id)` | Read `{id,state,data}` for any widget on this canvas. |
-| `update(fields, target=id)` | Merge state, replace data or a complete view, or change title, position, dimensions, wide or color. |
+| `id`, `event`, `state` | Current widget and action snapshot. |
+| `widget(id)` | Read `{id,state}` for any widget on this canvas. |
+| `update(fields, target=id)` | Merge state, replace a complete view, or change title, position, dimensions, wide or color. |
 | `replace(key, node, target=id)` | Replace one uniquely keyed node. Include the same `key` in the new node. |
 | `batch(...updates)` | Apply 1–12 updates together after validation. |
 | `repeat(rows, render)` | Return a native column of rendered rows or an empty state. |
 | `literal(value)` | Convert to text, replacing braces with full-width characters to avoid accidental interpolation. |
 
-For example, a widget with `data.items` and a detail node
-`{"key":"results","empty":"No matches"}` can replace that node while
+For example, a widget with `state.items` and a detail node
+`{"key":"results","callout":"No matches","tone":"neutral","align":"center"}` can replace that node while
 updating another widget:
 
 ```js
-const matches = data.items.filter(x => x.open)
+const matches = state.items.filter(x => x.open)
 return batch(
   replace("results", {
     key: "results",
@@ -81,34 +250,39 @@ views before Blood validates the updates.
 
 ## Page functions
 
-`./adria --showcase` loads [Meridian](scripts/showcase.mjs). Its four pages
-are ordinary JavaScript functions evaluated by the Blood interpreter. For a
-new widget, set `program` to the following source, initialize `hours` and
-`rate` as numeric state and supply a `detail` button with
-`"onClick":{"script":"mount"}`. Meridian precomputes its first render with
-the same worker so it can open immediately.
+`./adria` mounts four Meridian source files from `examples/` in the native
+interpreter. To try a new page, save both files and run
+`./adria --page budget.js`.
+
+`budget.state.json`
+
+```json
+{"hours": 8, "rate": 75}
+```
+
+`budget.js`
 
 ```js
-export default function Budget({ui,state}) {
-  return ui.column([
-    ui.row([ui.stepper("hours",{label:"Hours"}),ui.stepper("rate",{label:"Rate"})]),
-    ui.metric(state.hours * state.rate,{format:"currency"}),
-    ui.button("Reset",{key:"reset",onClick:()=>{ state.hours = 0 }})
-  ])
+export default function Budget({ui,state,initialState}) {
+  return ui.column(
+    ui.row(ui.stepper("hours").label("Hours"), ui.stepper("rate").label("Rate")),
+    ui.text(state.hours * state.rate).size("display").format("currency"),
+    ui.button("Reset").key("reset").onClick(() => Object.assign(state, initialState))
+  )
 }
 ```
 
 The worker rebuilds handlers from the current snapshot, runs a selected
 callback and renders the resulting detail tree. Keep render functions pure.
-Use a unique, stable `key` with each function handler. Named nodes retain
-their native identity within the same parent. `ui.node(kind,payload,props)`
-constructs an arbitrary native node with declarative actions.
+Static callbacks receive automatic keys in render order. Supply a unique,
+stable `key` for conditional controls and dynamic lists. Named nodes retain
+their native identity within the same parent.
 
-Sliders, steppers, checkboxes, toggles, switches, calendars, ratings, radio
+Sliders, steppers, checkboxes, toggles, switches, calendars, date pickers, ratings, radio
 groups, selects, segmented controls, Kanban and reorder controls refresh on
-change. Number fields refresh on Return. Set `reactive:false` to defer a
-refresh, for example inside a dialog. Use `onSubmit` for text. The SDK
-omits unchanged state fields, data and views from the update. A changed view
+change. Number fields refresh on Return. Set `.reactive(false)` to defer a
+refresh, for example inside a dialog. Use `.onSubmit(fn)` for text. The SDK
+omits unchanged state fields and views from the update. A changed view
 is still validated as a whole. Use `widget(id)` for a snapshot of another
 page and `share(id,{state:{...}})` inside an event handler for an atomic
 cross-page update. Shared native bindings update immediately; computed JS
@@ -116,18 +290,63 @@ views rerun on their own events.
 
 The SDK includes `ui.dashboard`, `ui.resourceList`, `ui.resourceDetail`,
 `ui.settings`, `ui.masterDetail`, `ui.editor` and `ui.workspace`. See
-[sdk.js](scripts/sdk.js) for signatures. For plain JSON, 12 component
-families [share one registry](primitives.blood) with the OpenCode catalog.
-For example `{"text":"Sales","variant":"heading"}` and `{"heading":"Sales"}`
-compile to the same renderer. `./adria --scripts --catalog` lists selectors.
+[sdk.js](scripts/sdk.js) for signatures. Each helper composes the same
+[native components](primitives.blood) listed by `./adria --catalog`.
+
+### Common patterns
+
+Use `ui.text` for headings, captions and large values. Use `ui.input` for
+both ordinary fields and searches. A table filters as the query changes:
+
+`accounts.state.json`
+
+```json
+{"query": ""}
+```
+
+`accounts.js`
+
+```js
+export default function Accounts({ ui, state }) {
+  return ui.column(
+    ui.text("Accounts").size("title"),
+    ui.input("query").hint("Search accounts…"),
+    ui.table([["Account", "City"], ["Pine", "Oslo"], ["Halo", "Lima"]]).filter("query")
+  )
+}
+```
+
+### Reusable layouts
+
+| Helper | Inputs and result |
+| --- | --- |
+| `ui.dashboard(metrics, ...sections)` | A row of metric nodes above the remaining sections. |
+| `ui.resourceList(filters, grid, ...footer)` | Filter nodes in a toolbar, then a table or grid and optional footer nodes. |
+| `ui.resourceDetail(title, properties, related)` | Heading, array of key/value pairs and one related content node. |
+| `ui.settings(groups)` | Each `[label, ...fields]` becomes a labeled section. |
+| `ui.masterDetail(list, body, bind)` | A resizable split. `bind` names an integer percentage field. |
+| `ui.editor(actions, document, inspector, bind)` | Toolbar actions above a split editor and inspector. |
+| `ui.workspace(bind, pages)` | Sidebar with one entry per property in a label-to-node object. `bind` stores the selected index. |
+
+For example, initialize `tab:0` and `alerts:1` in state and return this
+workspace from a page function:
+
+```js
+return ui.workspace("tab", {
+  Overview: ui.dashboard([ui.kpi("24"), ui.kpi("96%")], ui.text("Weekly totals").size("small")),
+  Preferences: ui.settings([
+    ["Notifications", ui.switch("alerts").label("Weekly summary")]
+  ])
+})
+```
 
 ### Trust boundary
 
 - Launch from the trusted checkout. `./adria-ps` is the executable Adria
-  starts. [The build](scripts/build-worker.py) pins upstream PsychoScript
+  starts. [The build](scripts/build-worker.mjs) pins upstream PsychoScript
   and uses its pure Blood core with zero OS capabilities. The interpreter
   receives the snapshot through a JSON binding. No host functions are registered.
-- Programs can read **all widget state and data on this canvas**. Do not put
+- Programs can read **all widget state on this canvas**. Do not put
   secrets in the workspace. Sending a request to OpenCode includes the scene,
   user-entered text, approved filenames, programs and data.
 - No filesystem, network, shell, imports or OpenCode tools are provided to
@@ -137,7 +356,8 @@ compile to the same renderer. `./adria --scripts --catalog` lists selectors.
 - One persistent worker handles successive events. Each runs in a fresh VM;
   another fresh VM normalizes its output. OpenCode requests release the worker.
   Each VM has a 350 ms timeout, a 32 MiB interpreter heap limit and a
-  48,000-byte result limit. The client aborts the worker after three seconds
+  512 KiB update limit. Worker requests allow 576 KiB including the envelope.
+  The client aborts the worker after three seconds
   per request. These limits do not cap total process memory.
   Use `onSubmit` for expensive work. The UI blocks further edits
   while an action is pending. Input already entered remains if an action fails.
@@ -156,20 +376,26 @@ and removal, run `./adria --scripts --scene examples/schedule.json`.
 
 | Keys | Usage |
 | --- | --- |
-| `panel`, `toolbar`, `buttonGroup` | Child arrays. Panels, forms and cards accept `pad` and `radius`. |
+| `card`, `row` | Group fields and actions in cards with `pad` and `radius`. Use a row for a toolbar and choose `minWidth` to control wrapping. |
 | `appShell`, `split`, `sticky` | Two children. Shell uses a narrow leading pane. Split uses `bind` for a draggable percentage (20–80). Sticky keeps a header above a scrolling body. |
-| `sidebar`, `verticalTabs` | Child views and matching `options`, `bind` to the selected index. They collapse to a choice grid below `breakpoint`. |
-| `dialog`, `drawer`, `menu`, `popover`, `contextMenu` | Child arrays and `label` for the trigger. Menus and popovers use centered modal panels; the drawer opens at the side. Context menus also respond to a click. |
+| `sidebar` | Child views and matching `options`, `bind` to the selected index. Collapses to a choice grid below `breakpoint`. |
+| `dialog` | `label` opens the dialog. Set `title` for a different heading. The × and Escape dismiss it. Use `.primary(ui.button("Submit").onClick(save)).secondary("Cancel")` or pass a second button to `.secondary()`. Set `actionsAlign` to `right` (default), `left` or `split`. Inputs update their bindings immediately. Use draft fields to keep edits separate until submission. |
+| `drawer` | A full-height flyout that slides in from the right. Takes the same `label`, `title`, `primary`, `secondary` and `actionsAlign` as `dialog`. Its body scrolls independently of the footer. |
+| `dropdown`, `buttonGroup` | Use `ui.dropdown(buttons).label("More")` for an action menu. `ui.buttonGroup` joins buttons, icon buttons and dropdowns into a compact control. |
+| `popover`, `contextMenu` | Pass children and set `.label("Options")` for the trigger. A popover anchors a custom view to its trigger. Context menus also respond to a click. |
 | `hoverCard`, `tooltip` | Children or text, respectively. `label` is the hover target. |
 | `iconButton` | SF Symbol plus `onClick`. Buttons accept numeric `disabled` and `loading` bindings. |
+| `select` | Supply strings or groups such as `.options([{label:"Product",options:["Design","Engineering"]},{label:"Insights",options:["Research"]}])`. The bound index counts choices across groups, so Research is 2. |
 | `combo`, `command` | Filter `options` using a string binding. Combo writes the choice to the query. Command sets a separate numeric `bind` index. |
 | `multiSelect`, `transfer`, `reorder` | String binding with comma-separated zero-based indices into `options`. |
-| `datePicker`, `timePicker` | String binding `YYYY-MM-DD` or `HH:MM`; individual fields have steppers. |
-| `colorPicker`, `swatch` | Choose a semantic accent in a string field; show it with `{"swatch":"{tone}"}`. |
-| `kpi`, `delta`, `error`, `message`, `spinner` | Text payloads; optional label on the first four. |
-| `console`, `jsonViewer` | Console takes a string expression field and separate string output `bind`. JSON viewer takes `"data"` or `"state"`, numeric expansion `bind`, and displays up to 250 lines. |
+| `datePicker` | Click to open a calendar. Browse months with ‹ › and years with « ». Choose a day to write `YYYY-MM-DD`. Escape or × cancels. `hint`, `year` and `month` set the placeholder and starting month for an empty field. Use `.reactive(false)` to keep a parent dialog open while editing. |
+| `timePicker` | String binding `HH:MM`; hours and minutes have steppers. |
+| `colorPicker`, `swatch` | Choose a semantic accent in a string field; show it with `ui.swatch("{tone}")`. |
+| `kpi`, `delta`, `spinner` | Text payloads; optional label on the first two. |
+| `callout` | Text with optional `label` and `tone`: `info`, `success`, `warning`, `error` or `neutral`. Use `neutral` with a sender label for messages, or center the text for an empty state. |
+| `console`, `jsonViewer` | Console takes a string expression field and separate string output `bind`. JSON viewer takes `"state"`, numeric expansion `bind`, and displays up to 250 lines. |
 
-`dimensions:[width,height]` overrides canvas widget size (180–900 by 100–700).
+In a native snapshot, `dimensions:[width,height]` overrides canvas widget size (180–900 by 100–700).
 Use `[]` to restore automatic sizing. `drop` names a string field to receive
 the ID of a widget dropped onto this one. The dragged widget returns to its
 origin. Colors accept `#RRGGBB`. Containers with `height` accept 48–1,000
@@ -179,8 +405,8 @@ points, `breakpoint` 200–1,800, `pad` 0–64 and `radius` 0–60.
 must be `set`, `toggle`, `clear`, `increment` or `toast`. Earlier changes are
 immediately visible to later actions. Use a script `batch` for atomic changes.
 `{"toast":"Saved"}` adds a dismissible message to a stack of three.
-`input`, `search` and `number` accept a single `onSubmit` (Return) or
-`onChange` action. `switch`, `toggle`, `checkbox`, `calendar`, `rating`,
+`input` and `number` accept a single `onSubmit` (Return) or
+`onChange` action. `switch`, `toggle`, `checkbox`, `calendar`, `datePicker`, `rating`,
 `stepper`, `select`, `radio`, `segmented` and `slider` support
 `onChange`; the slider fires it on release.
 
@@ -190,19 +416,16 @@ immediately visible to later actions. Use a script `batch` for atomic changes.
   checkbox selects all matching records. `visible` binds zero-based column
   indices, `widths` binds comma-separated weights (40–300). Drag a header
   divider and release to update its weight. `expanded` supplies one detail
-  string per record and needs a selection `bind`. `editable:true` enables
+  string per record and needs a selection `bind`. `.editable(true)` enables
   inline editing of cells containing one string binding, e.g. `"{owner}"`.
 - **Sheet:** string binding of pipe-separated cells in row order. `options`
   lists headings; `limit` sets the initial row count. Up to six columns,
   96 displayed cells, 1,024 bytes total. Calculations use explicit actions.
-- **Kanban:** `options` are task titles, `hint` is pipe-separated lane names,
-  `columns` is 2–6. Bind a string with one comma-separated lane index per task.
-  Drag the whole card over a column and release in the highlighted gap.
-  Set `bind:"order"` with a separate `order:""` string in state to enable
-  ordering within columns. This stores the task indices in display order;
-  the main field keeps the original task-to-lane mapping. Without `bind`,
-  tasks keep their original order within each lane. Escape or dropping
-  outside the board cancels the move. `onChange` runs once on a changed drop.
+- **Kanban:** `ui.kanban("tasks").bind("columns")` binds 0–12 task records
+  and 2–6 column records. Both use unique string IDs and names. Tasks reference
+  a column by ID and can include a description. Dropping a card updates its
+  column and array position, preserving extra fields. Escape or dropping
+  outside cancels. `onChange` runs once on a changed drop.
 - **Virtual list:** up to 1,000 strings, `page` names a string offset. The
   wheel moves through a window of `limit` rows. This is a finite local list.
 - **Drawing:** bind a string for the sketch coordinates, initially empty.

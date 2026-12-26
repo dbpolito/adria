@@ -16,20 +16,68 @@ priv fn edit_document(mut s: State) needs { Trackpad } {
     let _ = on(mut s,.Input(i,name,move result),ui.Cmds.new<Msg>())
 }
 
-priv fn show_layer(w: Widget,n: Node,i: u64,width: f32,height: f32,mut v: ui.View<Msg>) {
+priv fn dialog_footer(w: Widget,n: Node,i: u64,mut v: ui.View<Msg>) {
+    v.row("actions",ui.Box { align:.Center,gap:8.0 }) { mut v =>
+        if n.actions_align == "right" { v.space() }
+        for btn in n.footer {
+            let primary = btn.kind == "primary"
+            if primary && n.actions_align == "split" { v.space() }
+            if !btn.show.is_empty() && number(w.state,btn.show) != btn.equals { continue }
+            let b = button_state(w,btn)
+            let style = v.style(ui.Style {
+                pad:ui.Insets.xy(14.0,8.0),font:ui.Font.sized(13.0,ui.FACE_SEMIBOLD),
+                ..button_style(w.theme,btn,b,true,false)
+            })
+            if b.disabled { v.text(btn.kind,b.label,style) }
+            else {
+                let msg = if btn.action.kind.is_empty() { Msg.CloseLayer } else { Msg.Act(i,btn.action.clone()) }
+                v.button_styled(btn.kind,b.label,style,move msg)
+            }
+        }
+    }
+}
+
+priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
+    show_panel(s,width,height,mut v)
+    if s.selected is .Some(i) {
+        for depth in 0..s.popovers.len() {
+            show_popover(s.board.widgets[i],s.popovers[depth],i,depth,width,height,mut v)
+        }
+    }
+    if s.picker is .Some(n) && s.selected is .Some(i) {
+        date_panel(s.board.widgets[i],n,i,width,height,mut v)
+    }
+}
+
+priv fn show_panel(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
+    // Sample while closed too, so a newly opened drawer starts offscreen.
+    let opening = if s.overlay is .Some(layer) { layer.kind == "drawer" } else { false }
+    let progress = v.spring("drawer-slide",if opening { 1.0 } else { 0.0 },ui.motion.SETTLE)
+    let .Some(n) = s.overlay else { return }
+    let .Some(i) = s.selected else { return }
+    let w = s.board.widgets[i]
     let drawer = n.kind == "drawer"
     let size = std.num.min(width - 32.0,if drawer { 390.0 } else if n.kind == "dialog" { 560.0 } else { 360.0 })
-    let shade = v.style(ui.Style { overlay:true,bg:.Some(ui.Color.from_rgb(0x030513,0.7)) })
-    v.col("layer",ui.Box { h:.Fill,align:if drawer { .End } else { .Center },justify:.Center,style:shade }) { mut v =>
-        v.col("panel",ui.Box { w:.Fixed(size),h:.Fixed(if drawer { height } else { std.num.min(n.height + 100.0,height - 44.0) }),
-            style:v.style(surface(w.theme,12.0)),pad:ui.Insets.all(20.0),gap:16.0 }) { mut v =>
+    let reveal = if drawer { std.num.clamp(progress,0.0,1.0) } else { 1.0 }
+    let shade = v.style(ui.Style { overlay:true,clip_children:true,bg:.Some(ui.Color.from_rgb(0x030513,0.7 * reveal)) })
+    let inset = if drawer { width - size * reveal } else { 0.0 }
+    v.col("layer",ui.Box { h:.Fill,pad:ui.Insets { left:inset },align:if drawer { .Start } else { .Center },justify:.Center,style:shade }) { mut v =>
+        v.key(.Escape,ui.Mods {},.Back)
+        let chrome = if n.footer.is_empty() { 100.0 } else { 150.0 }
+        v.col("panel",ui.Box { w:.Fixed(size),min_w:size,h:.Fixed(if drawer { height } else { std.num.min(n.height + chrome,height - 44.0) }),
+            style:v.style(surface(w.theme,if drawer { 0.0 } else { 12.0 })),
+            pad:ui.Insets.all(20.0),gap:16.0 }) { mut v =>
             v.row("head",ui.Box { align:.Center }) { mut v =>
-                v.text_box("title",bound(n.label,w.state),.Fill,.Hug,font(mut v,18.0,w.theme.text,true))
-                button(mut v,"close","Close",false,.CloseLayer)
+                let title = if drawer || n.kind == "dialog" { n.dialog_title.clone() } else { n.label.clone() }
+                v.text_box("title",bound(title,w.state),.Fill,.Hug,font(mut v,18.0,w.theme.text,true))
+                let close = v.style(ui.Style { bg:.Some(ui.Color.clear()),hover_bg:.Some(ink(w.theme.elevated)),
+                    radius:7.0,pad:ui.Insets.xy(8.0,3.0),font:ui.Font.sized(20.0,0),color:.Some(ink(w.theme.muted)) })
+                v.button_styled("close","×",close,.CloseLayer)
             }
             v.scroll("contents",ui.Box { h:.Fill,gap:n.gap }) { mut v =>
                 for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",size - 48.0,1.0,true,mut v) }
             }
+            if !n.footer.is_empty() { dialog_footer(w,n,i,mut v) }
         }
     }
 }
@@ -63,21 +111,24 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                 }
             }
         }
-    } else if k == "dialog" || k == "drawer" || k == "popover" || k == "menu" {
-        let suffix = if k == "menu" || k == "popover" { "   ▾" } else { "   ↗" }
+    } else if k == "dialog" || k == "drawer" {
+        let suffix = if k == "drawer" { "   →" } else { "   ↗" }
         chip(key,"${bound(n.label,w.state)}$suffix",width,color,false,live,.Layer(n.clone()),mut v)
     } else if k == "hoverCard" || k == "tooltip" {
         v.col(key,ui.Box { w:.Fixed(width),gap:6.0 }) { mut v =>
             v.text_box("trigger","${bound(n.label,w.state)}   ⓘ",.Fill,.Hug,font(mut v,14.0,color,true))
-            if live && v.hover_within(v.last_id()) {
+            if live { v.on_click(popover_msg(i,n,v.scope_id().child("trigger"))) }
+            if live && v.hover_within(v.scope_id()) {
                 if k == "tooltip" { v.text_box("tip",bound(n.text,w.state),.Fill,.Hug,font(mut v,13.0,MUTED,false)) }
                 else { for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",width,scale,live,mut v) } }
             }
         }
-    } else if k == "sidebar" || k == "verticalTabs" || k == "appShell" || k == "split" {
+        // Keep gaps and static content hit-testable without consuming child actions.
+        if live { v.on_input { move _ => .Pass } }
+    } else if k == "sidebar" || k == "appShell" || k == "split" {
         let stacked = width < n.breakpoint
         let split = k == "split"
-        let tabs = k == "sidebar" || k == "verticalTabs"
+        let tabs = k == "sidebar"
         let value = number(w.state,n.bind)
         let index = if tabs { std.num.min(n.kids.len() - 1,value.to_u64()) } else { 1u64 }
         let gap = if split { 18.0 } else { n.gap }
@@ -145,8 +196,22 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                     let msg = if k == "command" { set_value(i,n.bind,j.to_i64()) } else { Msg.Input(i,n.text.clone(),text.clone()) }
                     chip("pick$j",text,width,color,if k == "combo" { current == text } else { number(w.state,n.bind) == j.to_i64() },live,move msg,mut v)
                 }
-            } else if k == "datePicker" || k == "timePicker" {
-                date_control(n,i,current,width,live,color,mut v)
+            } else if k == "datePicker" {
+                let picker = n.clone()
+                let label = if n.hint.is_empty() { "Choose date" } else { n.hint.clone() }
+                if parse_date(current) is .Some((year,month,day)) {
+                    picker.year = year
+                    picker.month = month
+                    label = "${month_name(month)} $day, $year"
+                }
+                v.row("date",ui.Box { w:.Fixed(width),h:.Fixed(36.0),align:.Center,pad:ui.Insets.xy(10.0,0.0),
+                    style:v.style(ui.Style { hover_bg:.Some(ink(w.theme.elevated)),..surface(w.theme,7.0) }) }) { mut v =>
+                    if live { v.on_click(.PickDate(move picker)) }
+                    v.text_box("value",label,.Fill,.Hug,font(mut v,14.0,color,false))
+                    v.text("open","▾",font(mut v,13.0,MUTED,false))
+                }
+            } else if k == "timePicker" {
+                time_control(n,i,current,width,live,color,mut v)
             } else if k == "colorPicker" {
                 let colors = ["mint","blue","lilac","rose","amber","ink","muted"]
                 v.row("palette",ui.Box { gap:4.0 }) { mut v =>
@@ -185,7 +250,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
         }
     } else if k == "jsonViewer" {
         let expanded = number(w.state,n.bind) > 0
-        let json = if n.text == "state" { state_json(w.state) } else if w.data.is_empty() { "null" } else { w.data.clone() }
+        let json = state_json(w.state)
         let label = if expanded { "▾   ${n.text}" } else { "▸   ${n.text}" }
         v.col(key,ui.Box { w:.Fixed(width),gap:10.0 }) { mut v =>
             chip("header",label,width,color,expanded,live,.Act(i,Action { kind:"toggle",name:n.bind.clone() }),mut v)
@@ -244,21 +309,21 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
         sketch(w,n,i,key,width,live,mut v)
     } else if k == "spinner" {
         v.row(key,ui.Box { w:.Fixed(width),align:.Center,gap:8.0 }) { mut v =>
-            v.canvas("spin",ui.Size { w:20.0,h:20.0 }) { mut c,t =>
-                let angle = (t.ns % 1000000000).to_f32() * 0.000000006283
-                c.arc(pt(10.0,10.0),8.0,angle,angle + 4.4,stroke(color,0.95,2.5))
+            let arc = stroke(color,0.95,2.5)
+            if v.springs.pref is .Full { arc.drift = .Spin { rad_per_s:6.283185 } }
+            v.canvas("spin",ui.Size { w:20.0,h:20.0 }) { mut c,_ =>
+                c.arc(pt(10.0,10.0),8.0,0.0,4.4,arc)
             }
             v.text_box("label",bound(n.text,w.state),.Fill,.Hug,font(mut v,14.0,color,false))
         }
-    } else if k == "kpi" || k == "error" || k == "message" || k == "delta" || k == "swatch" {
+    } else if k == "kpi" || k == "delta" || k == "swatch" {
         let text = bound(n.text,w.state)
-        let tone = if k == "error" || (k == "delta" && text.starts_with("-")) { 0xff95b5u32 }
+        let tone = if k == "delta" && text.starts_with("-") { 0xff95b5u32 }
             else if k == "swatch" { tint(text) } else if k == "delta" { MINT } else { color }
-        let prefix = if k == "error" { "!    " } else { "" }
         v.col(key,ui.Box { w:.Fixed(width),gap:6.0,pad:ui.Insets.all(n.pad * scale),style:v.style(ui.Style {
-            bg:.Some(ui.Color.from_rgb(tone,if k == "swatch" { 0.25 } else if k == "kpi" || k == "delta" { 0.0 } else { 0.05 })),radius:n.radius }) }) { mut v =>
+            bg:.Some(ui.Color.from_rgb(tone,if k == "swatch" { 0.25 } else { 0.0 })),radius:n.radius }) }) { mut v =>
             if !n.label.is_empty() { v.text_box("name",bound(n.label,w.state),.Fill,.Hug,font(mut v,13.0 * scale,MUTED,true)) }
-            v.text_box("value","$prefix$text",.Fill,.Hug,font(mut v,if k == "kpi" { 32.0 * scale } else { 15.0 * scale },tone,k != "message"))
+            v.text_box("value",text,.Fill,.Hug,font(mut v,if k == "kpi" { 32.0 * scale } else { 15.0 * scale },tone,true))
         }
     } else { return false }
     true
@@ -266,30 +331,23 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
 
 priv fn two_digits(n: i64) -> str { if n < 10 { "0$n" } else { "$n" } }
 
-priv fn date_value(value: str,date: bool,field: u64,amount: i64) -> str {
-    let tokens = parts(value,if date { 45 } else { 58 })
-    let vals: Vec<i64> = if date { [2026,1,1] } else { [0,0] }
+priv fn time_value(value: str,field: u64,amount: i64) -> str {
+    let tokens = parts(value,58)
+    let vals: Vec<i64> = [0,0]
     for j in 0..std.num.min(tokens.len(),vals.len()) { vals[j] = std.num.clamp(std.num.parse_i64(tokens[j]) ?? vals[j],0,2400) }
     vals[field] += amount
-    if date {
-        let year = std.num.clamp(vals[0],1900,2400)
-        let month = std.num.clamp(vals[1],1,12)
-        let day = std.num.clamp(vals[2],1,month_days(year.to_u64(),month.to_u64()).to_i64())
-        return "$year-${two_digits(month)}-${two_digits(day)}"
-    }
     "${two_digits((vals[0] + 24) % 24)}:${two_digits((vals[1] + 60) % 60)}"
 }
 
-priv fn date_control(n: Node,i: u64,current: str,width: f32,live: bool,color: u32,mut v: ui.View<Msg>) {
-    let date = n.kind == "datePicker"
-    let values = parts(date_value(current,date,0,0),if date { 45 } else { 58 })
+priv fn time_control(n: Node,i: u64,current: str,width: f32,live: bool,color: u32,mut v: ui.View<Msg>) {
+    let values = parts(time_value(current,0,0),58)
     let cell = (width + 6.0) / values.len().to_f32() - 6.0
     v.row("values",ui.Box { gap:6.0 }) { mut v =>
         for j in 0..values.len() {
             v.col("part$j",ui.Box { w:.Fixed(cell),gap:6.0 }) { mut v =>
-                chip("up","⌃",cell,color,false,live,.Input(i,n.text.clone(),date_value(current,date,j,1)),mut v)
+                chip("up","⌃",cell,color,false,live,.Input(i,n.text.clone(),time_value(current,j,1)),mut v)
                 v.text_box("value",values[j],.Fill,.Hug,centered(mut v,15.0,color))
-                chip("down","⌄",cell,color,false,live,.Input(i,n.text.clone(),date_value(current,date,j,-1)),mut v)
+                chip("down","⌄",cell,color,false,live,.Input(i,n.text.clone(),time_value(current,j,-1)),mut v)
             }
         }
     }

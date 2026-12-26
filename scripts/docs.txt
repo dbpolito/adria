@@ -1,0 +1,17 @@
+pub fn main() -> u8 {
+    provide { ui.WindowHost,std.sys.Host } {
+        for path in std.os.args() {
+            let s = State { board:demo_board(),scripts:true }
+            let feed = Feed {}
+            if configure(["--scene",path.clone()],mut s,mut feed).is_some() { return 1 }
+            focus(mut s,0)
+            s.progress = 1.0
+            let key = s.board.widgets[0].title.clone()
+            if one_of(key,["dialog","drawer","contextMenu"]) {
+                s.overlay = .Some(s.board.widgets[0].detail.clone())
+            }
+            if !snap_width("${std.text.lower(key)}.ppm",s,800.0) { return 2 }
+        }
+    }
+    0
+}

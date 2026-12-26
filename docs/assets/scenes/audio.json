@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "audio",
+      "title": "audio",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": ""
+      },
+      "program": "export default function Audio({ ui, state }) {\n  return ui.audio(\"value\").label(\"audio\")\n}",
+      "preview": {
+        "text": "Audio",
+        "size": "title"
+      },
+      "detail": {
+        "audio": "value",
+        "label": "audio"
+      }
+    }
+  ]
+}

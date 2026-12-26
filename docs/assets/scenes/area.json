@@ -1,0 +1,34 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "area",
+      "title": "area",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Area({ ui, state }) {\n  return ui\n    .area([8, 15, 11, 23, 16, 32, 28, 40])\n    .color(\"blue\")\n}",
+      "preview": {
+        "text": "Area",
+        "size": "title"
+      },
+      "detail": {
+        "area": [
+          8,
+          15,
+          11,
+          23,
+          16,
+          32,
+          28,
+          40
+        ],
+        "color": "blue"
+      },
+      "state": {}
+    }
+  ]
+}

@@ -1,14 +1,21 @@
 # Adria · Native generative dashboards
 
 Adria renders a spatial workspace in Blood UI and Metal on macOS. Each glass
-widget opens into a scrollable page. OpenCode can compose the same nested JSON
-that powers the galleries and the Meridian showcase.
+widget opens into a scrollable page. Write a page as a PsychoScript function
+or have OpenCode generate one. Blood validates and renders its output.
+
+[Documentation](docs/index.md) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md)
+
+Run `npm ci` and `npm run docs` for the local docmd site, or `npm run docs:build`
+to open `site/index.html` offline. Both versions run the full catalog with Blood UI and
+PsychoScript in WebAssembly. The first build needs a Wasm-capable compiler and linker.
+See [maintaining the docs](docs/development.md).
 
 ![Meridian customers](examples/previews/customers.png)
 
 ## Run
 
-Use Apple Silicon, macOS 15+, Xcode Command Line Tools 16.3+ and Blood 0.0.23.
+Use Apple Silicon, macOS 15+, Xcode Command Line Tools 16.3+, Git, Node.js 24.2+ and Blood 0.0.23.
 OpenCode v2 on `PATH` is needed only for generation. The native worker uses
 [PsychoScript's Blood VM](https://github.com/anomalyco/psychoscript/tree/dev/blood)
 with Blood 0.0.19, installed alongside 0.0.23. From a trusted checkout:
@@ -16,13 +23,65 @@ with Blood 0.0.19, installed alongside 0.0.23. From a trusted checkout:
 ```sh
 blood toolchain install 0.0.19
 make
-./adria --showcase
+./adria
 ```
 
-`make` uses Python 3 and Git to fetch the pinned upstream sources and build
-`adria-ps` alongside `adria`. All gallery modes run without Node. Node 24.2+
-is used for development tools (`npm run examples`, `npm test`) and the optional
-HTTP publisher. `make test` checks both binaries. `make frames` uses ffmpeg
+### Write a page
+
+Save these files together and run `./adria --page counter.js`. Adria
+loads `initialState` from the JSON file. The page reads and updates a
+separate live `state`.
+
+`counter.state.json`
+
+```json
+{"count": 0}
+```
+
+`counter.js`
+
+```js
+export default function Counter({ ui, state, initialState }) {
+  return ui.column(
+    ui.text(state.count).size("display"),
+    ui.button("Increment").onClick(() => state.count = Math.min(100, state.count + 1)),
+    ui.button("Reset").onClick(() => state.count = initialState.count)
+  ).gap(12)
+}
+```
+
+All 112 components use [fluent syntax](APPLICATIONS.md#fluent-syntax).
+Pass the value or binding to the constructor and chain modifiers. Containers
+accept children as separate arguments or one array. For a custom preview,
+return `ui.page().title("Count").preview(ui.text(state.count)).detail(content)`,
+where `content` is the column above.
+
+One file opens directly. Pass several files to build a canvas:
+
+```sh
+./adria --page examples/counter.js examples/projects.js examples/settings.js
+```
+
+### Visual gallery
+
+Click **Gallery ↗** on the canvas to open the examples in a separate
+window, or run `./adria --gallery`. Use the arrows to move through
+the catalog or jump to a component in the grouped menu. **Script** shows
+the current example’s standalone source. Compare **Initial** with **State**
+to see how interactions changed the example.
+Edit each demo once in [the catalog](scripts/catalog.mjs). After `make`,
+run `npm run demos` to regenerate the [native gallery](examples/showcase.js)
+and [interactive documentation](docs/gallery.md) together.
+
+Keep initial control values and records together in `name.state.json`
+and the optional type contract in `name.schema.json`. Stateless pages
+can omit both files.
+See [separate page inputs](APPLICATIONS.md#separate-page-inputs).
+
+`make` uses Node.js and Git to fetch the pinned upstream sources and build
+`adria-ps` alongside `adria`. The build scripts use only Node built-ins, so
+`make` works without `npm install`. Both binaries run without Node.
+`make test` checks both binaries. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
 
 ### Meridian
@@ -36,7 +95,7 @@ Focused pages use a neutral palette. Press **⌘L** to change appearance,
 or launch with `./adria --light --accent '#6149bc' --showcase`.
 
 Run `./adria --apps` for the six application examples, `./adria --kit` for
-the component kit or `./adria` for the playground. The playground includes Start here, Beta rollout, Studio checklist,
+the component kit or `./adria --playground` for the playground. The playground includes Start here, Beta rollout, Studio checklist,
 Focus trends, Activity goals and Layout studio. The top bar switches between
 the current canvas and the component kit. Changes survive gallery switches in
 memory and disappear on quit unless you start with `--workspace FILE`.
@@ -60,7 +119,7 @@ pages, then returns to the canvas.
    thread**. Both actions run locally against structured JSON.
 4. In **Custom components**, change the vertex count and draw. Try Sketch,
    Workflow and Event log. Drag a different widget onto Custom components
-   on the canvas, then evaluate `widget(state.source).data` in Console.
+   on the canvas, then evaluate `widget(state.source).state` in Console.
 
 See [custom actions and advanced components](APPLICATIONS.md) for the API,
 limits and data integration. `./adria --scripts --catalog` prints the same
@@ -79,9 +138,14 @@ component instructions sent to OpenCode.
 
 [Six page previews](examples/previews/pages.png) · [Generated shipping dashboard](examples/previews/shipping.png) · [Capacity planner](examples/previews/capacity.png)
 
-**⌘I** shows the current widget. **⌘E** preloads a small local JSON patch;
-replace it or press Return to apply. **Remix** prepares a widget-specific
-request. **⌘K** opens the general prompt. Generation sends your request and
+**⌘I** opens the page script with syntax highlighting and line numbers.
+Initial, State and Schema show the starting values, live values and type contract.
+**Copy** copies the selected section without line numbers or visual wrapping.
+**⌘E** edits the page function in memory. On the **State** tab, it edits
+the live JSON instead. Apply runs the page with the updated values.
+The original file is untouched. **Remix** prepares a page-specific
+request. **⌘K** creates a page from the canvas or replaces the focused page.
+Generation sends your request and
 the active canvas, including field values, to the OpenCode session in the
 current directory. Keep secrets out of forms. An `ask` button opens a draft
 and waits for submission. Example request:
@@ -121,7 +185,10 @@ Only the latest contents are observed. Use snapshots for rapid feeds. Restore
 a full scene before restarting. `--validate` also expects a full scene.
 Invalid updates leave the last working view in place. Adria never writes back.
 
-## Scene format
+## Native snapshot format
+
+This JSON is the serialized scene used by the host and data producers.
+In page source, the SDK converts fluent components to these nodes.
 
 ```json
 {
@@ -130,10 +197,10 @@ Invalid updates leave the last working view in place. Adria never writes back.
     "id": "usage", "title": "Storage", "position": [0,-150,0.6],
     "color": "mint", "state": {"used": 64},
     "compact": {"text": "{used}%"},
-    "preview": {"column": [{"heading": "Storage"}, {"progress": "{used}"}]},
+    "preview": {"column": [{"text":"Storage","size":"title"}, {"progress": "{used}"}]},
     "detail": {"column": [
       {"donut": ["{used}", "{sub:100,used}"]},
-      {"metric": "{used}% used"},
+      {"text":"{used}% used","size":"display"},
       {"slider": "used", "color": "mint"},
       {"button": "Reset", "confirm": "Reset usage?", "onClick": {"set": "used", "to": 0}}
     ]}
@@ -148,24 +215,28 @@ Keep `compact` to one line (defaults to the title) and `preview` short. Only
 
 ### Component reference
 
-The three galleries exercise 138 keys, including layout and drawing
-primitives. The first two cover the 77 below. The application studio
-demonstrates the [additional keys](APPLICATIONS.md).
+Use `ui.text(value).size("title")` for headings, `"small"` for captions
+and `"display"` for large values. Group controls in a `ui.row` or a `ui.card`.
+The [component reference](docs/components/index.md) includes common patterns
+and the [application guide](APPLICATIONS.md) covers reusable layouts.
 
-| Keys | Payload and behavior |
+| Snapshot keys | Payload and behavior |
 | --- | --- |
-| `column`, `row`, `grid`, `wrap`, `stack`, `scroll` | Nonempty child arrays. Rows and grids reflow; stack overlays; scroll creates a 200-point viewport. `gap` 0–40, `columns` 1–6. |
-| `card`, `form`, `section`, `accordion`, `tree` | Child arrays with optional `label`. Bind accordion/tree to a numeric open flag via `bind`. |
+| `column`, `row`, `grid`, `stack`, `scroll` | Nonempty child arrays. Rows and grids wrap at `minWidth` (default 88); stack overlays; scroll creates a 200-point viewport. `gap` 0–40, `columns` 1–6. |
+| `card`, `section`, `accordion` | Child arrays with optional `label`. Bind an accordion to a numeric open flag via `bind`. |
 | `space`, `divider`, `skeleton` | `true` |
-| `heading`, `text`, `metric`, `badge`, `caption`, `hero`, `price`, `status`, `icon`, `avatar`, `symbol` | Strings. Use a glyph for icon, initials for avatar and an SF Symbol name for symbol. |
-| `code`, `markdown`, `quote`, `kbd`, `banner`, `alert`, `callout`, `empty` | Strings. Code is literal. Markdown handles lines beginning with `# `, `## `, `- ` or `> `. |
+| `text`, `badge`, `status`, `avatar`, `symbol` | Strings. Use text for glyphs, initials for avatar and an SF Symbol name for symbol. |
+| `code`, `markdown` | Strings. Code is literal. Markdown handles lines beginning with `# `, `## `, `- ` or `> `. |
+| `callout` | Text with an optional `label`. Choose `tone`: `info`, `success`, `warning`, `error` or `neutral`. Use `align: "center"` for empty states. |
 | `tabs` | Child views with matching `options` strings and numeric `bind`. |
-| `list`, `steps`, `breadcrumbs`, `tags`, `logs`, `bullets`, `numbered` | String arrays. Add `bind` for selectable items. |
+| `list` | String array. Add `bind` for selectable rows or `bind` and `style: "chips"` for compact choices. Read-only styles: `logs`, `bullets`, `numbered`. |
 | `button`, `link` | Button label plus `onClick`. Link label plus `bind` pointing to a widget ID. |
-| `input`, `search` | String state name, optional `label` and `hint`. Single-line. |
+| `input` | String state name, optional `label` and `hint`. For search, point the table’s `filter` at this field. |
 | `number`, `slider`, `stepper`, `pagination` | Numeric state name, `min`/`max`, optional `step` for slider, stepper and pagination. |
 | `checkbox`, `toggle`, `switch`, `rating`, `calendar` | Numeric state name. Flags use 0/1, stars 1–5. Calendar stores day of month for fixed `year` and `month`. |
-| `radio`, `select`, `segmented` | Numeric state name and `options` array. Selection indices start at zero. |
+| `radio`, `select`, `segmented` | Numeric state name and `options` array. Selection indices start at zero. `select` also accepts groups such as `[{label:"Layout",options:["Row","Grid"]}]`. Headings do not count toward the index. |
+| `dropdown` | A trigger `label` and an array of buttons for the menu. |
+| `buttonGroup` | Connect related `button`, `iconButton` and `dropdown` actions. |
 | `table` | Rectangular string rows, header first. Up to 100 records × 8 columns. `filter` names a search string; numeric `sort` and `page` start at 0. `limit` 1–24 with paging. `bind` stores original record number starting at 1. |
 | `keyValue`, `feed`, `timeline`, `diff` | Arrays of string pairs. For diff use `+` or `-` in the first column. |
 | `chart`, `sparkline`, `bars`, `area`, `histogram`, `heatmap`, `pie`, `donut` | 2–64 unsigned samples or numeric templates. `bind` on bars/histogram stores the selected index. Heatmap uses `columns`. |
@@ -183,8 +254,10 @@ amounts for display. Keep numeric data unformatted for sorting.
 
 ### State and actions
 
-Each widget shares up to 32 named integers (0–100) or strings (≤1,024 bytes)
-across its views. Use raw names on controls and `{name}` in display text.
+Each widget shares up to 128 named JSON values across its views. Scalar controls
+and text bindings accept integers (0–100) or strings (≤1,024 bytes).
+Grouped selects support up to 512 choices, with indices from 0 to 511.
+Use raw names on controls and `{name}` in display text.
 `"show":"flag","equals":1` conditionally displays a node. Integer expressions
 include `{sum:a,b}`, `{average:a,b}`, `{mul:a,12}`, `{sub:a,b}`, `{percent:a,b}`
 and `{pick:index,First,Second}`. Expressions cannot nest.
@@ -200,14 +273,15 @@ map data when opened. Sample actions do not modify external systems.
 ### Updates and bounds
 
 ```json
-{"update":"usage","state":{"used":80},"preview":{"metric":"{used}%"}}
+{"update":"usage","state":{"used":80},"preview":{"text":"{used}%","size":"display"}}
 ```
 
 State merges by name. Each supplied view replaces its entire tree. Omitted
 fields survive, including unused state names. `{"add": WIDGET}` and
 `{"remove":"usage"}` change membership. Wrap up to 12 operations in
 `{"patches":[...]}` for an atomic batch. Full scenes replace the workspace.
-Focus follows stable IDs. Scenes have 1–12 widgets, up to 128 nodes per
-widget, nesting depth 9 from root depth 0, and a 48,000-byte JSON input limit.
+Focus follows stable IDs. Scenes have 1–12 widgets, up to 512 nodes per
+widget, nesting depth 9 from root depth 0, and a 512 KiB JSON input limit.
+Each page can contain up to 128 KiB of UTF-8 source and 128 top-level state fields.
 
 Run `blood test`, `blood check`, `blood lint` and `npm test` for verification.

@@ -1,0 +1,51 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "drawer",
+      "title": "drawer",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "project": "Meridian",
+        "draft": "Meridian"
+      },
+      "program": "export default function Drawer({ ui, state }) {\n  return ui\n    .drawer(\n      ui.input(\"draft\").label(\"Project name\"),\n      ui\n        .text(\"Use a short name your team will recognize.\")\n        .size(\"small\")\n        .color(\"muted\"),\n    )\n    .label(\"Edit {project}\")\n    .title(\"Edit project\")\n    .actionsAlign(\"right\")\n    .secondary(\"Cancel\")\n    .primary(\n      ui\n        .button(\"Save\")\n        .required([\"draft\"])\n        .onClick({ set: \"project\", to: \"{draft}\" }),\n    )\n}",
+      "preview": {
+        "text": "Drawer",
+        "size": "title"
+      },
+      "detail": {
+        "drawer": [
+          {
+            "input": "draft",
+            "label": "Project name"
+          },
+          {
+            "text": "Use a short name your team will recognize.",
+            "size": "small",
+            "color": "muted"
+          }
+        ],
+        "label": "Edit {project}",
+        "title": "Edit project",
+        "actionsAlign": "right",
+        "secondary": "Cancel",
+        "primary": {
+          "button": "Save",
+          "required": [
+            "draft"
+          ],
+          "onClick": {
+            "set": "project",
+            "to": "{draft}"
+          }
+        }
+      }
+    }
+  ]
+}

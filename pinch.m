@@ -4,6 +4,46 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <MapKit/MapKit.h>
 
+// Resolve the trusted worker and page beside this executable, even when a
+// snapshot was opened from a different working directory.
+int32_t adria_open_gallery(void) {
+    @autoreleasepool {
+        NSURL *exe = NSBundle.mainBundle.executableURL;
+        NSURL *root = exe.URLByDeletingLastPathComponent;
+        NSFileManager *files = NSFileManager.defaultManager;
+        if (!root || ![files isExecutableFileAtPath:[root URLByAppendingPathComponent:@"adria-ps"].path] ||
+            ![files isReadableFileAtPath:[root URLByAppendingPathComponent:@"examples/showcase.js"].path] ||
+            ![files isReadableFileAtPath:[root URLByAppendingPathComponent:@"examples/showcase.state.json"].path] ||
+            ![files isReadableFileAtPath:[root URLByAppendingPathComponent:@"examples/report.js"].path]) return 0;
+        NSTask *task = [NSTask new];
+        task.executableURL = exe;
+        task.currentDirectoryURL = root;
+        task.arguments = @[@"--gallery"];
+        return [task launchAndReturnError:nil];
+    }
+}
+
+// Blood's host ABI has only horizontal and vertical resize cursors.
+void adria_resize_cursor(int32_t enabled) {
+    if (@available(macOS 15.0, *)) {
+        static NSCursor *diagonal, *previous;
+        NSWindow *window = NSApp.mainWindow;
+        if (enabled && window && NSApp.isActive && NSApp.keyWindow == window &&
+            ((NSEvent.pressedMouseButtons & 1) || NSPointInRect(NSEvent.mouseLocation, window.frame))) {
+            if (!diagonal) diagonal = [NSCursor frameResizeCursorFromPosition:NSCursorFrameResizePositionBottomRight
+                                                                inDirections:NSCursorFrameResizeDirectionsAll];
+            if (NSCursor.currentCursor != diagonal) {
+                previous = NSCursor.currentCursor;
+                [diagonal set];
+            }
+        } else if (previous) {
+            // Another control or AppKit may already have taken over.
+            if (NSCursor.currentCursor == diagonal) [previous set];
+            previous = nil;
+        }
+    }
+}
+
 // The Metal view extends under the title bar. AppKit reports logical points.
 float adria_titlebar_height(void) {
     NSWindow *window = NSApp.mainWindow ?: NSApp.keyWindow;
@@ -74,9 +114,12 @@ int32_t adria_document(const uint8_t *kind, size_t kl, const uint8_t *value, siz
             NSDate *a = controls.firstObject.dateValue, *b = controls.lastObject.dateValue;
             result = [format stringFromDate:[a earlierDate:b]];
             if (range) result = [result stringByAppendingFormat:@"/%@",[format stringFromDate:[a laterDate:b]]];
-        } else if ([mode isEqual:@"textarea"] || [mode isEqual:@"codeEditor"] || [mode isEqual:@"richText"]) {
-            panel.messageText = [mode isEqual:@"textarea"] ? @"Edit text" : @"Edit code";
-            panel.informativeText = @"Apply adds this text to the canvas. It will be included in OpenCode requests.";
+        } else if ([mode isEqual:@"textarea"] || [mode isEqual:@"codeEditor"] || [mode isEqual:@"stateEditor"] || [mode isEqual:@"richText"]) {
+            BOOL state = [mode isEqual:@"stateEditor"];
+            panel.messageText = state ? @"Edit state" : ([mode isEqual:@"textarea"] ? @"Edit text" : @"Edit code");
+            panel.informativeText = state
+                ? @"Apply runs this page with the edited JSON object. State is included in OpenCode requests."
+                : @"Apply adds this text to the canvas. It will be included in OpenCode requests.";
             NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0,0,520,310)];
             scroll.hasVerticalScroller = YES;
             NSTextView *editor = [[NSTextView alloc] initWithFrame:scroll.bounds];
@@ -84,7 +127,7 @@ int32_t adria_document(const uint8_t *kind, size_t kl, const uint8_t *value, siz
             editor.importsGraphics = NO;
             editor.automaticQuoteSubstitutionEnabled = NO;
             editor.automaticDashSubstitutionEnabled = NO;
-            editor.font = ![mode isEqual:@"codeEditor"] ? [NSFont systemFontOfSize:15] : [NSFont monospacedSystemFontOfSize:14 weight:NSFontWeightRegular];
+            editor.font = state || [mode isEqual:@"codeEditor"] ? [NSFont monospacedSystemFontOfSize:14 weight:NSFontWeightRegular] : [NSFont systemFontOfSize:15];
             editor.string = initial ?: @"";
             if (editor.richText) {
                 panel.messageText = @"Edit formatted text";

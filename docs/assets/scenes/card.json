@@ -1,0 +1,41 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "card",
+      "title": "card",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "name": "Meridian"
+      },
+      "program": "export default function Card({ ui, state }) {\n  return ui\n    .card(\n      ui.input(\"name\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" })\n        .required([\"name\"]),\n    )\n    .label(\"Workspace\")\n}",
+      "preview": {
+        "text": "Card",
+        "size": "title"
+      },
+      "detail": {
+        "card": [
+          {
+            "input": "name"
+          },
+          {
+            "button": "Save",
+            "variant": "primary",
+            "onClick": {
+              "toast": "Saved"
+            },
+            "required": [
+              "name"
+            ]
+          }
+        ],
+        "label": "Workspace"
+      }
+    }
+  ]
+}

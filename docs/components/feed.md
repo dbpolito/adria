@@ -1,0 +1,43 @@
+---
+title: feed
+---
+# feed
+
+Pair each author with an update. Supply new rows through a patch.
+
+<iframe title="Interactive feed playground" src="../../assets/live/preview.html?feed" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
+
+Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
+
+## Run in Adria
+
+```sh
+./adria --page docs/assets/pages/feed.js
+```
+
+## Modifiers
+
+Type a dot after `ui.feed(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`.
+
+## Snapshot schema
+
+**feed** · Array of 1–101 string pairs
+
+### Detail
+
+```json
+{
+  "feed": [
+    [
+      "Ana",
+      "Published the report"
+    ],
+    [
+      "Sam",
+      "Added a comment"
+    ]
+  ]
+}
+```
+
+[Page source](/assets/pages/feed.js) · [Native fixture](/assets/scenes/feed.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Records and all components](index.md)

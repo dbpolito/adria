@@ -1,0 +1,36 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "contextmenu",
+      "title": "contextMenu",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function ContextMenu({ ui, state }) {\n  return ui\n    .contextMenu(\n      ui.text(\"Review the draft\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n    )\n    .label(\"Review draft\")\n}",
+      "preview": {
+        "text": "ContextMenu",
+        "size": "title"
+      },
+      "detail": {
+        "contextMenu": [
+          {
+            "text": "Review the draft"
+          },
+          {
+            "button": "Save",
+            "variant": "primary",
+            "onClick": {
+              "toast": "Saved"
+            }
+          }
+        ],
+        "label": "Review draft"
+      },
+      "state": {}
+    }
+  ]
+}

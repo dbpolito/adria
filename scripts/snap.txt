@@ -1,5 +1,9 @@
 priv fn snap(path: str,state: State) -> bool needs { ui.WindowHost,std.sys.Fs } {
     let width: f32 = if path.starts_with("small") { 470.0 } else { 1080.0 }
+    snap_width(path,state,width)
+}
+
+priv fn snap_width(path: str,state: State,width: f32) -> bool needs { ui.WindowHost,std.sys.Fs } {
     let window = ui.Window.open(width,790.0,"Adria",.Dark,.Headless { scale:.Scale1x })
     if !window.is_open() { return false }
     defer window.close()

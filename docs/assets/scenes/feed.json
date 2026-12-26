@@ -1,0 +1,33 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "feed",
+      "title": "feed",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Feed({ ui, state }) {\n  return ui.feed([\n    [\"Ana\", \"Published the report\"],\n    [\"Sam\", \"Added a comment\"],\n  ])\n}",
+      "preview": {
+        "text": "Feed",
+        "size": "title"
+      },
+      "detail": {
+        "feed": [
+          [
+            "Ana",
+            "Published the report"
+          ],
+          [
+            "Sam",
+            "Added a comment"
+          ]
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

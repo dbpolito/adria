@@ -11,7 +11,7 @@
       "compact": { "text": "{rate} req/s", "size": "small", "align": "center" },
       "preview": {
         "column": [
-          { "heading": "{rate} req/s", "color": "blue" },
+          { "text":"{rate} req/s", "color": "blue","size":"title" },
           { "sparkline": [7, 8, 12, 9, 11, 16, 14, 18, 21, 15, 19, 24] },
           { "progress": "{load}", "color": "blue" }
         ]
@@ -19,11 +19,11 @@
       "detail": {
         "column": [
           { "card": [
-            { "metric": "{rate} req/s", "color": "blue" },
-            { "caption": "Current rate · sample history below" },
+            { "text":"{rate} req/s", "color": "blue","size":"display" },
+            { "text":"Current rate · sample history below","size":"small" },
             { "area": [7, 8, 12, 9, 11, 16, 14, 18, 21, 15, 19, 24], "color": "blue" }
           ] },
-          { "heading": "{load}% capacity in use" },
+          { "text":"{load}% capacity in use","size":"title" },
           { "progress": "{load}", "color": "mint" },
           { "link": "View incidents", "bind": "incidents", "color": "amber" }
         ]
@@ -44,7 +44,7 @@
       },
       "detail": {
         "column": [
-          { "search": "query", "hint": "Filter by service or status" },
+          { "input": "query", "hint": "Filter by service or status" },
           {
             "table": [
               ["Time", "Service", "Issue", "Status"],
@@ -68,16 +68,16 @@
       "state": { "workers": 8, "price": 14 },
       "preview": {
         "column": [
-          { "caption": "MONTHLY ESTIMATE", "color": "mint" },
-          { "metric": "$ {mul:workers,price}" },
+          { "text":"MONTHLY ESTIMATE", "color": "mint","size":"small" },
+          { "text":"$ {mul:workers,price}","size":"display" },
           { "text": "{workers} workers × $ {price}" }
         ]
       },
       "detail": {
         "column": [
-          { "metric": "$ {mul:workers,price} / month", "color": "mint" },
+          { "text":"$ {mul:workers,price} / month", "color": "mint","size":"display" },
           { "bars": ["{mul:workers,price}", "{mul:workers,20}", "{mul:workers,30}"], "color": "mint" },
-          { "caption": "Monthly costs at the current price, $20 and $30 per worker" },
+          { "text":"Monthly costs at the current price, $20 and $30 per worker","size":"small" },
           { "stepper": "workers", "label": "Workers", "min": 1, "max": 32 },
           { "number": "price", "label": "Monthly price per worker (USD)", "min": 1 },
           { "callout": "This is a local estimate. Adjustments do not change infrastructure.", "color": "blue" }

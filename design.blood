@@ -1,5 +1,14 @@
 namespace adria
 
+priv fn web_symbol(name:str) -> str {
+    if name == "chevron.left" { return "‹" }
+    if name == "chevron.right" { return "›" }
+    if name == "heart.fill" { return "♥" }
+    if name == "checkmark" { return "✓" }
+    if name == "star.fill" { return "★" }
+    name.clone()
+}
+
 priv fn nav_action(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg: Msg) {
     let style = v.style(ui.Style { bg:.Some(ui.Color.clear()),hover_bg:.Some(ink(t.elevated)),
         radius:6.0,pad:ui.Insets.xy(8.0,6.0),font:ui.Font.sized(13.0,0),color:.Some(ink(t.text)) })
@@ -16,9 +25,9 @@ priv const BLUE: u32 = 0x89b4fa
 @derive(Copy)
 priv struct Theme {
     light: bool = false
-    paper: u32 = 0x0c0d0f
-    surface: u32 = 0x141518
-    elevated: u32 = 0x1b1d21
+    paper: u32 = 0x111113
+    surface: u32 = 0x19191c
+    elevated: u32 = 0x27272a
     text: u32 = INK
     muted: u32 = MUTED
     accent: u32 = LILAC
@@ -26,7 +35,7 @@ priv struct Theme {
 
 priv fn appearance(light: bool,accent: str) -> Theme {
     if light {
-        return Theme { light:true,paper:0xf8f9fa,surface:0xffffff,elevated:0xedeef1,text:0x202126,
+        return Theme { light:true,paper:0xfafafa,surface:0xffffff,elevated:0xf0f0f2,text:0x202024,
             muted:0x626672,accent:if accent.is_empty() { 0x6150c5 } else { tint(accent) } }
     }
     Theme { accent:if accent.is_empty() { LILAC } else { tint(accent) } }
@@ -45,8 +54,16 @@ priv fn tone(t: Theme,name: str) -> u32 {
     tint(name)
 }
 
+priv fn hairline(t: Theme) -> ui.Color {
+    ink(if t.light { 0xe4e4e7 } else { 0x303034 })
+}
+
+priv fn field_line(t: Theme) -> ui.Color {
+    ink(if t.light { 0xd4d4d8 } else { 0x424246 })
+}
+
 priv fn surface(t: Theme,radius: f32) -> ui.Style {
-    ui.Style { bg:.Some(ink(t.surface)),border:.Some(ui.Color.from_rgb(t.text,0.08)),border_w:1.0,radius }
+    ui.Style { bg:.Some(ink(t.surface)),border:.Some(hairline(t)),border_w:1.0,radius }
 }
 
 priv fn control(color: u32,active: bool) -> ui.Style {

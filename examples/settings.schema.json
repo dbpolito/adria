@@ -1,0 +1,10 @@
+{
+  "tab": "integer",
+  "name": "string",
+  "owner": "string",
+  "week": "integer",
+  "compact": "integer",
+  "reviews": "integer",
+  "mentions": "integer",
+  "saved": "integer"
+}

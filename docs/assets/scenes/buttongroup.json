@@ -1,0 +1,55 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "buttongroup",
+      "title": "buttonGroup",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function ButtonGroup({ ui, state }) {\n  return ui.buttonGroup(\n    ui\n      .button(\"Save\")\n      .variant(\"primary\")\n      .onClick({ toast: \"Saved\" }),\n    ui.button(\"Preview\").onClick({ toast: \"Preview opened\" }),\n    ui\n      .dropdown(\n        ui\n          .button(\"Duplicate\")\n          .onClick({ toast: \"Draft duplicated\" }),\n        ui\n          .button(\"Archive\")\n          .onClick({ toast: \"Draft archived\" }),\n      )\n      .label(\"More\"),\n  )\n}",
+      "preview": {
+        "text": "ButtonGroup",
+        "size": "title"
+      },
+      "detail": {
+        "buttonGroup": [
+          {
+            "button": "Save",
+            "variant": "primary",
+            "onClick": {
+              "toast": "Saved"
+            }
+          },
+          {
+            "button": "Preview",
+            "onClick": {
+              "toast": "Preview opened"
+            }
+          },
+          {
+            "dropdown": [
+              {
+                "button": "Duplicate",
+                "onClick": {
+                  "toast": "Draft duplicated"
+                }
+              },
+              {
+                "button": "Archive",
+                "onClick": {
+                  "toast": "Draft archived"
+                }
+              }
+            ],
+            "label": "More"
+          }
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

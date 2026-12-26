@@ -1,0 +1,54 @@
+---
+title: reorder
+---
+# reorder
+
+Use the arrows to swap adjacent items. The field stores a comma-separated permutation of zero-based indices.
+
+<iframe title="Interactive reorder playground" src="../../assets/live/preview.html?reorder" loading="lazy" style="display:block;width:100%;height:510px;border:0;border-radius:12px"></iframe>
+
+Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
+
+## Run in Adria
+
+```sh
+./adria --page docs/assets/pages/reorder.js
+```
+
+Adria loads [reorder.state.json](/assets/pages/reorder.state.json) alongside the script. Keep both files in the same directory.
+
+## Modifiers
+
+Type a dot after `ui.reorder(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`.
+
+## Snapshot schema
+
+**reorder** · Name of a string state field. Required `options`: 1–20 strings.
+
+Accepts one `onChange` action.
+
+### Widget state
+
+```json
+{
+  "value": "1,0,2"
+}
+```
+
+### Detail
+
+```json
+{
+  "reorder": "value",
+  "options": [
+    "Design",
+    "Engineering",
+    "Research"
+  ],
+  "onChange": {
+    "script": "mount"
+  }
+}
+```
+
+[Page source](/assets/pages/reorder.js) · [Native fixture](/assets/scenes/reorder.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Fields and choices and all components](index.md)

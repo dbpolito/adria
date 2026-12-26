@@ -11,8 +11,57 @@
     0.5
    ],
    "state": {
-    "lane": "0,0,1,1,2",
-    "order": "",
+    "columns": [
+     {
+      "id": "Qualified",
+      "name": "Qualified"
+     },
+     {
+      "id": "Negotiating",
+      "name": "Negotiating"
+     },
+     {
+      "id": "Won",
+      "name": "Won"
+     }
+    ],
+    "deals": [
+     {
+      "id": "Atlas",
+      "name": "Atlas",
+      "amount": 8400,
+      "column": "Qualified",
+      "description": "$8,400"
+     },
+     {
+      "id": "Glow",
+      "name": "Glow",
+      "amount": 2800,
+      "column": "Qualified",
+      "description": "$2,800"
+     },
+     {
+      "id": "Oak",
+      "name": "Oak",
+      "amount": 4200,
+      "column": "Negotiating",
+      "description": "$4,200"
+     },
+     {
+      "id": "Nova",
+      "name": "Nova",
+      "amount": 1100,
+      "column": "Negotiating",
+      "description": "$1,100"
+     },
+     {
+      "id": "Iris",
+      "name": "Iris",
+      "amount": 3200,
+      "column": "Won",
+      "description": "$3,200"
+     }
+    ],
     "view": 0,
     "revenue": "$3,200",
     "won": 1
@@ -20,11 +69,13 @@
    "preview": {
     "column": [
      {
-      "caption": "CLOSED REVENUE",
+      "text": "CLOSED REVENUE",
+      "size": "small",
       "color": "muted"
      },
      {
-      "metric": "{revenue}",
+      "size": "display",
+      "text": "{revenue}",
       "color": "mint"
      },
      {
@@ -36,20 +87,12 @@
    "detail": {
     "column": [
      {
-      "kanban": "lane",
-      "bind": "order",
-      "columns": 3,
-      "hint": "Qualified|Negotiating|Won",
-      "options": [
-       "Atlas   ·   $8,400",
-       "Glow   ·   $2,800",
-       "Oak   ·   $4,200",
-       "Nova   ·   $1,100",
-       "Iris   ·   $3,200"
-      ]
+      "kanban": "deals",
+      "bind": "columns"
      },
      {
-      "caption": "Drag deals between stages. Publish to update both dashboards.",
+      "text": "Drag deals between stages. Publish to update both dashboards.",
+      "size": "small",
       "color": "muted"
      },
      {
@@ -75,16 +118,7 @@
      }
     ]
    },
-   "data": {
-    "deals": [
-     8400,
-     2800,
-     4200,
-     1100,
-     3200
-    ]
-   },
-   "program": "const lanes=state.lane.split(\",\").map(Number)\nconst amounts=[0,1,2].map(stage=>data.deals.reduce((sum,amount,i)=>sum+(lanes[i]===stage?amount:0),0))\nconst won=lanes.filter(x=>x===2).length\nconst revenue=\"$\"+amounts[2].toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g,\",\")\nreturn batch(update({state:{revenue,won}}),\n  replace(\"summary\",{key:\"summary\",callout:won+\" won · \"+revenue+\" closed.\",color:\"mint\"}),\n  update({state:{revenue,won},data:{amounts}},\"revenue\"),\n  replace(\"deals\",{key:\"deals\",bars:amounts,color:\"mint\"},\"revenue\"))"
+   "program": "const amounts=state.columns.map(stage=>state.deals.reduce((sum,d)=>sum+(d.column===stage.id?d.amount:0),0))\nconst won=state.deals.filter(d=>d.column===\"Won\").length\nconst revenue=\"$\"+amounts[2].toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g,\",\")\nreturn batch(update({state:{revenue,won}}),\n  replace(\"summary\",{key:\"summary\",callout:won+\" won · \"+revenue+\" closed.\",color:\"mint\"}),\n  update({state:{revenue,won,amounts}},\"revenue\"),\n  replace(\"deals\",{key:\"deals\",bars:amounts,color:\"mint\"},\"revenue\"))"
   },
   {
    "id": "revenue",
@@ -99,7 +133,12 @@
     "revenue": "$3,200",
     "won": 1,
     "tab": 0,
-    "sample": 1
+    "sample": 1,
+    "amounts": [
+     11200,
+     5300,
+     3200
+    ]
    },
    "preview": {
     "column": [
@@ -160,7 +199,8 @@
         "color": "mint"
        },
        {
-        "caption": "Qualified    /    Negotiating    /    Won",
+        "text": "Qualified    /    Negotiating    /    Won",
+        "size": "small",
         "color": "muted"
        },
        {
@@ -231,7 +271,8 @@
         ]
        },
        {
-        "caption": "Drag across either chart to inspect the same period.",
+        "text": "Drag across either chart to inspect the same period.",
+        "size": "small",
         "color": "muted"
        }
       ]
@@ -536,13 +577,6 @@
     ],
     "bind": "tab",
     "color": "blue"
-   },
-   "data": {
-    "amounts": [
-     11200,
-     5300,
-     3200
-    ]
    }
   },
   {
@@ -588,14 +622,16 @@
    "preview": {
     "column": [
      {
-      "heading": "Component studio"
+      "size": "title",
+      "text": "Component studio"
      },
      {
       "swatch": "{tone}",
       "pad": 10
      },
      {
-      "caption": "Layout   /   Forms   /   Overlays",
+      "text": "Layout   /   Forms   /   Overlays",
+      "size": "small",
       "color": "muted"
      }
     ]
@@ -694,8 +730,7 @@
         ]
        },
        {
-        "banner": "{date}  ·  {time}",
-        "color": "blue"
+        "callout": "{date}  ·  {time}"
        },
        {
         "row": [
@@ -728,12 +763,9 @@
      {
       "column": [
        {
-        "toolbar": [
+        "row": [
          {
           "dialog": [
-           {
-            "heading": "Team permissions"
-           },
            {
             "multiSelect": "tags",
             "options": [
@@ -741,16 +773,19 @@
              "Billing",
              "Settings"
             ]
-           },
-           {
-            "button": "Done",
-            "onClick": {
-             "toast": "Permissions updated locally."
-            }
            }
           ],
           "label": "Permissions",
-          "height": 290
+          "title": "Team permissions",
+          "height": 160,
+          "actionsAlign": "split",
+          "secondary": "Close",
+          "primary": {
+           "button": "Done",
+           "onClick": {
+            "toast": "Permissions updated locally."
+           }
+          }
          },
          {
           "drawer": [
@@ -774,7 +809,7 @@
           "label": "Preferences"
          },
          {
-          "menu": [
+          "popover": [
            {
             "button": "Open inbox",
             "onClick": {
@@ -812,7 +847,8 @@
        {
         "hoverCard": [
          {
-          "caption": "The preview uses the current accent.",
+          "text": "The preview uses the current accent.",
+          "size": "small",
           "color": "muted"
          },
          {
@@ -829,7 +865,7 @@
        {
         "row": [
          {
-          "search": "query",
+          "input": "query",
           "hint": "Filter projects…"
          },
          {
@@ -885,7 +921,8 @@
         "color": "mint"
        },
        {
-        "caption": "Select a row to expand it. Edit owners inline or drag header dividers to resize columns.",
+        "text": "Select a row to expand it. Edit owners inline or drag header dividers to resize columns.",
+        "size": "small",
         "color": "muted"
        },
        {
@@ -908,7 +945,8 @@
         "label": "Edit code as text"
        },
        {
-        "caption": "Choose local files to preview. Only names you accept are shared with the canvas.",
+        "text": "Choose local files to preview. Only names you accept are shared with the canvas.",
+        "size": "small",
         "color": "muted"
        },
        {
@@ -949,16 +987,18 @@
      {
       "column": [
        {
-        "verticalTabs": [
+        "sidebar": [
          {
           "appShell": [
            {
-            "panel": [
+            "card": [
              {
-              "heading": "Inbox"
+              "size": "title",
+              "text": "Inbox"
              },
              {
-              "caption": "Sample activity"
+              "size": "small",
+              "text": "Sample activity"
              }
             ],
             "color": "blue"
@@ -966,7 +1006,8 @@
            {
             "sticky": [
              {
-              "heading": "Recent updates"
+              "size": "title",
+              "text": "Recent updates"
              },
              {
               "feed": [
@@ -1020,7 +1061,7 @@
          {
           "column": [
            {
-            "buttonGroup": [
+            "row": [
              {
               "iconButton": "bell.fill",
               "color": "amber",
@@ -1049,7 +1090,8 @@
             "color": "mint"
            },
            {
-            "error": "Example of an inline error.",
+            "callout": "Example of an inline error.",
+            "tone": "error",
             "show": "loading",
             "equals": 0
            }
@@ -1097,11 +1139,13 @@
    "preview": {
     "column": [
      {
-      "caption": "PROJECT BUDGET",
+      "text": "PROJECT BUDGET",
+      "size": "small",
       "color": "muted"
      },
      {
-      "metric": "{total}",
+      "size": "display",
+      "text": "{total}",
       "color": "amber"
      },
      {
@@ -1184,7 +1228,7 @@
      }
     ]
    },
-   "program": "const items=state.cells.split(\"|\")\nconst costs=[0,3,6].map(i=>Number(items[i+1])*Number(items[i+2]))\nif(!costs.every(x=>Number.isSafeInteger(x)&&x>=0))return replace(\"result\",{key:\"result\",error:\"Use nonnegative whole dollar costs.\"})\nconst total=\"$\"+costs.reduce((a,b)=>a+b,0).toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g,\",\")\nreturn batch(update({state:{total},data:{costs}}),replace(\"result\",{key:\"result\",column:[\n {kpi:total,label:\"Projected cost\",color:\"amber\"},{bars:costs,color:\"amber\"},\n repeat(costs,(cost,j)=>({text:literal(items[j*3])+\"     $\"+cost}))]}))"
+   "program": "const items=state.cells.split(\"|\")\nconst costs=[0,3,6].map(i=>Number(items[i+1])*Number(items[i+2]))\nif(!costs.every(x=>Number.isSafeInteger(x)&&x>=0))return replace(\"result\",{key:\"result\",callout:\"Use nonnegative whole dollar costs.\",tone:\"error\"})\nconst total=\"$\"+costs.reduce((a,b)=>a+b,0).toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g,\",\")\nreturn batch(update({state:{total,costs}}),replace(\"result\",{key:\"result\",column:[\n {kpi:total,label:\"Projected cost\",color:\"amber\"},{bars:costs,color:\"amber\"},\n repeat(costs,(cost,j)=>({text:literal(items[j*3])+\"     $\"+cost}))]}))"
   },
   {
    "id": "messages",
@@ -1197,16 +1241,28 @@
    ],
    "state": {
     "draft": "",
-    "count": 2
+    "count": 2,
+    "messages": [
+     [
+      "Ana",
+      "Can we ship the new report?"
+     ],
+     [
+      "Ivy",
+      "Checking the forecast."
+     ]
+    ]
    },
    "preview": {
     "column": [
      {
-      "caption": "TEAM THREAD",
+      "size": "small",
+      "text": "TEAM THREAD",
       "color": "rose"
      },
      {
-      "heading": "{count} messages"
+      "size": "title",
+      "text": "{count} messages"
      },
      {
       "text": "Release review"
@@ -1219,11 +1275,13 @@
       "key": "thread",
       "column": [
        {
-        "message": "Can we ship the new report?",
+        "callout": "Can we ship the new report?",
+        "tone": "neutral",
         "label": "Ana"
        },
        {
-        "message": "Checking the forecast.",
+        "callout": "Checking the forecast.",
+        "tone": "neutral",
         "label": "Ivy",
         "color": "blue"
        }
@@ -1247,22 +1305,13 @@
       ]
      },
      {
-      "caption": "Local thread. No messages leave this canvas.",
+      "text": "Local thread. No messages leave this canvas.",
+      "size": "small",
       "color": "muted"
      }
     ]
    },
-   "data": [
-    [
-     "Ana",
-     "Can we ship the new report?"
-    ],
-    [
-     "Ivy",
-     "Checking the forecast."
-    ]
-   ],
-   "program": "if(!state.draft.trim()) throw Error(\"Write a message first\")\nconst messages=[...data,[\"You\",state.draft.slice(0,150)]].slice(-12)\nreturn batch(update({data:messages,state:{count:messages.length,draft:\"\"}}),\n replace(\"thread\",{key:\"thread\",...repeat(messages,([label,message])=>({message:literal(message),label,color:label===\"You\"?\"rose\":\"blue\"}))}))"
+   "program": "if(!state.draft.trim()) throw Error(\"Write a message first\")\nconst messages=[...state.messages,[\"You\",state.draft.slice(0,150)]].slice(-12)\nreturn batch(update({state:{messages,count:messages.length,draft:\"\"}}),\n replace(\"thread\",{key:\"thread\",...repeat(messages,([label,message])=>({callout:literal(message),tone:\"neutral\",label,color:label===\"You\"?\"rose\":\"blue\"}))}))"
   },
   {
    "id": "custom",
@@ -1283,16 +1332,18 @@
     "offset": "0",
     "inspect": 0,
     "source": "pipeline",
-    "expr": "widget(state.source).data",
+    "expr": "widget(state.source).state",
     "out": ""
    },
    "preview": {
     "column": [
      {
-      "heading": "PsychoScript"
+      "size": "title",
+      "text": "PsychoScript"
      },
      {
-      "caption": "Drop source: {source}",
+      "size": "small",
+      "text": "Drop source: {source}",
       "color": "blue"
      },
      {
@@ -1345,7 +1396,8 @@
         "color": "blue"
        },
        {
-        "caption": "A confined program returns a new native canvas using the two controls.",
+        "text": "A confined program returns a new native canvas using the two controls.",
+        "size": "small",
         "color": "muted"
        }
       ]
@@ -1386,7 +1438,8 @@
         "color": "blue"
        },
        {
-        "caption": "Select a step and drag on the canvas to move it.",
+        "text": "Select a step and drag on the canvas to move it.",
+        "size": "small",
         "color": "muted"
        },
        {
@@ -1411,7 +1464,8 @@
      {
       "column": [
        {
-        "caption": "Scroll to inspect the event log.",
+        "text": "Scroll to inspect the event log.",
+        "size": "small",
         "color": "muted"
        },
        {
@@ -1675,7 +1729,8 @@
      {
       "column": [
        {
-        "caption": "Drop another widget on this one to change the source. Current source: {source}",
+        "text": "Drop another widget on this one to change the source. Current source: {source}",
+        "size": "small",
         "color": "muted"
        },
        {

@@ -1,0 +1,35 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "heatmap",
+      "title": "heatmap",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Heatmap({ ui, state }) {\n  return ui\n    .heatmap([8, 15, 11, 23, 16, 32, 28, 40])\n    .columns(4)\n    .color(\"mint\")\n}",
+      "preview": {
+        "text": "Heatmap",
+        "size": "title"
+      },
+      "detail": {
+        "heatmap": [
+          8,
+          15,
+          11,
+          23,
+          16,
+          32,
+          28,
+          40
+        ],
+        "columns": 4,
+        "color": "mint"
+      },
+      "state": {}
+    }
+  ]
+}

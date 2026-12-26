@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "gallery",
+      "title": "gallery",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": ""
+      },
+      "program": "export default function Gallery({ ui, state }) {\n  return ui.gallery(\"value\").label(\"gallery\")\n}",
+      "preview": {
+        "text": "Gallery",
+        "size": "title"
+      },
+      "detail": {
+        "gallery": "value",
+        "label": "gallery"
+      }
+    }
+  ]
+}

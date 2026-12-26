@@ -1,0 +1,38 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "dropdown",
+      "title": "dropdown",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Dropdown({ ui, state }) {\n  return ui\n    .dropdown(\n      ui\n        .button(\"Duplicate\")\n        .onClick({ toast: \"Draft duplicated\" }),\n      ui\n        .button(\"Archive\")\n        .onClick({ toast: \"Draft archived\" }),\n    )\n    .label(\"Draft actions\")\n}",
+      "preview": {
+        "text": "Dropdown",
+        "size": "title"
+      },
+      "detail": {
+        "dropdown": [
+          {
+            "button": "Duplicate",
+            "onClick": {
+              "toast": "Draft duplicated"
+            }
+          },
+          {
+            "button": "Archive",
+            "onClick": {
+              "toast": "Draft archived"
+            }
+          }
+        ],
+        "label": "Draft actions"
+      },
+      "state": {}
+    }
+  ]
+}

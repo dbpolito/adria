@@ -4,6 +4,8 @@ priv extern service Trackpad {
     fn titlebar_left() -> f32 = "adria_titlebar_left"
     fn titlebar_height() -> f32 = "adria_titlebar_height"
     fn pinch() -> f32 = "adria_pinch"
+    fn open_gallery() -> i32 = "adria_open_gallery"
+    fn resize_cursor(enabled:i32) = "adria_resize_cursor"
     fn document(kind:[u8],value:[u8],mut out:[u8]) -> i32 = "adria_document"
 }
 
@@ -71,6 +73,25 @@ priv fn project(camera: Camera, w: Widget) -> Point {
     }
 }
 
+priv fn resize_corner(rect: ui.Rect, x: f32, y: f32) -> bool {
+    let dx = rect.x + rect.w - x
+    let dy = rect.y + rect.h - y
+    rect.w > 0.0 && rect.h > 0.0 && dx >= 0.0 && dy >= 0.0 && dx < 26.0 && dy < 26.0
+}
+
+priv fn resize_target(s: State, scene: ui.Scene<Msg>) -> Option<u64> {
+    if s.palette || s.flight.is_some() || s.camera.zoom < 0.66 { return .None }
+    if s.resizing { return s.held }
+    if scene.is_dragging() { return .None }
+    let id = scene.hovered()
+    let .Some(rect) = scene.rect_of(id) else { return .None }
+    if !resize_corner(rect,s.camera.pointer.x,s.camera.pointer.y) { return .None }
+    for i in 0..s.board.widgets.len() {
+        if id == ui.key("root").child("slot-$i").child("widget") { return .Some(i) }
+    }
+    .None
+}
+
 priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent) {
     if s.flight.is_some() { return }
     if event.kind is .Start {
@@ -81,21 +102,24 @@ priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent) {
         s.origin = s.camera.pan
         if index is .Some(i) {
             s.origin = Point { x: s.board.widgets[i].x, y: s.board.widgets[i].y }
-            s.resizing = s.camera.zoom >= 0.66 && event.rect.w > 0.0 && event.rect.h > 0.0 &&
-                event.x > event.rect.x + event.rect.w - 26.0 && event.y > event.rect.y + event.rect.h - 26.0
+            s.resizing = s.camera.zoom >= 0.66 && resize_corner(event.rect,event.x,event.y)
             s.front = .Some(i)
         }
         return
     }
-    if event.kind is .Cancel || event.kind is .End { s.held = .None }
+    let resizing = s.resizing
+    if event.kind is .Cancel || event.kind is .End {
+        s.held = .None
+        s.resizing = false
+    }
     if event.kind is .Cancel { return }
     if event.dx * event.dx + event.dy * event.dy > 16.0 { s.dragged = true }
     if !s.dragged {
-        if event.kind is .End && index is .Some(i) { focus(mut s, i) }
+        if !resizing && event.kind is .End && index is .Some(i) { focus(mut s, i) }
         return
     }
     if index is .Some(i) {
-        if s.resizing {
+        if resizing {
             let scale = window_size(s.board.widgets[i],s.camera.zoom).scale
             let width = std.num.clamp((event.rect.w + event.dx) / scale,180.0,900.0)
             let height = std.num.clamp((event.rect.h + event.dy) / scale,100.0,700.0)
@@ -166,18 +190,25 @@ priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
 }
 
 priv fn clear_motion(mut s: State) {
+    s.popovers.clear()
+    s.picker = .None
     s.toasts.clear()
     s.overlay = .None
     s.feedback = ""
     s.pending_action = .None
     s.inspect = false
+    s.code = SourceCode {}
     s.flight = .None
     s.progress = 0.0
     s.held = .None
+    s.resizing = false
+    s.resize_hover = .None
     s.wake = Point {}
 }
 
 priv fn focus(mut s: State, i: u64) {
+    s.popovers.clear()
+    s.picker = .None
     if s.selected.is_some() && s.selected != .Some(i) && s.progress == 1.0 { s.progress = 0.68 }
     s.board.widgets[i].theme = appearance(s.light,s.accent)
     s.overlay = .None

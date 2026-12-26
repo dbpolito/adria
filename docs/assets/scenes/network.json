@@ -1,0 +1,43 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "network",
+      "title": "network",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "sample": 0
+      },
+      "program": "export default function Network({ ui, state }) {\n  return ui\n    .network([\n      [10, 18, 1],\n      [22, 35, 2],\n      [32, 8, 0],\n    ])\n    .bind(\"sample\")\n}",
+      "preview": {
+        "text": "Network",
+        "size": "title"
+      },
+      "detail": {
+        "network": [
+          [
+            10,
+            18,
+            1
+          ],
+          [
+            22,
+            35,
+            2
+          ],
+          [
+            32,
+            8,
+            0
+          ]
+        ],
+        "bind": "sample"
+      }
+    }
+  ]
+}

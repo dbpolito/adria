@@ -1,0 +1,40 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "datepicker",
+      "title": "datePicker",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "due": "2026-12-15"
+      },
+      "program": "export default function DatePicker({ ui, state }) {\n  return ui.column(\n    ui\n      .datePicker(\"due\")\n      .label(\"Due date\")\n      .hint(\"Choose a date\"),\n    ui.text(\"Selected: {due}\").size(\"small\").color(\"muted\"),\n  )\n}",
+      "preview": {
+        "text": "DatePicker",
+        "size": "title"
+      },
+      "detail": {
+        "column": [
+          {
+            "datePicker": "due",
+            "label": "Due date",
+            "hint": "Choose a date",
+            "onChange": {
+              "script": "mount"
+            }
+          },
+          {
+            "text": "Selected: {due}",
+            "size": "small",
+            "color": "muted"
+          }
+        ]
+      }
+    }
+  ]
+}

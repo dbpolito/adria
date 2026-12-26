@@ -1,0 +1,34 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "reorder",
+      "title": "reorder",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": "1,0,2"
+      },
+      "program": "export default function Reorder({ ui, state }) {\n  return ui\n    .reorder(\"value\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+      "preview": {
+        "text": "Reorder",
+        "size": "title"
+      },
+      "detail": {
+        "reorder": "value",
+        "options": [
+          "Design",
+          "Engineering",
+          "Research"
+        ],
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

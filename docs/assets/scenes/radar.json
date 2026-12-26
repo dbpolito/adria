@@ -1,0 +1,46 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "radar",
+      "title": "radar",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "sample": 0
+      },
+      "program": "export default function Radar({ ui, state }) {\n  return ui\n    .radar([\n      [12, 32, 20, 45, 38],\n      [28, 18, 40, 26, 50],\n    ])\n    .bind(\"sample\")\n    .options([\"Studio\", \"Pro\"])\n}",
+      "preview": {
+        "text": "Radar",
+        "size": "title"
+      },
+      "detail": {
+        "radar": [
+          [
+            12,
+            32,
+            20,
+            45,
+            38
+          ],
+          [
+            28,
+            18,
+            40,
+            26,
+            50
+          ]
+        ],
+        "bind": "sample",
+        "options": [
+          "Studio",
+          "Pro"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+---
+title: segmented
+---
+# segmented
+
+Choose one option. The field stores its zero-based index.
+
+<iframe title="Interactive segmented playground" src="../../assets/live/preview.html?segmented" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
+
+Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
+
+## Run in Adria
+
+```sh
+./adria --page docs/assets/pages/segmented.js
+```
+
+Adria loads [segmented.state.json](/assets/pages/segmented.state.json) alongside the script. Keep both files in the same directory.
+
+## Modifiers
+
+Type a dot after `ui.segmented(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`.
+
+## Snapshot schema
+
+**segmented** · Name of an integer state field. Required `options`: 1–20 strings.
+
+Accepts one `onChange` action.
+
+### Widget state
+
+```json
+{
+  "team": 1
+}
+```
+
+### Detail
+
+```json
+{
+  "segmented": "team",
+  "options": [
+    "Design",
+    "Engineering",
+    "Research"
+  ],
+  "onChange": {
+    "script": "mount"
+  }
+}
+```
+
+[Page source](/assets/pages/segmented.js) · [Native fixture](/assets/scenes/segmented.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Fields and choices and all components](index.md)

@@ -1,0 +1,44 @@
+---
+title: donut
+---
+# donut
+
+Compare shares around an open center.
+
+<iframe title="Interactive donut playground" src="../../assets/live/preview.html?donut" loading="lazy" style="display:block;width:100%;height:618px;border:0;border-radius:12px"></iframe>
+
+Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
+
+## Run in Adria
+
+```sh
+./adria --page docs/assets/pages/donut.js
+```
+
+## Modifiers
+
+Type a dot after `ui.donut(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.height(…)`.
+
+## Snapshot schema
+
+**donut** · 2–64 unsigned integer samples or templates resolving to unsigned integers
+
+### Detail
+
+```json
+{
+  "donut": [
+    8,
+    15,
+    11,
+    23,
+    16,
+    32,
+    28,
+    40
+  ],
+  "color": "blue"
+}
+```
+
+[Page source](/assets/pages/donut.js) · [Native fixture](/assets/scenes/donut.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Charts and all components](index.md)

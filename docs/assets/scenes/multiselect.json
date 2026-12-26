@@ -1,0 +1,31 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "multiselect",
+      "title": "multiSelect",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": "0,2"
+      },
+      "program": "export default function MultiSelect({ ui, state }) {\n  return ui\n    .multiSelect(\"value\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+      "preview": {
+        "text": "MultiSelect",
+        "size": "title"
+      },
+      "detail": {
+        "multiSelect": "value",
+        "options": [
+          "Design",
+          "Engineering",
+          "Research"
+        ]
+      }
+    }
+  ]
+}

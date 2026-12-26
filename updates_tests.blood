@@ -4,11 +4,11 @@ test "patch merges named values and replaces only the requested views" {
     let board = parse_board(gallery())?
     let result = updated(board, """
         {"update":"activity","state":{"move":95},"position":[20,-170,0.9],
-         "preview":{"heading":"Move {move}%"}}
+         "preview":{"text":"Move {move}%","size":"title"}}
         """)?
     let w = result.widgets[4]
     assert w.x == 20.0 && w.y == -170.0
-    assert w.preview.kind == "heading"
+    assert w.preview.kind == "text" && w.preview.size == "title"
     assert bound(w.preview.text, w.state) == "Move 95%"
     assert bound("{exercise}", w.state) == "64"
     assert w.sources[2] == board.widgets[4].sources[2]
@@ -21,7 +21,7 @@ test "remove and add preserve focus by ID when indices change" {
     focus(mut state, 4)
     let result = updated(state.board, """
         {"patches":[{"remove":"guide"},{"add":{"id":"new","position":[-340,-145,0.5],
-         "title":"Hello","preview":{"text":"Hello"},"detail":{"heading":"Welcome"}}}]}
+         "title":"Hello","preview":{"text":"Hello"},"detail":{"text":"Welcome","size":"title"}}}]}
         """)?
     install(mut state, move result, "Test")
     assert state.selected == .Some(3)
@@ -54,22 +54,23 @@ test "a failed batch leaves state and layout intact" {
     }
 }
 
-test "Edit JSON applies locally without starting an OpenCode session" {
-    let state = State { board: demo_board() }
+test "Edit code stages changes without touching the live page" {
+    let state = State { board: demo_board(),scripts:true }
+    state.board.widgets[1].program = "export default function Test({ui}) { return ui.text(42) }"
     focus(mut state, 1)
     state.progress = 1.0
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
     let shell = ui.FakeShell {}
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
-    let patch = ui.key("root").child("detail").child("nav").child("patch")
+    let patch = ui.key("root").child("detail").child("nav").child("edit")
     scene.input_with(mut state,.Key { key:.Char { ch:'i' },mods:ui.Mods { cmd:true } },draw,on)
     let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
     assert state.inspect
     scene.input_with(mut state, .Activate { id: patch }, draw, on)
-    assert state.local && state.palette
-    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
-    scene.input_with(mut state, .Key { key: .Enter }, draw, on)
-    assert !state.busy && !state.palette && !state.local
+    assert state.edit_page && !state.palette
+    let before = board_json(state.board)
+    stage_page(mut state,"export default function Page({ui}) { return ui.text('Demo') }",.Some(1))?
+    assert state.busy && state.draft.is_some()
     assert state.session.is_empty() && state.selected == .Some(1)
-    assert bound("{invited}", state.board.widgets[1].state) == "50"
+    assert board_json(state.board) == before
 }

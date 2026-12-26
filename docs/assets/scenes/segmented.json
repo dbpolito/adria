@@ -1,0 +1,34 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "segmented",
+      "title": "segmented",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "team": 1
+      },
+      "program": "export default function Segmented({ ui, state }) {\n  return ui\n    .segmented(\"team\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n}",
+      "preview": {
+        "text": "Segmented",
+        "size": "title"
+      },
+      "detail": {
+        "segmented": "team",
+        "options": [
+          "Design",
+          "Engineering",
+          "Research"
+        ],
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

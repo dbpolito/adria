@@ -29,10 +29,39 @@ priv fn start_worker() -> std.sys.IoChild needs { std.sys.Process } fails { std.
 }
 
 priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool needs { std.sys.Process } {
-    let .Some(i) = s.selected else { s.busy = false; return true }
+    let changed = exchange_script(mut s,mut worker)
+    if !s.busy { s.protect_draft_state = false }
+    if !s.busy && s.draft.is_some() {
+        s.draft = .None
+        if s.palette { s.notice = s.feedback.clone() }
+    }
+    changed
+}
+
+priv fn script_result(s: State,reply: str) -> Board fails { InvalidBoard,std.json.Bad } {
+    let .Some((board,_)) = s.draft else { return updated(s.board,reply)? }
+    let next = updated(board,reply)?
+    if s.protect_draft_state {
+        // Rendering must not overwrite externally supplied state.
+        for w in board.widgets {
+            let i = find_widget(next,w.id) ?? fail InvalidBoard {}
+            let before = std.json.Value.parse(state_json(w.state))?.encode()
+            let after = std.json.Value.parse(state_json(next.widgets[i].state))?.encode()
+            if before != after {
+                fail InvalidBoard { message:"Page changed state during render. Put initial values in JSON and update state only in callbacks." }
+            }
+        }
+    }
+    move next
+}
+
+priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool needs { std.sys.Process } {
     let now = std.perf.now_ns()
     if s.exchange.request.is_empty() {
-        s.exchange = Exchange { started:now,request:script_input(s.board,i,s.request,s.result_field) }
+        let bytes = if s.draft is .Some((board,index)) { script_input(board,index,"mount","") }
+            else if s.selected is .Some(i) { script_input(s.board,i,s.request,s.result_field) }
+            else { s.busy = false; return true }
+        s.exchange = Exchange { started:now,request:move bytes }
     }
     let old = std.mem.replace(mut worker,.None)
     let child = match move old {
@@ -40,7 +69,7 @@ priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool ne
         .None => start_worker() catch { std.sys.IoError { .. } => {
             s.busy = false
             s.exchange = Exchange {}
-            s.feedback = "Could not start ./adria-ps. Run python3 scripts/build-worker.py."
+            s.feedback = "Could not start ./adria-ps. Run node scripts/build-worker.mjs."
             return true
         } }
     }
@@ -64,9 +93,12 @@ priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool ne
     }
     if failed {
         std.sys.IoChild.abort(move child)
+        let oversized = s.exchange.response.len() > MAX_JSON + 1
         s.exchange = Exchange {}
         s.busy = false
-        s.feedback = if expired { "Custom action timed out." } else { "PsychoScript worker stopped. Check ./adria-ps." }
+        s.feedback = if expired { "PsychoScript timed out after 3 seconds." }
+            else if oversized { "Worker response exceeds $MAX_JSON bytes." }
+            else { "PsychoScript worker stopped. Check ./adria-ps." }
         return true
     }
     let prev = std.mem.replace(mut worker,.Some(move child))
@@ -77,12 +109,17 @@ priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool ne
     s.exchange = Exchange {}
     s.busy = false
     if reply.starts_with("!") { s.feedback = "Script: ${reply[1..reply.len()].trim()}"; return true }
-    let next = try { updated(s.board,reply.trim())? } catch {
-        InvalidBoard {} | std.json.Bad { .. } => {
-            s.feedback = "Invalid component update. Nothing changed."
+    let next = script_result(s,reply.trim()) catch {
+        InvalidBoard { message } => {
+            s.feedback = if message.is_empty() { "Invalid component properties or state bindings. Nothing changed." } else { message }
+            return true
+        }
+        std.json.Bad { .. } => {
+            s.feedback = "Missing or mistyped component data. Nothing changed."
             return true
         }
     }
+    s.draft = .None
     install(mut s,move next,"PsychoScript")
     true
 }

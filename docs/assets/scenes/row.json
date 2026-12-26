@@ -1,0 +1,40 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "row",
+      "title": "row",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Row({ ui, state }) {\n  return ui\n    .row(\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n      ui\n        .button(\"Cancel\")\n        .variant(\"subtle\")\n        .onClick({ toast: \"Cancelled\" }),\n    )\n    .minWidth(135)\n}",
+      "preview": {
+        "text": "Row",
+        "size": "title"
+      },
+      "detail": {
+        "row": [
+          {
+            "button": "Save",
+            "variant": "primary",
+            "onClick": {
+              "toast": "Saved"
+            }
+          },
+          {
+            "button": "Cancel",
+            "variant": "subtle",
+            "onClick": {
+              "toast": "Cancelled"
+            }
+          }
+        ],
+        "minWidth": 135
+      },
+      "state": {}
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "toggle",
+      "title": "toggle",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": 1
+      },
+      "program": "export default function Toggle({ ui, state }) {\n  return ui.toggle(\"value\").label(\"Send updates\")\n}",
+      "preview": {
+        "text": "Toggle",
+        "size": "title"
+      },
+      "detail": {
+        "toggle": "value",
+        "label": "Send updates",
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

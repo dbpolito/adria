@@ -1,0 +1,36 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "split",
+      "title": "split",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "ratio": 40
+      },
+      "program": "export default function Split({ ui, state }) {\n  return ui\n    .split(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"ratio\")\n}",
+      "preview": {
+        "text": "Split",
+        "size": "title"
+      },
+      "detail": {
+        "split": [
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          }
+        ],
+        "bind": "ratio"
+      }
+    }
+  ]
+}

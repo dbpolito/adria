@@ -1,0 +1,31 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "rings",
+      "title": "rings",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "used": 72
+      },
+      "program": "export default function Rings({ ui, state }) {\n  return ui.rings([\"{used}\", \"50\", \"30\"]).color(\"mint\")\n}",
+      "preview": {
+        "text": "Rings",
+        "size": "title"
+      },
+      "detail": {
+        "rings": [
+          "{used}",
+          "50",
+          "30"
+        ],
+        "color": "mint"
+      }
+    }
+  ]
+}

@@ -1,20 +1,29 @@
 namespace worker
 
+// Mirror Adria's source and canvas limits. Allow extra space for the SDK,
+// the request envelope and the VM's JSON encoding of a returned string.
+priv const MAX_PROGRAM: u64 = 131072
+priv const MAX_JSON: u64 = 524288
+priv const MAX_FRAME: u64 = 589824
+
 priv fn execute(source: str,input: str,output: str) -> str needs { std.sys.Clock } {
     provide { ps.NoHost,ps.InternalSecrets } {
         let spec = ps.run_spec_default()
         spec.bindings = [.Value { name:"inputJSON",value:ps.str(input) },.Value { name:"outputJSON",value:ps.str(output) }]
         spec.limits.timeout_ms = .Some(350)
         spec.limits.max_array_length = .Some(100000)
-        spec.limits.max_source_bytes = .Some(48000)
-        spec.limits.max_output_bytes = .Some(48000)
-        spec.limits.max_result_bytes = .Some(48000)
+        spec.limits.max_source_bytes = .Some(MAX_PROGRAM + 32768)
+        spec.limits.max_output_bytes = .Some(MAX_JSON)
+        spec.limits.max_result_bytes = .Some(MAX_JSON * 2 + 2)
         spec.limits.max_heap_bytes = .Some(33554432)
         spec.limits.max_value_depth = .Some(64)
         let out = ps.run_pure(spec,ps.Script { name:"component.js",code:source.clone() })
         match out.result {
             .Done { value } => {
-                if value is .Str { value:text,.. } { return text.clone() }
+                if value is .Str { value:text,.. } {
+                    if text.len() > MAX_JSON { return "!Update exceeds $MAX_JSON bytes." }
+                    return text.clone()
+                }
                 "!Expected a JSON result"
             }
             .Failed { error } => "!${error.message}"
@@ -23,6 +32,7 @@ priv fn execute(source: str,input: str,output: str) -> str needs { std.sys.Clock
 }
 
 priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad } {
+    if line.len() > MAX_FRAME { return "!Worker request exceeds $MAX_FRAME bytes." }
     let bytes = std.bytes.of_str(line)
     let doc = std.json.Cursor.new(bytes.view_of())
     let id = doc.field("id")?.as_str()?
@@ -39,7 +49,9 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
     while items.next_elem()? is .Some(w) {
         let key = w.field("id")?.as_str()?
         if key == id {
-            code = w.str_or("program","")?.trim()
+            let program = w.str_or("program","")?
+            if program.len() > MAX_PROGRAM { return "!Page source exceeds $MAX_PROGRAM UTF-8 bytes." }
+            code = program.trim()
             if code.is_empty() { code = event.clone() }
             if !field.is_empty() {
                 let expression = w.field("state")?.field(event)?.as_str()?
@@ -48,11 +60,15 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
         }
         snapshot.begin_object()
         snapshot.field_str("id",key)
-        for name in ["state","data"] {
-            snapshot.key(name)
-            if w.get_field(name)? is .Some(item) { snapshot.raw(std.json.Value.parse_bytes(item.raw()?)?.encode())? }
-            else { snapshot.raw("{}")? }
+        if key == id {
+            if w.get_field("initialState")? is .Some(initial) {
+                snapshot.key("initialState")
+                snapshot.raw(std.json.Value.parse_bytes(initial.raw()?)?.encode())?
+            }
         }
+        snapshot.key("state")
+        if w.get_field("state")? is .Some(item) { snapshot.raw(std.json.Value.parse_bytes(item.raw()?)?.encode())? }
+        else { snapshot.raw("{}")? }
         snapshot.end_object()
     }
     snapshot.end_array()
@@ -62,7 +78,7 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
     if code.starts_with("export default function") {
         if code.ends_with(";") { code = code[0..code.len() - 1].clone() }
         source.push(sdk())
-        source.push("\nreturn JSON.stringify(renderPage((${code[15..code.len()]}\n),{state,data,event,widget,update,batch,literal}))")
+        source.push("\nreturn JSON.stringify(renderPage((${code[15..code.len()]}\n),{state,initialState,event,widget,update,batch,literal}))")
     } else {
         source.push("\nconst result=(()=>{\n$code\n})(); return JSON.stringify(result) ?? 'null'")
     }
@@ -93,8 +109,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             if std.sys.Stdio.read_in(mut chunk)? == 0 { break }
             for b in chunk.view_of() {
                 if b != 10 {
-                    if line.len() >= 64000 { return 2 }
-                    line.push_byte(b)
+                    if line.len() <= MAX_FRAME { line.push_byte(b) }
                     continue
                 }
                 let result = request(line.to_str() ?? "") ?? "!Invalid input"
@@ -102,7 +117,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                 if result.starts_with("!") {
                     let end = result.floor_char_boundary(std.num.min(300u64,result.len()))
                     result = result[0..end].clone().replace("\n"," ").replace("\r"," ")
-                } else if result.len() > 48000 { result = "!Update exceeds 48 KB" }
+                } else if result.len() > MAX_JSON { result = "!Update exceeds $MAX_JSON bytes." }
                 else if result.contains("\n") || result.contains("\r") { result = "!Invalid worker frame" }
                 std.sys.Stdio.write_out("$result\n")?
             }

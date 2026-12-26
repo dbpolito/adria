@@ -1,0 +1,555 @@
+{
+  "title": "Adria",
+  "minify": false,
+  "navigation": [
+    {
+      "title": "Start here",
+      "path": "/"
+    },
+    {
+      "title": "PsychoScript",
+      "path": "/scripting"
+    },
+    {
+      "title": "Visual gallery",
+      "path": "/gallery"
+    },
+    {
+      "title": "State and actions",
+      "path": "/actions"
+    },
+    {
+      "title": "Snapshot schema",
+      "path": "/schema"
+    },
+    {
+      "title": "Data sources",
+      "path": "/data"
+    },
+    {
+      "title": "Development",
+      "path": "/development"
+    },
+    {
+      "title": "Components (112)",
+      "path": "/components"
+    },
+    {
+      "title": "Layout",
+      "collapsible": true,
+      "collapsed": true,
+      "children": [
+        {
+          "title": "column",
+          "path": "/components/column"
+        },
+        {
+          "title": "row",
+          "path": "/components/row"
+        },
+        {
+          "title": "grid",
+          "path": "/components/grid"
+        },
+        {
+          "title": "section",
+          "path": "/components/section"
+        },
+        {
+          "title": "card",
+          "path": "/components/card"
+        },
+        {
+          "title": "scroll",
+          "path": "/components/scroll"
+        },
+        {
+          "title": "stack",
+          "path": "/components/stack"
+        },
+        {
+          "title": "appShell",
+          "path": "/components/appshell"
+        },
+        {
+          "title": "split",
+          "path": "/components/split"
+        },
+        {
+          "title": "sticky",
+          "path": "/components/sticky"
+        },
+        {
+          "title": "space",
+          "path": "/components/space"
+        },
+        {
+          "title": "divider",
+          "path": "/components/divider"
+        }
+      ]
+    },
+    {
+      "title": "Content",
+      "collapsible": true,
+      "collapsed": true,
+      "children": [
+        {
+          "title": "kpi",
+          "path": "/components/kpi"
+        },
+        {
+          "title": "delta",
+          "path": "/components/delta"
+        },
+        {
+          "title": "badge",
+          "path": "/components/badge"
+        },
+        {
+          "title": "status",
+          "path": "/components/status"
+        },
+        {
+          "title": "avatar",
+          "path": "/components/avatar"
+        },
+        {
+          "title": "swatch",
+          "path": "/components/swatch"
+        },
+        {
+          "title": "text",
+          "path": "/components/text"
+        },
+        {
+          "title": "symbol",
+          "path": "/components/symbol"
+        },
+        {
+          "title": "code",
+          "path": "/components/code"
+        },
+        {
+          "title": "markdown",
+          "path": "/components/markdown"
+        },
+        {
+          "title": "list",
+          "path": "/components/list"
+        }
+      ]
+    },
+    {
+      "title": "Actions and navigation",
+      "collapsible": true,
+      "collapsed": true,
+      "children": [
+        {
+          "title": "button",
+          "path": "/components/button"
+        },
+        {
+          "title": "iconButton",
+          "path": "/components/iconbutton"
+        },
+        {
+          "title": "dropdown",
+          "path": "/components/dropdown"
+        },
+        {
+          "title": "buttonGroup",
+          "path": "/components/buttongroup"
+        },
+        {
+          "title": "link",
+          "path": "/components/link"
+        },
+        {
+          "title": "tabs",
+          "path": "/components/tabs"
+        },
+        {
+          "title": "sidebar",
+          "path": "/components/sidebar"
+        },
+        {
+          "title": "accordion",
+          "path": "/components/accordion"
+        }
+      ]
+    },
+    {
+      "title": "Feedback",
+      "collapsible": true,
+      "collapsed": true,
+      "children": [
+        {
+          "title": "callout",
+          "path": "/components/callout"
+        },
+        {
+          "title": "spinner",
+          "path": "/components/spinner"
+        },
+        {
+          "title": "skeleton",
+          "path": "/components/skeleton"
+        },
+        {
+          "title": "dialog",
+          "path": "/components/dialog"
+        },
+        {
+          "title": "drawer",
+          "path": "/components/drawer"
+        },
+        {
+          "title": "contextMenu",
+          "path": "/components/contextmenu"
+        },
+        {
+          "title": "popover",
+          "path": "/components/popover"
+        },
+        {
+          "title": "hoverCard",
+          "path": "/components/hovercard"
+        },
+        {
+          "title": "tooltip",
+          "path": "/components/tooltip"
+        }
+      ]
+    },
+    {
+      "title": "Fields and choices",
+      "collapsible": true,
+      "collapsed": true,
+      "children": [
+        {
+          "title": "input",
+          "path": "/components/input"
+        },
+        {
+          "title": "number",
+          "path": "/components/number"
+        },
+        {
+          "title": "slider",
+          "path": "/components/slider"
+        },
+        {
+          "title": "stepper",
+          "path": "/components/stepper"
+        },
+        {
+          "title": "pagination",
+          "path": "/components/pagination"
+        },
+        {
+          "title": "rating",
+          "path": "/components/rating"
+        },
+        {
+          "title": "calendar",
+          "path": "/components/calendar"
+        },
+        {
+          "title": "checkbox",
+          "path": "/components/checkbox"
+        },
+        {
+          "title": "switch",
+          "path": "/components/switch"
+        },
+        {
+          "title": "toggle",
+          "path": "/components/toggle"
+        },
+        {
+          "title": "select",
+          "path": "/components/select"
+        },
+        {
+          "title": "radio",
+          "path": "/components/radio"
+        },
+        {
+          "title": "segmented",
+          "path": "/components/segmented"
+        },
+        {
+          "title": "combo",
+          "path": "/components/combo"
+        },
+        {
+          "title": "command",
+          "path": "/components/command"
+        },
+        {
+          "title": "multiSelect",
+          "path": "/components/multiselect"
+        },
+        {
+          "title": "transfer",
+          "path": "/components/transfer"
+        },
+        {
+          "title": "reorder",
+          "path": "/components/reorder"
+        },
+        {
+          "title": "datePicker",
+          "path": "/components/datepicker"
+        },
+        {
+          "title": "timePicker",
+          "path": "/components/timepicker"
+        },
+        {
+          "title": "colorPicker",
+          "path": "/components/colorpicker"
+        }
+      ]
+    },
+    {
+      "title": "Native panels",
+      "collapsible": true,
+      "collapsed": true,
+      "children": [
+        {
+          "title": "textarea",
+          "path": "/components/textarea"
+        },
+        {
+          "title": "codeEditor",
+          "path": "/components/codeeditor"
+        },
+        {
+          "title": "richText",
+          "path": "/components/richtext"
+        },
+        {
+          "title": "dateRange",
+          "path": "/components/daterange"
+        },
+        {
+          "title": "monthPicker",
+          "path": "/components/monthpicker"
+        },
+        {
+          "title": "map",
+          "path": "/components/map"
+        },
+        {
+          "title": "attachment",
+          "path": "/components/attachment"
+        },
+        {
+          "title": "image",
+          "path": "/components/image"
+        },
+        {
+          "title": "gallery",
+          "path": "/components/gallery"
+        },
+        {
+          "title": "compare",
+          "path": "/components/compare"
+        },
+        {
+          "title": "pdf",
+          "path": "/components/pdf"
+        },
+        {
+          "title": "audio",
+          "path": "/components/audio"
+        },
+        {
+          "title": "video",
+          "path": "/components/video"
+        }
+      ]
+    },
+    {
+      "title": "Records",
+      "collapsible": true,
+      "collapsed": true,
+      "children": [
+        {
+          "title": "table",
+          "path": "/components/table"
+        },
+        {
+          "title": "keyValue",
+          "path": "/components/keyvalue"
+        },
+        {
+          "title": "timeline",
+          "path": "/components/timeline"
+        },
+        {
+          "title": "diff",
+          "path": "/components/diff"
+        },
+        {
+          "title": "feed",
+          "path": "/components/feed"
+        },
+        {
+          "title": "virtualList",
+          "path": "/components/virtuallist"
+        },
+        {
+          "title": "sheet",
+          "path": "/components/sheet"
+        },
+        {
+          "title": "kanban",
+          "path": "/components/kanban"
+        },
+        {
+          "title": "jsonViewer",
+          "path": "/components/jsonviewer"
+        },
+        {
+          "title": "console",
+          "path": "/components/console"
+        }
+      ]
+    },
+    {
+      "title": "Charts",
+      "collapsible": true,
+      "collapsed": true,
+      "children": [
+        {
+          "title": "chart",
+          "path": "/components/chart"
+        },
+        {
+          "title": "sparkline",
+          "path": "/components/sparkline"
+        },
+        {
+          "title": "area",
+          "path": "/components/area"
+        },
+        {
+          "title": "bars",
+          "path": "/components/bars"
+        },
+        {
+          "title": "histogram",
+          "path": "/components/histogram"
+        },
+        {
+          "title": "heatmap",
+          "path": "/components/heatmap"
+        },
+        {
+          "title": "pie",
+          "path": "/components/pie"
+        },
+        {
+          "title": "donut",
+          "path": "/components/donut"
+        },
+        {
+          "title": "multiLine",
+          "path": "/components/multiline"
+        },
+        {
+          "title": "stackedBars",
+          "path": "/components/stackedbars"
+        },
+        {
+          "title": "radar",
+          "path": "/components/radar"
+        },
+        {
+          "title": "scatter",
+          "path": "/components/scatter"
+        },
+        {
+          "title": "bubble",
+          "path": "/components/bubble"
+        },
+        {
+          "title": "gantt",
+          "path": "/components/gantt"
+        },
+        {
+          "title": "candlestick",
+          "path": "/components/candlestick"
+        },
+        {
+          "title": "waterfall",
+          "path": "/components/waterfall"
+        },
+        {
+          "title": "funnel",
+          "path": "/components/funnel"
+        },
+        {
+          "title": "treemap",
+          "path": "/components/treemap"
+        },
+        {
+          "title": "network",
+          "path": "/components/network"
+        },
+        {
+          "title": "progress",
+          "path": "/components/progress"
+        },
+        {
+          "title": "gauge",
+          "path": "/components/gauge"
+        },
+        {
+          "title": "ring",
+          "path": "/components/ring"
+        },
+        {
+          "title": "rings",
+          "path": "/components/rings"
+        }
+      ]
+    },
+    {
+      "title": "Graphics",
+      "collapsible": true,
+      "collapsed": true,
+      "children": [
+        {
+          "title": "canvas",
+          "path": "/components/canvas"
+        },
+        {
+          "title": "line",
+          "path": "/components/line"
+        },
+        {
+          "title": "circle",
+          "path": "/components/circle"
+        },
+        {
+          "title": "drawing",
+          "path": "/components/drawing"
+        },
+        {
+          "title": "workflow",
+          "path": "/components/workflow"
+        }
+      ]
+    }
+  ],
+  "plugins": {
+    "search": {}
+  },
+  "theme": {
+    "appearance": "dark"
+  }
+}

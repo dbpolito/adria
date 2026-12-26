@@ -1,0 +1,24 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "code",
+      "title": "code",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Code({ ui, state }) {\n  return ui.code(\"const total = hours * rate\")\n}",
+      "preview": {
+        "text": "Code",
+        "size": "title"
+      },
+      "detail": {
+        "code": "const total = hours * rate"
+      },
+      "state": {}
+    }
+  ]
+}

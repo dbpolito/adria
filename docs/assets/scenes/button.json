@@ -1,0 +1,31 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "button",
+      "title": "button",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "clicks": 0
+      },
+      "program": "export default function Button({ ui, state }) {\n  return ui\n    .button(\"Clicks: \" + state.clicks)\n    .key(\"count\")\n    .variant(\"primary\")\n    .onClick(() => (state.clicks = (state.clicks + 1) % 101))\n}",
+      "preview": {
+        "text": "Button",
+        "size": "title"
+      },
+      "detail": {
+        "button": "Clicks: 0",
+        "key": "count",
+        "variant": "primary",
+        "onClick": {
+          "script": "onClick:count"
+        }
+      }
+    }
+  ]
+}

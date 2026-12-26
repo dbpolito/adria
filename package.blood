@@ -3,7 +3,7 @@ Package {
     entry: "adria.main"
     toolchain: "0.0.23"
     ffi: .Some { value: Ffi {
-        symbols: ["adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height"]
+        symbols: ["adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_open_gallery"]
         macos: Link {
             c_sources: ["pinch.m"]
             c_flags: ["-fobjc-arc"]

@@ -1,0 +1,46 @@
+import {existsSync,readFileSync,globSync} from 'node:fs'
+import {isDeepStrictEqual} from 'node:util'
+import {dirname,resolve} from 'node:path'
+import {entries} from './catalog.mjs'
+
+const search = JSON.parse(readFileSync('site-web/_docmd-search/search-index.json'))
+const documents = new Set(Object.values(search.documentIds))
+for (const {key} of entries) {
+  const path = `components/${key.toLowerCase()}/`
+  if (!documents.has(path)) throw Error(`Missing search entry: ${path}`)
+}
+for (const site of ['site','site-web']) {
+  const live = `${site}/assets/live`
+  const preview = readFileSync(`${live}/preview.html`,'utf8')
+  if(site==='site'){
+    if(!preview.includes('globalThis.adriaWorkerURL=') || preview.includes('src="./preview.js"'))
+      throw Error('Offline playground is not bundled')
+  } else {
+    for(const file of ['surface.wasm','worker.wasm','ui.wgsl','preview.js','evaluate.js','programs.js','abi.js','host.js','render.js','editor.js','code.js','window.js','trap.js'])
+      if(!existsSync(`${live}/${file}`)) throw Error(`Missing live asset: ${file}`)
+  }
+  const catalog=JSON.parse(readFileSync(`${live}/catalog.json`))
+  if(globSync(`${site}/components/*/index.html`).length!==entries.length ||
+     Object.keys(catalog).length!==entries.length) throw Error(`${site}: unexpected component count`)
+  for(const {key} of entries){
+    const slug=key.toLowerCase()
+    const page=readFileSync(`${site}/components/${slug}/index.html`,'utf8')
+    const stateFile=`${site}/assets/pages/${slug}.state.json`
+    const state=existsSync(stateFile)?JSON.parse(readFileSync(stateFile,'utf8')):{}
+    if(!isDeepStrictEqual(state,catalog[slug]?.widgets[0].state))
+      throw Error(`${site}: initial state differs from the playground for ${key}`)
+    if(!page.includes(`src="../../assets/live/preview.html?${slug}"`) ||
+       catalog[slug]?.widgets[0].program!==readFileSync(`${site}/assets/pages/${slug}.js`,'utf8').trim())
+      throw Error(`${site}: missing or stale playground: ${key}`)
+  }
+  const pages = globSync(`${site}/**/index.html`)
+  for(const page of pages) {
+    const html = readFileSync(page,'utf8')
+    for(const [,url] of html.matchAll(/(?:href|src)="([^"?#]+)/g)) {
+      if(url.includes(':') || url.startsWith('//')) continue
+      const path = site==='site-web' && url.startsWith('/') ? resolve(site,url.slice(1)) : resolve(dirname(page),url)
+      if(!existsSync(path)) throw Error(`${page}: broken link ${url}`)
+    }
+  }
+  console.log(`${site}: checked local links in ${pages.length} pages`)
+}

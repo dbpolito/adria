@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "pdf",
+      "title": "pdf",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": ""
+      },
+      "program": "export default function Pdf({ ui, state }) {\n  return ui.pdf(\"value\").label(\"pdf\")\n}",
+      "preview": {
+        "text": "Pdf",
+        "size": "title"
+      },
+      "detail": {
+        "pdf": "value",
+        "label": "pdf"
+      }
+    }
+  ]
+}

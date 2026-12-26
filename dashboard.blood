@@ -72,13 +72,11 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
         } else if s.flight is .Some(i) {
             detail(s, i, width, mut v)
         }
-        if s.overlay is .Some(layer) && s.selected is .Some(index) {
-            show_layer(s.board.widgets[index],layer,index,width,height,mut v)
-        }
+        show_layer(s,width,height,mut v)
         if s.selected is .Some(i) && s.board.widgets[i].card_drag is .Some(drag) && drag.moving {
             let w = s.board.widgets[i]
             v.col("lift",ui.Box { w:.Fixed(drag.x + drag.width),h:.Fixed(drag.y + drag.height),align:.End,justify:.End }) { mut v =>
-                task_card("floating",drag.title,drag.width,drag.height,w.theme,true,mut v)
+                task_card("floating",drag.title,drag.description,drag.width,drag.height,w.theme,true,mut v)
             }
         }
         if s.selected is .Some(i) && (!s.toasts.is_empty() || !s.feedback.is_empty()) {
@@ -172,6 +170,30 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
             }
         }
     }
+    // Paint above the preview without adding a second drag target.
+    let pressed = s.resizing && s.held == .Some(i)
+    if !compact && s.flight.is_none() && !s.palette && (pressed || s.resize_hover == .Some(i)) {
+        let radius = 29.0 * scale
+        let alpha = if pressed { 0.42 } else { 0.25 }
+        v.col("corner-$i",ui.Box { w:.Fixed(right),h:.Fixed(bottom),align:.End,justify:.End }) { mut v =>
+            v.canvas_static("wash",ui.Size { w:radius,h:radius }) { mut c =>
+                // Follow the squircle, fading inward and toward both ends of the curve.
+                let clear = ui.Color.from_rgb(tone,0.0)
+                let last = pt(radius,0.0)
+                let color = clear
+                for j in 1..17u64 {
+                    let a = std.f32.TAU * j.to_f32() / 64.0
+                    let x = std.num.max(0.0,std.f32.cos(a))
+                    let y = std.f32.sin(a)
+                    let next = pt(radius * std.f32.sqrt(x),radius * std.f32.sqrt(y))
+                    let tint = ui.Color.from_rgb(tone,alpha * 2.0 * x * y)
+                    c.tri(pt(0.0,0.0),last,next,clear,color,tint,0)
+                    last = next
+                    color = tint
+                }
+            }
+        }
+    }
 }
 
 priv fn centered(mut v: ui.View<Msg>, size: f32, rgb: u32) -> ui.StyleId {
@@ -189,7 +211,13 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 v.text_box("title", s.board.title, .Fill, .Hug, font(mut v, 15.0, MUTED, false))
             } else { v.space() }
             if width > 780.0 { v.text("source", s.source, font(mut v, 12.0, MINT, true)) }
-            if !s.busy { button(mut v,"toolkit",if s.toolkit { if s.external { "←  Canvas" } else { "←  Playground" } } else { "Component kit  →" },false,.Toolkit) }
+            if !s.busy {
+                let compact = width - inset < 540.0
+                let kit = if s.toolkit { if s.external || compact { "←  Canvas" } else { "←  Playground" } }
+                    else if compact { "Kit" } else { "Component kit  →" }
+                button(mut v,"toolkit",kit,false,.Toolkit)
+                button(mut v,"gallery","Gallery ↗",false,.Gallery)
+            }
             button(mut v, "fit", "Fit", false, .Fit)
         }
         v.space()
@@ -218,11 +246,13 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     let w = s.board.widgets[i]
     let t = w.theme
     let opacity = ease(std.num.clamp((s.progress - 0.5) / 0.3, 0.0, 1.0))
-    let margin = std.num.max(if width < 700.0 { 18.0 } else { 40.0 },(width - 1120.0) * 0.5)
+    let gallery = !s.inspect && gallery_component(s,w).is_some()
+    let max_width = if gallery { 880.0 } else { 1120.0 }
+    let margin = std.num.max(if width < 700.0 { 18.0 } else { 40.0 },(width - max_width) * 0.5)
     v.col("detail", ui.Box { h: .Fill, style: v.style(ui.Style { opacity,bg:.Some(ink(t.paper)) }) }) { mut v =>
         if !s.palette && s.overlay.is_none() && s.pending_action.is_none() {
-            v.key(.Char { ch:'i' },ui.Mods { cmd:true },.Inspect)
-            v.key(.Char { ch:'e' },ui.Mods { cmd:true },.Patch)
+            if !w.program.is_empty() { v.key(.Char { ch:'i' },ui.Mods { cmd:true },.Inspect) }
+            if s.scripts { v.key(.Char { ch:'e' },ui.Mods { cmd:true },.EditPage) }
             v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance)
         }
         let left = std.num.max(16.0,s.titlebar_left)
@@ -235,27 +265,39 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             }
             v.space()
             nav_action(mut v,t,"appearance",if t.light { "Dark" } else { "Light" },.Appearance)
-            if !s.inspect { nav_action(mut v,t,"json","‹ ›",.Inspect) }
+            if !s.inspect && !w.program.is_empty() { nav_action(mut v,t,"code","‹ ›",.Inspect) }
             if !s.busy && s.inspect {
-                nav_action(mut v,t,"patch","Edit JSON",.Patch)
+                if s.scripts {
+                    let state_edit = s.code.part == "State" && w.program.trim().starts_with("export default function")
+                    nav_action(mut v,t,"edit",if state_edit { "Edit state" } else { "Edit code" },.EditPage)
+                }
                 nav_action(mut v,t,"remix","Remix",.Remix)
             }
             if !s.inspect { nav_action(mut v,t,"ask",if compact { "⌘K" } else { "OpenCode   ⌘K" },.Palette) }
         }
-        v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(ui.Color.from_rgb(t.text,0.08)) }) })
+        v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(hairline(t)) }) })
         v.col("page", ui.Box { h: .Fill, pad: ui.Insets.xy(margin,24.0) }) { mut v =>
             if s.inspect {
-                v.scroll("inspector", ui.Box { h: .Fill, gap: 14.0 }) { mut v =>
-                    v.text_box("name", "${w.title}  /  JSON", .Fill, .Hug, font(mut v, 20.0, t.text, true))
-                    let code = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_MONO), color: .Some(ink(t.text)) })
-                    let json = widget_json(w)
-                    v.text_box("source", std.json.format_pretty(json) ?? json.clone(), .Fill, .Hug, code)
-                }
+                inspector(s,w,width - margin * 2.0,mut v)
                 return
             }
-            v.scroll("body", ui.Box { h: .Fill, gap: 18.0 }) { mut v =>
-                v.text_box("title", w.title, .Fill, .Hug, font(mut v, 26.0, t.text, true))
-                render(w, w.detail, i, "content", width - margin * 2.0 - 8.0, 1.0, true, mut v)
+            let body = if gallery {
+                let room = v.height() - s.header_height - 49.0
+                ui.Box { h:.Hug,min_h:112.0,max_h:std.num.max(112.0,room - 58.0 - std.num.min(240.0,v.height() * 0.24)),gap:18.0 }
+            } else { ui.Box { h:.Fill,gap:18.0 } }
+            v.scroll("body",body) { mut v =>
+                if gallery {
+                    v.row("heading",ui.Box { align:.Center,gap:12.0 }) { mut v =>
+                        v.text("title","Components",font(mut v,22.0,t.text,true))
+                        if w.preview.kind == "column" && !w.preview.kids.is_empty() {
+                            v.text("category",w.preview.kids[0].text,font(mut v,13.0,t.muted,false))
+                        }
+                    }
+                } else { v.text_box("title", w.title, .Fill, .Hug, font(mut v, 26.0, t.text, true)) }
+                render(w, w.detail, i, "content", width - margin * 2.0 - (if gallery { 0.0 } else { 8.0 }), 1.0, true, mut v)
+            }
+            if gallery_component(s,w) is .Some(name) {
+                gallery_inspector(s,w,name,width - margin * 2.0,mut v)
             }
         }
     }
@@ -269,27 +311,27 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         let panel = v.style(ui.Style { fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0), ..surface(Theme {},12.0) })
         v.col("palette", ui.Box { w: .Fixed(std.num.min(620.0, width - 44.0)), gap: 16.0, style: panel }) { mut v =>
             v.row("heading", ui.Box { align: .Center }) { mut v =>
-                v.text("title", if s.local { "Local JSON edit" } else { "✦   Ask OpenCode" }, font(mut v, 19.0, INK, true))
+                v.text("title","✦   Ask OpenCode",font(mut v,19.0,INK,true))
                 v.space()
                 button(mut v, "close", "Esc   ×", false, .Back)
             }
             let field = v.style(ui.Style { bg: .Some(ink(0x1b1d21)), radius: 8.0, color: .Some(ink(INK)), pad: ui.Insets.xy(14.0, 8.0) })
-            v.field("prompt", "Add, move or change a widget…", s.prompt, ui.FieldSpec { style: field, h: .Fixed(46.0) },
+            v.field("prompt", if s.selected.is_some() { "Change this page…" } else { "Build a new page…" }, s.prompt, ui.FieldSpec { style: field, h: .Fixed(46.0) },
                 { move text => .Edit(move text) })
-            if !s.local && !s.busy && s.selected is .Some(index) {
+            if !s.busy && s.selected is .Some(index) {
                 v.row("context",ui.Box { gap:8.0 }) { mut v =>
                     button(mut v,"remix","Remix ${s.board.widgets[index].title}",false,.Remix)
-                    button(mut v,"local","Edit JSON   ⌘E",false,.Patch)
+                    if s.scripts { button(mut v,"local","Edit code   ⌘E",false,.EditPage) }
                 }
             }
-            let hint = if !s.notice.is_empty() { s.notice.clone() } else if s.local { "Change the suggested patch or apply it as written." } else if s.selected.is_some() { "⌘I   Inspect page      ⌘L   Switch appearance" } else { "Try: Build an interactive savings goal with a slider and a progress ring." }
+            let hint = if !s.notice.is_empty() { s.notice.clone() } else if s.selected.is_some() { "⌘I   Inspect page      ⌘L   Switch appearance" } else { "Try: Build an interactive savings goal with a slider and a progress ring." }
             v.text_box("hint", hint, .Fill, .Hug, font(mut v, 13.0, MUTED, false))
-            v.text_box("scope", if s.local { "Applied offline. No data is sent." } else { "Sending includes the current canvas, form text and control values." }, .Fill, .Hug, font(mut v, 12.0, MUTED, false))
+            v.text_box("scope", "Sending includes the current canvas, form text and control values.", .Fill, .Hug, font(mut v, 12.0, MUTED, false))
             v.row("actions", ui.Box { align: .Center }) { mut v =>
                 if !s.busy {
                     if !s.external || s.toolkit { button(mut v, "reset", "Reset demo", false, .Reset) }
                     v.space()
-                    button(mut v, "send", if s.local { "Apply   ↵" } else { "Generate   ↵" }, true, .Generate)
+                    button(mut v, "send", "Generate   ↵", true, .Generate)
                 }
             }
             v.key(.Enter, ui.Mods {}, .Generate)

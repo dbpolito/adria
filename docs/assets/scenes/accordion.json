@@ -1,0 +1,37 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "accordion",
+      "title": "accordion",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "open": 1
+      },
+      "program": "export default function Accordion({ ui, state }) {\n  return ui\n    .accordion(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"open\")\n    .label(\"Workspace\")\n}",
+      "preview": {
+        "text": "Accordion",
+        "size": "title"
+      },
+      "detail": {
+        "accordion": [
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          }
+        ],
+        "bind": "open",
+        "label": "Workspace"
+      }
+    }
+  ]
+}

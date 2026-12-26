@@ -1,0 +1,3 @@
+export default function Toggle({ ui, state }) {
+  return ui.toggle("value").label("Send updates")
+}

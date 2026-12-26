@@ -1,10 +1,31 @@
 namespace adria
 
 priv const MAX_WIDGETS: u64 = 12
-priv const MAX_JSON: u64 = 48000
+priv const MAX_JSON: u64 = 524288
+priv const MAX_PROGRAM: u64 = 131072
+priv const MAX_NODES: u64 = 512
+priv const MAX_FIELDS: u64 = 128
+priv const MAX_CHOICES: u64 = 512
 
-@derive(Copy)
-priv struct InvalidBoard {}
+priv struct InvalidBoard { message: str = "" }
+
+priv fn count_node(depth:u64,mut count:u64) fails { InvalidBoard } {
+    if depth > 9 { fail InvalidBoard { message:"Component depth exceeds 9. Flatten the layout." } }
+    count += 1
+    if count > MAX_NODES { fail InvalidBoard { message:"Page exceeds $MAX_NODES nodes across compact, preview and detail." } }
+}
+
+priv fn check_program(code:str) fails { InvalidBoard } {
+    if code.len() > MAX_PROGRAM {
+        fail InvalidBoard { message:"Page source is ${code.len()} bytes. Maximum: $MAX_PROGRAM UTF-8 bytes." }
+    }
+}
+
+priv fn check_canvas(text:str) fails { InvalidBoard } {
+    if text.len() > MAX_JSON {
+        fail InvalidBoard { message:"Canvas or update is ${text.len()} bytes. Maximum: $MAX_JSON bytes." }
+    }
+}
 
 priv struct Board {
     title: str
@@ -12,6 +33,8 @@ priv struct Board {
 }
 
 priv struct Binding {
+    ceiling: i64 = 100
+    json: str = ""
     name: str
     value: i64 = 0
     text: Option<str> = .None
@@ -29,8 +52,9 @@ priv struct Widget {
     wide: bool
     dimensions: Vec<f32> = []
     state: Vec<Binding>
-    menu: str = ""
-    data: str = ""
+    // Pages retain their defaults even when a native control mutates state in place.
+    initial_state: str = ""
+    schema: str = ""
     program: str = ""
     drop: str = ""
     compact: Node
@@ -42,6 +66,8 @@ priv struct Widget {
 }
 
 priv struct Action {
+    dismiss_layer: bool = false
+    keep_parent: bool = false
     kind: str = ""
     name: str = ""
     amount: i64 = 0
@@ -52,11 +78,22 @@ priv struct Action {
 }
 
 priv struct Node {
+    dialog_title: str = ""
+    footer: Vec<Node> = []
+    actions_align: str = "right"
+    min_width: f32 = 88.0
+    list_style: str = ""
+    lane_ids: Vec<str> = []
+    lane_names: Vec<str> = []
+    descriptions: Vec<str> = []
+    lanes: Vec<Vec<u64>> = []
     key: str = ""
     kind: str
     text: str = ""
     label: str = ""
     color: str = "ink"
+    callout_prefix: str = ""
+    variant: str = "outline"
     size: str = ""
     align: str = "start"
     weight: str = ""
@@ -73,6 +110,7 @@ priv struct Node {
     loading: str = ""
     bind: str = ""
     options: Vec<str> = []
+    groups: Vec<OptionGroup> = []
     rows: Vec<Vec<str>> = []
     filter: str = ""
     selection: str = ""
@@ -112,8 +150,14 @@ priv fn identifier(name: str) -> bool {
     true
 }
 
-priv fn binding(state: Vec<Binding>, name: str) -> Option<u64> {
+priv fn state_index(state: Vec<Binding>, name: str) -> Option<u64> {
     for i in 0..state.len() { if state[i].name == name { return .Some(i) } }
+    .None
+}
+
+// Only scalar control values can be bound to native inputs.
+priv fn binding(state: Vec<Binding>, name: str) -> Option<u64> {
+    if state_index(state,name) is .Some(i) && state[i].json.is_empty() { return .Some(i) }
     .None
 }
 
@@ -210,25 +254,27 @@ priv fn validate_text(text: str, state: Vec<Binding>) fails { InvalidBoard } {
     let _ = interpolate(text, state)?
 }
 
-priv fn read_state(c: std.json.Cursor, mut state: Vec<Binding>) fails { InvalidBoard, std.json.Bad } {
+priv fn read_state(c: std.json.Cursor, mut state: Vec<Binding>, selects: Vec<str>) fails { InvalidBoard, std.json.Bad } {
     let fields = c
     let seen: Vec<str> = []
     while fields.next_field()? is .Some(f) {
         let name = f.key_str()?
         let entry = Binding { name: name.clone() }
+        if one_of(name,selects) { entry.ceiling = MAX_CHOICES.to_i64() - 1 }
         if f.value.raw()?[0] == 34 {
             let text = f.value.as_str()?
-            if text.len() > 1024 { fail InvalidBoard {} }
-            entry.text = .Some(move text)
+            if text.len() <= 1024 { entry.text = .Some(move text) }
+            else { entry.json = raw(f.value)? }
         } else {
-            entry.value = f.value.as_i64()?
-            if entry.value < 0 || entry.value > 100 { fail InvalidBoard {} }
+            let scalar = f.value.as_i64() ?? -1
+            if scalar >= 0 && scalar <= entry.ceiling { entry.value = scalar }
+            else { entry.json = raw(f.value)? }
         }
         if !identifier(name) || one_of(name, seen) { fail InvalidBoard {} }
         seen.push(name.clone())
-        if binding(state, name) is .Some(i) { state[i] = move entry }
+        if state_index(state, name) is .Some(i) { state[i] = move entry }
         else { state.push(move entry) }
-        if state.len() > 32 { fail InvalidBoard {} }
+        if state.len() > MAX_FIELDS { fail InvalidBoard { message:"Page state exceeds $MAX_FIELDS top-level fields." } }
     }
 }
 
@@ -276,7 +322,8 @@ priv fn read_action(c: std.json.Cursor, state: Vec<Binding>) -> Action fails { I
             action.text = .Some(move value)
         }
     } else { keys(c, [action.kind.clone()])? }
-    if action.amount < -100 || action.amount > 100 { fail InvalidBoard {} }
+    let ceiling = if action.kind == "set" { state[binding(state,action.name) ?? 0].ceiling } else { 100 }
+    if action.amount < -100 || action.amount > ceiling { fail InvalidBoard {} }
     move action
 }
 
@@ -288,33 +335,56 @@ priv fn valid_color(color: str) -> bool {
     one_of(color, ["ink","muted","mint","lilac","amber","blue","rose","accent"])
 }
 
+priv struct OptionGroup {
+    label: str
+    first: u64
+}
+
+priv fn container_kind(kind:str) -> bool {
+    one_of(kind, ["row","column","grid","stack","scroll","canvas","card","section","accordion","tabs",
+        "dialog","drawer","popover","contextMenu","hoverCard","split","sidebar","appShell","sticky","dropdown","buttonGroup"])
+}
+
+priv fn grouped_options(options:std.json.Cursor) -> bool fails { std.json.Bad } {
+    let array = options
+    let .Some(first) = array.next_elem()? else { return false }
+    first.raw()?[0] == 123
+}
+
+// Discover index bindings before validating references in any of the three views.
+// Other integers above 100 remain opaque JSON, as before.
+priv fn select_bindings(c:std.json.Cursor,mut selects:Vec<str>,depth:u64,mut count:u64) fails { InvalidBoard,std.json.Bad } {
+    count_node(depth,mut count)?
+    let fields = c
+    while fields.next_field()? is .Some(field) {
+        let kind = field.key_str()?
+        if field.value.raw()?[0] == 91 && container_kind(kind) {
+            let kids = field.value
+            while kids.next_elem()? is .Some(child) { select_bindings(child,mut selects,depth+1,mut count)? }
+        } else if kind == "select" && c.get_field("options")? is .Some(options) && grouped_options(options)? {
+            selects.push(field.value.as_str()?)
+        }
+    }
+}
+
 priv fn read_node(c: std.json.Cursor, state: Vec<Binding>, depth: u64, shapes: bool, mut count: u64) -> Node fails { InvalidBoard, std.json.Bad } {
-    count += 1
-    if depth > 9 || count > 128 { fail InvalidBoard {} }
+    count_node(depth,mut count)?
     let kind = ""
-    let selector = ""
     let fields = c
     let seen: Vec<str> = []
     while fields.next_field()? is .Some(f) {
         let name = f.key_str()?
         if one_of(name, seen) { fail InvalidBoard {} }
         seen.push(name.clone())
-        if one_of(name,["variant","direction","severity","placement","appearance","type"]) {
-            if !selector.is_empty() { fail InvalidBoard {} }
-            selector = move name
-            continue
-        }
-        if one_of(name, ["key","pad","radius","height","breakpoint","color","gap","align","size","weight","label","columns","onClick","onChange","onSubmit","disabled","loading",
+        if one_of(name, ["key","pad","radius","height","breakpoint","minWidth","style","tone","color","gap","align","size","weight","label","columns","onClick","onChange","onSubmit","disabled","loading",
             "bind","options","filter","sort","page","limit","show","equals","hint","min","max","step","confirm","year","month","required",
-            "selection","visible","widths","editable","expanded"]) { continue }
+            "selection","visible","widths","editable","expanded","title","primary","secondary","actionsAlign","variant"]) { continue }
         if !kind.is_empty() { fail InvalidBoard {} }
         kind = move name
     }
     if kind.is_empty() { fail InvalidBoard {} }
     if c.opt_str("key")? is .Some(key) && !identifier(key) { fail InvalidBoard {} }
-    let original = kind.clone()
-    let payload = c.field(original)?
-    kind = primitive(c,original,selector)?
+    let payload = c.field(kind)?
     let n = Node {
         kind: kind.clone(),key:c.str_or("key","")?, color: c.str_or("color", "ink")?, label: c.str_or("label", "")?,
         size: c.str_or("size", "")?, align: c.str_or("align", "start")?, weight: c.str_or("weight", "")?,
@@ -328,10 +398,64 @@ priv fn read_node(c: std.json.Cursor, state: Vec<Binding>, depth: u64, shapes: b
         height:c.f64_or("height",200.0)?.to_f32(),breakpoint:c.f64_or("breakpoint",540.0)?.to_f32()
         disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
     }
+    if seen.contains("variant") {
+        n.variant = c.field("variant")?.as_str()?
+        if !one_of(kind,["button","iconButton","dropdown","popover","toggle"]) ||
+            !one_of(n.variant,["outline","primary","ghost","subtle"]) { fail InvalidBoard {} }
+        if n.variant == "subtle" && !seen.contains("color") { n.color = "muted" }
+    }
+    if kind == "callout" {
+        let level = c.str_or("tone","info")?
+        let fallback = if level == "info" { n.callout_prefix = "ⓘ   "; "blue" }
+            else if level == "warning" { n.callout_prefix = "⚠   "; "amber" }
+            else if level == "error" { n.callout_prefix = "⊗   "; "rose" }
+            else if level == "success" { n.callout_prefix = "✓   "; "mint" }
+            else if level == "neutral" { "ink" }
+            else { fail InvalidBoard {} }
+        if !seen.contains("color") { n.color = fallback }
+    } else if seen.contains("tone") { fail InvalidBoard {} }
+    if c.get_field("minWidth")? is .Some(minimum) {
+        if kind != "row" && kind != "grid" { fail InvalidBoard {} }
+        n.min_width = minimum.as_f64()?.to_f32()
+        if !(n.min_width >= 40.0 && n.min_width <= 1800.0) { fail InvalidBoard {} }
+    }
+    if c.get_field("style")? is .Some(style) {
+        n.list_style = style.as_str()?
+        if kind != "list" || !one_of(n.list_style,["bullets","numbered","logs","chips"]) { fail InvalidBoard {} }
+        if (n.list_style == "chips") != !n.bind.is_empty() { fail InvalidBoard {} }
+    }
     if !valid_color(n.color) || !one_of(n.size, ["","small","body","title","display"]) ||
         !one_of(n.align, ["start","center","end"]) || !one_of(n.weight, ["","regular","medium"]) ||
         !(n.gap >= 0.0 && n.gap <= 40.0) || n.columns < 1 || n.columns > 6 { fail InvalidBoard {} }
     validate_text(n.label, state)?
+    if kind == "dialog" || kind == "drawer" {
+        n.dialog_title = c.str_or("title",n.label)?
+        validate_text(n.dialog_title,state)?
+        n.actions_align = c.str_or("actionsAlign","right")?
+        if !one_of(n.actions_align,["left","right","split"]) { fail InvalidBoard {} }
+        for role in ["secondary","primary"] {
+            if c.get_field(role)? is .Some(spec) {
+                let btn = Node { kind:"button" }
+                if role == "secondary" && spec.raw()?[0] == 34 {
+                    count_node(depth + 1,mut count)?
+                    btn.text = spec.as_str()?
+                    validate_text(btn.text,state)?
+                } else {
+                    btn = read_node(spec,state,depth + 1,false,mut count)?
+                    if btn.kind != "button" { fail InvalidBoard {} }
+                    btn.action.dismiss_layer = true
+                }
+                if btn.text.trim().is_empty() { fail InvalidBoard {} }
+                if role == "primary" && spec.get_field("variant")?.is_none() { btn.variant = "primary" }
+                btn.kind = role.clone()
+                n.footer.push(move btn)
+            }
+        }
+    } else {
+        for prop in ["title","primary","secondary","actionsAlign"] {
+            if one_of(prop,seen) { fail InvalidBoard {} }
+        }
+    }
     if !(n.pad >= 0.0 && n.pad <= 64.0 && n.radius >= 0.0 && n.radius <= 60.0 &&
         n.height >= 48.0 && n.height <= 1000.0 && n.breakpoint >= 200.0 && n.breakpoint <= 1800.0) { fail InvalidBoard {} }
     if n.year < 1900 || n.year > 2400 || n.month < 1 || n.month > 12 { fail InvalidBoard {} }
@@ -339,20 +463,38 @@ priv fn read_node(c: std.json.Cursor, state: Vec<Binding>, depth: u64, shapes: b
         n.min >= n.max || n.step < 1 || n.step > 100 { fail InvalidBoard {} }
     if !n.show.is_empty() && !numeric(state,n.show) { fail InvalidBoard {} }
     if c.get_field("options")? is .Some(options) {
-        n.options = options.decode<Vec<str>>()?
-        if n.options.is_empty() || n.options.len() > 20 { fail InvalidBoard {} }
+        if kind == "select" && grouped_options(options)? {
+            let groups = options
+            while groups.next_elem()? is .Some(group) {
+                keys(group,["label","options"])?
+                let label = group.field("label")?.as_str()?
+                validate_text(label,state)?
+                let choices = group.field("options")?.decode<Vec<str>>()?
+                if label.trim().is_empty() || choices.is_empty() || n.options.len()+choices.len() > MAX_CHOICES { fail InvalidBoard {} }
+                n.groups.push(OptionGroup { label:move label,first:n.options.len() })
+                for choice in choices {
+                    if choice.trim().is_empty() { fail InvalidBoard {} }
+                    n.options.push(choice.clone())
+                }
+            }
+        } else {
+            n.options = options.decode<Vec<str>>()?
+            if n.options.is_empty() || n.options.len() > 20 { fail InvalidBoard {} }
+        }
         for option in n.options { validate_text(option,state)? }
     }
     let clickable = kind == "button" || kind == "iconButton"
     if !clickable && (c.get_field("onClick")?.is_some() || c.get_field("required")?.is_some() || c.get_field("confirm")?.is_some() ||
-        !n.disabled.is_empty() || !n.loading.is_empty()) { fail InvalidBoard {} }
+        (kind != "dropdown" && (!n.disabled.is_empty() || !n.loading.is_empty()))) { fail InvalidBoard {} }
     for flag in [n.disabled.clone(),n.loading.clone()] { if !flag.is_empty() && !numeric(state,flag) { fail InvalidBoard {} } }
     if c.get_field("onChange")? is .Some(action) {
-        if !one_of(kind,["input","search","number","checkbox","toggle","switch","slider","calendar","rating","stepper","select","radio","segmented","kanban","reorder"]) { fail InvalidBoard {} }
-        n.change = .Some(read_action(action,state)?)
+        if !one_of(kind,reactive_change_keys()) && !one_of(kind,explicit_change_keys()) { fail InvalidBoard {} }
+        let after = read_action(action,state)?
+        after.keep_parent = kind == "select"
+        n.change = .Some(move after)
     }
     if c.get_field("onSubmit")? is .Some(action) {
-        if !one_of(kind,["input","search","number"]) { fail InvalidBoard {} }
+        if !one_of(kind,reactive_submit_keys()) && !one_of(kind,explicit_submit_keys()) { fail InvalidBoard {} }
         n.submit = .Some(read_action(action,state)?)
     }
     if shapes {
@@ -361,23 +503,29 @@ priv fn read_node(c: std.json.Cursor, state: Vec<Binding>, depth: u64, shapes: b
         if n.points.len() != (if kind == "line" { 4 } else { 3 }) { fail InvalidBoard {} }
         for p in n.points { if !(p >= 0.0 && p <= 100.0) { fail InvalidBoard {} } }
         if kind == "circle" && (n.points[2] <= 0.0 || n.points[2] > 50.0) { fail InvalidBoard {} }
-    } else if one_of(kind, ["row","column","grid","stack","wrap","scroll","canvas","card","section","accordion","tabs","form","tree",
-        "dialog","drawer","popover","menu","contextMenu","hoverCard","toolbar","split","sidebar","panel","verticalTabs","appShell","buttonGroup","sticky"]) {
+    } else if container_kind(kind) {
+        if kind == "dropdown" && n.label.trim().is_empty() { fail InvalidBoard {} }
         let array = payload
         while array.next_elem()? is .Some(child) {
             let item = read_node(child, state, depth + 1, kind == "canvas", mut count)?
+            if kind == "dropdown" && (item.kind != "button" || item.text.trim().is_empty()) { fail InvalidBoard {} }
+            if kind == "dropdown" {
+                item.action.keep_parent = true
+                for step in mut item.action.sequence { step.keep_parent = true }
+            }
+            if kind == "buttonGroup" && !one_of(item.kind,["button","iconButton","dropdown"]) { fail InvalidBoard {} }
             if !item.key.is_empty() {
                 for sibling in n.kids { if sibling.key == item.key { fail InvalidBoard {} } }
             }
             n.kids.push(move item)
         }
         if n.kids.is_empty() { fail InvalidBoard {} }
-        if one_of(kind, ["accordion","tabs","tree"]) && !numeric(state,n.bind) { fail InvalidBoard {} }
+        if one_of(kind, ["accordion","tabs"]) && !numeric(state,n.bind) { fail InvalidBoard {} }
         if kind == "tabs" && n.options.len() != n.kids.len() { fail InvalidBoard {} }
         if kind == "split" && (n.kids.len() != 2 || !numeric(state,n.bind)) { fail InvalidBoard {} }
         if kind == "appShell" && n.kids.len() != 2 { fail InvalidBoard {} }
         if kind == "sticky" && n.kids.len() != 2 { fail InvalidBoard {} }
-        if one_of(kind,["sidebar","verticalTabs"]) && (n.options.len() != n.kids.len() || !numeric(state,n.bind)) { fail InvalidBoard {} }
+        if kind == "sidebar" && (n.options.len() != n.kids.len() || !numeric(state,n.bind)) { fail InvalidBoard {} }
     } else if one_of(kind,["multiLine","stackedBars","scatter","bubble","radar","funnel","treemap","candlestick","waterfall","gantt","network"]) {
         n.series = payload.decode<Vec<Vec<u64>>>()?
         if n.series.is_empty() || n.series.len() > 64 { fail InvalidBoard {} }
@@ -397,22 +545,23 @@ priv fn read_node(c: std.json.Cursor, state: Vec<Binding>, depth: u64, shapes: b
         for item in n.options { validate_text(item,state)? }
     } else if kind == "jsonViewer" {
         n.text = payload.as_str()?
-        if n.text != "data" && n.text != "state" { fail InvalidBoard {} }
+        if n.text != "state" { fail InvalidBoard {} }
         if !numeric(state,n.bind) { fail InvalidBoard {} }
-    } else if one_of(kind,["combo","multiSelect","colorPicker","timePicker","datePicker","command","transfer","reorder","kanban","sheet","drawing","workflow","console",
+    } else if kind == "kanban" {
+        if !n.options.is_empty() || c.get_field("columns")?.is_some() || !n.hint.is_empty() { fail InvalidBoard {} }
+        n.text = payload.as_str()?
+        read_kanban(mut n,state)?
+    } else if one_of(kind,["combo","multiSelect","colorPicker","timePicker","datePicker","command","transfer","reorder","sheet","drawing","workflow","console",
         "textarea","codeEditor","image","gallery","compare","attachment","pdf","audio","video","map","dateRange","monthPicker","richText"]) {
         n.text = payload.as_str()?
         if binding(state,n.text).is_none() || numeric(state,n.text) { fail InvalidBoard {} }
-        if one_of(kind,["combo","multiSelect","command","transfer","reorder","kanban","sheet"]) && n.options.is_empty() { fail InvalidBoard {} }
+        if one_of(kind,["combo","multiSelect","command","transfer","reorder","sheet"]) && n.options.is_empty() { fail InvalidBoard {} }
         if kind == "command" && !numeric(state,n.bind) { fail InvalidBoard {} }
         if kind == "console" && (binding(state,n.bind).is_none() || numeric(state,n.bind) || n.bind == n.text) { fail InvalidBoard {} }
-        if one_of(kind,["kanban","sheet"]) && n.columns < 2 { fail InvalidBoard {} }
-        if kind == "kanban" && n.options.len() > 12 { fail InvalidBoard {} }
-        if kind == "kanban" && !n.bind.is_empty() &&
-            (n.bind == n.text || binding(state,n.bind).is_none() || numeric(state,n.bind)) { fail InvalidBoard {} }
+        if kind == "sheet" && n.columns < 2 { fail InvalidBoard {} }
         if kind == "sheet" && n.options.len() > 6 { fail InvalidBoard {} }
         if kind == "workflow" && (n.options.len() < 2 || !numeric(state,n.bind)) { fail InvalidBoard {} }
-    } else if one_of(kind,["tooltip","spinner","error","delta","kpi","message","swatch"]) {
+    } else if one_of(kind,["tooltip","spinner","delta","kpi","swatch"]) {
         n.text = payload.as_str()?
         validate_text(n.text,state)?
     } else if one_of(kind, ["chart","sparkline","bars","donut","heatmap","histogram","pie","area"]) {
@@ -470,17 +619,18 @@ priv fn read_node(c: std.json.Cursor, state: Vec<Binding>, depth: u64, shapes: b
         for name in [n.sort.clone(),n.page.clone(),n.bind.clone()] {
             if !name.is_empty() && !numeric(state,name) { fail InvalidBoard {} }
         }
-    } else if one_of(kind, ["list","steps","breadcrumbs","tags","logs","bullets","numbered"]) {
+    } else if kind == "list" {
         n.options = payload.decode<Vec<str>>()?
         if n.options.is_empty() || n.options.len() > 50 { fail InvalidBoard {} }
         for item in n.options { validate_text(item,state)? }
         if !n.bind.is_empty() && !numeric(state,n.bind) { fail InvalidBoard {} }
-    } else if one_of(kind, ["input","search","stepper","rating","radio","select","segmented","pagination","calendar","number","switch"]) {
+    } else if one_of(kind, ["input","stepper","rating","radio","select","segmented","pagination","calendar","number","switch"]) {
         n.text = payload.as_str()?
-        if binding(state,n.text).is_none() || numeric(state,n.text) == (kind == "input" || kind == "search") { fail InvalidBoard {} }
+        let .Some(j) = binding(state,n.text) else { fail InvalidBoard {} }
+        if numeric(state,n.text) == (kind == "input") || (n.groups.is_empty() && state[j].ceiling > 100) { fail InvalidBoard {} }
         if one_of(kind, ["radio","select","segmented"]) && n.options.is_empty() { fail InvalidBoard {} }
-    } else if one_of(kind, ["heading","text","metric","badge","code","icon","button","iconButton","toggle","checkbox","slider","progress","ring",
-        "avatar","alert","status","quote","kbd","empty","banner","symbol","gauge","price","hero","caption","callout","link","markdown"]) {
+    } else if one_of(kind, ["text","badge","code","button","iconButton","toggle","checkbox","slider","progress","ring",
+        "avatar","status","symbol","gauge","callout","link","markdown"]) {
         n.text = payload.as_str()?
         if kind == "markdown" {
             if n.text.len() > 2048 { fail InvalidBoard {} }
@@ -493,7 +643,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<Binding>, depth: u64, shapes: b
         if kind == "symbol" && (n.text.contains("/") || n.text.len() > 80) { fail InvalidBoard {} }
         if kind == "link" && !identifier(n.bind) { fail InvalidBoard {} }
         if one_of(kind, ["slider","toggle","checkbox"]) {
-            if !numeric(state, n.text) { fail InvalidBoard {} }
+            if !numeric(state, n.text) || state[binding(state,n.text) ?? 0].ceiling > 100 { fail InvalidBoard {} }
             n.action = Action { kind: if kind == "slider" { "set" } else { "toggle" }, name: n.text.clone() }
         }
         if clickable {
@@ -530,14 +680,17 @@ priv fn raw(c: std.json.Cursor) -> str fails { std.json.Bad } {
     std.json.Value.parse_bytes(c.raw()?)?.encode()
 }
 
-priv fn read_widget(c: std.json.Cursor) -> Widget fails { InvalidBoard, std.json.Bad } {
-    keys(c, ["id","title","position","color","wide","dimensions","state","compact","preview","detail","program","data","drop"])?
+priv fn named_page_program(program: str) -> bool {
+    !program.is_empty() && !(page_name(program.trim()) ?? "").is_empty()
+}
+
+priv fn read_widget(c: std.json.Cursor,hydrate: bool = true) -> Widget fails { InvalidBoard, std.json.Bad } {
+    keys(c, ["id","title","position","color","wide","dimensions","state","initialState","compact","preview","detail","program","schema","drop"])?
     let dimensions: Vec<f32> = if c.get_field("dimensions")? is .Some(d) { d.decode<Vec<f32>>()? } else { [] }
     if !dimensions.is_empty() && (dimensions.len() != 2 || !(dimensions[0] >= 180.0 && dimensions[0] <= 900.0 &&
         dimensions[1] >= 100.0 && dimensions[1] <= 700.0)) { fail InvalidBoard {} }
     let program = c.str_or("program","")?
-    if program.len() > 16384 { fail InvalidBoard {} }
-    let data = if c.get_field("data")? is .Some(d) { raw(d)? } else { "" }
+    check_program(program)?
     let id = c.field("id")?.as_str()?
     let title = c.field("title")?.as_str()?
     let color = c.str_or("color","lilac")?
@@ -546,7 +699,31 @@ priv fn read_widget(c: std.json.Cursor) -> Widget fails { InvalidBoard, std.json
         pos.len() != 3 || !(std.f32.abs(pos[0]) <= 50000.0 && std.f32.abs(pos[1]) <= 50000.0 &&
         pos[2] >= 0.0 && pos[2] <= 1.0) { fail InvalidBoard {} }
     let state: Vec<Binding> = []
-    if c.get_field("state")? is .Some(fields) { read_state(fields, mut state)? }
+    let selects: Vec<str> = []
+    if c.get_field("state")?.is_some() || c.get_field("initialState")?.is_some() {
+        let scanned: u64 = 0
+        for view_name in ["compact","preview","detail"] {
+            if c.get_field(view_name)? is .Some(tree) { select_bindings(tree,mut selects,0,mut scanned)? }
+        }
+    }
+    if c.get_field("state")? is .Some(fields) { read_state(fields,mut state,selects)? }
+    let page = named_page_program(program)
+    let initial_state = if c.get_field("initialState")? is .Some(fields) {
+        if !page || fields.raw()?[0] != 123 { fail InvalidBoard {} }
+        let defaults: Vec<Binding> = []
+        read_state(fields,mut defaults,[])?
+        let snapshot = state_json(defaults)
+        if hydrate {
+            let merged = std.bytes.of_str(hydrate_state(snapshot,state_json(state))?)
+            state.clear()
+            read_state(std.json.Cursor.new(merged.view_of()),mut state,selects)?
+        }
+        move snapshot
+    } else if page { state_json(state) } else { "" }
+    let schema = if c.get_field("schema")? is .Some(spec) {
+        validate_model(spec,c,state)?
+        raw(spec)?
+    } else { "" }
     let drop = c.str_or("drop","")?
     if !drop.is_empty() && (binding(state,drop).is_none() || numeric(state,drop)) { fail InvalidBoard {} }
     let count: u64 = 0
@@ -564,8 +741,8 @@ priv fn read_widget(c: std.json.Cursor) -> Widget fails { InvalidBoard, std.json
     let full = read_node(detail, state, 0, false, mut count)?
     Widget {
         id: move id, title: move title, color: move color, wide: c.bool_or("wide",false)?,dimensions:move dimensions,
-        x: pos[0], y: pos[1], depth: pos[2], state: move state, compact: move compact,
-        preview: move small, detail: move full, sources: move sources,program:move program,data:move data,drop:move drop
+        x: pos[0], y: pos[1], depth: pos[2], state: move state, initial_state: move initial_state, compact: move compact,
+        preview: move small, detail: move full, sources: move sources,program:move program,schema:move schema,drop:move drop
     }
 }
 
@@ -573,7 +750,8 @@ priv fn state_json(state: Vec<Binding>) -> str {
     let out = std.json.Writer.new()
     out.begin_object()
     for b in state {
-        if b.text is .Some(text) { out.field_str(b.name, text) } else { out.field_i64(b.name, b.value) }
+        if !b.json.is_empty() { out.field_raw(b.name,b.json) ?? () }
+        else if b.text is .Some(text) { out.field_str(b.name, text) } else { out.field_i64(b.name, b.value) }
     }
     out.end_object()
     std.json.Writer.finish(move out)
@@ -589,10 +767,16 @@ priv fn widget_json(w: Widget) -> str {
     if w.wide { out.field_bool("wide", true) }
     if !w.dimensions.is_empty() { out.field("dimensions",w.dimensions) }
     if w.color != "lilac" { out.field_str("color", w.color) }
-    if !w.state.is_empty() { out.field_raw("state", state_json(w.state)) ?? () }
+    if !w.state.is_empty() || !w.initial_state.is_empty() {
+        let live = state_json(w.state)
+        if !w.state.is_empty() { out.field_raw("state",live) ?? () }
+        if !w.initial_state.is_empty() && w.initial_state != live {
+            out.field_raw("initialState",w.initial_state) ?? ()
+        }
+    }
     if !w.program.is_empty() { out.field_str("program",w.program) }
     if !w.drop.is_empty() { out.field_str("drop",w.drop) }
-    if !w.data.is_empty() { out.field_raw("data",w.data) ?? () }
+    if !w.schema.is_empty() { out.field_raw("schema",w.schema) ?? () }
     let names = ["compact","preview","detail"]
     for i in 0..3u64 {
         if !w.sources[i].is_empty() { out.field_raw(names[i], w.sources[i]) ?? () }
@@ -619,7 +803,7 @@ priv fn find_widget(board: Board, id: str) -> Option<u64> {
 }
 
 priv fn parse_board(text: str) -> Board fails { InvalidBoard, std.json.Bad } {
-    if text.len() > MAX_JSON { fail InvalidBoard {} }
+    check_canvas(text)?
     let bytes = std.bytes.of_str(text)
     let docs = std.json.Cursor.new(bytes.view_of())
     let .Some(c) = docs.next_doc()? else { fail InvalidBoard {} }

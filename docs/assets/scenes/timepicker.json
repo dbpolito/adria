@@ -1,0 +1,26 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "timepicker",
+      "title": "timePicker",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": "14:30"
+      },
+      "program": "export default function TimePicker({ ui, state }) {\n  return ui.timePicker(\"value\")\n}",
+      "preview": {
+        "text": "TimePicker",
+        "size": "title"
+      },
+      "detail": {
+        "timePicker": "value"
+      }
+    }
+  ]
+}

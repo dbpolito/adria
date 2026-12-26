@@ -1,0 +1,33 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "circle",
+      "title": "circle",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Circle({ ui, state }) {\n  return ui.canvas(ui.circle([50, 50, 24]).color(\"lilac\"))\n}",
+      "preview": {
+        "text": "Circle",
+        "size": "title"
+      },
+      "detail": {
+        "canvas": [
+          {
+            "circle": [
+              50,
+              50,
+              24
+            ],
+            "color": "lilac"
+          }
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

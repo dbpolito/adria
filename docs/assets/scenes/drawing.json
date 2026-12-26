@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "drawing",
+      "title": "drawing",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "points": "10,70,25,40,40,62,55,15,70,50,90,25"
+      },
+      "program": "export default function Drawing({ ui, state }) {\n  return ui.drawing(\"points\").color(\"mint\")\n}",
+      "preview": {
+        "text": "Drawing",
+        "size": "title"
+      },
+      "detail": {
+        "drawing": "points",
+        "color": "mint"
+      }
+    }
+  ]
+}

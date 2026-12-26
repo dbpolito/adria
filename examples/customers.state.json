@@ -1,0 +1,59 @@
+{
+  "query": "",
+  "sort": 0,
+  "page": 0,
+  "selected": "",
+  "record": 0,
+  "name": "",
+  "value": 12,
+  "accounts": [
+    [
+      "Arbor Studio",
+      "Maya Chen",
+      18400,
+      "Active"
+    ],
+    [
+      "Northwind",
+      "Eli Park",
+      9600,
+      "Trial"
+    ],
+    [
+      "Forma",
+      "Rae Ellis",
+      22000,
+      "Active"
+    ],
+    [
+      "Parallel",
+      "Maya Chen",
+      6700,
+      "Pending"
+    ],
+    [
+      "Daylight",
+      "Eli Park",
+      14200,
+      "Active"
+    ],
+    [
+      "Bureau",
+      "Rae Ellis",
+      8500,
+      "Active"
+    ],
+    [
+      "Sora",
+      "Maya Chen",
+      6300,
+      "Trial"
+    ],
+    [
+      "Octave",
+      "Eli Park",
+      12100,
+      "Pending"
+    ]
+  ]
+}

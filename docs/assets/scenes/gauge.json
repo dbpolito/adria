@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "gauge",
+      "title": "gauge",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "used": 72
+      },
+      "program": "export default function Gauge({ ui, state }) {\n  return ui.gauge(\"{used}\").color(\"mint\")\n}",
+      "preview": {
+        "text": "Gauge",
+        "size": "title"
+      },
+      "detail": {
+        "gauge": "{used}",
+        "color": "mint"
+      }
+    }
+  ]
+}

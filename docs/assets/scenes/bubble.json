@@ -1,0 +1,48 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "bubble",
+      "title": "bubble",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "sample": 0
+      },
+      "program": "export default function Bubble({ ui, state }) {\n  return ui\n    .bubble([\n      [10, 30, 12],\n      [25, 15, 25],\n      [32, 40, 8],\n      [48, 28, 16],\n    ])\n    .bind(\"sample\")\n}",
+      "preview": {
+        "text": "Bubble",
+        "size": "title"
+      },
+      "detail": {
+        "bubble": [
+          [
+            10,
+            30,
+            12
+          ],
+          [
+            25,
+            15,
+            25
+          ],
+          [
+            32,
+            40,
+            8
+          ],
+          [
+            48,
+            28,
+            16
+          ]
+        ],
+        "bind": "sample"
+      }
+    }
+  ]
+}

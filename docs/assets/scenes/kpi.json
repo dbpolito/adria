@@ -1,0 +1,25 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "kpi",
+      "title": "kpi",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Kpi({ ui, state }) {\n  return ui.kpi(\"$48,300\").label(\"Revenue\")\n}",
+      "preview": {
+        "text": "Kpi",
+        "size": "title"
+      },
+      "detail": {
+        "kpi": "$48,300",
+        "label": "Revenue"
+      },
+      "state": {}
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "codeeditor",
+      "title": "codeEditor",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": "let total = 42"
+      },
+      "program": "export default function CodeEditor({ ui, state }) {\n  return ui.codeEditor(\"value\").label(\"codeEditor\")\n}",
+      "preview": {
+        "text": "CodeEditor",
+        "size": "title"
+      },
+      "detail": {
+        "codeEditor": "value",
+        "label": "codeEditor"
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "richtext",
+      "title": "richText",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": "**Project** notes"
+      },
+      "program": "export default function RichText({ ui, state }) {\n  return ui.richText(\"value\").label(\"richText\")\n}",
+      "preview": {
+        "text": "RichText",
+        "size": "title"
+      },
+      "detail": {
+        "richText": "value",
+        "label": "richText"
+      }
+    }
+  ]
+}

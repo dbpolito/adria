@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "attachment",
+      "title": "attachment",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": ""
+      },
+      "program": "export default function Attachment({ ui, state }) {\n  return ui.attachment(\"value\").label(\"attachment\")\n}",
+      "preview": {
+        "text": "Attachment",
+        "size": "title"
+      },
+      "detail": {
+        "attachment": "value",
+        "label": "attachment"
+      }
+    }
+  ]
+}

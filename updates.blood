@@ -16,15 +16,18 @@ priv fn edit(mut board: Board, op: std.json.Cursor) fails { InvalidBoard, std.js
         let _ = board.widgets.remove(index) catch { std.NotFound {} => fail InvalidBoard {} }
         return
     }
-    keys(op, ["update","title","state","position","wide","dimensions","color","compact","preview","detail","program","data","drop"])?
+    keys(op, ["update","title","state","position","wide","dimensions","color","compact","preview","detail","program","drop"])?
     let id = op.field("update")?.as_str()?
     let .Some(index) = find_widget(board, id) else { fail InvalidBoard {} }
     let w = board.widgets[index].clone()
     if op.get_field("dimensions")? is .Some(d) { w.dimensions = d.decode<Vec<f32>>()? }
-    if op.get_field("data")? is .Some(data) { w.data = raw(data)? }
-    if op.opt_str("program")? is .Some(program) { w.program = move program }
+    if op.opt_str("program")? is .Some(program) {
+        if !named_page_program(program) { w.initial_state = "" }
+        w.program = move program
+    }
     if op.opt_str("drop")? is .Some(drop) { w.drop = move drop }
-    if op.get_field("state")? is .Some(fields) { read_state(fields, mut w.state)? }
+    // read_widget resolves grouped bindings against the final, patched trees.
+    if op.get_field("state")? is .Some(fields) { read_state(fields, mut w.state,[])? }
     if op.get_field("position")? is .Some(position) {
         let pos = position.decode<Vec<f32>>()?
         if pos.len() != 3 { fail InvalidBoard {} }
@@ -40,11 +43,14 @@ priv fn edit(mut board: Board, op: std.json.Cursor) fails { InvalidBoard, std.js
         if op.get_field(names[j])? is .Some(tree) { w.sources[j] = raw(tree)? }
     }
     let data = std.bytes.of_str(widget_json(w))
-    board.widgets[index] = read_widget(std.json.Cursor.new(data.view_of()))?
+    // A new program can introduce defaults. Explicit live edits must validate
+    // exactly as written, even when bundled with a program change.
+    let hydrate = op.get_field("program")?.is_some() && op.get_field("state")?.is_none()
+    board.widgets[index] = read_widget(std.json.Cursor.new(data.view_of()),hydrate)?
 }
 
 priv fn updated(current: Board, text: str) -> Board fails { InvalidBoard, std.json.Bad } {
-    if text.len() > MAX_JSON { fail InvalidBoard {} }
+    check_canvas(text)?
     let trimmed = text.trim()
     let json = if trimmed.starts_with("```json\n") && trimmed.ends_with("\n```") {
         trimmed[8..trimmed.len() - 4].clone()
@@ -65,7 +71,8 @@ priv fn updated(current: Board, text: str) -> Board fails { InvalidBoard, std.js
         }
         if count == 0 { fail InvalidBoard {} }
     } else { edit(mut board, c)? }
-    if docs.next_doc()?.is_some() || board.widgets.is_empty() || board_json(board).len() > MAX_JSON { fail InvalidBoard {} }
+    if docs.next_doc()?.is_some() || board.widgets.is_empty() { fail InvalidBoard {} }
+    check_canvas(board_json(board))?
     move board
 }
 
@@ -82,7 +89,6 @@ priv fn install(mut s: State, move board: Board, source: str) {
     s.front = front
     if refit { fit(mut s) }
     s.palette = false
-    s.local = false
     s.prompt = ""
     s.source = source.clone()
     s.notice = ""
@@ -92,23 +98,4 @@ priv fn install(mut s: State, move board: Board, source: str) {
         focus(mut s, i)
         s.progress = 1.0
     }
-}
-
-priv fn patch_example(w: Widget) -> str {
-    let out = std.json.Writer.new()
-    out.begin_object()
-    out.field_str("update", w.id)
-    if !w.state.is_empty() {
-        let first = w.state[0]
-        out.key("state")
-        out.begin_object()
-        if first.text.is_some() { out.field_str(first.name,"Edited locally") }
-        else { out.field_i64(first.name, if first.value <= 1 { 1 - first.value } else { 50 }) }
-        out.end_object()
-    } else {
-        out.field_str("color", if w.color == "amber" { "blue" } else { "amber" })
-        out.field_bool("wide", !w.wide)
-    }
-    out.end_object()
-    std.json.Writer.finish(move out)
 }

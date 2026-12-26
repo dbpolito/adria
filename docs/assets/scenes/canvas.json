@@ -1,0 +1,42 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "canvas",
+      "title": "canvas",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Canvas({ ui, state }) {\n  return ui.canvas(\n    ui.line([20, 80, 80, 20]).color(\"mint\"),\n    ui.circle([50, 50, 24]).color(\"lilac\"),\n  )\n}",
+      "preview": {
+        "text": "Canvas",
+        "size": "title"
+      },
+      "detail": {
+        "canvas": [
+          {
+            "line": [
+              20,
+              80,
+              80,
+              20
+            ],
+            "color": "mint"
+          },
+          {
+            "circle": [
+              50,
+              50,
+              24
+            ],
+            "color": "lilac"
+          }
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

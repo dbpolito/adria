@@ -1,0 +1,24 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "markdown",
+      "title": "markdown",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Markdown({ ui, state }) {\n  return ui.markdown(\n    \"## Release notes\\n- New reports\\n> Local preview\",\n  )\n}",
+      "preview": {
+        "text": "Markdown",
+        "size": "title"
+      },
+      "detail": {
+        "markdown": "## Release notes\n- New reports\n> Local preview"
+      },
+      "state": {}
+    }
+  ]
+}

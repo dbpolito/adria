@@ -1,0 +1,33 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "diff",
+      "title": "diff",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Diff({ ui, state }) {\n  return ui.diff([\n    [\"-\", \"Old title\"],\n    [\"+\", \"New title\"],\n  ])\n}",
+      "preview": {
+        "text": "Diff",
+        "size": "title"
+      },
+      "detail": {
+        "diff": [
+          [
+            "-",
+            "Old title"
+          ],
+          [
+            "+",
+            "New title"
+          ]
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

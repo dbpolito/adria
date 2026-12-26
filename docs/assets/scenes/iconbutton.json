@@ -1,0 +1,28 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "iconbutton",
+      "title": "iconButton",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function IconButton({ ui, state }) {\n  return ui\n    .iconButton(\"checkmark\")\n    .variant(\"ghost\")\n    .onClick({ toast: \"Saved\" })\n}",
+      "preview": {
+        "text": "IconButton",
+        "size": "title"
+      },
+      "detail": {
+        "iconButton": "checkmark",
+        "variant": "ghost",
+        "onClick": {
+          "toast": "Saved"
+        }
+      },
+      "state": {}
+    }
+  ]
+}

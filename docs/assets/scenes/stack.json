@@ -1,0 +1,33 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "stack",
+      "title": "stack",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Stack({ ui, state }) {\n  return ui.stack(\n    ui.ring(\"72\").color(\"mint\"),\n    ui.text(\"72% complete\").size(\"small\"),\n  )\n}",
+      "preview": {
+        "text": "Stack",
+        "size": "title"
+      },
+      "detail": {
+        "stack": [
+          {
+            "ring": "72",
+            "color": "mint"
+          },
+          {
+            "text": "72% complete",
+            "size": "small"
+          }
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

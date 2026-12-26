@@ -1,0 +1,30 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "switch",
+      "title": "switch",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": 1
+      },
+      "program": "export default function Switch({ ui, state }) {\n  return ui.switch(\"value\").label(\"Send updates\")\n}",
+      "preview": {
+        "text": "Switch",
+        "size": "title"
+      },
+      "detail": {
+        "switch": "value",
+        "label": "Send updates",
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

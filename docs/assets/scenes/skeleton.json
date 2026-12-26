@@ -1,0 +1,24 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "skeleton",
+      "title": "skeleton",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Skeleton({ ui, state }) {\n  return ui.skeleton(true)\n}",
+      "preview": {
+        "text": "Skeleton",
+        "size": "title"
+      },
+      "detail": {
+        "skeleton": true
+      },
+      "state": {}
+    }
+  ]
+}

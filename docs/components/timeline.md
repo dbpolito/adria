@@ -1,0 +1,43 @@
+---
+title: timeline
+---
+# timeline
+
+Display events in supplied order with time markers.
+
+<iframe title="Interactive timeline playground" src="../../assets/live/preview.html?timeline" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
+
+Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
+
+## Run in Adria
+
+```sh
+./adria --page docs/assets/pages/timeline.js
+```
+
+## Modifiers
+
+Type a dot after `ui.timeline(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`.
+
+## Snapshot schema
+
+**timeline** · Array of 1–101 string pairs
+
+### Detail
+
+```json
+{
+  "timeline": [
+    [
+      "09:00",
+      "Kickoff"
+    ],
+    [
+      "11:30",
+      "Review"
+    ]
+  ]
+}
+```
+
+[Page source](/assets/pages/timeline.js) · [Native fixture](/assets/scenes/timeline.json) · [Shared properties](../schema.md) · [Actions](../actions.md) · [Records and all components](index.md)

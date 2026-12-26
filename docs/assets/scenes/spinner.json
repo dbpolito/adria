@@ -1,0 +1,25 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "spinner",
+      "title": "spinner",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Spinner({ ui, state }) {\n  return ui.spinner(\"Loading reports\").color(\"blue\")\n}",
+      "preview": {
+        "text": "Spinner",
+        "size": "title"
+      },
+      "detail": {
+        "spinner": "Loading reports",
+        "color": "blue"
+      },
+      "state": {}
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "symbol",
+      "title": "symbol",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Symbol({ ui, state }) {\n  return ui.symbol(\"heart.fill\").color(\"rose\")\n}",
+      "preview": {
+        "text": "Symbol",
+        "size": "title"
+      },
+      "detail": {
+        "symbol": "heart.fill",
+        "color": "rose"
+      },
+      "state": {}
+    }
+  ]
+}

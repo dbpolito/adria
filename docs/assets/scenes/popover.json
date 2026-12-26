@@ -1,0 +1,44 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "popover",
+      "title": "popover",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "reportName": "December sales"
+      },
+      "program": "export default function Popover({ ui, state }) {\n  return ui\n    .popover(\n      ui.text(\"Rename report\").size(\"title\"),\n      ui.input(\"reportName\").hint(\"Report name\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n    )\n    .label(\"Report options\")\n    .height(160)\n}",
+      "preview": {
+        "text": "Popover",
+        "size": "title"
+      },
+      "detail": {
+        "popover": [
+          {
+            "text": "Rename report",
+            "size": "title"
+          },
+          {
+            "input": "reportName",
+            "hint": "Report name"
+          },
+          {
+            "button": "Save",
+            "variant": "primary",
+            "onClick": {
+              "toast": "Saved"
+            }
+          }
+        ],
+        "label": "Report options",
+        "height": 160
+      }
+    }
+  ]
+}

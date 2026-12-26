@@ -1,0 +1,30 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "checkbox",
+      "title": "checkbox",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": 1
+      },
+      "program": "export default function Checkbox({ ui, state }) {\n  return ui.checkbox(\"value\").label(\"Send updates\")\n}",
+      "preview": {
+        "text": "Checkbox",
+        "size": "title"
+      },
+      "detail": {
+        "checkbox": "value",
+        "label": "Send updates",
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}

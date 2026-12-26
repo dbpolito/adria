@@ -22,12 +22,12 @@ priv fn configure(args: Vec<str>,mut s: State,mut feed: Feed) -> Option<u8> need
         return .None
     }
     if mode == "--dump-kit" || mode == "--dump-demo" || mode == "--catalog" {
-        let json = if mode == "--catalog" { component_catalog(s.scripts) } else if mode == "--dump-kit" { kit_json() } else { gallery() }
+        let json = if mode == "--catalog" { component_catalog() } else if mode == "--dump-kit" { kit_json() } else { gallery() }
         std.sys.Stdio.write_out(json) catch { std.sys.IoError { .. } => return .Some(1) }
         return .Some(0)
     }
     if args.len() != 2 || !one_of(mode,["--scene","--watch","--workspace","--validate"]) {
-        std.sys.Stdio.eprintln("Usage: adria [--light] [--accent COLOR] [--scripts] [--showcase | --apps | --kit | --catalog | --dump-demo | --dump-kit | --scene FILE | --workspace FILE | --watch FILE | --validate FILE]")
+        std.sys.Stdio.eprintln("Usage: adria [--light] [--accent COLOR] [--page FILE.js ... | --compile-page FILE.js ... | --showcase | --gallery | --playground | --apps | --kit | --catalog | --dump-demo | --dump-kit | --scene FILE | [--scripts] --workspace FILE | --watch FILE | --validate FILE]")
         return .Some(if mode == "--help" { 0 } else { 2 })
     }
     let path = args[1]
@@ -38,7 +38,12 @@ priv fn configure(args: Vec<str>,mut s: State,mut feed: Feed) -> Option<u8> need
         }
     }
     let board = try { parse_board(json)? } catch {
-        InvalidBoard {} | std.json.Bad { .. } => {
+        InvalidBoard { message } => {
+            let reason = if message.is_empty() { "Invalid Adria scene" } else { message }
+            std.sys.Stdio.eprintln("$path: $reason")
+            return .Some(2)
+        }
+        std.json.Bad { .. } => {
             std.sys.Stdio.eprintln("Invalid Adria scene: $path")
             return .Some(2)
         }
@@ -57,6 +62,43 @@ priv fn configure(args: Vec<str>,mut s: State,mut feed: Feed) -> Option<u8> need
         s.saved = board_json(board)
     }
     install(mut s,move board,if mode == "--watch" { "Watching file" } else { "Local file" })
+    fit(mut s)
+    .None
+}
+
+// Only --workspace sets save_path. Never run this from the watch refresh path.
+priv fn mount_workspace(mut s: State) -> Option<u8> needs { std.sys.Process,std.sys.Clock,std.sys.Stdio } {
+    if !s.scripts || s.save_path.is_empty() { return .None }
+    // Keep all renders private until the last page succeeds.
+    let staging = State { board:s.board.clone(),scripts:true }
+    let worker: Option<std.sys.IoChild> = .None
+    defer {
+        if move worker is .Some(child) { std.sys.IoChild.abort(move child) }
+    }
+    for i in 0..s.board.widgets.len() {
+        let w = s.board.widgets[i]
+        if !named_page_program(w.program) { continue }
+        stage_page(mut staging,w.program,.Some(i)) catch {
+            InvalidBoard {} | std.json.Bad { .. } => {
+                std.sys.Stdio.eprintln("${s.save_path}: cannot stage page ${w.id}.")
+                return .Some(2)
+            }
+        }
+        staging.protect_draft_state = true
+        while staging.busy {
+            let _ = poll_script(mut staging,mut worker)
+            if staging.busy { std.time.sleep(std.time.millis(2)) }
+        }
+        if !staging.feedback.is_empty() {
+            std.sys.Stdio.eprintln("${s.save_path}: ${w.id}: ${staging.feedback}")
+            return .Some(2)
+        }
+        staging.board.widgets[i].x = w.x
+        staging.board.widgets[i].y = w.y
+        staging.board.widgets[i].depth = w.depth
+        staging.board.widgets[i].dimensions = w.dimensions.clone()
+    }
+    s.board = std.mem.replace(mut staging.board,Board { title:"",widgets:[] })
     fit(mut s)
     .None
 }
@@ -83,8 +125,8 @@ priv fn save_workspace(mut s: State) -> bool needs { std.sys.Fs } {
 // paths or trigger network calls. Skip transitions and pending user edits.
 priv fn refresh(mut feed: Feed,mut s: State,now: u64) -> bool needs { std.sys.Fs } {
     if s.selected is .Some(i) && s.board.widgets[i].card_drag.is_some() { return false }
-    if feed.path.is_empty() || now < feed.next || s.toolkit || s.busy || s.palette ||
-        s.pending_action.is_some() || s.overlay.is_some() || s.held.is_some() || s.inspect || (s.flight.is_some() && s.progress < 1.0) { return false }
+    if feed.path.is_empty() || now < feed.next || s.toolkit || s.busy || s.palette || !s.popovers.is_empty() ||
+        s.pending_action.is_some() || s.overlay.is_some() || s.picker.is_some() || s.held.is_some() || s.inspect || (s.flight.is_some() && s.progress < 1.0) { return false }
     feed.next = now + 1_000_000_000
     let json = try { load_document(feed.path)? } catch {
         std.sys.IoError { .. } | std.Malformed {} => {

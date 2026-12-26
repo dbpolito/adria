@@ -1,0 +1,27 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "textarea",
+      "title": "textarea",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": "Review the proposal"
+      },
+      "program": "export default function Textarea({ ui, state }) {\n  return ui.textarea(\"value\").label(\"textarea\")\n}",
+      "preview": {
+        "text": "Textarea",
+        "size": "title"
+      },
+      "detail": {
+        "textarea": "value",
+        "label": "textarea"
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "virtuallist",
+      "title": "virtualList",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "offset": "0"
+      },
+      "program": "export default function VirtualList({ ui, state }) {\n  return ui\n    .virtualList([\n      \"Record 1\",\n      \"Record 2\",\n      \"Record 3\",\n      \"Record 4\",\n      \"Record 5\",\n      \"Record 6\",\n      \"Record 7\",\n      \"Record 8\",\n      \"Record 9\",\n      \"Record 10\",\n      \"Record 11\",\n      \"Record 12\",\n    ])\n    .page(\"offset\")\n    .limit(4)\n}",
+      "preview": {
+        "text": "VirtualList",
+        "size": "title"
+      },
+      "detail": {
+        "virtualList": [
+          "Record 1",
+          "Record 2",
+          "Record 3",
+          "Record 4",
+          "Record 5",
+          "Record 6",
+          "Record 7",
+          "Record 8",
+          "Record 9",
+          "Record 10",
+          "Record 11",
+          "Record 12"
+        ],
+        "page": "offset",
+        "limit": 4
+      }
+    }
+  ]
+}

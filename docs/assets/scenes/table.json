@@ -1,0 +1,60 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "table",
+      "title": "table",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "row": 1,
+        "sort": 0,
+        "checked": "1",
+        "page": 0
+      },
+      "program": "export default function Table({ ui, state }) {\n  return ui\n    .table([\n      [\"Account\", \"Revenue\", \"Status\"],\n      [\"Pine\", \"4200\", \"Paid\"],\n      [\"Halo\", \"280\", \"Pending\"],\n      [\"Lotus\", \"120\", \"Paid\"],\n    ])\n    .options([\"text\", \"usd\", \"status\"])\n    .bind(\"row\")\n    .sort(\"sort\")\n    .selection(\"checked\")\n    .page(\"page\")\n    .limit(2)\n}",
+      "preview": {
+        "text": "Table",
+        "size": "title"
+      },
+      "detail": {
+        "table": [
+          [
+            "Account",
+            "Revenue",
+            "Status"
+          ],
+          [
+            "Pine",
+            "4200",
+            "Paid"
+          ],
+          [
+            "Halo",
+            "280",
+            "Pending"
+          ],
+          [
+            "Lotus",
+            "120",
+            "Paid"
+          ]
+        ],
+        "options": [
+          "text",
+          "usd",
+          "status"
+        ],
+        "bind": "row",
+        "sort": "sort",
+        "selection": "checked",
+        "page": "page",
+        "limit": 2
+      }
+    }
+  ]
+}

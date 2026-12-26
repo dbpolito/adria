@@ -1,0 +1,30 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "number",
+      "title": "number",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": 5
+      },
+      "program": "export default function Number({ ui, state }) {\n  return ui\n    .number(\"value\")\n    .label(\"Seats\")\n    .onSubmit({ toast: \"Accepted\" })\n}",
+      "preview": {
+        "text": "Number",
+        "size": "title"
+      },
+      "detail": {
+        "number": "value",
+        "label": "Seats",
+        "onSubmit": {
+          "toast": "Accepted"
+        }
+      }
+    }
+  ]
+}

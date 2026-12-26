@@ -1,0 +1,56 @@
+# Component reference
+
+Each page runs an editable PsychoScript example in Blood WebAssembly. Chain modifiers after a component, as in `ui.text("Revenue").size("title").color("mint")`. Type a dot after a call to see available modifiers. Containers accept children as separate arguments or a single array. Try the [live gallery](../gallery.md) to switch examples.
+
+## Common patterns
+
+| Need | Use |
+| --- | --- |
+| Heading, caption or metric | [text](text.md) with `.size("title")`, `.size("small")` or `.size("display")` |
+| Search | [input](input.md) and a table sharing a query field |
+| Toolbar | [row](row.md) with optional `.minWidth(…)` |
+| Connected actions | [buttonGroup](buttongroup.md) |
+| Form or panel | [card](card.md) with inputs and actions |
+| Tags, steps or breadcrumbs | [list](list.md) with `.style("chips")` and `.bind(…)` |
+| Vertical tabs | [sidebar](sidebar.md) |
+| Collapsible tree | Nested [accordions](accordion.md) |
+| Action menu | [dropdown](dropdown.md) with buttons |
+| Grouped choices | [select](select.md) with labeled groups |
+| Custom floating content | [popover](popover.md) with child nodes |
+| Warnings, errors or empty states | [callout](callout.md) with a tone and optional label |
+
+## Layout
+
+[column](column.md) · [row](row.md) · [grid](grid.md) · [section](section.md) · [card](card.md) · [scroll](scroll.md) · [stack](stack.md) · [appShell](appshell.md) · [split](split.md) · [sticky](sticky.md) · [space](space.md) · [divider](divider.md)
+
+## Content
+
+[kpi](kpi.md) · [delta](delta.md) · [badge](badge.md) · [status](status.md) · [avatar](avatar.md) · [swatch](swatch.md) · [text](text.md) · [symbol](symbol.md) · [code](code.md) · [markdown](markdown.md) · [list](list.md)
+
+## Actions and navigation
+
+[button](button.md) · [iconButton](iconbutton.md) · [dropdown](dropdown.md) · [buttonGroup](buttongroup.md) · [link](link.md) · [tabs](tabs.md) · [sidebar](sidebar.md) · [accordion](accordion.md)
+
+## Feedback
+
+[callout](callout.md) · [spinner](spinner.md) · [skeleton](skeleton.md) · [dialog](dialog.md) · [drawer](drawer.md) · [contextMenu](contextmenu.md) · [popover](popover.md) · [hoverCard](hovercard.md) · [tooltip](tooltip.md)
+
+## Fields and choices
+
+[input](input.md) · [number](number.md) · [slider](slider.md) · [stepper](stepper.md) · [pagination](pagination.md) · [rating](rating.md) · [calendar](calendar.md) · [checkbox](checkbox.md) · [switch](switch.md) · [toggle](toggle.md) · [select](select.md) · [radio](radio.md) · [segmented](segmented.md) · [combo](combo.md) · [command](command.md) · [multiSelect](multiselect.md) · [transfer](transfer.md) · [reorder](reorder.md) · [datePicker](datepicker.md) · [timePicker](timepicker.md) · [colorPicker](colorpicker.md)
+
+## Native panels
+
+[textarea](textarea.md) · [codeEditor](codeeditor.md) · [richText](richtext.md) · [dateRange](daterange.md) · [monthPicker](monthpicker.md) · [map](map.md) · [attachment](attachment.md) · [image](image.md) · [gallery](gallery.md) · [compare](compare.md) · [pdf](pdf.md) · [audio](audio.md) · [video](video.md)
+
+## Records
+
+[table](table.md) · [keyValue](keyvalue.md) · [timeline](timeline.md) · [diff](diff.md) · [feed](feed.md) · [virtualList](virtuallist.md) · [sheet](sheet.md) · [kanban](kanban.md) · [jsonViewer](jsonviewer.md) · [console](console.md)
+
+## Charts
+
+[chart](chart.md) · [sparkline](sparkline.md) · [area](area.md) · [bars](bars.md) · [histogram](histogram.md) · [heatmap](heatmap.md) · [pie](pie.md) · [donut](donut.md) · [multiLine](multiline.md) · [stackedBars](stackedbars.md) · [radar](radar.md) · [scatter](scatter.md) · [bubble](bubble.md) · [gantt](gantt.md) · [candlestick](candlestick.md) · [waterfall](waterfall.md) · [funnel](funnel.md) · [treemap](treemap.md) · [network](network.md) · [progress](progress.md) · [gauge](gauge.md) · [ring](ring.md) · [rings](rings.md)
+
+## Graphics
+
+[canvas](canvas.md) · [line](line.md) · [circle](circle.md) · [drawing](drawing.md) · [workflow](workflow.md)

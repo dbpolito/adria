@@ -1,0 +1,44 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "gantt",
+      "title": "gantt",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "sample": 0
+      },
+      "program": "export default function Gantt({ ui, state }) {\n  return ui\n    .gantt([\n      [0, 12],\n      [8, 26],\n      [15, 32],\n      [24, 40],\n    ])\n    .bind(\"sample\")\n}",
+      "preview": {
+        "text": "Gantt",
+        "size": "title"
+      },
+      "detail": {
+        "gantt": [
+          [
+            0,
+            12
+          ],
+          [
+            8,
+            26
+          ],
+          [
+            15,
+            32
+          ],
+          [
+            24,
+            40
+          ]
+        ],
+        "bind": "sample"
+      }
+    }
+  ]
+}

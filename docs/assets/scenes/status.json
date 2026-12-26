@@ -1,0 +1,25 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "status",
+      "title": "status",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Status({ ui, state }) {\n  return ui.status(\"Operational\").color(\"mint\")\n}",
+      "preview": {
+        "text": "Status",
+        "size": "title"
+      },
+      "detail": {
+        "status": "Operational",
+        "color": "mint"
+      },
+      "state": {}
+    }
+  ]
+}

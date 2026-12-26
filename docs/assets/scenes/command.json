@@ -1,0 +1,33 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "command",
+      "title": "command",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "value": "",
+        "index": 0
+      },
+      "program": "export default function Command({ ui, state }) {\n  return ui\n    .command(\"value\")\n    .options([\"Design\", \"Engineering\", \"Research\"])\n    .bind(\"index\")\n}",
+      "preview": {
+        "text": "Command",
+        "size": "title"
+      },
+      "detail": {
+        "command": "value",
+        "options": [
+          "Design",
+          "Engineering",
+          "Research"
+        ],
+        "bind": "index"
+      }
+    }
+  ]
+}

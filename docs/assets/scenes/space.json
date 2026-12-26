@@ -1,0 +1,36 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "space",
+      "title": "space",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "program": "export default function Space({ ui, state }) {\n  return ui.column(\n    ui.text(\"Product\").size(\"title\"),\n    ui.space(true),\n    ui.text(\"Release notes\").color(\"muted\"),\n  )\n}",
+      "preview": {
+        "text": "Space",
+        "size": "title"
+      },
+      "detail": {
+        "column": [
+          {
+            "text": "Product",
+            "size": "title"
+          },
+          {
+            "space": true
+          },
+          {
+            "text": "Release notes",
+            "color": "muted"
+          }
+        ]
+      },
+      "state": {}
+    }
+  ]
+}

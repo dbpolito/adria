@@ -10,6 +10,38 @@ priv fn toggle_control(i: u64,n: Node,enabled: bool) -> Msg {
     .Act(i,Action { kind:"toggle",name:n.text.clone() })
 }
 
+priv fn choice_row(key: str, label: str, width: f32, scale: f32, theme: Theme, color: u32,
+    radio: bool, selected: bool, live: bool, move msg: Msg, mut v: ui.View<Msg>) {
+    let side = 18.0 * scale
+    let hover: Option<ui.Color> = if live { .Some(ui.Color.from_rgb(color,0.06)) } else { .None }
+    v.row(key,ui.Box { w:.Fixed(width),align:.Center,gap:8.0 * scale,pad:ui.Insets.xy(0.0,3.0 * scale),
+        style:v.style(ui.Style { hover_bg:hover,radius:4.0 * scale }) }) { mut v =>
+        if live { v.on_click(move msg) }
+        let frame = v.style(ui.Style {
+            radius:if radio { side * 0.5 } else { 3.0 * scale }
+            border:.Some(ink(if selected { color } else { theme.muted })),border_w:1.5 * scale
+            bg:if selected && !radio { .Some(ink(color)) } else { .Some(ink(theme.surface)) }
+        })
+        v.col("indicator",ui.Box { w:.Fixed(side),h:.Fixed(side),style:frame,
+            pad:ui.Insets.all(if radio { 4.0 * scale } else { 0.0 }) }) { mut v =>
+            if selected && radio {
+                v.rect("dot",ui.Box { w:.Fixed(10.0 * scale),h:.Fixed(10.0 * scale),
+                    style:v.style(ui.Style { bg:.Some(ink(color)),radius:5.0 * scale }) })
+            } else if selected {
+                // A custom accent can be light or dark in either theme.
+                let bright = (color >> 16) * 299 + ((color >> 8) & 255) * 587 + (color & 255) * 114 >= 140000
+                v.canvas_static("check",ui.Size { w:side,h:side }) { mut c =>
+                    let pen = stroke(if bright { 0x101114 } else { 0xffffff },1.0,2.2 * scale)
+                    let corner = pt(7.0 * scale,12.5 * scale)
+                    c.line(pt(4.0 * scale,9.0 * scale),corner,pen)
+                    c.line(corner,pt(14.0 * scale,5.5 * scale),pen)
+                }
+            }
+        }
+        v.text_box("label",label,.Fill,.Hug,font(mut v,14.0 * scale,theme.text,false))
+    }
+}
+
 priv fn component_action(mut s: State, i: u64, a: Action, mut cmds: ui.Cmds<Msg>) {
     if s.busy || s.palette || s.inspect || s.pending_action.is_some() || s.selected != .Some(i) || i >= s.board.widgets.len() { return }
     for name in a.required {
@@ -22,17 +54,13 @@ priv fn component_action(mut s: State, i: u64, a: Action, mut cmds: ui.Cmds<Msg>
         }
     }
     if !a.confirm.is_empty() { s.pending_action = .Some(a.clone()); return }
+    // Successful scripts install a fresh view. Keep the form open on errors.
+    if a.dismiss_layer && a.kind != "script" { s.overlay = .None }
     if a.kind == "sequence" {
         for step in a.sequence { component_action(mut s,i,step,mut cmds) }
         return
     }
     s.feedback = ""
-    if a.kind == "menu" {
-        let open = s.board.widgets[i].menu == a.name
-        s.board.widgets[i].menu = if open { "" } else { a.name.clone() }
-        return
-    }
-    s.board.widgets[i].menu = ""
     if a.kind == "script" || a.kind == "evaluate" {
         if !s.scripts { s.feedback = "Custom actions require --scripts from the trusted Adria project."; return }
         if board_json(s.board).len() > MAX_JSON { s.feedback = "Canvas too large to run."; return }
@@ -53,13 +81,16 @@ priv fn component_action(mut s: State, i: u64, a: Action, mut cmds: ui.Cmds<Msg>
         else { s.feedback = "That page is no longer on the canvas." }
         return
     }
+    // A dropdown or select already dismissed its own panel before dispatch.
+    if !a.keep_parent && (a.kind == "notify" || a.kind == "toast") {
+        if !s.popovers.is_empty() { close_popover(mut s,mut cmds) }
+        else { s.overlay = .None }
+    }
     if a.kind == "notify" {
-        s.overlay = .None
         s.feedback = bound(a.name,s.board.widgets[i].state)
         return
     }
     if a.kind == "toast" {
-        s.overlay = .None
         let text = bound(a.name,s.board.widgets[i].state)
         if s.toasts.len() == 3 { let _ = s.toasts.remove(0) ?? "" }
         s.toasts.push(move text)
@@ -83,7 +114,8 @@ priv fn component_action(mut s: State, i: u64, a: Action, mut cmds: ui.Cmds<Msg>
     let next = if a.kind == "increment" { old + a.amount }
         else if a.kind == "toggle" { if old == 0 { 1 } else { 0 } }
         else { a.amount }
-    s.board.widgets[i].state[j].value = std.num.clamp(next, 0, 100)
+    let ceiling = s.board.widgets[i].state[j].ceiling
+    s.board.widgets[i].state[j].value = std.num.clamp(next, 0, ceiling)
 }
 
 priv fn draw_shapes(n: Node, w: Widget, width: f32, height: f32, mut c: ui.canvas.Ctx) {
@@ -116,15 +148,68 @@ priv fn draw_shapes(n: Node, w: Widget, width: f32, height: f32, mut c: ui.canva
     }
 }
 
+// A spacer separates two clusters of content-sized controls. Keep the regular
+// wrapping grid for rows containing panels or other unconstrained content.
+priv fn spaced_row(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,mut v: ui.View<Msg>) -> bool {
+    let split = n.kids.len()
+    for j in 0..n.kids.len() {
+        if n.kids[j].kind == "space" { split = j; break }
+    }
+    if split == n.kids.len() { return false }
+    let gap = n.gap * scale
+    let sizes: Vec<f32> = []
+    let left = 0.0
+    let right = 0.0
+    for j in 0..n.kids.len() {
+        let child = n.kids[j]
+        let size = 0.0
+        if j == split { sizes.push(0.0); continue }
+        if child.kind == "select" { size = std.num.min(208.0 * scale,width) }
+        else if child.kind == "iconButton" { size = 38.0 }
+        else if child.kind == "button" {
+            size = v.measure_text(button_state(w,child).label,ui.Font.sized(13.0 * scale,ui.FACE_SEMIBOLD)) + 24.0
+        } else if child.kind == "text" {
+            let pts = if child.size == "small" { 13.0 } else if child.size == "title" { 18.0 } else if child.size == "display" { 32.0 } else { 14.0 }
+            size = v.measure_text(bound(child.text,w.state),ui.Font.sized(pts * scale,ui.FACE_SEMIBOLD)) + 4.0
+        } else { return false }
+        sizes.push(size)
+        if j < split { left += size + gap } else { right += size + gap }
+    }
+    if left > width + gap || right > width + gap { return false }
+    let wrap = left + right > width && split > 0 && split + 1 < n.kids.len()
+    v.col(key,ui.Box { w:.Fixed(width),gap }) { mut v =>
+        for line in 0..if wrap { 2u64 } else { 1u64 } {
+            v.row_ix(line,ui.Box { w:.Fixed(width),gap,align:.Center }) { mut v =>
+                for j in 0..n.kids.len() {
+                    if wrap && ((line == 0 && j >= split) || (line == 1 && j <= split)) { continue }
+                    render(w,n.kids[j],i,"n$j",sizes[j],scale,true,mut v)
+                }
+            }
+        }
+    }
+    true
+}
+
 priv fn render(w: Widget, n: Node, i: u64, fallback: str, width: f32, scale: f32, interactive: bool, mut v: ui.View<Msg>) {
     if !n.show.is_empty() && number(w.state,n.show) != n.equals { return }
     let k = n.kind
     let key = if n.key.is_empty() { fallback.clone() } else { "key-${n.key}" }
+    if k == "button" || k == "iconButton" || k == "toggle" || k == "dropdown" || k == "popover" {
+        render_button(w,n,button_state(w,n),i,key,width,scale,interactive,false,mut v)
+        return
+    }
     let color = if interactive { tone(w.theme,n.color) } else { tint(n.color) }
     let gap = n.gap * scale
     let count = n.kids.len()
     let label = if k == "code" { n.text.clone() } else { bound(n.text, w.state) }
     if advanced(w,n,i,key,width,scale,interactive,mut v) { return }
+    if k == "chart" && !n.bind.is_empty() {
+        let series = resolve_samples(n,w.state)
+        series.kind = "multiLine"
+        series.series.push(series.samples.clone())
+        plot(w,series,i,key,width,scale,interactive,mut v)
+        return
+    }
     if !n.dynamic_samples.is_empty() {
         let resolved = resolve_samples(n,w.state)
         if k == "chart" || k == "sparkline" { draw_trend(key,resolved,width,scale,interactive,w.theme,mut v) }
@@ -132,10 +217,12 @@ priv fn render(w: Widget, n: Node, i: u64, fallback: str, width: f32, scale: f32
         return
     }
     if toolkit_node(w,n,i,key,width,scale,interactive,mut v) { return }
-    if k == "row" || k == "grid" || k == "wrap" || k == "toolbar" || k == "buttonGroup" {
+    if k == "buttonGroup" {
+        button_group(w,n,i,key,width,scale,interactive,mut v)
+    } else if k == "row" || k == "grid" {
+        if k == "row" && interactive && spaced_row(w,n,i,key,width,scale,mut v) { return }
         let want = if k == "grid" { n.columns } else { count }
-        let min_width = if k == "wrap" { 135.0 } else { 88.0 }
-        let capacity = std.num.max(1u64, ((width + gap) / (min_width * scale + gap)).to_u64())
+        let capacity = std.num.max(1u64, ((width + gap) / (n.min_width * scale + gap)).to_u64())
         let cols = std.num.min(want, capacity)
         let cell = (width + gap) / cols.to_f32() - gap
         v.col(key, ui.Box { w: .Fixed(width), gap }) { mut v =>
@@ -197,27 +284,10 @@ priv fn render(w: Widget, n: Node, i: u64, fallback: str, width: f32, scale: f32
                 }
             }
         }
-    } else if k == "button" || k == "iconButton" || k == "toggle" || k == "checkbox" {
-        let check = k == "toggle" || k == "checkbox"
-        let loading = number(w.state,n.loading) > 0
-        let disabled = loading || number(w.state,n.disabled) > 0
-        let on = check && w.state[binding(w.state, n.text) ?? 0].value > 0
-        let prefix = if check { if on { "✓   " } else { "○   " } } else if n.action.kind == "ask" { "✦   " } else { "" }
-        let text = if check && !n.label.is_empty() { bound(n.label, w.state) } else { label.clone() }
-        let style = v.style(if interactive { ui.Style { opacity:if disabled { 0.52 } else { 1.0 },
-            ..control(color,on || n.color == "accent") } } else { ui.Style {} })
-        let small = (k == "button" && n.size == "small") || k == "iconButton"
-        v.col(key, ui.Box { w: if small { .Hug } else { .Fixed(width) }, style }) { mut v =>
-            if interactive && !disabled {
-                if check { v.on_click(toggle_control(i,n,on)) } else { v.on_click(.Act(i,n.action.clone())) }
-            }
-            if loading { v.text("loading","Working…",font(mut v,13.0,color,true)) }
-            else if k == "iconButton" { v.system_symbol_styled("icon",n.text,20.0,16.0,1,.StyleInk,font(mut v,16.0,color,false)) }
-            else if small { v.text("label","$prefix$text",font(mut v,13.0 * scale,color,true)) }
-            else if k == "checkbox" {
-                v.text_box("label", "$prefix$text", .Fill, .Hug, font(mut v, 14.0 * scale, if on { color } else { w.theme.text }, false))
-            } else { v.text_box("label", "$prefix$text", .Fill, .Hug, centered(mut v, 13.0 * scale, color)) }
-        }
+    } else if k == "checkbox" {
+        let on = number(w.state,n.text) > 0
+        let text = if n.label.is_empty() { label.clone() } else { bound(n.label,w.state) }
+        choice_row(key,text,width,scale,w.theme,tone(w.theme,n.color),false,on,interactive,toggle_control(i,n,on),mut v)
     } else if k == "badge" {
         let pill = v.style(ui.Style {
             bg: .Some(ui.Color.from_rgb(color, 0.09)), corners: .Capsule,
@@ -227,10 +297,10 @@ priv fn render(w: Widget, n: Node, i: u64, fallback: str, width: f32, scale: f32
             v.text_box("label", label, .Fill, .Hug, centered(mut v, 13.0 * scale, color))
         }
     } else {
-        let size = if n.size == "display" || (n.size.is_empty() && k == "metric") { 32.0 }
-            else if n.size == "title" || (n.size.is_empty() && k == "heading") { 18.0 }
+        let size = if n.size == "display" { 32.0 }
+            else if n.size == "title" { 18.0 }
             else if n.size == "small" || k == "code" { 13.0 } else { 14.0 }
-        let bold = n.weight == "medium" || (n.weight.is_empty() && k != "text")
+        let bold = n.weight == "medium" || (n.weight.is_empty() && (n.size == "display" || n.size == "title"))
         let face = if k == "code" { ui.FACE_MONO } else if bold { ui.FACE_SEMIBOLD } else { 0u8 }
         let align: ui.TextAlign = if n.align == "center" { .Center } else if n.align == "end" { .Right } else { .Left }
         let style = v.style(ui.Style {

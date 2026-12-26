@@ -1,0 +1,63 @@
+{
+  "title": "Reference",
+  "widgets": [
+    {
+      "id": "kanban",
+      "title": "kanban",
+      "position": [
+        -210,
+        -132,
+        0.5
+      ],
+      "wide": true,
+      "state": {
+        "columns": [
+          {
+            "id": "todo",
+            "name": "Backlog"
+          },
+          {
+            "id": "doing",
+            "name": "Active"
+          },
+          {
+            "id": "done",
+            "name": "Done"
+          }
+        ],
+        "tasks": [
+          {
+            "id": "keys",
+            "name": "Keyboard navigation",
+            "description": "Add shortcuts",
+            "column": "todo"
+          },
+          {
+            "id": "csv",
+            "name": "Import contacts",
+            "description": "Map CSV fields",
+            "column": "doing"
+          },
+          {
+            "id": "billing",
+            "name": "Billing history",
+            "description": "Download invoices",
+            "column": "done"
+          }
+        ]
+      },
+      "program": "export default function Kanban({ ui, state }) {\n  return ui.kanban(\"tasks\").bind(\"columns\")\n}",
+      "preview": {
+        "text": "Kanban",
+        "size": "title"
+      },
+      "detail": {
+        "kanban": "tasks",
+        "bind": "columns",
+        "onChange": {
+          "script": "mount"
+        }
+      }
+    }
+  ]
+}
