@@ -4,6 +4,7 @@ import {createEditor} from './code.js'
 const el=id=>document.getElementById(id)
 const route=location.search.slice(1)
 let original, related
+let gallery, galleryPage, galleryPart='Script', browsing=route==='browse'
 const surface=el('surface')
 let light=false, current, load, worker, timeout, pending=false
 
@@ -13,7 +14,8 @@ function fail(error) {
 }
 
 function show(widget) {
-  const scene=JSON.stringify({title:'Playground',widgets:[widget,...related]})
+  const board={title:'Playground',widgets:[widget,...related]}
+  const scene=JSON.stringify(browsing?{gallery,scene:board,part:galleryPart}:board)
   const previous=current
   current=widget
   try { load(scene,light) }
@@ -24,13 +26,13 @@ function evaluate(widget,action,resultField) {
   if(pending) return
   pending=true
   el('error').hidden=true
-  for(const id of ['run','reset','theme','picker','prev','next']) el(id).disabled=true
+  for(const id of ['run','reset','theme','edit']) el(id).disabled=true
   surface.inert=true
   function finish(error,result) {
     clearTimeout(timeout)
     pending=false
     surface.inert=false
-    for(const id of ['run','reset','theme','picker','prev','next']) el(id).disabled=false
+    for(const id of ['run','reset','theme','edit']) el(id).disabled=false
     try {
       if(error) throw error
       show(result)
@@ -71,6 +73,7 @@ async function init(){
   const catalog=await fetch('./catalog.json').then(r=>r.json())
   const initial=el('initial')
   function run(){
+    if(browsing) return
     let state
     try {
       state=JSON.parse(initial.value)
@@ -86,7 +89,7 @@ async function init(){
     source.value=original.program
     initial.value=JSON.stringify(original.initialState ?? original.state ?? {},null,2)
   }
-  function select(key){
+  function playground(key){
     if(!Object.hasOwn(catalog,key)) throw Error('Unknown example')
     const {height,widgets}=catalog[key]
     ;[original,...related]=widgets
@@ -95,36 +98,52 @@ async function init(){
     restore()
     if(load){show(original);run()}
   }
-  select(route==='browse'?'button':route)
+  if(browsing){
+    const {widgets}=await fetch('./gallery.json').then(r=>r.json())
+    widgets[0].initialState ??= structuredClone(widgets[0].state)
+    gallery=Object.fromEntries(Object.values(catalog).map(({widgets:[page]})=>[
+      page.title,{source:page.program,fields:Object.keys(page.state)}
+    ]))
+    function browse(){
+      browsing=true
+      document.body.classList.add('gallery')
+      el('heading').textContent='Gallery'
+      el('edit').textContent='Edit example'
+      el('error').hidden=true
+      surface.style.height=''
+      surface.style.minWidth='310px'
+      ;[original,...related]=widgets
+      if(galleryPage) show(galleryPage)
+    }
+    browse()
+    el('edit').disabled=true
+    el('edit').hidden=false
+    el('edit').onclick=()=>{
+      if(!browsing){browse();return}
+      galleryPage=current
+      browsing=false
+      document.body.classList.remove('gallery')
+      el('heading').textContent=current.state.component
+      el('edit').textContent='Back to gallery'
+      playground(current.state.component.toLowerCase())
+      source.measure()
+    }
+  }else playground(route)
   const stop=await start({
-    ready(setScene){ load=setScene; show(original) },
-    update({state,action,resultField,panel,binding}){
+    ready(setScene){ load=setScene; show(original);el('edit').disabled=false },
+    update({state,action,resultField,panel,binding,galleryPart:part,copySource}){
       current={...current,state}
-      const json=JSON.stringify(state,null,2)
-      if(el('state').textContent!==json) el('state').textContent=json
+      if(browsing){
+        if(part) galleryPart=part
+        if(copySource!==undefined) copyText(copySource)
+      }else{
+        const json=JSON.stringify(state,null,2)
+        if(el('state').textContent!==json) el('state').textContent=json
+      }
       if(panel) editValue(panel,binding)
       if(action&&!pending) evaluate(current,action,resultField)
     }
   })
-  if(route==='browse'){
-    const picker=el('picker')
-    let group
-    for(const [slug,{section,widgets}] of Object.entries(catalog)){
-      if(group?.label!==section){
-        group=document.createElement('optgroup')
-        group.label=section
-        picker.append(group)
-      }
-      group.append(new Option(widgets[0].title,slug))
-    }
-    picker.value='button'
-    picker.onchange=()=>select(picker.value)
-    for(const [id,delta] of [['prev',-1],['next',1]]) el(id).onclick=()=>{
-      picker.selectedIndex=(picker.selectedIndex+delta+picker.length)%picker.length
-      select(picker.value)
-    }
-    el('browse').hidden=false
-  }
   el('reset').onclick=()=>{ restore();run() }
   initial.onkeydown=event=>{
     if(event.key==='Enter'&&(event.metaKey||event.ctrlKey)){
@@ -159,5 +178,21 @@ async function init(){
   }
   addEventListener('pagehide',e=>{if(!e.persisted){stop();source.destroy();worker?.terminate();clearTimeout(timeout)}})
   run()
+}
+async function copyText(text){
+  try{
+    await navigator.clipboard.writeText(text)
+  }catch{
+    const field=document.createElement('textarea')
+    field.value=text
+    field.style.position='fixed'
+    field.style.top='0'
+    document.body.append(field)
+    field.select()
+    try{
+      if(!document.execCommand('copy')) throw Error('Clipboard unavailable')
+    }catch(error){fail(error)}
+    finally{field.remove()}
+  }
 }
 init().catch(fail)

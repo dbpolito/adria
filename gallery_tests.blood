@@ -35,6 +35,38 @@ test "gallery reads the generated standalone samples from its fixed companion" {
     }
 }
 
+priv fn embedded_gallery_test_view(s: State,mut v: ui.View<Msg>) {
+    let width = v.width() - 48.0
+    v.col("embed",ui.Box { h:.Fill,pad:ui.Insets.xy(24.0,24.0) }) { mut v =>
+        gallery_view(s,s.board.widgets[0],0,"button",width,mut v)
+    }
+}
+
+test "embedded gallery keeps the showcase and scrolls source under its own page ID" {
+    let s = State { board:toolkit_board(),header_height:0.0 }
+    s.board.widgets[0].id = "showcase"
+    s.board.widgets[0].title = "Visual gallery"
+    s.board.widgets[0].state = [Binding { name:"component",text:.Some("button") }]
+    s.board.widgets[0].detail = Node { kind:"text",text:"Preview" }
+    let source = ""
+    for j in 0..100u64 { source.push("// line $j\n") }
+    s.gallery.insert("button",GallerySample { source:move source,fields:[] })
+    focus(mut s,0)
+    let scene = ui.Scene.open<Msg>(256,470.0,480.0)
+    let shell = ui.FakeShell {}
+    let page = ui.key("embed")
+    let id = page.child("example-Script-button")
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},embedded_gallery_test_view)
+    assert scene.rect_of(page.child("body").child("heading").child("title")).is_some()
+    assert scene.rect_of(page.child("body").child("content")).is_some()
+    let .Some(panel) = scene.rect_of(id) else { assert false; return }
+    assert scene.rect_of(id.index(99)).is_none()
+    scene.input_with(mut s,.Wheel { x:panel.x + 30.0,y:panel.y + 30.0,dy:8000.0 },embedded_gallery_test_view,on)
+    sync_source_scroll_at(mut s,mut scene,page)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},embedded_gallery_test_view)
+    assert s.source_top > 0 && scene.rect_of(id.index(99)).is_some()
+}
+
 test "gallery keeps preview and full inspector while copying only the selected example" {
     let s = State { board:toolkit_board() }
     s.board.widgets[0].id = "showcase"

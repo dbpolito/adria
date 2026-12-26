@@ -19,7 +19,7 @@ async function bundle(entry,assets){
   return outputFiles[0].text
 }
 const worker=await bundle('evaluate',['worker.wasm'])
-const preview=await bundle('preview',['surface.wasm','ui.wgsl','catalog.json'])
+const preview=await bundle('preview',['surface.wasm','ui.wgsl','catalog.json','gallery.json'])
 const js=`globalThis.adriaWorkerURL=URL.createObjectURL(new Blob([${JSON.stringify(worker)}],{type:'text/javascript'}));\n${preview}`
 const html=read('preview.html').toString().replace('<script type="module" src="./preview.js"></script>',
   ()=>`<script type="module">${js.replaceAll(/<\/script/gi,'<\\/script')}</script>`)

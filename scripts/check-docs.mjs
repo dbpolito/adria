@@ -20,6 +20,9 @@ for (const site of ['site','site-web']) {
       if(!existsSync(`${live}/${file}`)) throw Error(`Missing live asset: ${file}`)
   }
   const catalog=JSON.parse(readFileSync(`${live}/catalog.json`))
+  const gallery=JSON.parse(readFileSync(`${live}/gallery.json`))
+  if(!isDeepStrictEqual(gallery,JSON.parse(readFileSync('docs/assets/live/gallery.json'))))
+    throw Error(`${site}: stale embedded gallery`)
   if(globSync(`${site}/components/*/index.html`).length!==entries.length ||
      Object.keys(catalog).length!==entries.length) throw Error(`${site}: unexpected component count`)
   for(const {key} of entries){

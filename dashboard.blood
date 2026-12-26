@@ -246,8 +246,8 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     let w = s.board.widgets[i]
     let t = w.theme
     let opacity = ease(std.num.clamp((s.progress - 0.5) / 0.3, 0.0, 1.0))
-    let gallery = !s.inspect && gallery_component(s,w).is_some()
-    let max_width = if gallery { 880.0 } else { 1120.0 }
+    let gallery: Option<str> = if s.inspect { .None } else { gallery_component(s,w) }
+    let max_width = if gallery.is_some() { 880.0 } else { 1120.0 }
     let margin = std.num.max(if width < 700.0 { 18.0 } else { 40.0 },(width - max_width) * 0.5)
     v.col("detail", ui.Box { h: .Fill, style: v.style(ui.Style { opacity,bg:.Some(ink(t.paper)) }) }) { mut v =>
         if !s.palette && s.overlay.is_none() && s.pending_action.is_none() {
@@ -277,27 +277,18 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
         }
         v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(hairline(t)) }) })
         v.col("page", ui.Box { h: .Fill, pad: ui.Insets.xy(margin,24.0) }) { mut v =>
+            let content_width = width - margin * 2.0
             if s.inspect {
-                inspector(s,w,width - margin * 2.0,mut v)
+                inspector(s,w,content_width,mut v)
                 return
             }
-            let body = if gallery {
-                let room = v.height() - s.header_height - 49.0
-                ui.Box { h:.Hug,min_h:112.0,max_h:std.num.max(112.0,room - 58.0 - std.num.min(240.0,v.height() * 0.24)),gap:18.0 }
-            } else { ui.Box { h:.Fill,gap:18.0 } }
-            v.scroll("body",body) { mut v =>
-                if gallery {
-                    v.row("heading",ui.Box { align:.Center,gap:12.0 }) { mut v =>
-                        v.text("title","Components",font(mut v,22.0,t.text,true))
-                        if w.preview.kind == "column" && !w.preview.kids.is_empty() {
-                            v.text("category",w.preview.kids[0].text,font(mut v,13.0,t.muted,false))
-                        }
-                    }
-                } else { v.text_box("title", w.title, .Fill, .Hug, font(mut v, 26.0, t.text, true)) }
-                render(w, w.detail, i, "content", width - margin * 2.0 - (if gallery { 0.0 } else { 8.0 }), 1.0, true, mut v)
+            if gallery is .Some(name) {
+                gallery_view(s,w,i,name,content_width,mut v)
+                return
             }
-            if gallery_component(s,w) is .Some(name) {
-                gallery_inspector(s,w,name,width - margin * 2.0,mut v)
+            v.scroll("body",ui.Box { h:.Fill,gap:18.0 }) { mut v =>
+                v.text_box("title", w.title, .Fill, .Hug, font(mut v, 26.0, t.text, true))
+                render(w,w.detail,i,"content",content_width - 8.0,1.0,true,mut v)
             }
         }
     }

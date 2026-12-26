@@ -64,7 +64,7 @@ Each page runs an editable PsychoScript example in Blood WebAssembly. Chain modi
 const link = key=>`[${key}](${key.toLowerCase()}.md)`
 let gallery = `# Visual gallery
 
-Choose a component or use the arrows to step through the catalog. Switching examples discards local edits. Follow the links below for schemas and runnable source.
+Choose a component or use the arrows to step through the catalog. Compare **Initial** and **State**, or copy the selected script. **Edit example** opens a separate playground. Return to the gallery to discard local edits.
 
 Run \`./adria --gallery\` from the project directory to browse these examples in the native app.
 
@@ -90,6 +90,8 @@ function eventNotes(key) {
 const validate = process.argv.includes('--validate')
 const demos = await gallerySources()
 await writeShowcase(demos)
+const showcase=execFileSync('./adria',['--compile-page','examples/showcase.js','examples/report.js'],{encoding:'utf8'})
+write('assets/live/gallery.json',showcase)
 write('assets/pages/report.js',read('examples/report.js'))
 for(const entry of entries){
   const {key,section,schema,behavior} = entry

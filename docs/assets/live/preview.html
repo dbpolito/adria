@@ -38,7 +38,9 @@
   #initial{height:100%;white-space:pre;overflow:auto}
   textarea:not([hidden]){display:block;width:100%;height:200px;resize:none;padding:12px 14px;border:none;background:var(--paper);color:var(--fg);font:12.5px/1.6 ui-monospace,monospace;tab-size:2}
   #error{color:var(--error);padding:10px;overflow-wrap:anywhere;white-space:pre-wrap;max-height:105px;overflow:auto}
-  nav:not([hidden]){display:flex;gap:8px;padding:10px;background:var(--bar);border-bottom:1px solid var(--line)}
+  .gallery #viewport{flex:1 1 0;min-height:0}
+  .gallery #surface{height:100%}
+  .gallery :is(footer,#source,#states,#reset){display:none!important}
   #source,#states{flex:1 1 0;min-height:0}
   #source .cm-editor{height:100%;color:var(--fg)}
   #source .cm-focused{outline:1px solid var(--accent);outline-offset:-1px}
@@ -55,7 +57,6 @@
   #source .cm-completionMatchedText{color:var(--accent);text-decoration:none}
   #source .cm-completionDetail{color:var(--muted);font-style:normal}
   #source ::selection{background:color-mix(in srgb,var(--accent) 32%,transparent)}
-  select{flex:1;min-width:0;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:6px}
   dialog{color:inherit;background:var(--bar);width:min(94%,420px);border:1px solid var(--line);border-radius:12px}
   dialog::backdrop{background:#0008}
   dialog textarea{margin:12px 0;height:100px}
@@ -63,12 +64,8 @@
   @media(max-width:520px){#status{display:none}header,footer{padding:8px}:is(header,footer,nav,dialog) button{padding:5px 6px}strong{font-size:12px}}
 </style>
 <main>
-  <nav hidden id="browse">
-    <button id="prev" aria-label="Previous component">←</button>
-    <select id="picker" aria-label="Component"></select>
-    <button id="next" aria-label="Next component">→</button>
-  </nav>
-  <header><strong>Live preview</strong><span id="status">Loading…</span>
+  <header><strong id="heading">Live preview</strong><span id="status">Loading…</span>
+    <button id="edit" hidden>Edit example</button>
     <button id="width" aria-pressed="false">Narrow</button>
     <button id="theme">Light</button>
     <button id="reset">Reset</button>

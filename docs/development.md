@@ -51,7 +51,9 @@ Edit the landing page, schema and this guide directly in `docs/`. The component 
 
 ### Sharing a component demo
 
-Edit the entry in `scripts/catalog.mjs`, then run `npm run demos` after `make`. This regenerates the native gallery and the documentation together. The generator compiles each standalone script with its starting state to produce the first frame shown in the playground and the downloadable scene. The browser editor and native gallery navigation stay outside the sample, so copying the script gives you just the example.
+Edit the entry in `scripts/catalog.mjs`, then run `npm run demos` after `make`. This regenerates the native gallery and the documentation together. The generator compiles each standalone script with its starting state to produce the first frame shown in the playground and the downloadable scene.
+
+The Visual Gallery embeds `gallery_view` from `gallery.blood` on both platforms. `dashboard.blood` hosts it in the native window. `web/surface.txt` hosts it in the docs iframe, using `assets/live/gallery.json` compiled from the same showcase and report pages. Blood renders the grouped picker, navigation, demo and inspector together. The browser handles clipboard access and switches to the standalone editor on **Edit example**. Returning to the gallery restores its selection and live values.
 
 The native gallery uses `examples/showcase.js` for navigation and rendering and `examples/showcase.state.json` for the starting selection and each example’s reset values. `examples/gallery-sources.json` supplies the selected script and the names of the live fields shown in State. Use `./adria --gallery` to check the result. The web tests compare each rendered gallery example with its standalone page and compiled snapshot.
 

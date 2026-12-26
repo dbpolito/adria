@@ -1,6 +1,6 @@
 # Visual gallery
 
-Choose a component or use the arrows to step through the catalog. Switching examples discards local edits. Follow the links below for schemas and runnable source.
+Choose a component or use the arrows to step through the catalog. Compare **Initial** and **State**, or copy the selected script. **Edit example** opens a separate playground. Return to the gallery to discard local edits.
 
 Run `./adria --gallery` from the project directory to browse these examples in the native app.
 

@@ -125,12 +125,16 @@ priv fn highlighted_code(t: Theme,part: str,text: str) -> SourceCode {
 priv fn source_id(w: Widget,part: str) -> str { "$part-${w.id}" }
 
 priv fn sync_source_scroll(mut s: State,mut scene: ui.Scene<Msg>) {
+    sync_source_scroll_at(mut s,mut scene,ui.key("root").child("detail").child("page"))
+}
+
+priv fn sync_source_scroll_at(mut s: State,mut scene: ui.Scene<Msg>,page: ui.Id) {
     let .Some(i) = s.selected else { return }
     let w = s.board.widgets[i]
     let key = if s.inspect { source_id(w,s.code.part) }
         else if gallery_component(s,w) is .Some(name) { gallery_source_id(name,s.gallery_part) }
         else { return }
-    let id = ui.key("root").child("detail").child("page").child(key)
+    let id = page.child(key)
     let top = (std.num.max(0.0,scene.scroll_of(id)) / SOURCE_HEIGHT).to_u64()
     if top != s.source_top {
         s.source_top = top
