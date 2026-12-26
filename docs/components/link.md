@@ -17,7 +17,7 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.link(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.bind(…)`, `.align(…)`.
+Type a dot after `ui.link(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.bind(…)`, `.align(…)`.
 
 ## Snapshot schema
 

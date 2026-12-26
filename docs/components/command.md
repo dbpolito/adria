@@ -19,7 +19,7 @@ Adria loads [command.state.json](/assets/pages/command.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.command(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.hint(…)`, `.bind(…)`.
+Type a dot after `ui.command(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.hint(…)`, `.bind(…)`.
 
 ## Snapshot schema
 

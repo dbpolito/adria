@@ -19,7 +19,7 @@ Adria loads [list.state.json](/assets/pages/list.state.json) alongside the scrip
 
 ## Modifiers
 
-Type a dot after `ui.list(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.bind(…)`, `.style(…)`.
+Type a dot after `ui.list(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.bind(…)`, `.style(…)`.
 
 ## Snapshot schema
 

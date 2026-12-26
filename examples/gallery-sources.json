@@ -59,10 +59,6 @@
     "source": "export default function Delta({ ui, state }) {\n  return ui.delta(\"-8.2%\").label(\"Revenue\")\n}",
     "fields": []
   },
-  "badge": {
-    "source": "export default function Badge({ ui, state }) {\n  return ui.badge(\"Beta\").color(\"mint\")\n}",
-    "fields": []
-  },
   "status": {
     "source": "export default function Status({ ui, state }) {\n  return ui.status(\"Operational\").color(\"mint\")\n}",
     "fields": []
@@ -73,6 +69,10 @@
   },
   "swatch": {
     "source": "export default function Swatch({ ui, state }) {\n  return ui.swatch(\"mint\")\n}",
+    "fields": []
+  },
+  "badge": {
+    "source": "export default function Badge({ ui, state }) {\n  return ui\n    .badge(\"Beta\")\n    .color(\"mint\")\n    .onHover(\n      ui\n        .popover(\n          ui.text(\"Early access\").weight(\"medium\"),\n          ui\n            .text(\"Available to invited teams.\")\n            .color(\"muted\"),\n        )\n        .height(88),\n    )\n}",
     "fields": []
   },
   "text": {
@@ -173,11 +173,11 @@
     ]
   },
   "hoverCard": {
-    "source": "export default function HoverCard({ ui, state }) {\n  return ui\n    .hoverCard(\n      ui.text(\"Review the draft\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n    )\n    .label(\"Review draft\")\n}",
+    "source": "export default function HoverCard({ ui, state }) {\n  return ui\n    .hoverCard(\n      ui.text(\"Review the draft\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n    )\n    .label(\"Review draft\")\n    .height(104)\n}",
     "fields": []
   },
   "tooltip": {
-    "source": "export default function Tooltip({ ui, state }) {\n  return ui\n    .tooltip(\"Includes archived projects.\")\n    .label(\"Total projects\")\n}",
+    "source": "export default function Tooltip({ ui, state }) {\n  return ui\n    .tooltip(\"Includes archived projects.\")\n    .label(\"Total projects\")\n    .height(48)\n}",
     "fields": []
   },
   "input": {

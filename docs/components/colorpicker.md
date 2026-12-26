@@ -19,7 +19,7 @@ Adria loads [colorpicker.state.json](/assets/pages/colorpicker.state.json) along
 
 ## Modifiers
 
-Type a dot after `ui.colorPicker(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.label(…)`.
+Type a dot after `ui.colorPicker(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.label(…)`.
 
 ## Snapshot schema
 

@@ -19,7 +19,7 @@ Adria loads [popover.state.json](/assets/pages/popover.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.popover(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.height(…)`, `.gap(…)`, `.variant(…)`, `.size(…)`.
+Type a dot after `ui.popover(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.height(…)`, `.gap(…)`, `.variant(…)`, `.size(…)`.
 
 ## Snapshot schema
 

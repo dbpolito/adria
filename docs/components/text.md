@@ -17,7 +17,7 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.text(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.size(…)`, `.weight(…)`, `.color(…)`, `.align(…)`, `.format(…)`.
+Type a dot after `ui.text(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.size(…)`, `.weight(…)`, `.color(…)`, `.align(…)`, `.format(…)`.
 
 ## Snapshot schema
 

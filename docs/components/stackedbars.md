@@ -19,7 +19,7 @@ Adria loads [stackedbars.state.json](/assets/pages/stackedbars.state.json) along
 
 ## Modifiers
 
-Type a dot after `ui.stackedBars(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.stackedBars(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
 
 ## Snapshot schema
 

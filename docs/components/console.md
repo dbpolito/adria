@@ -19,7 +19,7 @@ Adria loads [console.state.json](/assets/pages/console.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.console(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.bind(…)`.
+Type a dot after `ui.console(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.bind(…)`.
 
 ## Snapshot schema
 

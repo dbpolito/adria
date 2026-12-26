@@ -19,7 +19,7 @@ Adria loads [funnel.state.json](/assets/pages/funnel.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.funnel(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.funnel(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
 
 ## Snapshot schema
 

@@ -19,7 +19,7 @@ The browser uses text glyphs for system symbols.
 
 ## Modifiers
 
-Type a dot after `ui.iconButton(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.variant(…)`, `.required(…)`, `.confirm(…)`, `.disabled(…)`, `.loading(…)`, `.onClick(…)`.
+Type a dot after `ui.iconButton(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.variant(…)`, `.required(…)`, `.confirm(…)`, `.disabled(…)`, `.loading(…)`, `.onClick(…)`.
 
 ## Snapshot schema
 

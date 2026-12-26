@@ -19,7 +19,7 @@ Adria loads [waterfall.state.json](/assets/pages/waterfall.state.json) alongside
 
 ## Modifiers
 
-Type a dot after `ui.waterfall(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.waterfall(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
 
 ## Snapshot schema
 

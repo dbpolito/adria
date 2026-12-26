@@ -50,6 +50,20 @@ test("every kind chains, preserves payload shape and rejects legacy props", () =
   }
 })
 
+test("onHover accepts popovers and registers callbacks independently of clicks",()=>{
+  const Page=({ui,state})=>ui.column(
+    ui.badge("Beta").onHover(ui.popover(ui.text("Early access")).height(80)),
+    ui.button("Edit").onHover(()=>state.mode="preview").onClick(()=>state.mode="edit").key("edit"),
+    ui.text(state.mode)
+  )
+  const [badge,button]=run(Page,"mount",{mode:"idle"}).detail.column
+  assert.deepEqual(badge.onHover,{popover:[{text:"Early access"}],height:80})
+  for(const [hook,value] of [["onHover","preview"],["onClick","edit"]]){
+    assert.equal(button[hook].script,hook+":edit")
+    assert.equal(run(Page,button[hook].script,{mode:"idle"}).detail.column[2].text,value)
+  }
+})
+
 test("backdrop dismissal is scoped to panels and accordion groups compose ordinary nodes", () => {
   const [dialog,drawer,group] = render(({ui}) => {
     const one = ui.accordion(ui.text("Body")).label("One").bind("first")

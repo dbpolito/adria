@@ -19,7 +19,7 @@ Adria loads [kanban.state.json](/assets/pages/kanban.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.kanban(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.label(…)`, `.bind(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.kanban(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.label(…)`, `.bind(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

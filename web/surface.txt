@@ -85,8 +85,10 @@ priv fn preview_state(bytes:[u8],light:bool) -> State fails { kit.InvalidBoard,s
 pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
     let app = preview_state(bytes,light!=0) catch { _ => return 0 }
     let p = std.hot.box_take<Preview>(id)
+    let hovered = p.app.hover_action
     p.app = move app
     focus(mut p.app,0)
+    p.app.hover_action = hovered
     p.app.progress = 1.0
     p.surface.win.invalidate()
     std.hot.box_put(id,move p)

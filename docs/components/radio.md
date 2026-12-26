@@ -19,7 +19,7 @@ Adria loads [radio.state.json](/assets/pages/radio.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.radio(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.radio(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

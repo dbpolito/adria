@@ -21,7 +21,7 @@ Adria loads [textarea.state.json](/assets/pages/textarea.state.json) alongside t
 
 ## Modifiers
 
-Type a dot after `ui.textarea(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.textarea(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`.
 
 ## Snapshot schema
 

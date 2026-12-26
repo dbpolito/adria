@@ -19,7 +19,7 @@ Adria loads [gauge.state.json](/assets/pages/gauge.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.gauge(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.height(…)`.
+Type a dot after `ui.gauge(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.height(…)`.
 
 ## Snapshot schema
 

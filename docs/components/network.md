@@ -19,7 +19,7 @@ Adria loads [network.state.json](/assets/pages/network.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.network(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.network(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
 
 ## Snapshot schema
 

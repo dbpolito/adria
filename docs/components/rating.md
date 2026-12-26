@@ -19,7 +19,7 @@ Adria loads [rating.state.json](/assets/pages/rating.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.rating(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.rating(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

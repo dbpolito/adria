@@ -19,7 +19,7 @@ Adria loads [slider.state.json](/assets/pages/slider.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.slider(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.min(…)`, `.max(…)`, `.step(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.slider(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.min(…)`, `.max(…)`, `.step(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

@@ -19,7 +19,7 @@ Adria loads [toggle.state.json](/assets/pages/toggle.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.toggle(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.variant(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.toggle(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.variant(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

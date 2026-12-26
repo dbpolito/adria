@@ -17,7 +17,7 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.kpi(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.pad(…)`, `.radius(…)`, `.format(…)`.
+Type a dot after `ui.kpi(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.pad(…)`, `.radius(…)`, `.format(…)`.
 
 ## Snapshot schema
 

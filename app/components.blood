@@ -9,6 +9,9 @@ priv fn from_kit(move event: kit.Msg) -> Msg {
         .Layer(n) => .Layer(move n)
         .CloseLayer => .CloseLayer
         .OpenPopover(i,id,n) => .OpenPopover(i,id,move n)
+        .HoverPopover(i,id,n) => .HoverPopover(i,id,move n)
+        .HoverAction(i,id,a) => .HoverAction(i,id,move a)
+        .LeaveHover(id) => .LeaveHover(id)
         .PickItem(j) => .PickItem(j)
         .ClosePopover => .ClosePopover
         .SearchSelect(query) => .SearchSelect(move query)

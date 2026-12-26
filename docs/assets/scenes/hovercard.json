@@ -10,7 +10,7 @@
         0.5
       ],
       "wide": true,
-      "program": "export default function HoverCard({ ui, state }) {\n  return ui\n    .hoverCard(\n      ui.text(\"Review the draft\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n    )\n    .label(\"Review draft\")\n}",
+      "program": "export default function HoverCard({ ui, state }) {\n  return ui\n    .hoverCard(\n      ui.text(\"Review the draft\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n    )\n    .label(\"Review draft\")\n    .height(104)\n}",
       "preview": {
         "text": "HoverCard",
         "size": "title"
@@ -28,7 +28,8 @@
             }
           }
         ],
-        "label": "Review draft"
+        "label": "Review draft",
+        "height": 104
       },
       "state": {}
     }

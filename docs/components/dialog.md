@@ -17,7 +17,7 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.dialog(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.height(…)`, `.gap(…)`, `.title(…)`, `.dismissible(…)`, `.variant(…)`, `.size(…)`, `.primary(…)`, `.secondary(…)`, `.actionsAlign(…)`.
+Type a dot after `ui.dialog(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.height(…)`, `.gap(…)`, `.title(…)`, `.dismissible(…)`, `.variant(…)`, `.size(…)`, `.primary(…)`, `.secondary(…)`, `.actionsAlign(…)`.
 
 ## Snapshot schema
 

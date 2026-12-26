@@ -19,7 +19,7 @@ Adria loads [datepicker.state.json](/assets/pages/datepicker.state.json) alongsi
 
 ## Modifiers
 
-Type a dot after `ui.datePicker(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.year(…)`, `.month(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.datePicker(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.year(…)`, `.month(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

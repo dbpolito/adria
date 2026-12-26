@@ -19,7 +19,7 @@ Adria loads [scatter.state.json](/assets/pages/scatter.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.scatter(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.scatter(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
 
 ## Snapshot schema
 

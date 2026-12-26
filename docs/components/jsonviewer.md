@@ -19,7 +19,7 @@ Adria loads [jsonviewer.state.json](/assets/pages/jsonviewer.state.json) alongsi
 
 ## Modifiers
 
-Type a dot after `ui.jsonViewer(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.bind(…)`, `.height(…)`.
+Type a dot after `ui.jsonViewer(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.bind(…)`, `.height(…)`.
 
 ## Snapshot schema
 

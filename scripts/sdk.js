@@ -78,7 +78,7 @@ function renderPage(Page, context) {
       const builder = Object.create(proto)
       builder.node = {[kind]:proto.format ? String(value) : value}
       if(proto.format) builder.value = value
-      if(proto.onClick || proto.onChange || proto.onSubmit) pending.push(builder)
+      if(proto.onClick || proto.onChange || proto.onSubmit || proto.onHover) pending.push(builder)
       return builder
     }
     if(containers.includes(kind)) {
@@ -104,7 +104,7 @@ function renderPage(Page, context) {
         if(builder.mountChange && !options.onChange) options.onChange = {script:"mount"}
         if(builder.mountSubmit && !options.onSubmit) options.onSubmit = {script:"mount"}
       }
-      for(const hook of ["onClick","onChange","onSubmit"]) {
+      for(const hook of ["onClick","onChange","onSubmit","onHover"]) {
         if(typeof options[hook]!=="function") continue
         const key = options.key ??= "auto-" + serial++
         const name = hook+":"+key

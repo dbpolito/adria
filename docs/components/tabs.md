@@ -19,7 +19,7 @@ Adria loads [tabs.state.json](/assets/pages/tabs.state.json) alongside the scrip
 
 ## Modifiers
 
-Type a dot after `ui.tabs(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.gap(…)`, `.color(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.tabs(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.gap(…)`, `.color(…)`, `.bind(…)`, `.options(…)`.
 
 ## Snapshot schema
 

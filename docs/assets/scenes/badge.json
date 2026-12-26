@@ -10,14 +10,27 @@
         0.5
       ],
       "wide": true,
-      "program": "export default function Badge({ ui, state }) {\n  return ui.badge(\"Beta\").color(\"mint\")\n}",
+      "program": "export default function Badge({ ui, state }) {\n  return ui\n    .badge(\"Beta\")\n    .color(\"mint\")\n    .onHover(\n      ui\n        .popover(\n          ui.text(\"Early access\").weight(\"medium\"),\n          ui\n            .text(\"Available to invited teams.\")\n            .color(\"muted\"),\n        )\n        .height(88),\n    )\n}",
       "preview": {
         "text": "Badge",
         "size": "title"
       },
       "detail": {
         "badge": "Beta",
-        "color": "mint"
+        "color": "mint",
+        "onHover": {
+          "popover": [
+            {
+              "text": "Early access",
+              "weight": "medium"
+            },
+            {
+              "text": "Available to invited teams.",
+              "color": "muted"
+            }
+          ],
+          "height": 88
+        }
       },
       "state": {}
     }

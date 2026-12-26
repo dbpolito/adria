@@ -19,7 +19,7 @@ Adria loads [switch.state.json](/assets/pages/switch.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.switch(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.switch(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

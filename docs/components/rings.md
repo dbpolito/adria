@@ -19,7 +19,7 @@ Adria loads [rings.state.json](/assets/pages/rings.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.rings(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`.
+Type a dot after `ui.rings(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`.
 
 ## Snapshot schema
 

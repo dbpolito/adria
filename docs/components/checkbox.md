@@ -19,7 +19,7 @@ Adria loads [checkbox.state.json](/assets/pages/checkbox.state.json) alongside t
 
 ## Modifiers
 
-Type a dot after `ui.checkbox(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.checkbox(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

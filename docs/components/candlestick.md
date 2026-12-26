@@ -19,7 +19,7 @@ Adria loads [candlestick.state.json](/assets/pages/candlestick.state.json) along
 
 ## Modifiers
 
-Type a dot after `ui.candlestick(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.candlestick(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
 
 ## Snapshot schema
 

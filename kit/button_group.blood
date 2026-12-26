@@ -146,6 +146,9 @@ priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,liv
                     }
                     let id = if child.key.is_empty() { "n$j" } else { "key-${child.key}" }
                     render_button(w,child,buttons[slot].state,i,id,buttons[slot].width,scale,live,true,mut v)
+                    if live && !buttons[slot].state.disabled && (child.hover_action.is_some() || !child.hover_panel.is_empty()) {
+                        hover_input(child,i,v.scope_id().child(id),mut v)
+                    }
                 }
             }
             start = end

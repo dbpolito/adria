@@ -103,10 +103,6 @@
           "path": "/components/delta"
         },
         {
-          "title": "badge",
-          "path": "/components/badge"
-        },
-        {
           "title": "status",
           "path": "/components/status"
         },
@@ -117,6 +113,10 @@
         {
           "title": "swatch",
           "path": "/components/swatch"
+        },
+        {
+          "title": "badge",
+          "path": "/components/badge"
         },
         {
           "title": "text",

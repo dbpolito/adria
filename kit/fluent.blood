@@ -341,6 +341,19 @@ pub fn Node.disabled_if(move n: Node,name: str) -> Node { n.disabled = name.clon
 pub fn Node.loading_if(move n: Node,name: str) -> Node { n.loading = name.clone(); move n }
 pub fn Node.confirm(move n: Node,message: str) -> Node { n.action.confirm = message.clone(); move n }
 pub fn Node.required(move n: Node,move fields: Vec<str>) -> Node { n.action.required = move fields; move n }
+pub fn Node.on_hover(move n: Node,move action: Action) -> Node {
+    n.hover_panel.clear()
+    n.hover_action = .Some(move action)
+    move n
+}
+pub fn Node.hover_popover(move n: Node,move panel: Node) -> Node {
+    if panel.kind == "popover" {
+        n.hover_action = .None
+        n.hover_panel.clear()
+        n.hover_panel.push(move panel)
+    }
+    move n
+}
 pub fn Node.on_click(move n: Node,move action: Action) -> Node {
     if n.kind == "button" || n.kind == "iconButton" {
         if !n.action.confirm.is_empty() { action.confirm = n.action.confirm.clone() }
@@ -441,6 +454,7 @@ priv fn mount_fields(n: Node,mut state: Vec<Binding>) {
     default_field(mut state,n.loading,false)
     for child in n.kids { mount_fields(child,mut state) }
     for child in n.footer { mount_fields(child,mut state) }
+    for child in n.hover_panel { mount_fields(child,mut state) }
 }
 
 priv fn mount_action(a: Action,mut state: Vec<Binding>) {
@@ -456,6 +470,8 @@ priv fn mount_actions(n: Node,mut state: Vec<Binding>) {
     if n.submit is .Some(a) { mount_action(a,mut state) }
     for child in n.kids { mount_actions(child,mut state) }
     for child in n.footer { mount_actions(child,mut state) }
+    if n.hover_action is .Some(a) { mount_action(a,mut state) }
+    for child in n.hover_panel { mount_actions(child,mut state) }
 }
 
 /// Mount once and retain the widget in application state. Supplied values take

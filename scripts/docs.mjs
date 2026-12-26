@@ -15,7 +15,7 @@ const code = value => '```json\n'+json(value)+'\n```'
 const heights = {
   section:150,card:230,scroll:180,stack:240,split:250,sticky:235,
   text:180,markdown:148,list:158,sidebar:155,accordion:310,callout:420,
-  dialog:364,drawer:364,contextMenu:364,popover:364,hoverCard:180,dropdown:230,buttonGroup:230,
+  dialog:364,drawer:364,contextMenu:364,popover:364,hoverCard:180,badge:170,dropdown:230,buttonGroup:230,
   input:260,number:146,calendar:300,select:320,radio:170,combo:222,
   command:222,multiSelect:164,transfer:165,reorder:180,datePicker:390,dateTimePicker:450,dateRange:420,monthPicker:330,timePicker:155,
   table:280,virtualList:212,sheet:196,kanban:458,jsonViewer:308,console:232,
@@ -186,7 +186,7 @@ ${playground('button','button',catalog.button.height,'..')}
   .replace('README.md#updates-and-bounds','schema.md')
   .replace(/\[([^\]]+)\]\((scripts\/[^)]+|kit\/primitives.blood)\)/g,'$1 (`$2`)').trimEnd()+'\n')
 write('data.md','# Data sources\n\n'+overview.split('## Integrate a local data source\n')[1].split('## Native snapshot format')[0]+'\n## HTTP data producer\n'+app.split('### HTTP data producer')[1])
-const clickNotes = app.slice(app.indexOf('`onClick` can'),app.indexOf('### Records, planning')).split(/^.*`onSubmit`/m)[0]
+const clickNotes = app.slice(app.indexOf('Use `ui.badge("Beta").onHover'),app.indexOf('### Records, planning')).split(/^.*`onSubmit`/m)[0]
 write('actions.md',`# State and actions
 
 Open **State** and drag the slider. Its binding updates as you move.

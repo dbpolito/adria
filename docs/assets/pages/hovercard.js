@@ -8,4 +8,5 @@ export default function HoverCard({ ui, state }) {
         .onClick({ toast: "Saved" }),
     )
     .label("Review draft")
+    .height(104)
 }

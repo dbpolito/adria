@@ -19,7 +19,7 @@ Adria loads [reorder.state.json](/assets/pages/reorder.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.reorder(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.reorder(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

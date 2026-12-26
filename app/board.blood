@@ -143,7 +143,9 @@ priv fn select_bindings(c:std.json.Cursor,mut selects:Vec<str>,depth:u64,mut cou
     let fields = c
     while fields.next_field()? is .Some(field) {
         let kind = field.key_str()?
-        if field.value.raw()?[0] == 91 && container_kind(kind) {
+        if kind == "onHover" && field.value.raw()?[0] == 123 && field.value.get_field("popover")?.is_some() {
+            select_bindings(field.value,mut selects,depth+1,mut count)?
+        } else if field.value.raw()?[0] == 91 && container_kind(kind) {
             let kids = field.value
             while kids.next_elem()? is .Some(child) { select_bindings(child,mut selects,depth+1,mut count)? }
         } else if kind == "select" && c.get_field("options")? is .Some(options) && grouped_options(options)? {
@@ -163,7 +165,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         seen.push(name.clone())
         if kit.one_of(name, ["key","pad","radius","height","breakpoint","minWidth","style","tone","color","gap","align","size","weight","label","columns","onClick","onChange","onSubmit","disabled","loading",
             "bind","options","filter","sort","page","limit","show","equals","hint","min","max","step","confirm","year","month","required",
-            "selection","visible","widths","editable","expanded","title","primary","secondary","actionsAlign","dismissible","variant","searchable"]) { continue }
+            "selection","visible","widths","editable","expanded","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
     }
@@ -182,6 +184,14 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         pad:c.f64_or("pad",16.0)?.to_f32(),radius:c.f64_or("radius",10.0)?.to_f32(),
         height:c.f64_or("height",200.0)?.to_f32(),breakpoint:c.f64_or("breakpoint",540.0)?.to_f32()
         disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
+    }
+    if c.get_field("onHover")? is .Some(hover) {
+        if shapes { fail kit.InvalidBoard {} }
+        if hover.get_field("popover")?.is_some() {
+            n.hover_panel.push(read_node(hover,state,depth+1,false,mut count)?)
+        } else {
+            n.hover_action = .Some(read_action(hover,state)?)
+        }
     }
     if seen.contains("searchable") {
         if kind != "select" { fail kit.InvalidBoard {} }

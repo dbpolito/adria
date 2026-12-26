@@ -19,7 +19,7 @@ Adria loads [card.state.json](/assets/pages/card.state.json) alongside the scrip
 
 ## Modifiers
 
-Type a dot after `ui.card(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.gap(…)`, `.pad(…)`, `.radius(…)`.
+Type a dot after `ui.card(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.gap(…)`, `.pad(…)`, `.radius(…)`.
 
 ## Snapshot schema
 

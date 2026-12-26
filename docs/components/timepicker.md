@@ -19,7 +19,7 @@ Adria loads [timepicker.state.json](/assets/pages/timepicker.state.json) alongsi
 
 ## Modifiers
 
-Type a dot after `ui.timePicker(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.timePicker(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`.
 
 ## Snapshot schema
 

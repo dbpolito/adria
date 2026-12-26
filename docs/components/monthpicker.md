@@ -19,7 +19,7 @@ Adria loads [monthpicker.state.json](/assets/pages/monthpicker.state.json) along
 
 ## Modifiers
 
-Type a dot after `ui.monthPicker(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.year(…)`, `.month(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.monthPicker(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.year(…)`, `.month(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

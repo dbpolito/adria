@@ -8,6 +8,9 @@ pub enum Msg {
     Layer(Node)
     CloseLayer
     OpenPopover(u64,ui.Id,Node)
+    HoverPopover(u64,ui.Id,Node)
+    HoverAction(u64,ui.Id,Action)
+    LeaveHover(ui.Id)
     PickItem(u64)
     ClosePopover
     SearchSelect(str)

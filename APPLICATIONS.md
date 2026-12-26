@@ -384,7 +384,7 @@ and removal, run `./adria --scripts --scene examples/schedule.json`.
 | `drawer` | A full-height flyout that slides in from the right. Takes the same trigger, `dismissible` and footer options as `dialog`. Its body scrolls independently of the footer. |
 | `dropdown`, `buttonGroup` | Use `ui.dropdown(buttons).label("More")` for an action menu. `ui.buttonGroup` joins buttons, icon buttons and dropdowns into a compact control. |
 | `popover`, `contextMenu` | Pass children and set `.label("Options")` for the trigger. Both open beside the trigger. Context menus also respond to a right-click. |
-| `hoverCard`, `tooltip` | Children or text, respectively. `label` is the hover target. |
+| `hoverCard`, `tooltip` | Shortcuts for a labeled info icon with floating content. Use `.onHover(ui.popover(content))` on an existing component to choose your own trigger. |
 | `iconButton` | SF Symbol plus `onClick`. Buttons accept numeric `disabled` and `loading` bindings. |
 | `select` | Supply strings or groups such as `.options([{label:"Product",options:["Design","Engineering"]},{label:"Insights",options:["Research"]}])`. Search filters option names without changing their indexes, so Research is always 2. Use `.searchable(false)` to hide search. |
 | `combo`, `command` | Filter `options` using a string binding. Combo writes the choice to the query. Command sets a separate numeric `bind` index. |
@@ -403,6 +403,12 @@ Use `[]` to restore automatic sizing. `drop` names a string field to receive
 the ID of a widget dropped onto this one. The dragged widget returns to its
 origin. Colors accept `#RRGGBB`. Containers with `height` accept 48–1,000
 points, `breakpoint` 200–1,800, `pad` 0–64 and `radius` 0–60.
+
+Use `ui.badge("Beta").onHover(ui.popover(ui.text("Early access")).height(64))`
+to float content beside a component. Move into the popover to use its controls.
+Click or tap a static trigger to pin it. A button keeps its own click action.
+For behavior alone, `ui.text("Orders").onHover(() => state.section = "Orders")`
+runs once per pointer entry. Keep essential actions available by click or keyboard.
 
 `onClick` can be an ordered array of up to 12 actions. All except the last
 must be `set`, `toggle`, `clear`, `increment` or `toast`. Earlier changes are

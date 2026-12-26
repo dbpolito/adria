@@ -21,7 +21,7 @@ Adria loads [compare.state.json](/assets/pages/compare.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.compare(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.compare(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`.
 
 ## Snapshot schema
 

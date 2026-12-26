@@ -38,6 +38,12 @@ Each page can contain up to 128 KiB of UTF-8 source and 128 top-level state fiel
 
 ## Event order
 
+Use `ui.badge("Beta").onHover(ui.popover(ui.text("Early access")).height(64))`
+to float content beside a component. Move into the popover to use its controls.
+Click or tap a static trigger to pin it. A button keeps its own click action.
+For behavior alone, `ui.text("Orders").onHover(() => state.section = "Orders")`
+runs once per pointer entry. Keep essential actions available by click or keyboard.
+
 `onClick` can be an ordered array of up to 12 actions. All except the last
 must be `set`, `toggle`, `clear`, `increment` or `toast`. Earlier changes are
 immediately visible to later actions. Use a script `batch` for atomic changes.

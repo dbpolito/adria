@@ -21,7 +21,7 @@ Adria loads [gallery.state.json](/assets/pages/gallery.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.gallery(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.gallery(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`.
 
 ## Snapshot schema
 

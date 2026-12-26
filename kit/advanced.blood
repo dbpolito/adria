@@ -16,6 +16,9 @@ priv fn dialog_footer(w: Widget,n: Node,i: u64,mut v: ui.View<Msg>) {
             else {
                 let msg = if btn.action.kind.is_empty() { Msg.CloseLayer } else { Msg.Act(i,btn.action.clone()) }
                 v.button_styled(btn.kind,b.label,style,move msg)
+                if btn.hover_action.is_some() || !btn.hover_panel.is_empty() {
+                    hover_input(btn,i,v.scope_id().child(btn.kind),mut v)
+                }
             }
         }
     }
@@ -107,19 +110,22 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
     } else if k == "dialog" || k == "drawer" {
         render_button(w,n,button_state(w,n),i,key,width,scale,live,false,mut v)
     } else if k == "hoverCard" || k == "tooltip" {
-        v.col(key,ui.Box { w:.Fixed(width),gap:6.0 }) { mut v =>
-            v.row("trigger",ui.Box { align:.Center,gap:6.0 * scale }) { mut v =>
+        v.col(key,ui.Box { w:.Fixed(width) }) { mut v =>
+            let trigger = v.scope_id().child("trigger")
+            v.row("trigger",ui.Box { w:.Hug,align:.Center,gap:6.0 * scale }) { mut v =>
+                if live { v.on_click(popover_msg(i,n,trigger)) }
                 v.text("label",bound(n.label,w.state),font(mut v,14.0 * scale,color,true))
-                mark("info",14.0 * scale,ink(MUTED),mut v)
+                mark("info",14.0 * scale,ink(w.theme.muted),mut v)
             }
-            if live { v.on_click(popover_msg(i,n,v.scope_id().child("trigger"))) }
-            if live && v.hover_within(v.scope_id()) {
-                if k == "tooltip" { v.text_box("tip",bound(n.text,w.state),.Fill,.Hug,font(mut v,13.0,MUTED,false)) }
-                else { for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",width,scale,live,mut v) } }
+            if live {
+                v.on_input { move ev =>
+                    match ev.kind {
+                        .Move => .Send(.HoverPopover(i,trigger,n.clone()))
+                        _ => .Pass
+                    }
+                }
             }
         }
-        // Keep gaps and static content hit-testable without consuming child actions.
-        if live { v.on_input { move _ => .Pass } }
     } else if k == "sidebar" || k == "appShell" || k == "split" {
         let stacked = width < n.breakpoint
         let split = k == "split"

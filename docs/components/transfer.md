@@ -19,7 +19,7 @@ Adria loads [transfer.state.json](/assets/pages/transfer.state.json) alongside t
 
 ## Modifiers
 
-Type a dot after `ui.transfer(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`.
+Type a dot after `ui.transfer(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.options(…)`.
 
 ## Snapshot schema
 

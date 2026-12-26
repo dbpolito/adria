@@ -19,7 +19,7 @@ Adria loads [daterange.state.json](/assets/pages/daterange.state.json) alongside
 
 ## Modifiers
 
-Type a dot after `ui.dateRange(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.year(…)`, `.month(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.dateRange(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.year(…)`, `.month(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

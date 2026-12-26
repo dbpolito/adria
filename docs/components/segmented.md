@@ -19,7 +19,7 @@ Adria loads [segmented.state.json](/assets/pages/segmented.state.json) alongside
 
 ## Modifiers
 
-Type a dot after `ui.segmented(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.segmented(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

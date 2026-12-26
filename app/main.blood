@@ -20,6 +20,7 @@ priv struct State {
     history: Vec<str> = []
     overlay: Option<kit.Node> = .None
     popovers: Vec<kit.Popover> = []
+    hover_action: ui.Id = ui.Id.none()
     document: Option<(u64,str,str)> = .None
     save_path: str = ""
     saved: str = ""
@@ -69,6 +70,9 @@ priv enum Msg {
     Layer(kit.Node)
     CloseLayer
     OpenPopover(u64,ui.Id,kit.Node)
+    HoverPopover(u64,ui.Id,kit.Node)
+    HoverAction(u64,ui.Id,kit.Action)
+    LeaveHover(ui.Id)
     PickItem(u64)
     ClosePopover
     SearchSelect(str)
@@ -194,7 +198,8 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
     if s.busy && s.stage is .Script { return move cmds }
     if !s.popovers.is_empty() && !(msg is .ClosePopover) && !(msg is .Back) {
         let kind = s.popovers[s.popovers.len()-1].node.kind
-        if kit.one_of(kind,["select","dropdown"]) && !(msg is .PickItem) && !(msg is .SearchSelect) { return move cmds }
+        let menu_hover = kind == "dropdown" && (msg is .HoverPopover || msg is .HoverAction || msg is .LeaveHover)
+        if kit.one_of(kind,["select","dropdown"]) && !menu_hover && !(msg is .PickItem) && !(msg is .SearchSelect) { return move cmds }
         if kit.is_date_picker(kind) && !(msg is .Picker) { return move cmds }
         if msg is .CloseLayer { return move cmds }
     }
@@ -228,19 +233,43 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .ClearToast(index) => { let _ = s.toasts.remove(index) ?? "" }
         .Layer(node) => { s.popovers.clear(); s.overlay = .Some(move node) }
         .CloseLayer => { s.overlay = .None }
+        .HoverAction(i,trigger,action) => {
+            if s.hover_action != trigger && s.selected == .Some(i) {
+                s.hover_action = trigger
+                component_action(mut s,i,action,mut cmds)
+            }
+        }
+        .LeaveHover(trigger) => { if s.hover_action == trigger { s.hover_action = ui.Id.none() } }
+        .HoverPopover(i,trigger,node) => {
+            if s.selected == .Some(i) && !s.busy && !s.palette && !s.inspect && s.pending_action.is_none() {
+                if !s.popovers.is_empty() {
+                    let j = s.popovers.len()-1
+                    if s.popovers[j].trigger == trigger { return move cmds }
+                    if s.popovers[j].transient { close_popover(mut s,mut cmds) }
+                }
+                s.popovers.push(kit.Popover { trigger,node:move node,transient:true })
+            }
+        }
         .OpenPopover(i,trigger,node) => {
             if s.selected == .Some(i) && !s.busy && !s.palette && !s.inspect && s.pending_action.is_none() {
+                if !s.popovers.is_empty() {
+                    let j = s.popovers.len()-1
+                    if s.popovers[j].transient && s.popovers[j].trigger == trigger {
+                        s.popovers[j].transient = false
+                        return move cmds
+                    }
+                }
                 let p = kit.Popover { trigger,node:move node }
                 if kit.is_date_picker(p.node.kind) { kit.start_picker(mut p,s.board.widgets[i]) }
                 if p.node.kind == "select" && p.node.searchable {
-                    let root = if std.os.target() is .Wasm { ui.key("root").child("preview") } else { ui.key("root") }
-                    cmds.focus(root.child("kit").child("popover-${s.popovers.len()}").child("search"))
+                    cmds.focus(popover_id(s.popovers.len()).child("search"))
                 }
                 s.popovers.push(move p)
             }
         }
         .ClosePopover => close_popover(mut s,mut cmds)
         .PickItem(index) => {
+            if !s.popovers.is_empty() && s.popovers[s.popovers.len()-1].transient { close_popover(mut s,mut cmds) }
             if !s.popovers.is_empty() && s.selected is .Some(i) {
                 let n = s.popovers[s.popovers.len()-1].node
                 let next = if n.kind == "select" && index < n.options.len() {

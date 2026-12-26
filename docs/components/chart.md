@@ -19,7 +19,7 @@ Adria loads [chart.state.json](/assets/pages/chart.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.chart(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.chart(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
 
 ## Snapshot schema
 

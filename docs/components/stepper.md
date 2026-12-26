@@ -19,7 +19,7 @@ Adria loads [stepper.state.json](/assets/pages/stepper.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.stepper(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.min(…)`, `.max(…)`, `.step(…)`, `.label(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.stepper(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.min(…)`, `.max(…)`, `.step(…)`, `.label(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

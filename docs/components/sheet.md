@@ -19,7 +19,7 @@ Adria loads [sheet.state.json](/assets/pages/sheet.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.sheet(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.label(…)`, `.options(…)`, `.columns(…)`, `.limit(…)`.
+Type a dot after `ui.sheet(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.label(…)`, `.options(…)`, `.columns(…)`, `.limit(…)`.
 
 ## Snapshot schema
 

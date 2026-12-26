@@ -19,7 +19,7 @@ Adria loads [bubble.state.json](/assets/pages/bubble.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.bubble(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.bubble(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
 
 ## Snapshot schema
 

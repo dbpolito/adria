@@ -19,7 +19,7 @@ Adria loads [workflow.state.json](/assets/pages/workflow.state.json) alongside t
 
 ## Modifiers
 
-Type a dot after `ui.workflow(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.height(…)`, `.options(…)`, `.bind(…)`.
+Type a dot after `ui.workflow(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.height(…)`, `.options(…)`, `.bind(…)`.
 
 ## Snapshot schema
 

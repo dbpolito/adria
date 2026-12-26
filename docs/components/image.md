@@ -21,7 +21,7 @@ Adria loads [image.state.json](/assets/pages/image.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.image(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.image(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`.
 
 ## Snapshot schema
 

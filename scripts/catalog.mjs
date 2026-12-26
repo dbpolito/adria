@@ -39,11 +39,17 @@ section = 'Content'
 for (const [key,[value,description]] of Object.entries({
   kpi:['$48,300','Pair a large value with an optional `label`.'],
   delta:['-8.2%','A leading minus sign turns the value pink. Other changes use mint.'],
-  badge:['Beta','Mark a category with a short text tag.'],
   status:['Operational','Display a status supplied by state. Choose a semantic color.'],
   avatar:['AP','Show supplied initials for a person or team.'],
   swatch:['mint','Preview a semantic color name. Pair with a colorPicker via a template.']
-})) add(key,value,text,description,['kpi','delta'].includes(key)?{label:'Revenue'}:['badge','status','avatar'].includes(key)?{color:'mint'}:{})
+})) add(key,value,text,description,['kpi','delta'].includes(key)?{label:'Revenue'}:['status','avatar'].includes(key)?{color:'mint'}:{})
+entries.push({
+  section,key:'badge',schema:text,state:{},
+  behavior:'Mark a category with a short tag. Hover or tap this badge to open a popover. You can attach `.onHover(ui.popover(content))` to other components too, or pass a callback to run once on pointer entry.',
+  view:`ui.badge("Beta").color("mint").onHover(
+    ui.popover(ui.text("Early access").weight("medium"),ui.text("Available to invited teams.").color("muted")).height(88)
+  )`,
+})
 add('text',null,text,'Use `.size("title")` for headings. Other sizes are `small`, `body` and `display`. Title and display default to medium weight. Adjust `weight`, `align` and `color` as needed. `ui.text(amount).format("currency")` formats numbers in PsychoScript.',{},{},{
   column:[{text:'Quarterly revenue',size:'title'},{text:'$48,300',size:'display'},{text:'Updated 12 minutes ago',size:'small',color:'muted'},{text:'“Make the next step clear.”',size:'title',weight:'regular'}]
 })
@@ -117,8 +123,8 @@ add('contextMenu',[{text:'Review the draft'},action],children+'; `label` names t
 add('popover',[{text:'Rename report',size:'title'},{input:'reportName',hint:'Report name'},action],children+'; `label` names the trigger',
   'Open custom content beside the trigger. Escape or a click outside closes it. [Dropdown](dropdown.md) and [select](select.md) share this positioning and dismissal behavior.',{label:'Report options',height:160},{reportName:'December sales'})
 add('hoverCard',[{text:'Review the draft'},action],children+'; `label` names the trigger',
-  'Hover over the label, then move into the card to use its controls. Click or tap the label to keep the panel open. Escape dismisses it.',{label:'Review draft'})
-add('tooltip','Includes archived projects.',text+'; `label` names the trigger','Hover over the label to reveal the explanation below it. Click or tap to keep it open.',{label:'Total projects'})
+  'This shortcut shows a label with an info icon. Hover to open the popover, then move into it to use its controls. Click or tap the label to pin it. Escape dismisses it. For a custom trigger, use `.onHover(ui.popover(content))` as in [badge](badge.md).',{label:'Review draft',height:104})
+add('tooltip','Includes archived projects.',text+'; `label` names the trigger','Hover over the label to show a floating explanation. Click or tap to keep it open.',{label:'Total projects',height:48})
 
 section = 'Fields and choices'
 add('input',null,str,'Edit a single line. `hint` appears when empty. Return runs `onSubmit`. To search, bind a table’s `filter` to the same field. Try typing “Pine”.',{},{query:''},{

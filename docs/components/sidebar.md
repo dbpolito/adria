@@ -19,7 +19,7 @@ Adria loads [sidebar.state.json](/assets/pages/sidebar.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.sidebar(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.gap(…)`, `.color(…)`, `.bind(…)`, `.options(…)`, `.breakpoint(…)`.
+Type a dot after `ui.sidebar(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.gap(…)`, `.color(…)`, `.bind(…)`, `.options(…)`, `.breakpoint(…)`.
 
 ## Snapshot schema
 

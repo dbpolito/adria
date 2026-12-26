@@ -124,6 +124,8 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         }
     }
     s.draft = .None
+    let hovered = s.hover_action
     install(mut s,move next,"PsychoScript")
+    s.hover_action = hovered
     true
 }

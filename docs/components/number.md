@@ -19,7 +19,7 @@ Adria loads [number.state.json](/assets/pages/number.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.number(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.min(…)`, `.max(…)`, `.onChange(…)`, `.onSubmit(…)`, `.reactive(…)`.
+Type a dot after `ui.number(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.min(…)`, `.max(…)`, `.onChange(…)`, `.onSubmit(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

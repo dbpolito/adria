@@ -21,7 +21,7 @@ Adria loads [audio.state.json](/assets/pages/audio.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.audio(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.audio(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`.
 
 ## Snapshot schema
 

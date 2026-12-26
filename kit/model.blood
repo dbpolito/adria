@@ -76,6 +76,8 @@ pub struct Node {
     points: Vec<f32> = []
     action: Action = Action {}
     change: Option<Action> = .None
+    hover_action: Option<Action> = .None
+    hover_panel: Vec<Node> = []
     submit: Option<Action> = .None
     disabled: str = ""
     loading: str = ""

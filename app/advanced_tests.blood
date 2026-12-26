@@ -10,18 +10,22 @@ test "hover card stays open across gaps, text and child controls" {
     let shell = ui.FakeShell {}
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let trigger = page_id().child("trigger")
-    let text = page_id().child("n0")
-    let button = page_id().child("n1")
+    let panel = ui.key("root").child("kit").child("popover-0").child("items")
+    let text = panel.child("n0")
+    let button = panel.child("n1")
     assert scene.rect_of(text).is_none()
     let .Some(label) = scene.rect_of(trigger) else { assert false; return }
-    let x = label.x + 10.0
+    let x = label.x + 20.0
     scene.input_with(mut s,.Move { x,y:label.y + label.h / 2.0 },draw,on)
+    assert sync_popovers(mut s,scene)
+    scene.invalidate()
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let .Some(details) = scene.rect_of(text) else { assert false; return }
     let .Some(save) = scene.rect_of(button) else { assert false; return }
     let y = save.y + save.h / 2.0
     for cy in [details.y - 3.0,details.y + details.h / 2.0,y] {
         scene.input_with(mut s,.Move { x,y:cy },draw,on)
+        assert !sync_popovers(mut s,scene)
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
         assert scene.rect_of(button).is_some()
         let .Some(current) = scene.rect_of(trigger) else { assert false; return }
@@ -31,6 +35,8 @@ test "hover card stays open across gaps, text and child controls" {
     scene.input_with(mut s,.Up { x,y },draw,on)
     assert kit.number(s.board.widgets[0].state,"order") == 4 && s.overlay.is_none()
     scene.input_with(mut s,.Move { x:1.0,y:1.0 },draw,on)
+    assert sync_popovers(mut s,scene)
+    scene.invalidate()
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     assert scene.rect_of(text).is_none()
     let tap = label.y + label.h / 2.0

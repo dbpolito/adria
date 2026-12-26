@@ -26,7 +26,7 @@ Each page runs an editable PsychoScript example in Blood WebAssembly. Chain modi
 
 ## Content
 
-[kpi](kpi.md) · [delta](delta.md) · [badge](badge.md) · [status](status.md) · [avatar](avatar.md) · [swatch](swatch.md) · [text](text.md) · [symbol](symbol.md) · [code](code.md) · [markdown](markdown.md) · [list](list.md)
+[kpi](kpi.md) · [delta](delta.md) · [status](status.md) · [avatar](avatar.md) · [swatch](swatch.md) · [badge](badge.md) · [text](text.md) · [symbol](symbol.md) · [code](code.md) · [markdown](markdown.md) · [list](list.md)
 
 ## Actions and navigation
 

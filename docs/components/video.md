@@ -21,7 +21,7 @@ Adria loads [video.state.json](/assets/pages/video.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.video(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.video(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`.
 
 ## Snapshot schema
 

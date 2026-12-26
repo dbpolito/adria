@@ -21,7 +21,7 @@ Adria loads [richtext.state.json](/assets/pages/richtext.state.json) alongside t
 
 ## Modifiers
 
-Type a dot after `ui.richText(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.richText(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`.
 
 ## Snapshot schema
 

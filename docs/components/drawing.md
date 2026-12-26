@@ -19,7 +19,7 @@ Adria loads [drawing.state.json](/assets/pages/drawing.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.drawing(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.height(…)`.
+Type a dot after `ui.drawing(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.height(…)`.
 
 ## Snapshot schema
 

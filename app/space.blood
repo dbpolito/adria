@@ -187,6 +187,7 @@ priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
 }
 
 priv fn clear_motion(mut s: State) {
+    s.hover_action = ui.Id.none()
     s.popovers.clear()
     s.toasts.clear()
     s.overlay = .None
@@ -203,6 +204,7 @@ priv fn clear_motion(mut s: State) {
 }
 
 priv fn focus(mut s: State, i: u64) {
+    s.hover_action = ui.Id.none()
     s.popovers.clear()
     if s.selected.is_some() && s.selected != .Some(i) && s.progress == 1.0 { s.progress = 0.68 }
     s.board.widgets[i].theme = kit.appearance(s.light,s.accent)

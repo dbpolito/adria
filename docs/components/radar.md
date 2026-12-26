@@ -19,7 +19,7 @@ Adria loads [radar.state.json](/assets/pages/radar.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.radar(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.radar(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
 
 ## Snapshot schema
 

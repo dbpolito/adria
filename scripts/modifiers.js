@@ -6,7 +6,7 @@ export const containers = [
   "sticky", "dropdown", "buttonGroup",
 ]
 
-const common = ["key", "show", "equals"]
+const common = ["key", "show", "equals", "onHover"]
 const layout = [...common, "gap"]
 const color = [...common, "color"]
 const labeled = [...color, "label"]
@@ -135,8 +135,8 @@ export const modifiers = {
   ring: color,
   rings: color,
   canvas: common,
-  line: color,
-  circle: color,
+  line: ["key", "show", "equals", "color"],
+  circle: ["key", "show", "equals", "color"],
   drawing: plot,
   workflow: [...plot, "options", "bind"],
 }

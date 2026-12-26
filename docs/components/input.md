@@ -19,7 +19,7 @@ Adria loads [input.state.json](/assets/pages/input.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.input(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.onChange(…)`, `.onSubmit(…)`.
+Type a dot after `ui.input(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.onChange(…)`, `.onSubmit(…)`.
 
 ## Snapshot schema
 

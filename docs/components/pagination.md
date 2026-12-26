@@ -19,7 +19,7 @@ Adria loads [pagination.state.json](/assets/pages/pagination.state.json) alongsi
 
 ## Modifiers
 
-Type a dot after `ui.pagination(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.min(…)`, `.max(…)`, `.step(…)`.
+Type a dot after `ui.pagination(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.min(…)`, `.max(…)`, `.step(…)`.
 
 ## Snapshot schema
 

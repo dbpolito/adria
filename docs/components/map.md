@@ -21,7 +21,7 @@ Adria loads [map.state.json](/assets/pages/map.state.json) alongside the script.
 
 ## Modifiers
 
-Type a dot after `ui.map(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.map(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`.
 
 ## Snapshot schema
 

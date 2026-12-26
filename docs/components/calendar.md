@@ -19,7 +19,7 @@ Adria loads [calendar.state.json](/assets/pages/calendar.state.json) alongside t
 
 ## Modifiers
 
-Type a dot after `ui.calendar(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.year(…)`, `.month(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.calendar(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.year(…)`, `.month(…)`, `.onChange(…)`, `.reactive(…)`.
 
 ## Snapshot schema
 

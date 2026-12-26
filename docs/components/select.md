@@ -19,7 +19,7 @@ Adria loads [select.state.json](/assets/pages/select.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.select(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`, `.searchable(…)`.
+Type a dot after `ui.select(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.onChange(…)`, `.reactive(…)`, `.searchable(…)`.
 
 ## Snapshot schema
 

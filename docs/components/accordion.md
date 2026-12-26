@@ -19,7 +19,7 @@ Adria loads [accordion.state.json](/assets/pages/accordion.state.json) alongside
 
 ## Modifiers
 
-Type a dot after `ui.accordion(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.gap(…)`, `.bind(…)`.
+Type a dot after `ui.accordion(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.gap(…)`, `.bind(…)`.
 
 ## Snapshot schema
 

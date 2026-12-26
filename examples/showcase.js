@@ -149,11 +149,6 @@ export default function Showcase({ ui, initialState, state }) {
           view: () => ui.delta("-8.2%").label("Revenue"),
         },
         {
-          name: "badge",
-          hint: "Mark a category with a short text tag.",
-          view: () => ui.badge("Beta").color("mint"),
-        },
-        {
           name: "status",
           hint: "Display a status supplied by state.",
           view: () => ui.status("Operational").color("mint"),
@@ -164,6 +159,22 @@ export default function Showcase({ ui, initialState, state }) {
           view: () => ui.avatar("AP").color("mint"),
         },
         { name: "swatch", hint: "Preview a semantic color name.", view: () => ui.swatch("mint") },
+        {
+          name: "badge",
+          hint: "Mark a category with a short tag.",
+          view: () =>
+            ui
+              .badge("Beta")
+              .color("mint")
+              .onHover(
+                ui
+                  .popover(
+                    ui.text("Early access").weight("medium"),
+                    ui.text("Available to invited teams.").color("muted"),
+                  )
+                  .height(88),
+              ),
+        },
         {
           name: "text",
           hint: 'Use .size("title") for headings.',
@@ -373,19 +384,20 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "hoverCard",
-          hint: "Hover over the label, then move into the card to use its controls.",
+          hint: "This shortcut shows a label with an info icon.",
           view: () =>
             ui
               .hoverCard(
                 ui.text("Review the draft"),
                 ui.button("Save").variant("primary").onClick({ toast: "Saved" }),
               )
-              .label("Review draft"),
+              .label("Review draft")
+              .height(104),
         },
         {
           name: "tooltip",
-          hint: "Hover over the label to reveal the explanation below it.",
-          view: () => ui.tooltip("Includes archived projects.").label("Total projects"),
+          hint: "Hover over the label to show a floating explanation.",
+          view: () => ui.tooltip("Includes archived projects.").label("Total projects").height(48),
         },
       ],
     },

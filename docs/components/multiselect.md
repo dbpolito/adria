@@ -19,7 +19,7 @@ Adria loads [multiselect.state.json](/assets/pages/multiselect.state.json) along
 
 ## Modifiers
 
-Type a dot after `ui.multiSelect(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`.
+Type a dot after `ui.multiSelect(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.options(…)`.
 
 ## Snapshot schema
 

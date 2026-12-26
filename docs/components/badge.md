@@ -3,9 +3,9 @@ title: badge
 ---
 # badge
 
-Mark a category with a short text tag.
+Mark a category with a short tag. Hover or tap this badge to open a popover. You can attach `.onHover(ui.popover(content))` to other components too, or pass a callback to run once on pointer entry.
 
-<iframe title="Interactive badge playground" src="../../assets/live/preview.html?badge" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
+<iframe title="Interactive badge playground" src="../../assets/live/preview.html?badge" loading="lazy" style="display:block;width:100%;height:646px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
 
@@ -17,7 +17,7 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.badge(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`.
+Type a dot after `ui.badge(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`.
 
 ## Snapshot schema
 
@@ -28,7 +28,20 @@ Type a dot after `ui.badge(…)` in the editor to see suggestions: `.key(…)`, 
 ```json
 {
   "badge": "Beta",
-  "color": "mint"
+  "color": "mint",
+  "onHover": {
+    "popover": [
+      {
+        "text": "Early access",
+        "weight": "medium"
+      },
+      {
+        "text": "Available to invited teams.",
+        "color": "muted"
+      }
+    ],
+    "height": 88
+  }
 }
 ```
 

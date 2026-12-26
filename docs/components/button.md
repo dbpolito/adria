@@ -19,7 +19,7 @@ Adria loads [button.state.json](/assets/pages/button.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.button(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.variant(…)`, `.required(…)`, `.confirm(…)`, `.disabled(…)`, `.loading(…)`, `.onClick(…)`, `.size(…)`.
+Type a dot after `ui.button(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.variant(…)`, `.required(…)`, `.confirm(…)`, `.disabled(…)`, `.loading(…)`, `.onClick(…)`, `.size(…)`.
 
 ## Snapshot schema
 

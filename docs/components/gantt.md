@@ -19,7 +19,7 @@ Adria loads [gantt.state.json](/assets/pages/gantt.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.gantt(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.gantt(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
 
 ## Snapshot schema
 

@@ -19,7 +19,7 @@ Adria loads [virtuallist.state.json](/assets/pages/virtuallist.state.json) along
 
 ## Modifiers
 
-Type a dot after `ui.virtualList(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.page(…)`, `.limit(…)`.
+Type a dot after `ui.virtualList(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.page(…)`, `.limit(…)`.
 
 ## Snapshot schema
 

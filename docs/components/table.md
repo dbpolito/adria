@@ -21,7 +21,7 @@ Adria loads [table.state.json](/assets/pages/table.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.table(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.options(…)`, `.filter(…)`, `.sort(…)`, `.bind(…)`, `.page(…)`, `.limit(…)`, `.selection(…)`, `.visible(…)`, `.widths(…)`, `.editable(…)`, `.expanded(…)`.
+Type a dot after `ui.table(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.options(…)`, `.filter(…)`, `.sort(…)`, `.bind(…)`, `.page(…)`, `.limit(…)`, `.selection(…)`, `.visible(…)`, `.widths(…)`, `.editable(…)`, `.expanded(…)`.
 
 ## Snapshot schema
 

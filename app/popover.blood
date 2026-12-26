@@ -1,8 +1,14 @@
 namespace adria
 
+priv fn popover_id(depth: u64) -> ui.Id {
+    let root = if std.os.target() is .Wasm { ui.key("preview") } else { ui.key("root") }
+    root.child("kit").child("popover-$depth")
+}
+
 priv fn close_popover(mut s: State,mut cmds: ui.Cmds<Msg>) {
     if !s.popovers.is_empty() {
-        cmds.focus(s.popovers[s.popovers.len()-1].trigger)
+        let top = s.popovers[s.popovers.len()-1]
+        if !top.transient { cmds.focus(top.trigger) }
         let _ = s.popovers.pop() catch { std.NotFound {} => return }
     }
 }
@@ -11,10 +17,31 @@ priv fn close_popover(mut s: State,mut cmds: ui.Cmds<Msg>) {
 // Keep panels at the root so a trigger's scroll container cannot clip them.
 priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
     let changed = false
+    let x = scene.eph.pointer_x
+    let y = scene.eph.pointer_y
+    // A script can redraw the trigger while the pointer is still over it.
+    if !s.hover_action.is_none() {
+        let rect = scene.rect_of(s.hover_action) ?? ui.Rect.zero()
+        if x < rect.x || x >= rect.x + rect.w || y < rect.y || y >= rect.y + rect.h {
+            s.hover_action = ui.Id.none()
+        }
+    }
     for depth in 0..s.popovers.len() {
         let .Some(rect) = scene.rect_of(s.popovers[depth].trigger) else {
             while s.popovers.len() > depth { let _ = s.popovers.pop() catch { std.NotFound {} => return true } }
             return true
+        }
+        if s.popovers[depth].transient && depth + 1 == s.popovers.len() && s.popovers[depth].anchor.is_some() {
+            let id = popover_id(depth).child("items")
+            if scene.rect_of(id) is .Some(panel) {
+                let inside = x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h
+                // Include the gap between the trigger and the floating content.
+                let over = x >= panel.x && x < panel.x + panel.w && y >= panel.y - 4.0 && y < panel.y + panel.h + 4.0
+                if !inside && !over {
+                    let _ = s.popovers.pop() catch { std.NotFound {} => return true }
+                    return true
+                }
+            }
         }
         if s.popovers[depth].anchor != .Some(rect) {
             s.popovers[depth].anchor = .Some(rect)

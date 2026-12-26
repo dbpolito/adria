@@ -21,7 +21,7 @@ Adria loads [codeeditor.state.json](/assets/pages/codeeditor.state.json) alongsi
 
 ## Modifiers
 
-Type a dot after `ui.codeEditor(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.codeEditor(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`.
 
 ## Snapshot schema
 

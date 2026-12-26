@@ -19,7 +19,7 @@ The browser uses text glyphs for system symbols.
 
 ## Modifiers
 
-Type a dot after `ui.symbol(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`.
+Type a dot after `ui.symbol(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`.
 
 ## Snapshot schema
 

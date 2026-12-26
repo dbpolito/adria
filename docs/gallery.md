@@ -12,7 +12,7 @@ Run `./adria --gallery` from the project directory to browse these examples in t
 
 ## Content
 
-[kpi](components/kpi.md) · [delta](components/delta.md) · [badge](components/badge.md) · [status](components/status.md) · [avatar](components/avatar.md) · [swatch](components/swatch.md) · [text](components/text.md) · [symbol](components/symbol.md) · [code](components/code.md) · [markdown](components/markdown.md) · [list](components/list.md)
+[kpi](components/kpi.md) · [delta](components/delta.md) · [status](components/status.md) · [avatar](components/avatar.md) · [swatch](components/swatch.md) · [badge](components/badge.md) · [text](components/text.md) · [symbol](components/symbol.md) · [code](components/code.md) · [markdown](components/markdown.md) · [list](components/list.md)
 
 ## Actions and navigation
 

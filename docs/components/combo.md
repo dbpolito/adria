@@ -19,7 +19,7 @@ Adria loads [combo.state.json](/assets/pages/combo.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.combo(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.hint(…)`.
+Type a dot after `ui.combo(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.options(…)`, `.hint(…)`.
 
 ## Snapshot schema
 

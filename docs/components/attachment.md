@@ -21,7 +21,7 @@ Adria loads [attachment.state.json](/assets/pages/attachment.state.json) alongsi
 
 ## Modifiers
 
-Type a dot after `ui.attachment(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`.
+Type a dot after `ui.attachment(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`.
 
 ## Snapshot schema
 

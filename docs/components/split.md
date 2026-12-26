@@ -19,7 +19,7 @@ Adria loads [split.state.json](/assets/pages/split.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.split(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.gap(…)`, `.bind(…)`, `.breakpoint(…)`, `.height(…)`, `.color(…)`.
+Type a dot after `ui.split(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.gap(…)`, `.bind(…)`, `.breakpoint(…)`, `.height(…)`, `.color(…)`.
 
 ## Snapshot schema
 

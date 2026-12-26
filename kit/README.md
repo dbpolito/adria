@@ -26,6 +26,8 @@ let w = kit.mount(kit.card([
 
 ## Handle events
 
+Attach `.hover_popover(kit.popover("",[kit.text("Details")]))` to a component for a floating preview, or `.on_hover(kit.increment("visits"))` for an action on pointer entry. The host tracks the trigger and panel bounds while the preview is open.
+
 Use `kit.accordion_group([kit.accordion("first","First",[kit.text("Details")]), kit.accordion("second","Second",[kit.text("More")])])` for independently expandable sections with dividers. `kit.mount` creates the numeric bindings. Supply `kit.number_binding("first",1)` to start the first section open.
 
 Dialogs and drawers close when the user clicks the backdrop. Chain `.dismissible(false)` to ignore outside clicks, for example `kit.drawer("Edit",[kit.input("name")]).dismissible(false)`. Escape and the close button still work.

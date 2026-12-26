@@ -19,7 +19,7 @@ Adria loads [progress.state.json](/assets/pages/progress.state.json) alongside t
 
 ## Modifiers
 
-Type a dot after `ui.progress(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`.
+Type a dot after `ui.progress(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`.
 
 ## Snapshot schema
 

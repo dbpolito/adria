@@ -3,7 +3,7 @@ title: tooltip
 ---
 # tooltip
 
-Hover over the label to reveal the explanation below it. Click or tap to keep it open.
+Hover over the label to show a floating explanation. Click or tap to keep it open.
 
 <iframe title="Interactive tooltip playground" src="../../assets/live/preview.html?tooltip" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
 
@@ -17,7 +17,7 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.tooltip(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.color(…)`, `.label(…)`, `.height(…)`.
+Type a dot after `ui.tooltip(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.height(…)`.
 
 ## Snapshot schema
 
@@ -28,7 +28,8 @@ Type a dot after `ui.tooltip(…)` in the editor to see suggestions: `.key(…)`
 ```json
 {
   "tooltip": "Includes archived projects.",
-  "label": "Total projects"
+  "label": "Total projects",
+  "height": 48
 }
 ```
 
