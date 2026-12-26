@@ -80,7 +80,7 @@ test "script highlighting keeps quoted comments and wrapped Unicode intact" {
     assert joined == line
 }
 
-test "Gallery requests a separate window without changing the canvas" {
+test "Gallery opens as a page and returns to the same canvas" {
     for width in [470.0f32,1080.0f32] {
         let s = State { board:demo_board(),titlebar_left:96.0,prompt:"Unsaved draft" }
         let scene = ui.Scene.open<Msg>(256,width,790.0)
@@ -95,8 +95,16 @@ test "Gallery requests a separate window without changing the canvas" {
             assert gallery.w > 0.0 && gallery.x + gallery.w <= fit_button.x && fit_button.x + fit_button.w <= width
             scene.input_with(mut s,.Activate { id:head.child("gallery") },draw,on)
             assert s.open_gallery && s.toolkit == kit && !s.scripts && board_json(s.board) == before
+            let page = State { board:demo_board(),scripts:true }
+            page.gallery.insert("column",GallerySample { source:"example",fields:[] })
+            let other: Option<State> = .Some(move page)
+            assert switch_gallery(mut s,mut other)
+            assert s.selected == .Some(0) && s.progress == 1.0 && s.scripts
+            let _ = on(mut s,.Back,ui.Cmds.new<Msg>())
+            assert switch_gallery(mut s,mut other)
+            assert s.selected.is_none() && !s.open_gallery && s.toolkit == kit && !s.scripts
+            assert board_json(s.board) == before
             if !kit { assert s.prompt == "Unsaved draft" }
-            s.open_gallery = false
         }
     }
 }

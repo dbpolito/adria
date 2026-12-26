@@ -18,7 +18,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
     let cam = flight_camera(s, width, height)
     v.stack("root", ui.Box { h: .Fill, style: root }) { mut v =>
         if !s.palette && s.pending_action.is_none() {
-            v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
+            if !(std.os.target() is .Wasm) { v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette) }
             if s.flight.is_none() { v.key(.Char { ch:'g' },ui.Mods { cmd:true },.Grid) }
             v.key(.Escape, ui.Mods {}, .Back)
         }
@@ -179,7 +179,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 let kit_label = if s.toolkit { if s.external || compact { "←  Canvas" } else { "←  Playground" } }
                     else if compact { "Kit" } else { "Component kit  →" }
                 kit.toolbar_button(mut v,"toolkit",kit_label,false,.Toolkit)
-                kit.toolbar_button(mut v,"gallery",if std.os.macos() { "Gallery ↗" } else { "Gallery" },false,.Gallery)
+                kit.toolbar_button(mut v,"gallery","Gallery",false,.Gallery)
             }
             kit.toolbar_button(mut v, "fit", "Fit", false, .Fit)
         }
@@ -196,10 +196,14 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                     kit.toolbar_button(mut v, "minus", "−", false, .Zoom(0.8))
                     v.text("zoom", "${std.f32.round(s.camera.zoom * 100.0).to_u64()}%", kit.font(mut v, 12.0, kit.INK, true))
                     kit.toolbar_button(mut v, "plus", "+", false, .Zoom(1.25))
-                    kit.toolbar_button(mut v, "ask", if std.os.macos() { "✦   Ask OpenCode    ⌘K" } else { "Ask OpenCode    Ctrl+K" }, true, .Palette)
+                    if std.os.target() is .Wasm {
+                        kit.toolbar_button(mut v,"grid",if s.snap_grid { "Snap on" } else { "Snap to grid" },s.snap_grid,.Grid)
+                    } else {
+                        kit.toolbar_button(mut v, "ask", if std.os.macos() { "✦   Ask OpenCode    ⌘K" } else { "Ask OpenCode    Ctrl+K" }, true, .Palette)
+                    }
                 }
                 let key = if std.os.macos() { "⌘G" } else { "Ctrl+G" }
-                v.text("hint", if s.snap_grid { "Grid snap on   ·   $key to turn off" } else { "Drag to move   ·   Drag corner to resize   ·   $key to snap" }, kit.font(mut v, 11.0, kit.MUTED, false))
+                v.text("hint", if std.os.target() is .Wasm { "Click to open   ·   Drag to move   ·   Drag corner to resize" } else if s.snap_grid { "Grid snap on   ·   $key to turn off" } else { "Drag to move   ·   Drag corner to resize   ·   $key to snap" }, kit.font(mut v, 11.0, kit.MUTED, false))
             }
             v.space()
         }
@@ -216,7 +220,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     v.col("detail", ui.Box { h: .Fill, style: v.style(ui.Style { opacity,bg:.Some(kit.ink(t.paper)) }) }) { mut v =>
         if !s.palette && s.overlay.is_none() && s.pending_action.is_none() {
             if !w.program.is_empty() { v.key(.Char { ch:'i' },ui.Mods { cmd:true },.Inspect) }
-            if s.scripts { v.key(.Char { ch:'e' },ui.Mods { cmd:true },.EditPage) }
+            if s.scripts && !(std.os.target() is .Wasm) { v.key(.Char { ch:'e' },ui.Mods { cmd:true },.EditPage) }
             v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance)
         }
         let left = std.num.max(16.0,s.titlebar_left)
@@ -230,14 +234,14 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             v.space()
             kit.nav_action(mut v,t,"appearance",if t.light { "Dark" } else { "Light" },.Appearance)
             if !s.inspect && !w.program.is_empty() { kit.nav_action(mut v,t,"code","‹ ›",.Inspect) }
-            if !s.busy && s.inspect {
+            if !s.busy && s.inspect && !(std.os.target() is .Wasm) {
                 if s.scripts {
                     let state_edit = s.code.part == "State" && w.program.trim().starts_with("export default function")
                     kit.nav_action(mut v,t,"edit",if state_edit { "Edit state" } else { "Edit code" },.EditPage)
                 }
                 kit.nav_action(mut v,t,"remix","Remix",.Remix)
             }
-            if !s.inspect {
+            if !s.inspect && !(std.os.target() is .Wasm) {
                 let key = if std.os.macos() { "⌘K" } else { "Ctrl+K" }
                 kit.nav_action(mut v,t,"ask",if compact { key } else { "OpenCode   $key" },.Palette)
             }

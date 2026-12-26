@@ -6,20 +6,14 @@
 
 // Resolve the trusted worker and page beside this executable, even when a
 // snapshot was opened from a different working directory.
-int32_t adria_open_gallery(void) {
+int32_t adria_project_root(uint8_t *out, size_t cap) {
     @autoreleasepool {
         NSURL *exe = NSBundle.mainBundle.executableURL;
         NSURL *root = exe.URLByDeletingLastPathComponent;
-        NSFileManager *files = NSFileManager.defaultManager;
-        if (!root || ![files isExecutableFileAtPath:[root URLByAppendingPathComponent:@"adria-ps"].path] ||
-            ![files isReadableFileAtPath:[root URLByAppendingPathComponent:@"examples/showcase.js"].path] ||
-            ![files isReadableFileAtPath:[root URLByAppendingPathComponent:@"examples/showcase.state.json"].path] ||
-            ![files isReadableFileAtPath:[root URLByAppendingPathComponent:@"examples/report.js"].path]) return 0;
-        NSTask *task = [NSTask new];
-        task.executableURL = exe;
-        task.currentDirectoryURL = root;
-        task.arguments = @[@"--gallery"];
-        return [task launchAndReturnError:nil];
+        NSData *path = [[root.path stringByAppendingString:@"/"] dataUsingEncoding:NSUTF8StringEncoding];
+        if (!path.length || path.length > cap) return 0;
+        memcpy(out, path.bytes, path.length);
+        return (int32_t)path.length;
     }
 }
 

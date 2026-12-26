@@ -1,0 +1,9 @@
+import {execFileSync} from 'node:child_process'
+import {copyFileSync,mkdirSync,writeFileSync} from 'node:fs'
+
+mkdirSync('site-demo',{recursive:true})
+writeFileSync('site-demo/workspace.json',execFileSync('./adria',['--compile-demo']))
+for(const name of ['index.html','demo.js','actions.js']) copyFileSync(`web/demo/${name}`,`site-demo/${name}`)
+for(const name of ['host.js','window.js','editor.js','render.js','abi.js','trap.js','ui.wgsl','surface.wasm','worker.wasm','LICENSE.txt']){
+  copyFileSync(`docs/assets/live/${name}`,`site-demo/${name}`)
+}

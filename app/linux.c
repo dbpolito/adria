@@ -10,18 +10,15 @@ float adria_titlebar_height(void) { return 52; }
 float adria_pinch(void) { return 1; }
 void adria_resize_cursor(int32_t enabled) { (void)enabled; }
 
-int32_t adria_open_gallery(void) {
+int32_t adria_project_root(uint8_t *out, size_t cap) {
     g_autofree char *exe = g_file_read_link("/proc/self/exe", NULL);
     if (!exe) return 0;
-    g_autofree char *root = g_path_get_dirname(exe);
-    const char *files[] = {"adria-ps", "examples/showcase.js",
-                           "examples/showcase.state.json", "examples/report.js"};
-    for (size_t i = 0; i < G_N_ELEMENTS(files); i++) {
-        g_autofree char *path = g_build_filename(root, files[i], NULL);
-        if (access(path, i == 0 ? X_OK : R_OK)) return 0;
-    }
-    char *args[] = {exe, "--gallery", NULL};
-    return g_spawn_async(root, args, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, NULL);
+    const char *slash = strrchr(exe, '/');
+    if (!slash) return 0;
+    size_t n = slash + 1 - exe;
+    if (n > cap) return 0;
+    memcpy(out, exe, n);
+    return (int32_t)n;
 }
 
 static char *choose_files(const char *mode) {

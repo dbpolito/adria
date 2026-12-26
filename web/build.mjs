@@ -130,6 +130,7 @@ for (const name of hostModules) {
     splice('          abi,', '          abi, snapshot,')
   }
   if (name === 'host') {
+    splice("if (frame.wakeup.kind === 'now') {", "if (frame.snapshot.moving || frame.wakeup.kind === 'now') {")
     splice('  runtimeReady = true', `  runtimeReady = true
   opts.ready?.((scene,light) => { ui.scene(scene,light); if (width) send() })`)
     splice('      sync(frame, type === ev.down)', `      sync(frame, type === ev.down)

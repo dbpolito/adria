@@ -4,6 +4,7 @@ namespace adria
 priv enum RequestStage { CreateSession, GenerateBoard, Script }
 
 priv struct State {
+    preview: bool = false
     titlebar_left: f32 = 0.0
     header_height: f32 = 52.0
     light: bool = false
@@ -17,6 +18,7 @@ priv struct State {
     result_field: str = ""
     exchange: Exchange = Exchange {}
     worker: bool = false
+    worker_root: str = ""
     history: Vec<str> = []
     overlay: Option<kit.Node> = .None
     popovers: Vec<kit.Popover> = []
@@ -262,7 +264,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 let p = kit.Popover { trigger,node:move node }
                 if kit.is_date_picker(p.node.kind) { kit.start_picker(mut p,s.board.widgets[i]) }
                 if p.node.kind == "select" && p.node.searchable {
-                    cmds.focus(popover_id(s.popovers.len()).child("search"))
+                    cmds.focus(popover_id(s.preview,s.popovers.len()).child("search"))
                 }
                 s.popovers.push(move p)
             }
@@ -454,17 +456,10 @@ pub fn main() -> u8 {
                 state.scripts = true
                 let _ = args.remove(0) ?? ""
             }
-            if args.len() == 1 && args[0] == "--showcase" {
+            if args.len() == 1 && kit.one_of(args[0],["--showcase","--compile-demo","--gallery"]) {
                 if load_pages(mut state,showcase_paths(),"Meridian",false) is .Some(status) { return status }
-                args = []
-            } else if args.len() == 1 && args[0] == "--gallery" {
-                if load_pages(mut state,["examples/showcase.js","examples/report.js"],"Gallery",false) is .Some(status) { return status }
-                state.gallery = load_gallery_sources() catch { _ => {
-                    std.sys.Stdio.eprintln("Gallery sample inspector unavailable. Check examples/gallery-sources.json.")
-                    Map.new<str,GallerySample>()
-                } }
-                focus(mut state,0)
-                state.progress = 1.0
+                if args[0] == "--compile-demo" { return compile_demo(state) }
+                state.open_gallery = args[0] == "--gallery"
                 args = []
             } else if !args.is_empty() && (args[0] == "--page" || args[0] == "--compile-page") {
                 if load_pages(mut state,args.slice(1,args.len()),"Adria",args[0] == "--compile-page") is .Some(status) { return status }
@@ -488,6 +483,7 @@ pub fn main() -> u8 {
         let scene = ui.Scene.new<Msg>(1080.0, 790.0)
         let events = [ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 }; 32]
         let pending: Option<std.sys.IoChild> = .None
+        let other: Option<State> = .None
         let scrolls = Map.new<str,f32>()
         let page = ""
         let running = true
@@ -501,7 +497,25 @@ pub fn main() -> u8 {
                 scene.invalidate()
             }
             let now = std.perf.now_ns()
-            if refresh(mut feed,mut state,now) { scene.invalidate() }
+            if state.open_gallery && other.is_none() {
+                let path = [0u8; 32768]
+                let n = Trackpad.project_root(mut path)
+                if n > 0 {
+                    let root = std.bytes.to_str(path[0..n.to_u64()]) ?? ""
+                    if !root.is_empty() { other = load_gallery(root) }
+                }
+                if other.is_none() {
+                    state.open_gallery = false
+                    state.notice = "Could not load Gallery. Check the examples and adria-ps beside Adria."
+                    scene.invalidate()
+                }
+            }
+            if switch_gallery(mut state,mut other) {
+                let old = std.mem.replace(mut pending,.None)
+                if move old is .Some(child) { std.sys.IoChild.abort(move child) }
+                scene.invalidate()
+            }
+            if state.gallery.is_empty() && refresh(mut feed,mut state,now) { scene.invalidate() }
             let elapsed = now - last
             if elapsed >= 30_000_000 || (state.flight.is_some() && elapsed >= 8_000_000) {
                 last = now
@@ -545,12 +559,6 @@ pub fn main() -> u8 {
             if std.mem.replace(mut state.copy_source,.None) is .Some(text) {
                 state.feedback = if window.clipboard_write(text) { "Copied to clipboard" } else { "Could not copy source." }
                 scene.invalidate()
-            }
-            if std.mem.replace(mut state.open_gallery,false) {
-                if Trackpad.open_gallery() == 0 {
-                    state.notice = "Could not open Gallery. Check the example scripts, showcase.state.json and adria-ps."
-                    scene.invalidate()
-                }
             }
             if state.edit_page { edit_page(mut state); scene.invalidate() }
             if state.document.is_some() {

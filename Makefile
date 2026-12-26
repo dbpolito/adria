@@ -36,8 +36,7 @@ test: all counter
 	blood check
 	blood lint
 	npm test
-	./adria --compile-page examples/customers.js examples/analytics.js examples/projects.js examples/settings.js > /dev/null
-	./adria --compile-page examples/showcase.js examples/report.js > /dev/null
+	./adria --compile-demo > /dev/null
 	./adria --validate examples/apps.json
 	./adria --validate examples/schedule.json
 

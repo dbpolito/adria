@@ -1,7 +1,7 @@
 namespace adria
 
-priv fn popover_id(depth: u64) -> ui.Id {
-    let root = if std.os.target() is .Wasm { ui.key("preview") } else { ui.key("root") }
+priv fn popover_id(preview: bool,depth: u64) -> ui.Id {
+    let root = if preview { ui.key("preview") } else { ui.key("root") }
     root.child("kit").child("popover-$depth")
 }
 
@@ -32,7 +32,7 @@ priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
             return true
         }
         if s.popovers[depth].transient && depth + 1 == s.popovers.len() && s.popovers[depth].anchor.is_some() {
-            let id = popover_id(depth).child("items")
+            let id = popover_id(s.preview,depth).child("items")
             if scene.rect_of(id) is .Some(panel) {
                 let inside = x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h
                 // Include the gap between the trigger and the floating content.

@@ -8,8 +8,53 @@ priv struct GallerySample {
 
 // Component names are lookup keys, never filenames. The standalone examples
 // in this bounded companion are display text only.
-priv fn load_gallery_sources() -> Map<str,GallerySample> needs { std.sys.Fs } fails { std.sys.IoError,std.Malformed,std.json.Bad } {
-    std.json.decode<Map<str,GallerySample>>(load_document("examples/gallery-sources.json")?)?
+priv fn load_gallery_sources(root:str = "") -> Map<str,GallerySample> needs { std.sys.Fs } fails { std.sys.IoError,std.Malformed,std.json.Bad } {
+    std.json.decode<Map<str,GallerySample>>(load_document("${root}examples/gallery-sources.json")?)?
+}
+
+priv fn load_gallery(root:str) -> Option<State> needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
+    let page = State { board:Board { title:"Gallery",widgets:[] },worker_root:root.clone() }
+    if load_pages(mut page,["${root}examples/showcase.js","${root}examples/report.js"],"Gallery",false).is_some() { return .None }
+    page.gallery = load_gallery_sources(root) catch {
+        std.sys.IoError { .. } | std.Malformed {} | std.json.Bad { .. } => {
+            std.sys.Stdio.eprintln("Cannot read ${root}examples/gallery-sources.json")
+            return .None
+        }
+    }
+    .Some(move page)
+}
+
+// The gallery has its own page state. Keep the canvas, including its camera,
+// script permissions and any workspace save path, intact while browsing.
+priv fn switch_gallery(mut s:State,mut other:Option<State>) -> bool {
+    let entering = s.open_gallery
+    if !entering && (s.gallery.is_empty() || s.selected.is_some()) { return false }
+    let .Some(next) = std.mem.replace(mut other,.None) else { return false }
+    s.open_gallery = false
+    next.light = s.light
+    next.accent = s.accent.clone()
+    next.header_height = s.header_height
+    next.titlebar_left = s.titlebar_left
+    next.camera.width = s.camera.width
+    next.camera.height = s.camera.height
+    if entering {
+        focus(mut next,0)
+        next.progress = 1.0
+    }
+    other = .Some(std.mem.replace(mut s,move next))
+    true
+}
+
+priv fn compile_demo(s:State) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
+    let .Some(page) = load_gallery("") else { return 2 }
+    let out = std.json.Writer.new()
+    out.begin_object()
+    out.field_raw("workspace",board_json(s.board)) ?? return 2
+    out.field_raw("showcase",board_json(page.board)) ?? return 2
+    out.field_raw("samples",std.json.encode(page.gallery)) ?? return 2
+    out.end_object()
+    std.sys.Stdio.write_out(std.json.Writer.finish(move out)) catch { std.sys.IoError { .. } => return 1 }
+    0
 }
 
 priv fn gallery_component(s: State,w: kit.Widget) -> Option<str> {

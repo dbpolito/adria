@@ -3,9 +3,13 @@ namespace adria
 priv struct Preview {
     surface: ui.web.Surface<Msg>
     app: State
+    other: Option<State> = .None
+    last: u64 = 0
+    reduced: bool
 }
 
 priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
+    if !s.preview { draw(s,mut v); return }
     let width = v.width()
     let i = s.selected ?? 0
     let w = s.board.widgets[i]
@@ -53,22 +57,30 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
 }
 
 priv fn preview_on(mut s:State, move msg:Msg, move cmds:ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    if !s.preview { return on(mut s,move msg,move cmds) }
     if msg is .Back && s.popovers.is_empty() && s.board.widgets[s.selected ?? 0].card_drag.is_none() && s.overlay.is_none() && s.pending_action.is_none() && s.history.is_empty() { return move cmds }
     on(mut s,move msg,move cmds)
 }
 
 @export("open_surface")
 pub fn browser_open(width:f32,height:f32,reduced:u32) -> u64 {
-    std.hot.box_new(Preview { surface:ui.web.Surface.open<Msg>(width,height,reduced!=0),app:State { board:demo_board() } })
+    std.hot.box_new(Preview { surface:ui.web.Surface.open<Msg>(width,height,reduced!=0),reduced:reduced!=0,app:State { board:demo_board(),preview:true,camera:Camera { width,height } } })
 }
 
 @export("close_surface")
 pub fn browser_close(id:u64) { std.hot.box_drop<Preview>(id) }
 
-priv fn preview_state(bytes:[u8],light:bool) -> State fails { kit.InvalidBoard,std.json.Bad,std.Malformed } {
+priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fails { kit.InvalidBoard,std.json.Bad,std.Malformed } {
     if bytes.len > MAX_JSON { fail kit.InvalidBoard {} }
     let docs = std.json.Cursor.new(bytes)
     let .Some(root) = docs.next_doc()? else { fail kit.InvalidBoard {} }
+    if root.get_field("workspace")? is .Some(scene) {
+        let board = parse_board(std.text.from_utf8_slice(scene.raw()?)?)?
+        let showcase = parse_board(std.text.from_utf8_slice(root.field("showcase")?.raw()?)?)?
+        let gallery = root.field("samples")?.decode<Map<str,GallerySample>>()?
+        other = .Some(State { board:move showcase,light,scripts:true,external:true,gallery:move gallery })
+        return State { board:move board,light,scripts:true,external:true,source:"Web demo" }
+    }
     if root.get_field("gallery")? is .Some(samples) {
         keys(root,["gallery","scene","part"])?
         let part = root.field("part")?.as_str()?
@@ -76,20 +88,35 @@ priv fn preview_state(bytes:[u8],light:bool) -> State fails { kit.InvalidBoard,s
         let gallery = samples.decode<Map<str,GallerySample>>()?
         let board = parse_board(std.text.from_utf8_slice(root.field("scene")?.raw()?)?)?
         if docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
-        return State { board:move board,light,scripts:true,gallery:move gallery,gallery_part:move part,header_height:0.0 }
+        return State { board:move board,light,scripts:true,preview:true,gallery:move gallery,gallery_part:move part,header_height:0.0 }
     }
-    State { board:parse_board(std.text.from_utf8_slice(bytes)?)?,light,scripts:true }
+    State { board:parse_board(std.text.from_utf8_slice(bytes)?)?,light,scripts:true,preview:true }
 }
 
 @export("load_scene")
 pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
-    let app = preview_state(bytes,light!=0) catch { _ => return 0 }
+    if bytes.len > 0 && bytes[0] == 61 {
+        let reply = std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
+        let p = std.hot.box_take<Preview>(id)
+        if !p.app.preview && p.app.busy {
+            let _ = finish_script(mut p.app,reply)
+            p.surface.win.invalidate()
+        }
+        std.hot.box_put(id,move p)
+        return 1
+    }
+    let other: Option<State> = .None
+    let app = preview_state(bytes,light!=0,mut other) catch { _ => return 0 }
     let p = std.hot.box_take<Preview>(id)
+    p.other = move other
     let hovered = p.app.hover_action
+    app.camera = p.app.camera
     p.app = move app
-    focus(mut p.app,0)
-    p.app.hover_action = hovered
-    p.app.progress = 1.0
+    if p.app.preview {
+        focus(mut p.app,0)
+        p.app.hover_action = hovered
+        p.app.progress = 1.0
+    } else { fit(mut p.app) }
     p.surface.win.invalidate()
     std.hot.box_put(id,move p)
     1
@@ -100,7 +127,15 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
     let p = std.hot.box_take<Preview>(id)
     let json = std.json.Writer.new()
     json.begin_object()
-    json.field_raw("state",kit.state_json(p.app.board.widgets[0].state)) ?? ()
+    if p.app.preview { json.field_raw("state",kit.state_json(p.app.board.widgets[0].state)) ?? () }
+    else {
+        if (p.app.selected.is_none() || p.app.progress < 1.0) && (!p.reduced || p.app.flight.is_some()) { json.field_bool("moving",true) }
+        if p.app.resize_hover.is_some() { json.field_bool("corner",true) }
+        if p.app.busy && p.app.selected is .Some(i) {
+            let input = script_input(p.app.board,i,p.app.request,p.app.result_field)
+            json.field_raw("request",std.text.from_utf8_slice(input.view_of()) ?? "{}") ?? ()
+        }
+    }
     if !p.app.gallery.is_empty() { json.field_str("galleryPart",p.app.gallery_part) }
     if p.app.copy_source is .Some(source) { json.field_str("copySource",source) }
     if p.app.busy {
@@ -126,12 +161,28 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
 @export("step_surface")
 pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]) -> u32 {
     let p = std.hot.box_take<Preview>(id)
+    if !p.app.preview {
+        let ev = ui.engine.HostEvent { kind,mods,a,b,t_ns:ns }
+        if camera_event(mut p.app,ev) { p.surface.win.invalidate() }
+        if kind == ui.engine.EV_RESIZE && p.app.flight.is_none() { fit(mut p.app) }
+        let interval = if p.app.flight.is_some() { 8_000_000 } else { 32_000_000 }
+        if ns > p.last && ns - p.last >= interval {
+            let dt = if p.reduced { 1.0 } else { std.num.min((ns-p.last).to_f32()*0.000000001,0.055) }
+            if advance(mut p.app,dt) { p.surface.win.invalidate() }
+            p.last = ns
+        }
+    }
     let h = p.surface.step_with(mut p.app,ns,kind,mods,a,b,preview_draw,preview_on)
+    let switched = !p.app.preview && switch_gallery(mut p.app,mut p.other)
     let top = p.app.source_top
-    if !p.app.gallery.is_empty() {
+    let corner = if p.app.preview { p.app.resize_hover } else { resize_target(p.app,p.surface.win) }
+    let changed = corner != p.app.resize_hover
+    p.app.resize_hover = corner
+    if p.app.inspect || (!p.app.preview && !p.app.gallery.is_empty()) { sync_source_scroll(mut p.app,mut p.surface.win) }
+    if p.app.preview && !p.app.gallery.is_empty() {
         sync_source_scroll_at(mut p.app,mut p.surface.win,ui.key("root").child("preview").child("page"))
     }
-    if sync_popovers(mut p.app,p.surface.win) || top != p.app.source_top {
+    if sync_popovers(mut p.app,p.surface.win) || top != p.app.source_top || changed || switched {
         p.surface.win.invalidate()
         h = p.surface.step_with(mut p.app,ns,ui.engine.EV_TICK,0,0,0,preview_draw,preview_on)
     }

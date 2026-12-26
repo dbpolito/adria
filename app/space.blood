@@ -4,7 +4,7 @@ priv extern service Trackpad {
     fn titlebar_left() -> f32 = "adria_titlebar_left"
     fn titlebar_height() -> f32 = "adria_titlebar_height"
     fn pinch() -> f32 = "adria_pinch"
-    fn open_gallery() -> i32 = "adria_open_gallery"
+    fn project_root(mut out:[u8]) -> i32 = "adria_project_root"
     fn resize_cursor(enabled:i32) = "adria_resize_cursor"
     fn document(kind:[u8],value:[u8],mut out:[u8]) -> i32 = "adria_document"
 }

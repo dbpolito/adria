@@ -1,7 +1,7 @@
 Package {
     name: "adria"
     ffi: .Some { value: Ffi {
-        symbols: ["read_surface_*","open_surface","close_surface","step_surface","edit_surface","load_scene","read_state","adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_open_gallery"]
+        symbols: ["read_surface_*","open_surface","close_surface","step_surface","edit_surface","load_scene","read_state","adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_project_root"]
         common: Link { ld_flags:["--export-memory"] }
     } }
     deps: [

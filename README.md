@@ -5,7 +5,11 @@ and Windows (experimental Direct3D 12 support). Each glass
 widget opens into a scrollable page. Write a page as a PsychoScript function
 or have OpenCode generate one. Blood validates and renders its output.
 
-[Documentation](docs/index.md) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md)
+[Live demo](https://adria-demo.dbpolito.dev/) · [Documentation](docs/index.md) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md)
+
+After `make` and `npm ci`, run `npm run demo:build` and serve `site-demo/` over HTTP.
+The demo runs the four Meridian pages and component kit in the browser. Changes
+last until reload. OpenCode generation and local file editing require the desktop app.
 
 For native Blood apps, see the [UI kit](kit/README.md). Try the standalone
 [counter](examples/counter/main.blood) without OpenCode or PsychoScript:
@@ -115,8 +119,9 @@ One file opens directly. Pass several files to build a canvas:
 
 ### Visual gallery
 
-Click **Gallery ↗** on the canvas to open the examples in a separate
-window, or run `./adria --gallery`. Use the arrows to move through
+Click **Gallery** on the canvas or run `./adria --gallery`. The examples
+open in the same window. **Canvas** or Escape returns to your workspace
+with the same zoom and layout. Use the arrows to move through
 the catalog or jump to a component in the grouped menu. **Script** shows
 the current example’s standalone source. Compare **Initial** with **State**
 to see how interactions changed the example.

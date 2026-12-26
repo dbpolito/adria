@@ -2,7 +2,7 @@ Package {
     name: "adria"
     entry: "adria.main"
     ffi: .Some { value: Ffi {
-        symbols: ["adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_open_gallery"]
+        symbols: ["adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_project_root"]
         windows: Link {
             c_sources: ["windows.c"]
             libs: ["comdlg32","user32","gdi32"]

@@ -22,32 +22,14 @@ void adria_resize_cursor(int32_t enabled) {
     }
 }
 
-int32_t adria_open_gallery(void) {
-    WCHAR exe[32768], root[32768];
+int32_t adria_project_root(uint8_t *out, size_t cap) {
+    WCHAR exe[32768];
     DWORD n = GetModuleFileNameW(NULL, exe, ARRAYSIZE(exe));
     if (!n || n >= ARRAYSIZE(exe)) return 0;
-    memcpy(root, exe, (n + 1) * sizeof(WCHAR));
-    WCHAR *leaf = wcsrchr(root, L'\\');
+    WCHAR *leaf = wcsrchr(exe, L'\\');
     if (!leaf) return 0;
-    leaf++;
-    const WCHAR *files[] = {L"adria-ps.exe", L"examples\\showcase.js",
-                            L"examples\\showcase.state.json", L"examples\\report.js"};
-    for (size_t i = 0; i < ARRAYSIZE(files); i++) {
-        if (wcslen(files[i]) >= ARRAYSIZE(root) - (leaf - root)) return 0;
-        wcscpy(leaf, files[i]);
-        DWORD attr = GetFileAttributesW(root);
-        if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY)) return 0;
-    }
-    *leaf = 0;
-    WCHAR args[] = L"adria.exe --gallery";
-    STARTUPINFOW startup = {0};
-    startup.cb = sizeof(startup);
-    PROCESS_INFORMATION process;
-    if (!CreateProcessW(exe, args, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL,
-                        root, &startup, &process)) return 0;
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
-    return 1;
+    return WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, exe, (int)(leaf + 1 - exe),
+                               (char *)out, (int)cap, NULL, NULL);
 }
 
 static int encode(const WCHAR *text, uint8_t *out, size_t cap) {
