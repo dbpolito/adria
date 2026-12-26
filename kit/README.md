@@ -1,10 +1,10 @@
 # Kit for Blood UI
 
-Kit provides fluent constructors for the 112 components Adria renders on Metal and WebAssembly. Its only direct dependency is Blood's `ui` package. The library has no application entry point and runs without Node, PsychoScript or OpenCode.
+Kit provides fluent constructors for the 112 components Adria renders on desktop and in WebAssembly. Its only direct dependency is Blood's `ui` package. The library has no application entry point and runs without Node, PsychoScript or OpenCode.
 
 ## Try the counter
 
-With Blood 0.0.23, run `blood run counter.main` from the checkout. The [counter](../examples/counter/main.blood) is a separate workspace member. Its [manifest](../examples/counter/package.blood) shows the dependencies for a desktop window.
+With Blood 0.0.23, run `blood pkg fetch` and `blood run counter.main` on macOS or Windows. On Linux, run `make counter` then `./counter` to use the [Linux build settings](../README.md#linux). The [counter](../examples/counter/main.blood) is a separate workspace member. Its [manifest](../examples/counter/package.blood) shows the dependencies for a desktop window.
 
 ```blood
 let w = kit.mount(kit.column([

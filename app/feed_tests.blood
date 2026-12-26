@@ -27,7 +27,7 @@ test "workspace mount requires scripts and a workspace path together" {
 
 test "workspace worker refreshes named views and rolls back a failed later page" {
     provide { std.sys.Host } {
-        if !std.sys.Fs.exists("./adria-ps")? { return }
+        if !std.sys.Fs.exists(worker_path())? { return }
         let s = State { board:stale_workspace()?,scripts:true,save_path:"saved.json" }
         assert mount_workspace(mut s).is_none()
         let w = s.board.widgets[0]

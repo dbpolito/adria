@@ -1,13 +1,15 @@
 # Adria · Native generative dashboards
 
-Adria renders a spatial workspace in Blood UI and Metal on macOS. Each glass
+Adria renders a spatial workspace with Blood UI on macOS (Metal), Linux (Vulkan)
+and Windows (experimental Direct3D 12 support). Each glass
 widget opens into a scrollable page. Write a page as a PsychoScript function
 or have OpenCode generate one. Blood validates and renders its output.
 
 [Documentation](docs/index.md) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md)
 
-For native Blood apps, see the [UI kit](kit/README.md). Run `blood run counter.main`
-to try the standalone [counter](examples/counter/main.blood) without OpenCode or PsychoScript.
+For native Blood apps, see the [UI kit](kit/README.md). Try the standalone
+[counter](examples/counter/main.blood) without OpenCode or PsychoScript:
+use `make counter` then `./counter` on Linux, or `blood run counter.main` on macOS and Windows.
 
 Run `npm ci` and `npm run docs` for the local docmd site, or `npm run docs:build`
 to open `site/index.html` offline. Both versions run the full catalog with Blood UI and
@@ -18,7 +20,10 @@ See [maintaining the docs](docs/development.md).
 
 ## Run
 
-Use Apple Silicon, macOS 15+, Xcode Command Line Tools 16.3+, Git, Node.js 24.2+ and Blood 0.0.23.
+Use Git, Node.js 24.2+ and Blood 0.0.23. For Windows, follow the [Windows instructions](#windows).
+On macOS and Linux, install Make.
+On macOS, use Apple Silicon, macOS 15+ and Xcode Command Line Tools 16.3+.
+On Linux, see the dependencies below.
 OpenCode v2 on `PATH` is needed only for generation. The native worker uses
 [PsychoScript's Blood VM](https://github.com/anomalyco/psychoscript/tree/dev/blood)
 with Blood 0.0.19, installed alongside 0.0.23. From a trusted checkout:
@@ -28,6 +33,49 @@ blood toolchain install 0.0.19
 make
 ./adria
 ```
+
+### Linux
+
+Use an x86-64 or ARM64 Linux desktop with Wayland or X11 and a working
+Vulkan driver. Install Clang with C23 support, pkg-config, curl, unzip and
+the GTK 3, Wayland, XKB, XCB RandR, HarfBuzz, FreeType and Fontconfig development files.
+For example, on Arch Linux:
+
+```sh
+sudo pacman -S --needed clang pkgconf curl unzip gtk3 wayland libxkbcommon libxcb harfbuzz freetype2 fontconfig vulkan-icd-loader
+```
+
+Install the Vulkan driver for your GPU separately. `make` downloads and verifies
+wgpu-native 29.0.1.1 under `.linux/`. Keep that directory with the checkout.
+Use `make test` so Blood gets the same compiler and linker settings as the app.
+
+Use Ctrl for the ⌘ shortcuts below and the mouse wheel to zoom.
+Linux uses the default resize cursor and GTK
+dialogs. Map coordinates, dates and formatted text are edited as text.
+The file picker shares only filenames and has no built-in media preview.
+
+### Windows
+
+Windows support is experimental. Use x64 Windows 10 or 11 with Direct3D 12,
+Git for Windows (including Bash), Node.js 24.2+, LLVM with `clang` and `lld-link`,
+and Visual Studio Build Tools with the C++ desktop workload and Windows SDK.
+Follow [Blood's Windows guide](https://github.com/anomalyco/blood/blob/v0.0.23/docs/windows-bootstrap.md)
+to install 0.0.23. Windows uses that compiler for both executables because
+0.0.19 has no Windows release.
+
+From PowerShell in the repository root:
+
+```powershell
+npm ci
+npm run build:windows
+.\adria.exe
+```
+
+Run `npm run test:windows` to rebuild and test. Keep `adria-ps.exe` and
+`examples` beside `adria.exe` and launch from that directory. Use Ctrl for ⌘
+shortcuts and the wheel to zoom. Windows uses native text and file dialogs,
+with the same text fields and filename-only selection as Linux. Trackpad
+pinch and media previews are unavailable.
 
 ### Write a page
 

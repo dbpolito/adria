@@ -168,7 +168,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
     v.col("hud", ui.Box { h: .Fill, pad: ui.Insets { left:22.0,right:22.0,bottom:22.0 } }) { mut v =>
         let inset = std.num.max(0.0,s.titlebar_left - 22.0)
         v.row("head", ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left:inset },align: .Center, gap: 12.0 }) { mut v =>
-            v.text("name", "◈  Adria", kit.font(mut v, 17.0, kit.INK, true))
+            v.text("name", if std.os.macos() { "◈  Adria" } else { "Adria" }, kit.font(mut v, 17.0, kit.INK, true))
             if width - inset > 540.0 {
                 v.text("slash", "/", kit.font(mut v, 16.0, kit.MUTED, false))
                 v.text_box("title", s.board.title, .Fill, .Hug, kit.font(mut v, 15.0, kit.MUTED, false))
@@ -179,7 +179,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 let kit_label = if s.toolkit { if s.external || compact { "←  Canvas" } else { "←  Playground" } }
                     else if compact { "Kit" } else { "Component kit  →" }
                 kit.toolbar_button(mut v,"toolkit",kit_label,false,.Toolkit)
-                kit.toolbar_button(mut v,"gallery","Gallery ↗",false,.Gallery)
+                kit.toolbar_button(mut v,"gallery",if std.os.macos() { "Gallery ↗" } else { "Gallery" },false,.Gallery)
             }
             kit.toolbar_button(mut v, "fit", "Fit", false, .Fit)
         }
@@ -196,9 +196,10 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                     kit.toolbar_button(mut v, "minus", "−", false, .Zoom(0.8))
                     v.text("zoom", "${std.f32.round(s.camera.zoom * 100.0).to_u64()}%", kit.font(mut v, 12.0, kit.INK, true))
                     kit.toolbar_button(mut v, "plus", "+", false, .Zoom(1.25))
-                    kit.toolbar_button(mut v, "ask", "✦   Ask OpenCode    ⌘K", true, .Palette)
+                    kit.toolbar_button(mut v, "ask", if std.os.macos() { "✦   Ask OpenCode    ⌘K" } else { "Ask OpenCode    Ctrl+K" }, true, .Palette)
                 }
-                v.text("hint", if s.snap_grid { "Grid snap on   ·   ⌘G to turn off" } else { "Drag to move   ·   Drag corner to resize   ·   ⌘G to snap" }, kit.font(mut v, 11.0, kit.MUTED, false))
+                let key = if std.os.macos() { "⌘G" } else { "Ctrl+G" }
+                v.text("hint", if s.snap_grid { "Grid snap on   ·   $key to turn off" } else { "Drag to move   ·   Drag corner to resize   ·   $key to snap" }, kit.font(mut v, 11.0, kit.MUTED, false))
             }
             v.space()
         }
@@ -236,7 +237,10 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                 }
                 kit.nav_action(mut v,t,"remix","Remix",.Remix)
             }
-            if !s.inspect { kit.nav_action(mut v,t,"ask",if compact { "⌘K" } else { "OpenCode   ⌘K" },.Palette) }
+            if !s.inspect {
+                let key = if std.os.macos() { "⌘K" } else { "Ctrl+K" }
+                kit.nav_action(mut v,t,"ask",if compact { key } else { "OpenCode   $key" },.Palette)
+            }
         }
         v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
         v.col("page", ui.Box { h: .Fill, pad: ui.Insets.xy(margin,24.0) }) { mut v =>
@@ -265,7 +269,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         let panel = v.style(ui.Style { fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0), ..kit.surface(kit.Theme {},12.0) })
         v.col("palette", ui.Box { w: .Fixed(std.num.min(620.0, width - 44.0)), gap: 16.0, style: panel }) { mut v =>
             v.row("heading", ui.Box { align: .Center }) { mut v =>
-                v.text("title","✦   Ask OpenCode",kit.font(mut v,19.0,kit.INK,true))
+                v.text("title",if std.os.macos() { "✦   Ask OpenCode" } else { "Ask OpenCode" },kit.font(mut v,19.0,kit.INK,true))
                 v.space()
                 kit.toolbar_button(mut v, "close", "Esc   ×", false, .Back)
             }
@@ -275,10 +279,12 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
             if !s.busy && s.selected is .Some(index) {
                 v.row("context",ui.Box { gap:8.0 }) { mut v =>
                     kit.toolbar_button(mut v,"remix","Remix ${s.board.widgets[index].title}",false,.Remix)
-                    if s.scripts { kit.toolbar_button(mut v,"local","Edit code   ⌘E",false,.EditPage) }
+                    if s.scripts { kit.toolbar_button(mut v,"local",if std.os.macos() { "Edit code   ⌘E" } else { "Edit code   Ctrl+E" },false,.EditPage) }
                 }
             }
-            let hint = if !s.notice.is_empty() { s.notice.clone() } else if s.selected.is_some() { "⌘I   Inspect page      ⌘L   Switch appearance" } else { "Try: Build an interactive savings goal with a slider and a progress ring." }
+            let hint = if !s.notice.is_empty() { s.notice.clone() } else if s.selected.is_some() {
+                if std.os.macos() { "⌘I   Inspect page      ⌘L   Switch appearance" } else { "Ctrl+I   Inspect page      Ctrl+L   Switch appearance" }
+            } else { "Try: Build an interactive savings goal with a slider and a progress ring." }
             v.text_box("hint", hint, .Fill, .Hug, kit.font(mut v, 13.0, kit.MUTED, false))
             v.text_box("scope", "Sending includes the current canvas, form text and control values.", .Fill, .Hug, kit.font(mut v, 12.0, kit.MUTED, false))
             v.row("actions", ui.Box { align: .Center }) { mut v =>

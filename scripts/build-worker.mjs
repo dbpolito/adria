@@ -7,6 +7,7 @@ import {embedSdk} from "./primitives.js"
 
 const root = dirname(import.meta.dirname)
 const wasm = process.argv.includes("--wasm")
+const windows = process.platform === "win32"
 const rev = "336a8a58be83523a3045b5095ba48cc81cdfa249"
 const cache = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "adria", "psychoscript.git")
 
@@ -52,7 +53,14 @@ try {
   run("git", [...git, "archive", rev, "blood/psychoscript", "LICENSE", "-o", archive])
   run("tar", ["xf", archive, "-C", tmp])
   const cwd = join(tmp, "blood")
-  run("./psychoscript/deps.sh", [], {cwd})
+  if (windows) {
+    // Use Git for Windows' Bash explicitly: bash.exe on PATH can launch WSL.
+    const gitExec = execFileSync("git", ["--exec-path"], {encoding:"utf8"}).trim()
+    const bash = join(gitExec, "../../../bin/bash.exe")
+    run(bash, ["./psychoscript/deps.sh"], {cwd})
+  } else {
+    run("./psychoscript/deps.sh", [], {cwd})
+  }
   writeFileSync(join(cwd, "workspace.blood"), 'Workspace { members: ["psychoscript","worker","pkg/*"] }\n')
   const worker = join(cwd, "worker")
   mkdirSync(worker)
@@ -63,16 +71,18 @@ try {
     `Package { name:"worker", ${entry}, deps:[Dep { name:"psychoscript",caps:[] }], caps:[.Stdio,.Clock] }\n`)
   writeFileSync(join(worker, "main.blood"), workerSource())
 
-  const env = {...process.env, BLOOD_TOOLCHAIN: "0.0.19"}
+  // 0.0.19 has no Windows release. Keep the VM source pinned on every host.
+  const env = {...process.env, BLOOD_TOOLCHAIN: windows ? "0.0.23" : "0.0.19"}
   run("blood", ["load", "--stage-only", "."], {cwd, env})
   if (wasm) {
     run("blood", ["build", "worker", "--emit", "cdylib", "--target", "wasm32-unknown-unknown",
       "-o", join(root, "docs/assets/live/worker.wasm")], {cwd, env})
   } else {
-    run("blood", ["build", "worker.main", "-o", "adria-ps"], {cwd, env})
-    const staged = join(root, "adria-ps.new")
-    cpSync(join(cwd, "adria-ps"), staged, {preserveTimestamps: true})
-    renameSync(staged, join(root, "adria-ps"))
+    const name = windows ? "adria-ps.exe" : "adria-ps"
+    run("blood", ["build", "worker.main", "-o", name], {cwd, env})
+    const staged = join(root, name + ".new")
+    cpSync(join(cwd, name), staged, {preserveTimestamps: true})
+    renameSync(staged, join(root, name))
   }
 } finally {
   rmSync(tmp, {recursive: true, force: true})

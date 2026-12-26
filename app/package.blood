@@ -3,6 +3,14 @@ Package {
     entry: "adria.main"
     ffi: .Some { value: Ffi {
         symbols: ["adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_open_gallery"]
+        windows: Link {
+            c_sources: ["windows.c"]
+            libs: ["comdlg32","user32","gdi32"]
+        }
+        linux: Link {
+            c_sources: ["linux.c"]
+            libs: ["gtk-3","glib-2.0","gobject-2.0","wgpu_native","wayland-client","xkbcommon","xcb","xcb-randr","harfbuzz","fontconfig","freetype"]
+        }
         macos: Link {
             c_sources: ["pinch.m"]
             c_flags: ["-fobjc-arc"]

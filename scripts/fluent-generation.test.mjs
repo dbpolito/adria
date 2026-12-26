@@ -5,7 +5,7 @@ import {mkdtemp,writeFile,rm} from "node:fs/promises"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
 import {fileURLToPath} from "node:url"
-import {run} from "./native.mjs"
+import {app,run} from "./native.mjs"
 
 // Run with node --test scripts/fluent-generation.test.mjs.
 const tasks = [
@@ -81,7 +81,7 @@ async function exercise(dir,{name,fluent,state,steps}) {
   const file=join(dir,name+".js")
   await writeFile(file,fluent)
   await writeFile(join(dir,name+".state.json"),JSON.stringify(state))
-  const {widgets:[page]} = JSON.parse(execFileSync("./adria",["--compile-page",file],{
+  const {widgets:[page]} = JSON.parse(execFileSync(app,["--compile-page",file],{
     cwd:fileURLToPath(new URL("..",import.meta.url)),encoding:"utf8",stdio:"pipe",timeout:10000
   }))
   const {id} = page

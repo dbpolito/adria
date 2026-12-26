@@ -2,7 +2,7 @@
 
 ## Blood workspace
 
-`app/` contains the Adria client. `kit/` is a reusable Blood library shared by the desktop and browser builds. `examples/counter/` is a standalone desktop app that depends on Kit and Blood UI. Run `blood run counter.main` from the repository root to try it.
+`app/` contains the Adria client. `kit/` is a reusable Blood library shared by the desktop and browser builds. `examples/counter/` is a standalone desktop app that depends on Kit and Blood UI. Run `make counter` then `./counter` on Linux, or `blood run counter.main` on macOS and Windows.
 
 ```blood
 let w = kit.mount(kit.column([
@@ -17,7 +17,7 @@ Retain `w` in application state. Draw with `w.view(width,mut v)` and handle `.Ac
 
 1. `main.blood` selects the CLI mode. `feed.blood` reads a local scene or watches a producer. `server.blood` supplies the component catalog to OpenCode. Inspect the instructions with `./adria --scripts --catalog`.
 2. `app/board.blood` validates the document and bindings. `kit/primitives.blood` lists the component names shared by the SDK, OpenCode and the documentation. The original JSON for each supplied view is kept for serialization.
-3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. `app/components.blood` maps Kit events into Adria messages. `kit/components.blood` dispatches to specialized renderers. `kit/design.blood` holds appearance tokens. `pinch.m` bridges AppKit gestures, window geometry and native panels.
+3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. `app/components.blood` maps Kit events into Adria messages. `kit/components.blood` dispatches to specialized renderers. `kit/design.blood` holds appearance tokens. `app/package.blood` selects the platform bridge for window geometry, native panels and gallery launching: `pinch.m`, `linux.c` or `windows.c`.
 4. Input updates local bindings or dispatches an action. `scripts.blood` exchanges JSON with the separate `adria-ps` worker for script actions. The host validates returned updates before installing them. See [runtime boundaries](scripting.md).
 
 ## OpenCode requests
@@ -30,7 +30,9 @@ If generation cannot start, check that the CLI is on PATH for the process launch
 
 ## Checks
 
-From the repository root with Node 24.2+ and the [native prerequisites](index.md):
+On Windows, run `npm ci` and `npm run test:windows` from the repository root. Both executables use Blood 0.0.23.
+
+On macOS and Linux, with Node 24.2+ and the [native prerequisites](index.md):
 
 ```sh
 npm ci

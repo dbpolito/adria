@@ -1,6 +1,6 @@
 # Adria
 
-Adria is a native macOS client for building dashboards and small applications with OpenCode. A scene describes the entire canvas. Each widget has a short preview and a focused page where you can edit values, explore data or run a script.
+Adria is a native client for building dashboards and small applications with OpenCode on macOS, Linux and Windows (experimental). A scene describes the entire canvas. Each widget has a short preview and a focused page where you can edit values, explore data or run a script.
 
 Drag a task between columns, then open **State** to see what changed. Edit the page in **PsychoScript** and press **Run** to try your changes. **Reset** restores the original example.
 
@@ -21,7 +21,11 @@ Explore the [live gallery](gallery.md), browse the [component reference](compone
 
 ## Run Adria
 
-Use Apple Silicon, macOS 15+, Xcode Command Line Tools 16.3+, Git, Node.js 24.2+ and Blood 0.0.23. Install the second compiler for the pinned PsychoScript worker. The first build fetches upstream source.
+Use Git, Node.js 24.2+ and Blood 0.0.23. See the [platform prerequisites](https://github.com/dbpolito/adria#run). The first build fetches upstream source.
+
+On Windows, run `npm ci`, `npm run build:windows` and `.\adria.exe` in PowerShell. Both executables use Blood 0.0.23. Use Ctrl for ⌘ shortcuts on Windows and Linux.
+
+On macOS and Linux, install the second compiler for the pinned PsychoScript worker:
 
 ```sh
 blood toolchain install 0.0.19

@@ -4,11 +4,11 @@ import {readFile,mkdtemp,writeFile,rm} from "node:fs/promises"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
 import {gallerySource} from "./large-page.mjs"
-import {binary,run} from "./native.mjs"
+import {app,binary,run} from "./native.mjs"
 import {execFileSync} from "node:child_process"
 import {fileURLToPath} from "node:url"
 
-const compile = (...names) => JSON.parse(execFileSync("./adria",["--compile-page",...names.map(name=>`examples/${name}.js`)],{
+const compile = (...names) => JSON.parse(execFileSync(app,["--compile-page",...names.map(name=>`examples/${name}.js`)],{
   cwd:fileURLToPath(new URL("..",import.meta.url)),encoding:"utf8",timeout:10000,stdio:"pipe"
 }))
 
@@ -22,7 +22,7 @@ test("large generated page compiles, handles a callback and rejects oversized UT
   const source=gallerySource()
   await writeFile(file,source)
   await writeFile(join(dir,"gallery.state.json"),JSON.stringify({count:0}))
-  const {widgets:[page]}=JSON.parse(execFileSync("./adria",["--compile-page",file],{encoding:"utf8",timeout:10000}))
+  const {widgets:[page]}=JSON.parse(execFileSync(app,["--compile-page",file],{encoding:"utf8",timeout:10000}))
   assert.equal(page.program,source)
   assert.equal(page.detail.column[1].text,"0")
   assert.equal(page.detail.column.length,202)

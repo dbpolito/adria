@@ -32,7 +32,7 @@ const tmp=mkdtempSync(join(tmpdir(),"adria-frames-"))
 try {
   const source=join(tmp,"src")
   stageWorkspace(source,{desktop:true})
-  for(const file of ["package.lock","app/pinch.m"]) copyFileSync(join(root,file),join(source,file))
+  for(const file of ["package.lock","app/pinch.m","app/linux.c","app/windows.c"]) copyFileSync(join(root,file),join(source,file))
   const main=join(source,"app/main.blood")
   const body=readFileSync(main,"utf8").split("pub fn main()",1)[0]
   const template=name=>readFileSync(join(import.meta.dirname,name),"utf8")

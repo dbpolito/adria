@@ -23,8 +23,12 @@ priv fn script_input(board: Board,index: u64,action: str,result_field: str) -> V
     move bytes
 }
 
+priv fn worker_path() -> str {
+    if std.os.windows() { ".\\adria-ps.exe" } else { "./adria-ps" }
+}
+
 priv fn start_worker() -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
-    let cmd = std.sys.command("./adria-ps")
+    let cmd = std.sys.command(worker_path())
     std.sys.spawn_io(cmd,std.sys.SpawnOptions.piped())?
 }
 
