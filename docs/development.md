@@ -52,7 +52,9 @@ Install both Blood toolchains described in [Run Adria](index.md), Clang with Web
 npm run docs
 ```
 
-Follow the local URL printed by docmd for search and live edits. `npm run docs:build` creates a searchable web build in `site-web/` and an offline copy at `site/index.html`. For file URLs, `web/offline.mjs` embeds the catalog, shader, worker and both Wasm modules once in the shared preview HTML. docmd disables search on file URLs.
+The development server listens on all IPv4 interfaces (`0.0.0.0`). Use it on a trusted network. From another device, open `http://<host-ip>:3000` using the port printed by docmd.
+
+`npm run docs:build` creates a searchable web build in `site-web/` and an offline copy at `site/index.html`. For file URLs, `web/offline.mjs` embeds the catalog, shader, worker and both Wasm modules once in the shared preview HTML. docmd disables search on file URLs.
 
 ### How previews work
 
