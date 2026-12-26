@@ -86,3 +86,25 @@ test('narrow gallery keeps preview and inspector controls in view',async t=>{
   ui.click('State')
   assert.deepEqual(JSON.parse(ui.click('Copy').copySource),{})
 })
+
+test('gallery reserves the browser font advances for headings, Copy and highlighted code',async t=>{
+  const ui=await openGallery(t)
+  // Text content survives even if Canvas clips it at the end of each run.
+  // Chromium measures these labels at 129.04 and 31.42 CSS pixels on macOS.
+  assert.ok(ui.find('Components').w>=130)
+  assert.ok(ui.find('Copy').w>=32)
+  const checkTokens=()=>{
+    const tokens=ui.frame.runs.filter(r=>r.face===4 && r.size===13)
+    assert.ok(tokens.some(r=>r.text==='function'))
+    for(const {text,w} of tokens){
+      assert.ok(w>=Array.from(text).length*8,`clipped ${JSON.stringify(text)} (${w}px)`)
+    }
+  }
+  checkTokens()
+  const menu=scene.widgets[0].detail.column[0].row[0]
+  const exampleIndex=menu.options.flatMap(group=>group.options).indexOf('tabs')
+  ui.update({...ui.frame.snapshot,action:menu.onChange.script,
+    state:{...ui.frame.snapshot.state,exampleIndex}})
+  ui.find('options')
+  checkTokens()
+})

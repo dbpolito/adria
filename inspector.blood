@@ -189,7 +189,16 @@ priv fn source_panel(w: Widget,code: SourceCode,id: str,scroll_top: u64,width: f
                     let a = std.num.max(span.start,r.start)
                     let b = std.num.min(span.end,r.end)
                     if a >= b { continue }
-                    v.text("t$a",lines[r.line][a..b],v.style(ui.Style {
+                    let token = lines[r.line][a..b]
+                    // The web outline host budgets 7px per scalar. The canvas
+                    // monospace face needs the same 8px cell used for indentation.
+                    let cell: ui.Sizing = .Hug
+                    if std.os.target() is .Wasm {
+                        let advance = 0.0f32
+                        for c in token.chars() { advance += if c < 0x1100 { 8.0 } else { 14.0 } }
+                        cell = .Fixed(advance)
+                    }
+                    v.text_box("t$a",token,cell,.Hug,v.style(ui.Style {
                         font:ui.Font.sized(13.0,ui.FACE_MONO),color:.Some(ink(span.color)) }))
                 }
             }

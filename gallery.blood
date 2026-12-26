@@ -48,9 +48,10 @@ priv fn gallery_view(s: State,w: Widget,i: u64,name: str,width: f32,mut v: ui.Vi
     let body = ui.Box { h:.Hug,min_h:112.0,max_h:std.num.max(112.0,room - 58.0 - std.num.min(240.0,v.height() * 0.24)),gap:18.0 }
     v.scroll("body",body) { mut v =>
         v.row("heading",ui.Box { align:.Center,gap:12.0 }) { mut v =>
-            v.text("title","Components",font(mut v,22.0,t.text,true))
+            let heading: ui.Sizing = if std.os.target() is .Wasm { .Fixed(134.0) } else { .Hug }
+            v.text_box("title","Components",heading,.Hug,font(mut v,22.0,t.text,true))
             if w.preview.kind == "column" && !w.preview.kids.is_empty() {
-                v.text("category",w.preview.kids[0].text,font(mut v,13.0,t.muted,false))
+                v.text_box("category",w.preview.kids[0].text,.Fill,.Hug,font(mut v,13.0,t.muted,false))
             }
         }
         render(w,w.detail,i,"content",width,1.0,true,mut v)
