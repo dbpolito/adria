@@ -16,4 +16,11 @@ else
     make all >&2
 fi
 
+for arg in "$@"; do
+    if [ "$arg" = --tools ]; then
+        make adria-tools >&2
+        break
+    fi
+done
+
 exec ./adria "$@"

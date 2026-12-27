@@ -197,7 +197,9 @@ priv fn step(mut rt:ps.Runtime,line:str) -> str needs { std.sys.Clock } fails { 
             ps.rt_set_bindings_json(mut rt,doc.field("bindings")?.as_str()?)
             // A non-native callback token is routed to SuspendCalls.invoke.
             ps.rt_register_host_fn(mut rt,"invokeTool",2,ps.HOST_FLAG_ASYNC | ps.HOST_FLAG_DURABLE,4096,0)
-            ps.rt_eval_resumable_batch(mut rt,src.as_str()?)
+            let body = src.as_str()?
+            let source = if body.is_empty() { normalize() } else { "${context()}\n${sdk()}\n$body" }
+            ps.rt_eval_resumable_batch(mut rt,source)
         } else {
             ps.rt_resume_call(mut rt,doc.field("id")?.as_u64()?,doc.field("failed")?.as_bool()?,"ToolError",doc.field("value")?.as_str()?)
         }

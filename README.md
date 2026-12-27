@@ -140,6 +140,10 @@ See [separate page inputs](APPLICATIONS.md#separate-page-inputs).
 build one `adria` executable. Adria launches itself with `--worker` to run
 scripts in a separate process. Building requires no `npm install`, and
 running Adria requires no Node.js.
+For [MCP and REST](APPLICATIONS.md#connected-pages-desktop), build the optional
+native helper with `make adria-tools` (Go 1.25+). `./run.sh --tools …` builds it
+automatically. The full test suite also builds the helper. Keep `adria-tools`
+beside `adria` when copying the binaries to a machine without build tools.
 `make test` checks both modes. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
 

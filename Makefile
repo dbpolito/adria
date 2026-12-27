@@ -4,6 +4,9 @@
 
 all: adria
 
+adria-tools: $(wildcard tools/*.go tools/*.js tools/go.*)
+	go -C tools build -trimpath -o ../adria-tools .
+
 rebuild: all
 
 deps: .adria-build/runtime/worker/main.blood
@@ -52,7 +55,7 @@ adria: FORCE
 .adria-build/runtime/worker/main.blood: FORCE
 	$(call build_if_changed,$(worker_sources),node scripts/build-worker.mjs,-f)
 
-test: all counter
+test: all counter adria-tools
 	blood test
 	blood check
 	blood lint

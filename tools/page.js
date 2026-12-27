@@ -1,0 +1,47 @@
+let active=false
+const tools=Object.create(null)
+for(const item of catalog){
+  const [server,name]=item.names
+  tools[server]??=Object.create(null)
+  tools[server][name]=(args={})=>{
+    if(!active) throw Error("Use tools inside query() or an action")
+    return invokeTool(server+"."+name,args)
+  }
+}
+let searched=false
+function search(options={}){
+  searched=true
+  if(typeof options==="string") options={query:options}
+  const {namespace,query="",offset=0,limit=100}=options
+  const matches=catalog.filter(t=>(!namespace || t.names[0]===namespace) &&
+    (t.path+" "+t.description).toLowerCase().includes(query.toLowerCase()))
+  const items=matches.slice(offset,offset+limit)
+  const remaining=Math.max(0,matches.length-offset-items.length)
+  return {items,remaining,next:remaining?{offset:offset+items.length}:null}
+}
+const loaders=new Map(), refresh=new Set()
+const cached=new Map(JSON.parse(cacheJSON))
+function query(key,load){
+  if(typeof key!=="string" || !key || key.length>256 || typeof load!=="function")
+    throw Error("Use query(name, async loader)")
+  loaders.set(key,load)
+  const item=cached.get(key)
+  return {loading:!item || refresh.has(key),data:item?.data,error:item?.error,
+    refresh:()=>refresh.add(key)}
+}
+try {
+  const patches=await renderPage((ADRIA_PAGE
+  ),{state,initialState,event,widget,update,batch,literal,
+    files:ADRIA_FILES,answers:JSON.parse(inputJSON).answers,tools,query,search,
+    beforeRender:()=>{active=false;loaders.clear()},beforeAction:()=>{active=true}})
+  if(loadKey){
+    const load=loaders.get(loadKey)
+    if(!load) throw Error("Query disappeared")
+    active=true
+    return JSON.stringify({data:await load()})
+  }
+  return JSON.stringify({patches,keys:[...loaders.keys()],refresh:[...refresh],searched})
+} catch(e){
+  if(e?.request) return JSON.stringify({request:e.request})
+  throw e
+}

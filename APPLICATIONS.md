@@ -151,9 +151,12 @@ values and explicitly bound collections.
 
 ### Connected pages (desktop)
 
-Run `npm ci` beside the Adria executable, then try the public GitHub example:
+Build the optional `adria-tools` helper with Go 1.25+ and keep it beside
+`adria`. On Windows use `go -C tools build -o ../adria-tools.exe .`.
+Try the public GitHub example:
 
 ```sh
+make adria-tools
 ./adria --tools examples/connected/tools.json --page examples/connected/issues.js
 ```
 
@@ -162,8 +165,9 @@ for a workspace. Only use a trusted configuration and trusted page code:
 local MCP commands run as you, and grants apply by app ID, including after
 source edits. Keep the file outside untrusted workspaces. A page can read
 other widgets' state and send data to authorized tools. No OpenCode session,
-model, or shared OAuth credentials are involved. Browser previews and the
-standalone binary without the accompanying Node scripts have no connections.
+model, or shared OAuth credentials are involved. The two executables run
+without Node, Go or `node_modules`. Local MCP servers may have their own
+runtime requirements. Browser previews have no connections.
 
 ```json
 {
@@ -171,7 +175,7 @@ standalone binary without the accompanying Node scripts have no connections.
     "servers": {
       "inventory": {
         "type": "local",
-        "command": ["node", "inventory-server.mjs"],
+        "command": ["inventory-server"],
         "environment": {"TOKEN": "{env:INVENTORY_TOKEN}"}
       },
       "support": {
@@ -213,7 +217,7 @@ export default function Orders({ui, query, tools}) {
 
 Pass `search` into a page and call `search("list")` or
 `search({namespace: "inventory"})` for granted paths and schemas. The Tools
-inspector and `node scripts/tool-worker.mjs /path/to/tools.json` show the catalog.
+inspector and `./adria-tools /path/to/tools.json` show the catalog.
 Use bracket notation for names with hyphens. Compose independent calls with
 `await Promise.all([...])`. A query exposes `data`, `loading`, `error` and
 `refresh()`. Include filters in its key. Results and errors are cached in

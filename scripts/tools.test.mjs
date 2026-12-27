@@ -1,23 +1,56 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+import {execFileSync,spawn} from 'node:child_process'
 import {mkdtemp,writeFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
-import {connections} from './connections.mjs'
+import {createInterface} from 'node:readline'
 import {app} from './native.mjs'
-import {connectedPages} from './tool-worker.mjs'
+const helper=app.replace(/adria(\.exe)?$/, 'adria-tools$1')
 
-function page(program,tools){
-  const run=connectedPages({catalog:()=>tools},app)
+function worker(t,file){
+  // No Node, Go or npm packages on the runtime search path.
+  const child=spawn(helper,[file,app],{env:{...process.env,PATH:''},stdio:['pipe','pipe','inherit']})
+  const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
+  t.after(()=>child.stdin.end())
+  return async request=>{
+    child.stdin.write(JSON.stringify(request)+'\n')
+    const {value}=await lines.next()
+    assert.ok(value,'tools worker stopped')
+    if(value.startsWith('!')) throw Error(value.slice(1))
+    return value
+  }
+}
+
+async function page(t,program,tools){
+  const dir=await mkdtemp(join(tmpdir(),'adria-host-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const server=createServer(async(req,res)=>{
+    const url=new URL(req.url,'http://localhost')
+    const tool=tools.find(t=>t.path===url.pathname.slice(1))
+    let body=''
+    for await(const chunk of req) body+=chunk
+    res.end(JSON.stringify(await tool.call(body?JSON.parse(body):Object.fromEntries(url.searchParams))))
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const file=join(dir,'tools.json')
+  const config={api:{demo:{}},apps:{sample:{read:[],write:[]}}}
+  for(const {path,kind} of tools){
+    config.api.demo[path.split('.')[1]]={url:`http://127.0.0.1:${server.address().port}/${path}`,method:kind==='read'?'GET':'POST'}
+    config.apps.sample[kind].push(path)
+  }
+  await writeFile(file,JSON.stringify(config))
+  const run=worker(t,file)
   return options=>run({id:'sample',action:'mount',widgets:[{id:'sample',program,state:{}}],...options})
 }
 
-test('queries compose async tools, discover paths and refresh explicitly',async()=>{
+test('queries compose async tools, discover paths and refresh explicitly',async t=>{
   const calls=[]
-  const run=page(`export default function Sample({ui,tools,query,search}) {
+  const run=await page(t,`export default function Sample({ui,tools,query,search}) {
     const rows=query("records",async()=>{
       const [a,b]=await Promise.all([tools.demo["get-row"]({n:1}),tools.demo["get-row"]({n:2})])
       return [a,b]
@@ -26,7 +59,7 @@ test('queries compose async tools, discover paths and refresh explicitly',async(
       ui.button("Refresh").key("refresh").onClick(()=>rows.refresh()),
       ui.resourceTable(rows,[ui.tableColumn("name")]))
   }`,[{path:'demo.get-row',kind:'read',call:async({n})=>{
-    calls.push(n)
+    calls.push(Number(n))
     return {name:'Row '+n}
   }}])
   assert.match(await run({defer:true}),/^~.*skeleton/)
@@ -35,16 +68,16 @@ test('queries compose async tools, discover paths and refresh explicitly',async(
   assert.match(result,/Row 1.*Row 2/)
   assert.equal(JSON.parse(result).patches[0].detail.column[0].text,'tools.demo["get-row"]')
   await run({})
-  assert.deepEqual(calls,[1,2])
+  assert.deepEqual([...calls].sort(),[1,2])
   assert.match(await run({action:'onClick:refresh'}),/^~/)
   await run({wait:true})
-  assert.deepEqual(calls,[1,2,1,2])
+  assert.deepEqual([...calls].sort(),[1,1,2,2])
 })
 
-test('confirmed actions resume once across database replay; loaders cannot write',async()=>{
+test('confirmed actions resume once across database replay; loaders cannot write',async t=>{
   let count=0
   const tools=[{path:'demo.send',kind:'write',call:async()=>++count}]
-  const run=page(`export default function Sample({ui,tools,state,db}) {
+  const run=await page(t,`export default function Sample({ui,tools,state,db}) {
 // @adria-page migrations/20261010000000_records auto
 function Up(){}
 // @adria-main
@@ -63,7 +96,7 @@ function Up(){}
   const reply=await run(click)
   assert.match(reply,/^@/)
   assert.match(await run({...click,answers:[catalog,{query:JSON.parse(reply.slice(1)),value:[]}]}),/"sent":1/)
-  const load=page(`export default function Sample({ui,tools,query}) {
+  const load=await page(t,`export default function Sample({ui,tools,query}) {
     return ui.resourceTable(query("send",()=>tools.demo.send({})),[])
   }`,tools)
   assert.match(await load({wait:true}),/confirmed/)
@@ -90,7 +123,7 @@ test('desktop compiles a page through a real stdio MCP transport',async t=>{
   await writeFile(join(dir,'sample.js'),`export default function Sample({ui,query,tools}) {
     return ui.resourceTable(query("rows",()=>tools.demo.list({})),[ui.tableColumn("name")])
   }`)
-  const board=execFileSync(app,['--tools','config.json','--compile-page','sample.js'],{cwd:dir,encoding:'utf8',timeout:10000})
+  const board=execFileSync(app,['--tools','config.json','--compile-page','sample.js'],{cwd:dir,env:{...process.env,PATH:''},encoding:'utf8',timeout:10000})
   assert.equal(JSON.parse(board).widgets[0].detail.table[1][0],'Ada')
 })
 
@@ -113,9 +146,7 @@ test('REST grants validate arguments, keep headers private and report failures',
       secret:{url}}},
     apps:{sample:{read:['store.get']}}
   }))
-  const host=connections(file)
-  t.after(()=>host.close())
-  const run=connectedPages(host,app)
+  const run=worker(t,file)
   const discover={id:'sample',action:'mount',widgets:[{id:'sample',state:{},
     program:`export default function Sample({ui,search}) {
       return ui.text(search("invoice").items[0]?.path??"Loading")

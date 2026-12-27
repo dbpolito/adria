@@ -22,6 +22,7 @@ priv struct Exchange {
     app:str = ""
 }
 
+@derive(Copy)
 priv struct ToolRequest {
     confirmed: bool = false
     catalog: bool = false
@@ -79,9 +80,8 @@ priv fn worker_path() -> str {
 priv fn start_worker(exe:str,config:str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
     if !config.is_empty() {
         let root = std.path.parent(exe) ?? "."
-        let cmd = std.sys.command("node")
-        std.sys.arg(mut cmd,"$root/scripts/tool-worker.mjs")
-        std.sys.arg(mut cmd,config.clone())
+        let cmd = std.sys.command(if std.os.windows() { "$root/adria-tools.exe" } else { "$root/adria-tools" })
+        std.sys.arg(mut cmd,config)
         std.sys.arg(mut cmd,if exe.is_empty() { worker_path() } else { exe.clone() })
         return std.sys.spawn_io(cmd,std.sys.SpawnOptions.piped())?
     }
@@ -198,7 +198,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         let oversized = s.exchange.response.len() > MAX_JSON + 1
         s.exchange = Exchange {}
         s.busy = false
-        s.feedback = if connected { "Tools worker failed or timed out. Check Node, npm dependencies and the --tools file." }
+        s.feedback = if connected { "Tools worker failed or timed out. Check adria-tools and the --tools file." }
             else if expired { "PsychoScript timed out after 3 seconds." }
             else if oversized { "Worker response exceeds $MAX_JSON bytes." }
             else { "PsychoScript worker stopped." }
