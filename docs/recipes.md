@@ -14,7 +14,7 @@ derived from the password using PBKDF2-SHA-256. Keep your password safe.
 
 ## Customer accounts
 
-Select a company and open its account. Add a contact, edit its annual value
+Click **Open** beside a company. Add a contact, edit its annual value
 and save. Contacts use the company ID, so sorting or renaming a company
 keeps the relationship intact. Remove all contacts before deleting an account.
 
@@ -131,7 +131,7 @@ Use `.readOnly(true)` to display an immutable value. A native equivalent is
 
 ## Resource table
 
-Add a member, then select a row to edit, activate or remove that person. Check two
+Add a member, then use **Edit** or **More** in that row to edit, activate or remove that person. Check two
 boxes to activate both. The callbacks receive original records, even when
 the table order changes.
 
@@ -141,12 +141,36 @@ the table order changes.
 
 `ui.resourceTable(rows, columns, options)` accepts up to 100 records and
 eight columns. A column has `field`, optional `label`, `format` (`text`,
-`number`, `usd`, `status`) and optional `value(row)`. Set `bind` for row
-actions and `selection` for bulk actions. Clear both after deleting records:
+`number`, `usd`, `status`) and optional `value(row)`. Set `bind` for
+selected-row actions and `selection` for bulk actions. Clear both after deleting records:
 the native table identifies rows by one-based source position. `empty`
 accepts a replacement view when there are no records.
 Pass `loading: true` for a skeleton, or `error: message` for a callout.
 See [data sources](data.md) for the asynchronous host viewer.
+
+### Actions column
+
+Pass `rowActions` to render a button, icon button, dropdown or button
+group beside each record. No selection or `bind` is required. The callback
+receives the original record and its zero-based source index.
+
+```js
+ui.resourceTable(state.people, [{ field: "name", label: "Name" }], {
+  rowActions: person => ui.buttonGroup(
+    ui.button("Edit").onClick(() => edit(person)),
+    ui.dropdown(
+      ui.button("Activate").onClick(() => activate(person))
+    ).label("More")
+  ).align("end")
+})
+```
+
+On a plain table use `.rowActions(controls)` with one control per data row
+in source order, excluding the header. The native equivalent is
+`kit.table(rows).row_actions(controls)`. Actions follow their row when
+sorted, filtered or paginated. On narrow screens they move below the row.
+Every control counts toward the page's 512-node limit, including controls
+on other pages of the table.
 
 ## Guided setup
 

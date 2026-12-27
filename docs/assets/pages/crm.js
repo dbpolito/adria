@@ -85,7 +85,7 @@ export default function CRM({ ui, state, literal }) {
       { field: "stage", label: "Stage", format: "status", value: c => stages[c.stage] }
     ], {
       bind: "row", sort: "sort", filter: "query", page: "page", limit: 5,
-      actions: [{ label: "Open account", key: "open", run: open }]
+      rowActions: company => ui.button("Open").size("sm").key("open-" + company.id).onClick(() => open(company))
     })
   ).gap(16)
   return ui.page().title("Accounts CRM").color("amber").preview(ui.column(

@@ -45,7 +45,7 @@ export default function Planner({ ui, state }) {
         { field: "column", label: "Status", value: task => lanes.get(task.column).name }
       ], {
         bind: "row", sort: "sort", page: "page", limit: 5,
-        actions: [{ label: "Edit task", key: "edit", icon: "pencil", run: edit }]
+        rowActions: task => ui.button("Edit").size("sm").key("edit-" + task.id).onClick(() => edit(task))
       }) : ui.kanban("tasks").bind("lanes").key("board")
   ).gap(14)
   return ui.page().title("Project planner").color("mint").preview(ui.column(

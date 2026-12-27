@@ -134,8 +134,23 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
             let last = if n.page.is_empty() { order.len() } else { std.num.min(first + n.limit,order.len()) }
             let bulk = !n.selection.is_empty()
             let checked = parts(string_value(w,n.selection),44)
-            let widths = column_sizes(w,n,std.num.max(1.0,width - (if bulk { 32.0 } else { 0.0 })))
-            let cell = width / cols.to_f32()
+            let available = width - (if bulk { 32.0 } else { 0.0 })
+            let actions = 0.0
+            for j in first..last {
+                if n.kids.is_empty() { break }
+                let control = n.kids[order[j]-1]
+                let span = 0.0
+                if control.kind == "buttonGroup" {
+                    for child in control.kids {
+                        span += button_width(child,button_state(w,child),scale,mut v) + 1.0
+                    }
+                } else { span = button_width(control,button_state(w,control),scale,mut v) + 8.0 }
+                actions = std.num.max(actions,std.num.max(60.0,span) + 20.0)
+            }
+            let stacked = actions > 0.0 && available - actions < cols.to_f32() * 64.0
+            let data_width = std.num.max(1.0,available - (if stacked { 0.0 } else { actions }))
+            let widths = column_sizes(w,n,data_width)
+            let cell = if n.kids.is_empty() { width / cols.to_f32() } else { data_width / cols.to_f32() }
             let pad = std.num.min(18.0,cell * 0.075)
             let size = if cell < 102.0 { 12.0 } else { 14.0 } * scale
             let formats: Vec<str> = []
@@ -180,6 +195,11 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                         }
                     }
                 }
+                if actions > 0.0 && !stacked {
+                    v.col("actions",ui.Box { w:.Fixed(actions),pad:ui.Insets.xy(10.0,0.0) }) { mut v =>
+                        v.text_box("label","Actions",.Fill,.Hug,table_text(mut v,size-1.0,MUTED,true,true))
+                    }
+                }
             }
             table_rule("head-rule",w.theme,mut v)
             if order.is_empty() {
@@ -195,7 +215,8 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                     bg:.Some(ui.Color.from_rgb(color,if selected { 0.095 } else { 0.0 })),
                     hover_bg:.Some(ui.Color.from_rgb(if selected { color } else { INK },if selected { 0.13 } else { 0.045 }))
                 })
-                v.row_ix(row,ui.Box { style,pad:ui.Insets.xy(0.0,11.0 * scale),align:.Center }) { mut v =>
+                let vertical = if actions > 0.0 { 6.0 } else { 11.0 }
+                v.row_ix(row,ui.Box { style,pad:ui.Insets.xy(0.0,vertical * scale),align:.Center }) { mut v =>
                     if live && !n.bind.is_empty() {
                         let id = if selected && !n.expanded.is_empty() { 0 } else { row.to_i64() }
                         if n.change is .Some(after) { v.on_click(.Change(i,n.bind.clone(),"$id",after.clone())) }
@@ -235,7 +256,11 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                             }
                         }
                     }
+                    if actions > 0.0 && !stacked {
+                        table_actions(w,n.kids[row-1],i,"actions",actions,scale,live,mut v)
+                    }
                 }
+                if stacked { table_actions(w,n.kids[row-1],i,"actions$row",width,scale,live,mut v) }
                 if selected && !n.expanded.is_empty() {
                     v.col("expanded$row",ui.Box { pad:ui.Insets.xy(pad,12.0) }) { mut v =>
                         v.text_box("details",bound(n.expanded[row - 1],w.state),.Fill,.Hug,font(mut v,14.0,MUTED,false))
@@ -274,6 +299,12 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                 }
             }
         }
+    }
+}
+
+priv fn table_actions(w:Widget,control:Node,i:u64,key:str,width:f32,scale:f32,live:bool,mut v:ui.View<Msg>) {
+    v.col(key,ui.Box { w:.Fixed(width),align:.End,pad:ui.Insets.xy(10.0,2.0) }) { mut v =>
+        render(w,control,i,"control",std.num.max(1.0,width-20.0),scale,live,mut v)
     }
 }
 

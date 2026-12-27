@@ -198,6 +198,7 @@ ui.resourceTable = (rows,columns,options={}) => {
   const table = ui.table([columns.map(c=>c.label ?? c.field),
     ...rows.map(row=>columns.map(c=>safe(c.value ? c.value(row) : row[c.field] ?? "")))])
     .options(columns.map(c=>c.format ?? "text"))
+  if(options.rowActions) table.rowActions(rows.map((row,i)=>options.rowActions(row,i)))
   for(const prop of ["key","bind","selection","filter","sort","limit","page","widths","visible","expanded"])
     if(options[prop]!==undefined) table[prop](options[prop])
   if(options.actions || options.bulkActions) table.onChange({script:"mount"})

@@ -38,6 +38,11 @@ function renderPage(Page, context) {
             ["submit","validate","precision","email","maxLength"].includes(field)) {
           this.rules ??= {}
           this.rules[field] = value ?? true
+        } else if(field==="rowActions") {
+          if(!Array.isArray(value) || value.length!==this.node.table.length-1 ||
+            !value.every(item=>isComponent(item) && ["button","iconButton","buttonGroup","dropdown"].some(k=>Object.hasOwn(item.node,k))))
+            throw Error("rowActions needs one button, icon button, button group or dropdown per record")
+          this.node.rowActions=value
         } else if(field==="confirmDiscard") this.node[field]=value ?? "Discard changes?"
         else if(["clearable","copyable","readOnly"].includes(field)) this.node[field]=value ?? true
         else this.node[field] = value

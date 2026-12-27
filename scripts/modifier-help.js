@@ -76,6 +76,7 @@ const help = {
   widths: ['field','Store comma-separated column weights (40–300).'],
   editable: ['boolean','Enable inline cell editing.'],
   expanded: ['details','Provide one detail string per record and bind the selected row.'],
+  rowActions: ['controls','Add an Actions column with one button, icon button, button group or dropdown per source record.'],
 }
 
 export function modifierHelp(kind, name) {

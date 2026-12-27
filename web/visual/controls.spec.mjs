@@ -1,8 +1,9 @@
 import {test,expect} from '@playwright/test'
 
 // Blood positions accessible controls over a canvas which owns pointer events.
-async function activate(page,name) {
-  const target=page.locator('#surface').getByRole('button',{name})
+async function activate(page,name,index) {
+  const matches=page.locator('#surface').getByRole('button',{name})
+  const target=index===undefined ? matches : matches.nth(index)
   await expect(target).toBeVisible()
   const position=await target.evaluate(b=>{
     const r=b.getBoundingClientRect(),s=b.closest('#surface').getBoundingClientRect()
@@ -24,6 +25,22 @@ for (const [name,width,light] of [['controls',640,false],['billing',360,true],['
     await expect(surface).toHaveScreenshot(`${name}.png`,{maxDiffPixelRatio:process.env.CI ? 0.015 : 0})
   })
 }
+
+test('account row actions and nested breadcrumbs preserve the parent draft',async ({page})=>{
+  await page.goto('/assets/live/preview.html?recipe=crm')
+  await activate(page,'Open',0)
+  const company=page.getByRole('textbox',{name:'Company',exact:true})
+  await expect(company).toHaveValue('Northwind')
+  await company.click()
+  await company.press('End')
+  await company.pressSequentially(' Ltd')
+  await activate(page,'New contact')
+  await activate(page,'Northwind')
+  await expect(company).toHaveValue('Northwind Ltd')
+  await activate(page,'New contact')
+  await activate(page,'Accounts CRM')
+  await expect(page.getByRole('button',{name:'New account'})).toBeVisible()
+})
 
 test('Return exposes invalid feedback and correction restores the description',async ({page})=>{
   await page.goto('/assets/live/preview.html?recipe=billing')

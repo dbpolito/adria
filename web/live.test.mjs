@@ -114,20 +114,22 @@ test('Wasm / templates mount, validate and update records through the shared wor
   assert.equal(page.state.saved,1)
   assert.ok(paint(page).runs.some(r=>r.text.includes('Invoice saved')))
   page=run(recipes.directory.widgets[0])
-  const click=text=>{
-    const r=paint(page).runs.find(r=>r.text===text)
+  const click=(text,index=0,frame=paint(page))=>{
+    const r=frame.runs.filter(r=>r.text===text)[index]
     assert.ok(r,text)
     const step=event=>w.step(++time,event,0,(r.x+r.w/2)*16,(r.y+r.h/2)*16)
     step(EV.down)
-    const {state,action}=step(EV.up).snapshot
+    const result=step(EV.up)
+    if(text==='More') return result
+    const {state,action}=result.snapshot
     assert.ok(action)
     page=run({...page,state},action)
   }
   click('Grace')
   assert.equal(page.state.row,2)
-  click('Activate')
+  click('Activate',0,click('More',1))
   assert.equal(page.state.people[1].status,'Active')
-  click('Edit')
+  click('Edit',1)
   assert.equal(page.state.draft,'Grace')
   page.state.draft='Hopper'
   click('Save')
@@ -152,6 +154,24 @@ test('Wasm / templates mount, validate and update records through the shared wor
   assert.ok(paint(page).runs.some(r=>r.text==='Studio'))
 })
 
+test('Wasm / row controls follow source records across sorting, filtering and pagination',async t=>{
+  const w=await openWindow(ui,720,700,true)
+  t.after(()=>w.close())
+  let time=1
+  const crm=recipes.crm.widgets[0]
+  for(const [query,page,id] of [['',0,'co5'],['',1,'co2'],['north',0,'co1']]){
+    const widget={...crm,state:{...crm.state,sort:1,query,page}}
+    w.scene(JSON.stringify({title:'CRM',widgets:[widget]}),true)
+    const r=w.step(time++).runs.find(r=>r.text==='Open')
+    assert.ok(r)
+    const step=ev=>w.step(time++,ev,0,(r.x+r.w/2)*16,(r.y+r.h/2)*16)
+    step(EV.down)
+    const {state,action}=step(EV.up).snapshot
+    assert.equal(state.row,0)
+    assert.equal(run({...widget,state},action).state.account,id)
+  }
+})
+
 test('Wasm / related contacts, task edits and regional sales update their views',async t=>{
   const w=await openWindow(ui,720,740,true)
   t.after(()=>w.close())
@@ -162,7 +182,7 @@ test('Wasm / related contacts, task edits and regional sales update their views'
     assert.ok(w.step(++time).runs.length)
     return page
   }
-  let page=act(recipes.crm.widgets[0],'onClick:open',{row:1})
+  let page=act(recipes.crm.widgets[0],'onClick:open-co1')
   const contact=page.detail.column[2].row[2]
   page=act(page,contact.onClick.script)
   assert.deepEqual(page.detail.trail,['Northwind','New contact'])
@@ -178,7 +198,7 @@ test('Wasm / related contacts, task edits and regional sales update their views'
   page=act(recipes.planner.widgets[0],'onClick:new')
   page=act(page,'onClick:save',{name:'Test task',lane:2})
   assert.equal(page.state.tasks.at(-1).column,'done')
-  page=act(page,'onClick:edit',{view:1,row:5})
+  page=act(page,'onClick:edit-task5',{view:1})
   page=act(page,'onClick:save',{name:'Review',lane:1})
   assert.equal(page.state.tasks.at(-1).name,'Review')
   const dashboard=recipes.insights.widgets[0]

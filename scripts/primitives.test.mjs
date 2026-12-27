@@ -93,6 +93,19 @@ test("records use stable IDs, enforce unique keys and support related rows",()=>
   assert.deepEqual(state.rows,[{id:"b",team:3}])
 })
 
+test("row actions require one control per source row and capture original records",()=>{
+  const state={rows:[{id:"a"},{id:"b"}]}
+  const Page=({ui})=>ui.resourceTable(state.rows,[{field:"id"}],{
+    rowActions:row=>ui.dropdown(ui.button("Pick").onClick(()=>state.picked=row.id)).label("More")
+  })
+  const {detail}=run(Page,"mount",state)
+  run(Page,detail.rowActions[1].dropdown[0].onClick.script,state)
+  assert.equal(state.picked,"b")
+  for(const controls of [ui=>[],ui=>[ui.text("no")]]) {
+    assert.throws(()=>run(({ui})=>ui.table([["Name"],["A"]]).rowActions(controls(ui))),/one button/)
+  }
+})
+
 test("resource callbacks receive original records for single and bulk selection",()=>{
   const Page=({ui,state})=>ui.resourceTable(state.rows,[{field:"name"}],{
     bind:"row",selection:"ids",

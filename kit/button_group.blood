@@ -134,6 +134,13 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
 
 priv struct GroupButton { index: u64, width: f32, state: ButtonState }
 
+priv fn button_width(child:Node,b:ButtonState,scale:f32,mut v:ui.View<Msg>) -> f32 {
+    if child.kind == "iconButton" && !b.loading { return 34.0 * scale }
+    let text = v.measure_text(b.label,ui.Font.sized(13.0 * scale,ui.FACE_SEMIBOLD))
+    let extra = if !b.loading && (child.kind == "dropdown" || b.on) { 20.0 } else { 0.0 }
+    std.num.max(44.0 * scale,text + (22.0 + extra) * scale)
+}
+
 priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: bool,mut v: ui.View<Msg>) {
     // Pack visible actions by label width, retaining source indices for unkeyed children.
     let buttons: Vec<GroupButton> = []
@@ -141,11 +148,7 @@ priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,liv
         let child = n.kids[j]
         if !child.show.is_empty() && number(w.state,child.show) != child.equals { continue }
         let b = button_state(w,child)
-        let size = if child.kind == "iconButton" && !b.loading { 34.0 * scale } else {
-            let text = v.measure_text(b.label,ui.Font.sized(13.0 * scale,ui.FACE_SEMIBOLD))
-            let extra = if !b.loading && (child.kind == "dropdown" || b.on) { 20.0 } else { 0.0 }
-            std.num.max(44.0 * scale,text + (22.0 + extra) * scale)
-        }
+        let size = button_width(child,b,scale,mut v)
         buttons.push(GroupButton { index:j,width:std.num.min(width,size),state:move b })
     }
     if buttons.is_empty() || width <= 0.0 { return }

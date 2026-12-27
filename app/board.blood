@@ -179,7 +179,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         if kit.one_of(name, ["key","pad","radius","height","breakpoint","minWidth","style","tone","color","gap","align","size","weight","label","columns","onClick","onChange","onSubmit","disabled","loading",
             "bind","options","filter","sort","page","limit","show","equals","hint","description","error","prefix","suffix","min","max","step","confirm","year","month","required",
             "icon","trailingIcon","readOnly","clearable","copyable","panelWidth","descriptions","confirmDiscard","disabledDates","sundayFirst","shortcut","icons","badges","presence",
-            "selection","visible","widths","editable","expanded","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","trail"]) { continue }
+            "selection","visible","widths","editable","expanded","rowActions","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","trail"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
     }
@@ -199,6 +199,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         height:c.f64_or("height",200.0)?.to_f32(),breakpoint:c.f64_or("breakpoint",540.0)?.to_f32()
         disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
     }
+    if seen.contains("rowActions") && kind != "table" { fail kit.InvalidBoard {} }
     if seen.contains("trail") {
         n.trail = c.field("trail")?.decode<Vec<str>>()?
         if depth != 0 || n.trail.len() > 8 { fail kit.InvalidBoard { message:"Use ui.pages at the detail root, up to eight levels deep." } }
@@ -489,6 +490,15 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
             for format in n.options { if !kit.one_of(format,["text","number","usd","status"]) { fail kit.InvalidBoard {} } }
         }
         if kind == "table" {
+            if c.get_field("rowActions")? is .Some(items) {
+                let controls = items
+                while controls.next_elem()? is .Some(child) {
+                    let item = read_node(child,state,depth+1,false,mut count)?
+                    if !kit.row_action_kind(item.kind) { fail kit.InvalidBoard { message:"Use buttons, button groups or dropdowns for table actions." } }
+                    n.kids.push(move item)
+                }
+                if n.kids.len()+1 != n.rows.len() { fail kit.InvalidBoard { message:"Expected one action control per table record." } }
+            }
             n.selection = c.str_or("selection","")?
             n.visible = c.str_or("visible","")?
             n.widths = c.str_or("widths","")?

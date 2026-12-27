@@ -3,7 +3,7 @@ title: table
 ---
 # table
 
-Click a header to sort or a row to inspect. `bind` stores the original one-based record ID. Numeric `page` and `sort` start at zero. `limit` sets page size. String bindings: `filter` for a query, `selection` for checked IDs, `visible` for zero-based column indices, `widths` for comma-separated weights (40–300). `expanded` needs one string per record and `bind`. `.editable(true)` enables editing cells containing a single string binding.
+Click a header to sort or a row to inspect. `bind` stores the original one-based record ID. Numeric `page` and `sort` start at zero. `limit` sets page size. String bindings: `filter` for a query, `selection` for checked IDs, `visible` for zero-based column indices, `widths` for comma-separated weights (40–300). `expanded` needs one string per record and `bind`. `.editable(true)` enables editing cells containing a single string binding. `.rowActions(controls)` adds a final Actions column. Supply one button, icon button, dropdown or button group per record in source order.
 
 <iframe title="Interactive table playground" src="../../assets/live/preview.html?table" loading="lazy" style="display:block;width:100%;height:756px;border:0;border-radius:12px"></iframe>
 
@@ -41,6 +41,7 @@ Type a dot after `ui.table(…)` in the editor for suggestions.
 | `.widths(field)` | Store comma-separated column weights (40–300). |
 | `.editable(boolean)` | Enable inline cell editing. |
 | `.expanded(details)` | Provide one detail string per record and bind the selected row. |
+| `.rowActions(controls)` | Add an Actions column with one button, icon button, button group or dropdown per source record. |
 | `.onChange(action)` | Run after row selection or a bulk checkbox changes. |
 
 ## Snapshot schema

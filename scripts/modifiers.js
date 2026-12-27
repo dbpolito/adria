@@ -106,7 +106,7 @@ export const modifiers = {
   video: labeled,
 
   table: [...color, "options", "filter", "sort", "bind", "page", "limit",
-    "selection", "visible", "widths", "editable", "expanded", "onChange"],
+    "selection", "visible", "widths", "editable", "expanded", "rowActions", "onChange"],
   keyValue: color,
   timeline: color,
   diff: common,

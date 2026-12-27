@@ -259,6 +259,13 @@ priv fn records_node(kind: str,move rows: Vec<Vec<str>>) -> Node {
     Node { kind:kind.clone(),rows:move rows }
 }
 pub fn table(move rows: Vec<Vec<str>>) -> Node { records_node("table",move rows) }
+pub fn row_action_kind(kind:str) -> bool { one_of(kind,["button","iconButton","buttonGroup","dropdown"]) }
+pub fn Node.row_actions(move n:Node,move controls:Vec<Node>) -> Node {
+    if n.kind != "table" || controls.len()+1 != n.rows.len() { return move n }
+    for item in controls { if !row_action_kind(item.kind) { return move n } }
+    n.kids = move controls
+    move n
+}
 pub fn key_value(move rows: Vec<Vec<str>>) -> Node { records_node("keyValue",move rows) }
 pub fn timeline(move rows: Vec<Vec<str>>) -> Node { records_node("timeline",move rows) }
 pub fn diff(move rows: Vec<Vec<str>>) -> Node { records_node("diff",move rows) }
