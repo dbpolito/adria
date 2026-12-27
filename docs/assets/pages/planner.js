@@ -41,8 +41,9 @@ export default function Planner({ ui, state }) {
     ui.segmented("view").options(["Board", "Task list"]).color("accent"),
     !count ? ui.emptyState("No tasks", "Add a task to plan the launch.") :
       state.view ? ui.resourceTable(tasks.rows, [
-        { field: "name", label: "Task" },
-        { field: "column", label: "Status", value: task => lanes.get(task.column).name }
+        ui.tableColumn("name").label("Task").width(180),
+        ui.tableColumn("column").label("Status").value(task => lanes.get(task.column).name)
+          .badge(status => status === "Done" ? "success" : "accent")
       ], {
         bind: "row", sort: "sort", page: "page", limit: 5,
         rowActions: task => ui.button("Edit").size("sm").key("edit-" + task.id).onClick(() => edit(task))

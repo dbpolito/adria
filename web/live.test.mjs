@@ -154,6 +154,26 @@ test('Wasm / templates mount, validate and update records through the shared wor
   assert.ok(paint(page).runs.some(r=>r.text==='Studio'))
 })
 
+test('Wasm / custom button cells sort by numeric values and dispatch to the original record',async t=>{
+  const w=await openWindow(ui,520,420,true)
+  t.after(()=>w.close())
+  const widget=run({...recipes.crm.widgets[0],state:{sort:1,row:0,picked:''},initialState:{sort:1,row:0,picked:''},
+    program:`export default function Page({ui,state}){
+      return ui.resourceTable([{id:"a",price:20},{id:"z",price:3}],[
+        ui.tableColumn("price").label("Cost").render((value,row)=>
+          ui.button("Buy "+row.id).onClick(()=>state.picked=row.id))
+      ],{sort:"sort",bind:"row"})
+    }`})
+  w.scene(JSON.stringify({title:'Shop',widgets:[widget]}),true)
+  const first=w.step(1).runs.find(r=>r.text.startsWith('Buy'))
+  assert.equal(first.text,'Buy z')
+  const step=(time,event)=>w.step(time,event,0,(first.x+first.w/2)*16,(first.y+first.h/2)*16)
+  step(2,EV.down)
+  const {state,action}=step(3,EV.up).snapshot
+  assert.equal(state.row,0)
+  assert.equal(run({...widget,state},action).state.picked,'z')
+})
+
 test('Wasm / row controls follow source records across sorting, filtering and pagination',async t=>{
   const w=await openWindow(ui,720,700,true)
   t.after(()=>w.close())

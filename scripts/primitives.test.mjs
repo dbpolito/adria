@@ -93,6 +93,21 @@ test("records use stable IDs, enforce unique keys and support related rows",()=>
   assert.deepEqual(state.rows,[{id:"b",team:3}])
 })
 
+test("column renderers keep source values separate from cell components",()=>{
+  const rows=[{id:"a",total:12},{id:"b",total:3}]
+  const {detail}=run(({ui})=>ui.resourceTable(rows,[
+    ui.tableColumn("id").label("ID").width(150).sortable(false).badge("success"),
+    {field:"total",format:"number",searchable:false,render:(value,row,i)=>ui.text(`${i}:${row.id} $${value}`)}
+  ]))
+  assert.deepEqual(detail.table,[["ID","total"],["a","12"],["b","3"]])
+  assert.deepEqual(detail.columnDefs[0],{width:150,sortable:false,cells:rows.map(r=>({badge:r.id,color:"success"}))})
+  assert.equal(detail.columnDefs[1].cells[1].text,"1:b $3")
+  for(const invalid of [{align:"middle"},{width:0},{sortable:"yes"},{render:()=>1}]){
+    assert.throws(()=>run(({ui})=>ui.resourceTable(rows,[{field:"id",...invalid}])),/Invalid table column|UI node/)
+  }
+  assert.throws(()=>run(({ui})=>ui.table([["X"],["Y"]]).columnDefs([{cells:[]}])),/Invalid table column/)
+})
+
 test("row actions require one control per source row and capture original records",()=>{
   const state={rows:[{id:"a"},{id:"b"}]}
   const Page=({ui})=>ui.resourceTable(state.rows,[{field:"id"}],{

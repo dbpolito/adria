@@ -20,13 +20,21 @@ priv fn toggle_records(current: Vec<str>,rows: Vec<u64>,remove: bool) -> str {
     std.text.join(result,",")
 }
 
+priv fn column_weight(n:Node,j:u64) -> u64 {
+    if n.column_defs.is_empty() { 100 } else { n.column_defs[j].width }
+}
+
+priv fn sortable(n:Node,j:u64) -> bool {
+    !n.sort.is_empty() && (n.column_defs.is_empty() || n.column_defs[j].sortable)
+}
+
 pub fn column_sizes(w: Widget,n: Node,width: f32) -> Vec<f32> {
     let visible = parts(string_value(w,n.visible),44)
     let weights = parts(string_value(w,n.widths),44)
     let widths: Vec<f32> = []
     let total: f32 = 0.0
     for j in 0..n.rows[0].len() {
-        let weight = if j < weights.len() { std.num.clamp(std.num.parse_u64(weights[j]) ?? 100,40u64,300u64) } else { 100u64 }
+        let weight = if j < weights.len() { std.num.clamp(std.num.parse_u64(weights[j]) ?? column_weight(n,j),40u64,300u64) } else { column_weight(n,j) }
         let amount = if n.visible.is_empty() || one_of("$j",visible) { weight.to_f32() } else { 0.0 }
         widths.push(amount)
         total += amount
@@ -38,8 +46,11 @@ pub fn column_sizes(w: Widget,n: Node,width: f32) -> Vec<f32> {
 
 priv fn resize_column(w: Widget,n: Node,j: u64,dx: f32,cell: f32) -> str {
     let widths = parts(string_value(w,n.widths),44)
-    while widths.len() < n.rows[0].len() { widths.push("100") }
-    let weight = std.num.clamp(std.num.parse_u64(widths[j]) ?? 100,40u64,300u64)
+    while widths.len() < n.rows[0].len() {
+        let weight = column_weight(n,widths.len())
+        widths.push("$weight")
+    }
+    let weight = std.num.clamp(std.num.parse_u64(widths[j]) ?? column_weight(n,j),40u64,300u64)
     let next = std.num.clamp(weight.to_f32() * (1.0 + dx / cell),40.0,300.0)
     widths[j] = "${std.f32.round(next).to_u64()}"
     std.text.join(widths,",")
@@ -51,8 +62,9 @@ pub fn visible_rows(w: Widget,n: Node) -> Vec<u64> {
     for j in 1..n.rows.len() {
         let matches = query.is_empty()
         if !matches {
-            for cell in n.rows[j] {
-                if std.text.lower(bound(cell,w.state)).contains(query) { matches = true; break }
+            for col in 0..n.rows[j].len() {
+                if !n.column_defs.is_empty() && !n.column_defs[col].searchable { continue }
+                if std.text.lower(bound(n.rows[j][col],w.state)).contains(query) { matches = true; break }
             }
         }
         if matches { order.push(j) }
@@ -60,6 +72,7 @@ pub fn visible_rows(w: Widget,n: Node) -> Vec<u64> {
     let sort = number(w.state,n.sort).to_u64()
     if sort > 0 && sort <= n.rows[0].len() * 2 {
         let col = (sort - 1) / 2
+        if !sortable(n,col) { return move order }
         order.sort_by { a,b =>
             let left = if sort % 2 == 1 { a } else { b }
             let right = if sort % 2 == 1 { b } else { a }
@@ -107,8 +120,9 @@ priv fn tick_box(checked: bool,color: u32,mut v: ui.View<Msg>) {
     }
 }
 
-priv fn table_text(mut v: ui.View<Msg>,size: f32,color: u32,right: bool,bold: bool) -> ui.StyleId {
-    v.style(ui.Style { color:.Some(ink(color)),font:ui.Font.aligned(size,if bold { ui.FACE_SEMIBOLD } else { 0u8 },if right { .Right } else { .Left }) })
+priv fn table_text(mut v: ui.View<Msg>,size: f32,color: u32,align:str,bold: bool) -> ui.StyleId {
+    let pos:ui.TextAlign = if align == "end" { .Right } else if align == "center" { .Center } else { .Left }
+    v.style(ui.Style { color:.Some(ink(color)),font:ui.Font.aligned(size,if bold { ui.FACE_SEMIBOLD } else { 0u8 },pos) })
 }
 
 priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: bool,mut v: ui.View<Msg>) {
@@ -156,9 +170,12 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
             let formats: Vec<str> = []
             for col in 0..cols { formats.push(table_format(w,n,col)) }
             let insets: Vec<ui.Insets> = []
+            let aligns: Vec<str> = []
             for col in 0..cols {
                 let numeric_col = formats[col] == "usd" || formats[col] == "number"
-                let extra = if numeric_col && col + 1 < cols { std.num.max(0.0,widths[col] - 106.0) * 0.44 } else { 0.0 }
+                let custom = !n.column_defs.is_empty() && !n.column_defs[col].align.is_empty()
+                aligns.push(if custom { n.column_defs[col].align.clone() } else if numeric_col { "end" } else { "start" })
+                let extra = if !custom && numeric_col && col + 1 < cols { std.num.max(0.0,widths[col] - 106.0) * 0.44 } else { 0.0 }
                 let margin = std.num.min(pad,widths[col] * 0.09)
                 insets.push(ui.Insets { left:margin,right:margin + extra })
             }
@@ -176,15 +193,16 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                     if widths[j] == 0.0 { continue }
                     let grip = if live && !n.widths.is_empty() && widths[j] > 64.0 { 10.0 } else { 0.0 }
                     let asc = j * 2 + 1
-                    let active = sort == asc || sort == asc + 1
-                    let right = formats[j] == "number" || formats[j] == "usd"
-                    let mark = if sort == asc { "↑" } else if sort == asc + 1 { "↓" } else if !n.sort.is_empty() && cell > 110.0 { "↕" } else { "" }
+                    let enabled = sortable(n,j)
+                    let active = enabled && (sort == asc || sort == asc + 1)
+                    let right = aligns[j] == "end"
+                    let mark = if !enabled { "" } else if sort == asc { "↑" } else if sort == asc + 1 { "↓" } else if cell > 110.0 { "↕" } else { "" }
                     let title = bound(n.rows[0][j],w.state)
                     let label = if mark.is_empty() { title.clone() } else if right { "$mark  $title" } else { "$title  $mark" }
                     let inset = ui.Insets { top:11.0 * scale,bottom:11.0 * scale,..insets[j] }
                     v.col("h$j",ui.Box { w:.Fixed(widths[j] - grip),pad:inset }) { mut v =>
-                        if live && !n.sort.is_empty() { v.on_click(set_value(i,n.sort,(if sort == asc { asc + 1 } else { asc }).to_i64())) }
-                        v.text_box("name",label,.Fill,.Hug,table_text(mut v,size - 1.0,if active { color } else { MUTED },right,true))
+                        if live && enabled { v.on_click(set_value(i,n.sort,(if sort == asc { asc + 1 } else { asc }).to_i64())) }
+                        v.text_box("name",label,.Fill,.Hug,table_text(mut v,size - 1.0,if active { color } else { MUTED },aligns[j],true))
                     }
                     if grip > 0.0 {
                         v.col("grip$j",ui.Box { w:.Fixed(grip),h:.Fixed(24.0),align:.Center }) { mut v =>
@@ -197,7 +215,7 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                 }
                 if actions > 0.0 && !stacked {
                     v.col("actions",ui.Box { w:.Fixed(actions),pad:ui.Insets.xy(10.0,0.0) }) { mut v =>
-                        v.text_box("label","Actions",.Fill,.Hug,table_text(mut v,size-1.0,MUTED,true,true))
+                        v.text_box("label","Actions",.Fill,.Hug,table_text(mut v,size-1.0,MUTED,"end",true))
                     }
                 }
             }
@@ -233,11 +251,14 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                         if widths[col] == 0.0 { continue }
                         let value = bound(n.rows[row][col],w.state)
                         let format = formats[col]
-                        let right = format == "usd" || format == "number"
+                        let align:ui.Align = if aligns[col] == "end" { .End } else if aligns[col] == "center" { .Center } else { .Start }
                         let raw = n.rows[row][col]
                         let field = if n.editable && raw.starts_with("{") && raw.ends_with("}") { raw[1..raw.len() - 1].clone() } else { "" }
-                        v.col("c$col",ui.Box { w:.Fixed(widths[col]),pad:insets[col] }) { mut v =>
-                            if live && !field.is_empty() && binding(w.state,field).is_some() && !numeric(w.state,field) {
+                        v.col("c$col",ui.Box { w:.Fixed(widths[col]),pad:insets[col],align }) { mut v =>
+                            if !n.column_defs.is_empty() && !n.column_defs[col].cells.is_empty() {
+                                let inner = widths[col] - insets[col].left - insets[col].right
+                                render(w,n.column_defs[col].cells[row-1],i,"cell",std.num.max(1.0,inner),scale,live,mut v)
+                            } else if live && !field.is_empty() && binding(w.state,field).is_some() && !numeric(w.state,field) {
                                 v.field("edit",n.rows[0][col],value,ui.FieldSpec { style:v.style(ui.Style {
                                     bg:.Some(ui.Color.from_rgb(INK,0.045)),radius:6.0,color:.Some(field_ink(w.theme,value)),pad:ui.Insets.xy(5.0,3.0)
                                 }) },{ move next => .Input(i,field.clone(),move next) })
@@ -252,7 +273,7 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                                 }
                             } else {
                                 let text = if format == "usd" { table_money(value) } else { value.clone() }
-                                v.text_box("value",text,.Fill,.Hug,table_text(mut v,size,if selected && col == 0 { color } else { INK },right,col == 0))
+                                v.text_box("value",text,.Fill,.Hug,table_text(mut v,size,if selected && col == 0 { color } else { INK },aligns[col],col == 0))
                             }
                         }
                     }

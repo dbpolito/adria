@@ -186,6 +186,15 @@ ui.searchSelect = (query,selection,search) => {
   ).gap(4)
 }
 
+ui.tableColumn = field => {
+  const column = {field}
+  const builder = {column}
+  for(const key of ["label","format","value","width","align","sortable","searchable","render"])
+    builder[key] = value => { column[key]=value ?? true; return builder }
+  builder.badge = color => builder.render((value,row,i)=>
+    ui.badge(safe(value)).color(typeof color==="function" ? color(value,row,i) : color ?? "accent"))
+  return builder
+}
 // Row and bulk callbacks use source records, even after a native sort or filter.
 ui.resourceTable = (rows,columns,options={}) => {
   if(options.loading) return ui.skeleton(true)
@@ -195,9 +204,20 @@ ui.resourceTable = (rows,columns,options={}) => {
   if(options.actions && !options.bind) throw Error("Row actions need a bind field")
   if(options.bulkActions && !options.selection) throw Error("Bulk actions need a selection field")
   if(!rows.length) return options.empty ?? ui.emptyState("No records","")
-  const table = ui.table([columns.map(c=>c.label ?? c.field),
-    ...rows.map(row=>columns.map(c=>safe(c.value ? c.value(row) : row[c.field] ?? "")))])
-    .options(columns.map(c=>c.format ?? "text"))
+  const fields = columns.map(c=>c.column ?? c)
+  const defs = fields.map(({width,align,sortable,searchable,render})=>
+    ({width,align,sortable,searchable,cells:render ? [] : undefined}))
+  const table = ui.table([fields.map(c=>c.label ?? c.field),
+    ...rows.map((row,i)=>fields.map((c,j)=>{
+      const value = c.value ? c.value(row,i) : row[c.field] ?? ""
+      if(c.render) {
+        const cell = c.render(value,row,i)
+        if(!isComponent(cell)) throw Error("Column render must return a UI node")
+        defs[j].cells.push(cell)
+      }
+      return safe(value)
+    }))]).options(fields.map(c=>c.format ?? "text"))
+  if(defs.some(d=>Object.values(d).some(x=>x!==undefined))) table.columnDefs(defs)
   if(options.rowActions) table.rowActions(rows.map((row,i)=>options.rowActions(row,i)))
   for(const prop of ["key","bind","selection","filter","sort","limit","page","widths","visible","expanded"])
     if(options[prop]!==undefined) table[prop](options[prop])

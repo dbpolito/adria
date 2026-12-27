@@ -30,9 +30,9 @@ export default function Directory({ ui, state }) {
       state.people.length < 100 ? ui.button("Add member").icon("plus").onClick(add) : ui.text("100 members")
     ),
     ui.resourceTable(state.people, [
-      { field: "name", label: "Name" },
-      { field: "plan", label: "Plan" },
-      { field: "status", label: "Status", format: "status" }
+      ui.tableColumn("name").label("Name").width(135),
+      ui.tableColumn("plan").label("Plan").width(85).sortable(false),
+      ui.tableColumn("status").label("Status").format("status")
     ], {
       bind: "row", selection: "checked", sort: "sort", filter: "query",
       rowActions: person => ui.buttonGroup(

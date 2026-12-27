@@ -38,6 +38,17 @@ function renderPage(Page, context) {
             ["submit","validate","precision","email","maxLength"].includes(field)) {
           this.rules ??= {}
           this.rules[field] = value ?? true
+        } else if(field==="columnDefs") {
+          if(!Array.isArray(value) || value.length!==this.node.table[0].length)
+            throw Error("Expected one definition per table column")
+          for(const {width,align,sortable,searchable,cells} of value) {
+            if(width!==undefined && (!Number.isInteger(width) || width<40 || width>300) ||
+              align!==undefined && !["start","center","end"].includes(align) ||
+              [sortable,searchable].some(x=>x!==undefined && typeof x!=="boolean") ||
+              cells!==undefined && (!Array.isArray(cells) || cells.length!==this.node.table.length-1 || !cells.every(isComponent)))
+              throw Error("Invalid table column")
+          }
+          this.node.columnDefs=value
         } else if(field==="rowActions") {
           if(!Array.isArray(value) || value.length!==this.node.table.length-1 ||
             !value.every(item=>isComponent(item) && ["button","iconButton","buttonGroup","dropdown"].some(k=>Object.hasOwn(item.node,k))))

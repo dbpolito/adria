@@ -136,6 +136,45 @@ accepts a replacement view when there are no records.
 Pass `loading: true` for a skeleton, or `error: message` for a callout.
 See [data sources](data.md) for the asynchronous host viewer.
 
+### Column definitions
+
+Use `ui.tableColumn(field)` to configure each column independently. You can
+mix fluent columns with plain objects in the same table.
+
+```js
+ui.resourceTable(state.people, [
+  ui.tableColumn("name").label("Member").width(150)
+    .render((name, person) => ui.column(
+      ui.text(literal(name)).weight("medium"),
+      ui.text(literal(person.email)).size("small").color("muted")
+    ).gap(2)),
+  ui.tableColumn("status").label("Status").align("center")
+    .badge(value => value === "Active" ? "success" : "amber"),
+  { field: "total", label: "Paid", format: "usd", searchable: false }
+], { sort: "sort", filter: "query" })
+```
+
+- `value(record, index)` computes the value used for sorting and search.
+  `render(value, record, index)` returns a UI component for display. The
+  index is zero-based in the original array. Use `literal` from the page
+  context for user text in custom components. Rendered labels and secondary
+  lines don't affect search.
+- `badge(color)` is shorthand for a badge renderer. Pass a color name or a
+  function of `(value, record, index)`. A custom renderer replaces the
+  built-in format and inline editor for that column.
+- `width(150)` sets a relative weight (40–300, default 100). User-resized
+  widths take precedence. `align("start" | "center" | "end")` positions
+  the heading and cell content. Full-width components such as `ui.text`
+  can set their own text alignment.
+- `sortable(false)` and `searchable(false)` exclude a column from the
+  table's `sort` and `filter` bindings. Both default to true.
+
+For `ui.table(rows)`, pass `.columnDefs([{}, { cells: [...] }])` with one
+object per column. Each accepts `width`, `align`, `sortable`, `searchable`
+and optional `cells` containing one component per source record. Native
+Kit uses `.table_columns([kit.TableColumn {}, ...])`. Custom cells and
+their children count toward the 512-node limit across all pages.
+
 ### Actions column
 
 Pass `rowActions` to render a button, icon button, dropdown or button

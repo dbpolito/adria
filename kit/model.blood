@@ -49,7 +49,16 @@ pub struct Action {
     progress: str = ""
 }
 
+pub struct TableColumn {
+    width: u64 = 100
+    align: str = ""
+    sortable: bool = true
+    searchable: bool = true
+    cells: Vec<Node> = []
+}
+
 pub struct Node {
+    column_defs: Vec<TableColumn> = []
     trail: Vec<str> = []
     dialog_title: str = ""
     dismissible: bool = true

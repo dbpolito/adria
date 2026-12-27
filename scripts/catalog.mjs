@@ -203,7 +203,7 @@ for (const [key,value,description] of [
 
 section = 'Records'
 add('table',[['Account','Revenue','Status'],['Pine','4200','Paid'],['Halo','280','Pending'],['Lotus','120','Paid']],
-  '1–101 rectangular string rows, header first, 1–8 columns. Optional `options`: one of text, number, usd, status per column.',
+  '1–101 rectangular string rows, header first, 1–8 columns. Optional `options`: one of text, number, usd, status per column. `.columnDefs()` accepts width, align, sortable, searchable and custom cells per column. See [column definitions](../recipes.md#column-definitions) for `ui.tableColumn()` and render callbacks.',
   'Click a header to sort or a row to inspect. `bind` stores the original one-based record ID. Numeric `page` and `sort` start at zero. `limit` sets page size. String bindings: `filter` for a query, `selection` for checked IDs, `visible` for zero-based column indices, `widths` for comma-separated weights (40–300). `expanded` needs one string per record and `bind`. `.editable(true)` enables editing cells containing a single string binding. `.rowActions(controls)` adds a final Actions column. Supply one button, icon button, dropdown or button group per record in source order.',
   {options:['text','usd','status'],bind:'row',sort:'sort',selection:'checked',page:'page',limit:2},{row:1,sort:0,checked:'1',page:0})
 for (const [key,rows,description] of [

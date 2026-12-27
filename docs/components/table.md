@@ -41,12 +41,13 @@ Type a dot after `ui.table(…)` in the editor for suggestions.
 | `.widths(field)` | Store comma-separated column weights (40–300). |
 | `.editable(boolean)` | Enable inline cell editing. |
 | `.expanded(details)` | Provide one detail string per record and bind the selected row. |
+| `.columnDefs(definitions)` | One object per column: width (40–300), align, sortable, searchable and optional cells in source order. |
 | `.rowActions(controls)` | Add an Actions column with one button, icon button, button group or dropdown per source record. |
 | `.onChange(action)` | Run after row selection or a bulk checkbox changes. |
 
 ## Snapshot schema
 
-**table** · 1–101 rectangular string rows, header first, 1–8 columns. Optional `options`: one of text, number, usd, status per column.
+**table** · 1–101 rectangular string rows, header first, 1–8 columns. Optional `options`: one of text, number, usd, status per column. `.columnDefs()` accepts width, align, sortable, searchable and custom cells per column. See [column definitions](../recipes.md#column-definitions) for `ui.tableColumn()` and render callbacks.
 
 Accepts one `onChange` action.
 

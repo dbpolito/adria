@@ -80,9 +80,16 @@ export default function CRM({ ui, state, literal }) {
     ).columns(3).minWidth(105),
     ui.input("query").hint("Search companies or stages").clearable(),
     ui.resourceTable(companies.rows, [
-      { field: "name", label: "Company" },
-      { field: "amount", label: "Annual", format: "usd" },
-      { field: "stage", label: "Stage", format: "status", value: c => stages[c.stage] }
+      ui.tableColumn("name").label("Company").width(140).render((name, company) => {
+        const count = contacts.where("company", company.id).length
+        return ui.column(
+          ui.text(literal(name)).weight("medium"),
+          ui.text(count === 1 ? "1 contact" : count + " contacts").size("small").color("muted")
+        ).gap(2)
+      }),
+      ui.tableColumn("amount").label("Annual").format("usd").align("end").searchable(false),
+      ui.tableColumn("stage").label("Stage").align("center").value(c => stages[c.stage])
+        .badge(stage => stage === "Active" ? "success" : stage === "Pending" ? "amber" : "accent")
     ], {
       bind: "row", sort: "sort", filter: "query", page: "page", limit: 5,
       rowActions: company => ui.button("Open").size("sm").key("open-" + company.id).onClick(() => open(company))
