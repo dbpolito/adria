@@ -103,6 +103,8 @@ worker round trips for pages up to 509 nodes and a 100-record table. Use
 After `npx playwright install chromium`, run `npm run test:visual` on Linux.
 Set `ADRIA_CHROMIUM` to use an installed browser instead. Review diffs in
 `test-results/` before updating baselines with `npm run test:visual -- --update-snapshots`.
+Linux screenshot tests use Liberation Sans via `web/visual/fonts.conf`.
+Playwright installs `fonts-liberation` with `--with-deps` on Ubuntu.
 
 GitHub Actions builds Linux, macOS and Windows. To enable publishing on pushes
 to `main`, configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID`

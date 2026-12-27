@@ -1,4 +1,5 @@
 import {defineConfig} from '@playwright/test'
+import {fileURLToPath} from 'node:url'
 
 export default defineConfig({
   testDir: './visual',
@@ -8,6 +9,10 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:8812',
     reducedMotion: 'reduce',
     launchOptions: {
+      env: process.platform === 'linux' ? {
+        ...process.env,
+        FONTCONFIG_FILE: fileURLToPath(new URL('./visual/fonts.conf', import.meta.url))
+      } : undefined,
       executablePath: process.env.ADRIA_CHROMIUM,
       args: ['--disable-gpu']
     }
