@@ -1,0 +1,118 @@
+// Only a single parameterized statement can leave a page. The host validates
+// each operation again and supplies the physical table name.
+let cursor=0
+const tables=new Map()
+const reads=new Map()
+function request(op) {
+  const write=["insert","update","delete"].includes(op.op)
+  const key=JSON.stringify(op)
+  if(write) reads.clear()
+  else if(reads.has(key)) return reads.get(key)
+  const answer=context.answers[cursor++]
+  if(!answer) throw {request:op}
+  if(key!==JSON.stringify(answer.query)) throw Error("Database requests changed during render")
+  if(!write) reads.set(key,answer.value)
+  return answer.value
+}
+
+const db={
+  migrate(up,seed=()=>({})) {
+    const seeds=seed()
+    up({schema:{create(name,build) {
+      if(tables.has(name)) return
+      const columns={}
+      function add(field,type) {
+        if(Object.hasOwn(columns,field)) throw Error("Duplicate column "+field)
+        const column=columns[field]={type}
+        return {
+          unique(){column.unique=true;return this},
+          default(value){column.default=value;return this},
+          references(table){column.references=table;return this}
+        }
+      }
+      let bound=false
+      build({
+        id:()=>add("id","integer"),
+        string:key=>add(key,"string"),
+        integer:key=>add(key,"integer"),
+        foreignId:key=>add(key,"integer"),
+        bind:()=>bound=true
+      })
+      if(!Object.hasOwn(columns,"id")) throw Error("Table needs an id: "+name)
+      const rows=seeds[name]??[]
+      if(context.answers) {
+        const data=request({op:"create",name,columns,bound,rows})
+        if(bound) state[name]??=data
+      } else state[name]??=rows
+      tables.set(name,{columns,bound})
+    }}})
+  },
+  table(name) {
+    if(!tables.has(name)) throw Error("Unknown table "+name)
+    const {columns,bound}=tables.get(name)
+    const check=key=>{
+      if(!Object.hasOwn(columns,key)) throw Error("Unknown column "+key)
+      return key
+    }
+    function query(where={},order="",desc=false,limit=100,offset=0) {
+      function run(op,fields={},column=order) {
+        if(["insert","update","delete"].includes(op) && event==="mount") throw Error("Write records in an event handler")
+        if((op==="update"||op==="delete") && !Object.keys(where).length) throw Error("Missing where clause")
+        for(const key of Object.keys(fields)) check(key)
+        const statement={op,name,where,order:column,desc,limit,offset,fields}
+        return context.answers&&!bound?request(statement):localQuery(statement,columns)
+      }
+      return {
+        where(key,value){return query({...where,[check(key)]:value},order,desc,limit,offset)},
+        orderBy(key,direction="asc"){
+          if(!["asc","desc"].includes(direction)) throw Error("Use asc or desc")
+          return query(where,check(key),direction==="desc",limit,offset)
+        },
+        limit(n){if(!Number.isInteger(n)||n<1||n>100) throw Error("Limit must be 1–100");return query(where,order,desc,n,offset)},
+        offset(n){if(!Number.isSafeInteger(n)||n<0) throw Error("Invalid offset");return query(where,order,desc,limit,n)},
+        get:()=>run("get"),
+        find(id){return this.where("id",id).limit(1).get()[0]},
+        count:()=>run("count"),
+        sum(key){if(columns[check(key)].type!=="integer") throw Error("Expected an integer column");return run("sum",{},key)},
+        insert:fields=>run("insert",fields),
+        update:fields=>run("update",fields),
+        delete:()=>run("delete")
+      }
+    }
+    return query()
+  }
+}
+
+// Portable previews and drag-and-drop bindings use the same operations.
+function localQuery({op,name,where,order,desc,limit,offset,fields},columns) {
+  const rows=state[name]
+  const matches=rows.filter(row=>Object.keys(where).every(k=>row[k]===where[k]))
+  if(op==="count") return matches.length
+  if(op==="sum") return matches.reduce((total,row)=>total+row[order],0)
+  if(op==="get") {
+    if(order) matches.sort((a,b)=>(desc?-1:1)*(a[order]<b[order]?-1:a[order]>b[order]?1:0))
+    return matches.slice(offset,offset+limit)
+  }
+  if(op==="delete") {
+    for(const [other,s] of tables) for(const [key,col] of Object.entries(s.columns))
+      if(col.references===name && state[other]?.some(row=>matches.some(r=>r.id===row[key]))) throw Error("Record in use")
+    state[name]=rows.filter(row=>!matches.includes(row))
+    return
+  }
+  const insert=op==="insert"
+  if(!insert && Object.hasOwn(fields,"id")) throw Error("Cannot update id")
+  const next=insert?[...rows,{...fields}]:rows.map(r=>matches.includes(r)?{...r,...fields}:r)
+  if(insert && columns.id.type==="integer") next[rows.length].id??=rows.reduce((n,r)=>Math.max(n,r.id),0)+1
+  for(const [key,col] of Object.entries(columns)) {
+    const seen=new Set()
+    for(const row of next) {
+      if(!Object.hasOwn(row,key)) row[key]=col.default
+      const value=row[key]
+      if(col.type==="integer"?!Number.isSafeInteger(value):typeof value!=="string") throw Error("Invalid "+key)
+      if((key==="id"||col.unique)&&seen.has(value)) throw Error("Duplicate "+key)
+      seen.add(value)
+      if(col.references && !state[col.references].some(r=>r.id===value)) throw Error("Unknown "+col.references)
+    }
+  }
+  state[name]=next
+}

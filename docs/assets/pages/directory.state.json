@@ -3,11 +3,7 @@
   "draft": "",
   "route": "members",
   "row": 0,
+  "member": 0,
   "checked": "",
-  "sort": 0,
-  "people": [
-    {"name": "Ada", "plan": "Studio", "status": "Active"},
-    {"name": "Grace", "plan": "Team", "status": "Trial"},
-    {"name": "Lin", "plan": "Studio", "status": "Trial"}
-  ]
+  "sort": 0
 }

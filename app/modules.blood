@@ -8,7 +8,21 @@ priv struct PageFiles {
     pages:Vec<str> = []
 }
 
-priv fn page_import(name:str) -> str { "import $name from \"./pages/$name.js\"" }
+priv fn module_folder(name:str) -> str {
+    if name.starts_with("migrations/") { "migrations" }
+    else if name.starts_with("seeders/") { "seeders" }
+    else { "pages" }
+}
+
+priv fn module_function(name:str) -> str {
+    let parts = name.split("/")
+    parts[parts.len()-1].clone()
+}
+
+priv fn page_import(name:str) -> str {
+    let key = module_function(name)
+    "import $key from \"./${module_folder(name)}/$key.js\""
+}
 
 priv fn page_files(program:str) -> PageFiles fails { kit.InvalidBoard } {
     let files = PageFiles { entry:program.clone() }
@@ -22,7 +36,8 @@ priv fn page_files(program:str) -> PageFiles fails { kit.InvalidBoard } {
         let end = block.find("\n") ?? fail kit.InvalidBoard {}
         let name = block[0..end].clone()
         let source = "export default ${block[end+1..block.len()]}"
-        if page_name(source)? != name || files.names.contains(name) || files.names.len() >= 8 { fail kit.InvalidBoard {} }
+        let key = page_name(source)?
+        if (name != key && name != "migrations/$key" && name != "seeders/$key") || files.names.contains(name) || files.names.len() >= 16 { fail kit.InvalidBoard {} }
         entry.push("${page_import(name)}\n")
         files.names.push(move name)
         files.pages.push(move source)
@@ -45,7 +60,7 @@ priv fn assemble_pages(entry:str,names:Vec<str>,pages:Vec<str>) -> str fails { k
     if !code.ends_with("{") { fail kit.InvalidBoard { message:"Start the page function body on a new line." } }
     for j in 0..names.len() {
         let page = pages[j].trim()
-        if page_name(page)? != names[j] { fail kit.InvalidBoard { message:"Expected export default function ${names[j]} in pages/${names[j]}.js" } }
+        if page_name(page)? != module_function(names[j]) { fail kit.InvalidBoard { message:"Wrong exported function in ${names[j]}.js" } }
         code.push("\n// @adria-page ${names[j]}\n${page[15..page.len()]}")
     }
     code.push("\n// @adria-main${body[first..body.len()]}")
@@ -59,21 +74,23 @@ priv fn linked_source(path:str,source:str) -> str needs { std.sys.Fs }
     let names:Vec<str> = []
     let pages:Vec<str> = []
     let root = std.path.parent(path) ?? "."
-    let dir = "$root/pages"
-    if std.sys.Fs.lstat(dir)?.kind != .Dir { fail kit.InvalidBoard {} }
     let size = source.len()
     for raw_line in source.trim().split("\n") {
         let line = raw_line.trim()
         if !line.starts_with("import ") { break }
         let parts = line.split(" ")
-        if parts.len() != 4 || !identifier(parts[1]) || line != page_import(parts[1]) ||
-            names.contains(parts[1]) || names.len() >= 8 { fail kit.InvalidBoard { message:"Use up to eight unique imports from ./pages/Name.js." } }
+        if parts.len() != 4 || !identifier(parts[1]) { fail kit.InvalidBoard {} }
+        let name = if parts[3].starts_with("\"./migrations/") { "migrations/${parts[1]}" }
+            else if parts[3].starts_with("\"./seeders/") { "seeders/${parts[1]}" } else { parts[1].clone() }
+        if line != page_import(name) || names.contains(name) || names.len() >= 16 { fail kit.InvalidBoard { message:"Use up to 16 unique imports from pages, migrations or seeders." } }
+        let dir = "$root/${module_folder(name)}"
+        if std.sys.Fs.lstat(dir)?.kind != .Dir { fail kit.InvalidBoard {} }
         let file = "$dir/${parts[1]}.js"
         if std.sys.Fs.lstat(file)?.kind != .File { fail kit.InvalidBoard {} }
         let page = load_document(file)?
         size += page.len()
         if size > MAX_PROGRAM { fail kit.InvalidBoard {} }
-        names.push(parts[1].clone())
+        names.push(move name)
         pages.push(move page)
     }
     assemble_pages(source,names,pages)?

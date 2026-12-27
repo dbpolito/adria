@@ -1,15 +1,15 @@
-export default function Companies({ ui, state, literal, share, widget }) {
-  const rows = state.accounts
-  const total = rows.reduce((sum, row) => sum + row[2], 0)
-  const active = rows.filter((r) => r[3] === "Active").length
+export default function Companies({ accounts, ui, state, literal, share, widget }) {
+  const rows = accounts.get().map(r => [r.name, r.owner, r.amount, r.stage])
+  const total = accounts.sum("amount")
+  const active = accounts.where("stage", "Active").count()
   const add = () => {
     const name = state.name.trim()
     if (!name || rows.some((r) => r[0] === name)) throw Error("Enter a unique company name")
-    rows.push([name, "You", state.value * 100, "Trial"])
+    accounts.insert({ name, owner: "You", amount: state.value * 100, stage: "Trial" })
     state.name = ""
     state.query = ""
     state.page = 0
-    if (widget("analytics")) share("analytics", { state: { customers: rows.length } })
+    if (widget("analytics")) share("analytics", { state: { customers: accounts.count() } })
   }
   return ui.dashboard(
     [

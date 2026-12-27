@@ -1,9 +1,12 @@
-export default function Members({ ui, state, go }) {
+export default function Members({ db, ui, state, go }) {
+  const members = db.table("people")
+  const rows = members.get()
   function activate(person) {
-    person.status = "Active"
+    members.where("id", person.id).update({ status: "Active" })
   }
   function edit(person) {
-    state.row = person ? state.people.indexOf(person) + 1 : 0
+    state.row = person ? rows.indexOf(person) + 1 : 0
+    state.member = person ? person.id : 0
     state.draft = person ? person.name : ""
     go("member")
   }
@@ -12,9 +15,9 @@ export default function Members({ ui, state, go }) {
     ui.text("Members").size("title"),
     ui.row(
       ui.input("query").hint("Search members").clearable(true),
-      state.people.length < 100 ? ui.button("Add member").icon("plus").onClick(add) : ui.text("100 members")
+      rows.length < 100 ? ui.button("Add member").icon("plus").onClick(add) : ui.text("100 members")
     ),
-    ui.resourceTable(state.people, [
+    ui.resourceTable(rows, [
       ui.tableColumn("name").label("Name").width(135),
       ui.tableColumn("plan").label("Plan").width(85).sortable(false),
       ui.tableColumn("status").label("Status").format("status")
@@ -25,7 +28,7 @@ export default function Members({ ui, state, go }) {
         ui.dropdown(
           ui.button("Activate").onClick(() => activate(person)),
           ui.button("Remove").variant("danger").confirm("Remove this member?").onClick(() => {
-            state.people.splice(state.people.indexOf(person), 1)
+            members.where("id", person.id).delete()
             state.row = 0
             state.checked = ""
           })

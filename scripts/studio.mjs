@@ -87,8 +87,8 @@ export function watchPage(dir,file,components,notify) {
     writeFileSync(scene+'.next',bundle(dir,file,components).scene)
     renameSync(scene+'.next',scene)
   }
-  const pages=()=>Array.from(readFileSync(file,'utf8').matchAll(/^import (\w+) from "\.\/pages\/\1\.js"/gm),
-    ([,name])=>join(dirname(file),'pages',name+'.js'))
+  const pages=()=>Array.from(readFileSync(file,'utf8').matchAll(/^import (\w+) from "\.\/(pages|migrations|seeders)\/\1\.js"/gm),
+    ([,name,dir])=>join(dirname(file),dir,name+'.js'))
   const paths=new Set([file,...components,...sidecars.map(ext=>stem(file)+ext)])
   function watchImports() {
     for(const page of pages()) if(!paths.has(page)) {

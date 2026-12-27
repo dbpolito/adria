@@ -92,8 +92,8 @@ test('every showcase app opens from editable local files with the current exampl
     if(w.program.startsWith('export default function')) {
       assert.match(source,/^import /,w.id)
       assert.doesNotMatch(source,/@adria-page/)
-      for(const [,name] of source.matchAll(/^import (\w+) from/gm))
-        assert.match(readFileSync(join(path,'pages',name+'.js'),'utf8'),/^export default function /)
+      for(const [,file] of source.matchAll(/^import \w+ from "([^"]+)"/gm))
+        assert.match(readFileSync(join(path,file),'utf8'),/^export default function /)
     } else assert.equal(source.trim(),w.program.trim())
   }
 })

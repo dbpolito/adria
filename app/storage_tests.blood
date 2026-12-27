@@ -1,5 +1,63 @@
 namespace adria
 
+priv fn database_action(mut s:State,action:str) needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } {
+    let worker:Option<std.sys.IoChild> = .None
+    defer { if move worker is .Some(child) { std.sys.IoChild.abort(move child) } }
+    if s.draft.is_none() { s.selected = .Some(0) }
+    s.request = action.clone()
+    s.feedback = ""
+    s.busy = true
+    while s.busy {
+        let _ = poll_script(mut s,mut worker)
+        if s.busy { std.time.sleep(std.time.millis(2)) }
+    }
+}
+
+test "workspace queries commit with UI state and discard writes on render errors" {
+    provide { std.sys.Host } {
+        if !std.sys.Fs.exists(worker_path())? { return }
+        let (pid,nonce) = std.sys.Fs.temp_seed("adria-sql")
+        let root = "adria-sql-$pid-$nonce"
+        let s = State { board:Board { title:"Test",widgets:[] } }
+        assert workspace_command(["--init-workspace",root.clone()],mut s) == .Some(0)
+        defer { std.sys.Fs.remove_tree(root) ?? () }
+        let code = """
+            export default function Notes({ui,db,state}) {
+              db.migrate(({schema})=>schema.create("notes",t=>{t.id();t.string("body").unique();t.integer("score").default(2)}))
+              const notes=db.table("notes")
+              return ui.column(
+                ui.text(String(notes.count())+":"+notes.sum("score")),
+                ui.button("Add").key("add").onClick(()=>{notes.insert({body:"O'Brien"});state.saved=1}),
+                ui.button("Edit").key("edit").onClick(()=>notes.where("id",1).update({score:7})),
+                ui.button("Fail").key("fail").onClick(()=>{notes.where("id",1).delete();throw Error("stop")}),
+                ui.button("Remove").key("remove").onClick(()=>notes.where("id",1).delete())
+              )
+            }
+            """
+        stage_generated_page(mut s,"```js\n$code\n```\n```json\n{\"saved\":0}\n```",.None)?
+        database_action(mut s,"mount")
+        assert s.feedback.is_empty() && save_workspace(mut s) && s.source == "Saved"
+        database_action(mut s,"onClick:add")
+        assert s.feedback.is_empty() && s.board.widgets[0].sources[2].contains("1:2")
+        assert save_workspace(mut s) && s.source == "Saved"
+        database_action(mut s,"onClick:add")
+        assert !s.feedback.is_empty() && s.pending_db.is_empty()
+        database_action(mut s,"onClick:edit")
+        assert s.feedback.is_empty() && save_workspace(mut s) && s.source == "Saved"
+        database_action(mut s,"onClick:fail")
+        assert s.feedback.contains("stop") && s.pending_db.is_empty()
+        let opened = State { board:s.board.clone(),save_path:root.clone(),scripts:true }
+        read_workspace(mut opened)?
+        assert mount_workspace(mut opened).is_none()
+        assert opened.board.widgets[0].sources[2].contains("1:7")
+        assert kit.number(opened.board.widgets[0].state,"saved") == 1
+        opened.saved = board_json(opened.board)
+        database_action(mut opened,"onClick:remove")
+        assert opened.feedback.is_empty() && save_workspace(mut opened) && opened.source == "Saved"
+        assert opened.board.widgets[0].sources[2].contains("0:0")
+    }
+}
+
 test "agent pages save source, defaults and live state separately and detect conflicting edits" {
     provide { std.sys.Host } {
         let (pid,nonce) = std.sys.Fs.temp_seed("adria-workspace")

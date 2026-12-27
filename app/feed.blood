@@ -63,10 +63,10 @@ priv fn configure(args: Vec<str>,mut s: State,mut feed: Feed) -> Option<u8> need
 }
 
 // Never run this from the watch refresh path.
-priv fn mount_workspace(mut s: State) -> Option<u8> needs { std.sys.Process,std.sys.Clock,std.sys.Stdio } {
+priv fn mount_workspace(mut s: State) -> Option<u8> needs { std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Fs } {
     if !s.scripts || s.save_path.is_empty() { return .None }
     // Keep all renders private until the last page succeeds.
-    let staging = State { board:s.board.clone(),scripts:true }
+    let staging = State { board:s.board.clone(),scripts:true,save_path:s.save_path.clone(),revision:s.revision }
     let worker: Option<std.sys.IoChild> = .None
     defer {
         if move worker is .Some(child) { std.sys.IoChild.abort(move child) }
@@ -95,6 +95,8 @@ priv fn mount_workspace(mut s: State) -> Option<u8> needs { std.sys.Process,std.
         staging.board.widgets[i].dimensions = w.dimensions.clone()
     }
     s.board = std.mem.replace(mut staging.board,Board { title:"",widgets:[] })
+    s.pending_db = std.mem.replace(mut staging.pending_db,[])
+    s.bound_tables = std.mem.replace(mut staging.bound_tables,[])
     fit(mut s)
     .None
 }

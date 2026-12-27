@@ -14,7 +14,7 @@ const render = children => run(({ui}) => ui.column(children({ui}))).detail.colum
 
 test("catalog covers native kinds and the worker SDK fits the source budget", () => {
   const context = readFileSync(new URL("./context.js", import.meta.url), "utf8")
-  assert.ok(Buffer.byteLength(context+sdk)<=32768)
+  assert.ok(Buffer.byteLength(context+sdk)<=49152)
   assert.deepEqual(Object.keys(modifiers),components)
   const board = readFileSync(new URL("../app/board.blood", import.meta.url), "utf8")
   const kinds = board.match(/fn container_kind\([^}]+?one_of\(kind, (\[[^\]]+\])/)[1]

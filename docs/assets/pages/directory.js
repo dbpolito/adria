@@ -1,11 +1,33 @@
-export default function Directory({ ui, state }) {
+export default function Directory({ db, ui, state }) {
+// @adria-page migrations/CreateDirectory
+function CreateDirectory({ schema }) {
+  schema.create("people", table => {
+    table.id()
+    table.string("name")
+    table.string("plan")
+    table.string("status")
+  })
+}
+// @adria-page seeders/SeedDirectory
+function SeedDirectory() {
+  return {
+    people: [
+      {"id": 1, "name": "Ada", "plan": "Studio", "status": "Active"},
+      {"id": 2, "name": "Grace", "plan": "Team", "status": "Trial"},
+      {"id": 3, "name": "Lin", "plan": "Studio", "status": "Trial"}
+    ],
+  }
+}
 // @adria-page Members
-function Members({ ui, state, go }) {
+function Members({ db, ui, state, go }) {
+  const members = db.table("people")
+  const rows = members.get()
   function activate(person) {
-    person.status = "Active"
+    members.where("id", person.id).update({ status: "Active" })
   }
   function edit(person) {
-    state.row = person ? state.people.indexOf(person) + 1 : 0
+    state.row = person ? rows.indexOf(person) + 1 : 0
+    state.member = person ? person.id : 0
     state.draft = person ? person.name : ""
     go("member")
   }
@@ -14,9 +36,9 @@ function Members({ ui, state, go }) {
     ui.text("Members").size("title"),
     ui.row(
       ui.input("query").hint("Search members").clearable(true),
-      state.people.length < 100 ? ui.button("Add member").icon("plus").onClick(add) : ui.text("100 members")
+      rows.length < 100 ? ui.button("Add member").icon("plus").onClick(add) : ui.text("100 members")
     ),
-    ui.resourceTable(state.people, [
+    ui.resourceTable(rows, [
       ui.tableColumn("name").label("Name").width(135),
       ui.tableColumn("plan").label("Plan").width(85).sortable(false),
       ui.tableColumn("status").label("Status").format("status")
@@ -27,7 +49,7 @@ function Members({ ui, state, go }) {
         ui.dropdown(
           ui.button("Activate").onClick(() => activate(person)),
           ui.button("Remove").variant("danger").confirm("Remove this member?").onClick(() => {
-            state.people.splice(state.people.indexOf(person), 1)
+            members.where("id", person.id).delete()
             state.row = 0
             state.checked = ""
           })
@@ -44,7 +66,8 @@ function Members({ ui, state, go }) {
   )
 }
 // @adria-page Member
-function Member({ ui, state, back }) {
+function Member({ db, ui, state, back }) {
+  const members = db.table("people")
   return ui.form(
     ui.input("draft").label("Name").required().maxLength(60),
     ui.buttonGroup(
@@ -53,13 +76,14 @@ function Member({ ui, state, back }) {
     )
   ).onSubmit(() => {
     const name = state.draft.trim()
-    if (state.row) state.people[state.row - 1].name = name
-    else state.people.push({ name, plan: "Team", status: "Trial" })
+    if (state.member) members.where("id", state.member).update({ name })
+    else members.insert({ name, plan: "Team", status: "Trial" })
     state.query = ""
     back()
   })
 }
 // @adria-main
+  db.migrate(CreateDirectory, SeedDirectory)
   return ui.routes("route", {
     members: { render: Members },
     member: { parent: "members", title: state.row ? "Edit member" : "Add member", render: Member }

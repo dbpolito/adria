@@ -1,21 +1,50 @@
 namespace adria
 
+priv struct DbChange {
+    app:str
+    query:str
+}
+
+priv struct BoundTable {
+    app:str
+    name:str
+}
+
 priv struct Exchange {
     started: u64 = 0
     request: Vec<u8> = []
     sent: u64 = 0
     response: std.bytes.Bytes = std.bytes.Bytes.new()
+    answers: Vec<str> = []
+    changes: Vec<DbChange> = []
+    bindings: Vec<str> = []
+    app:str = ""
 }
 
-priv fn script_input(board: Board,index: u64,action: str,result_field: str) -> Vec<u8> {
+priv fn script_input(board: Board,index: u64,action: str,result_field: str,native:bool,answers:Vec<str>,bound:Vec<BoundTable>) -> Vec<u8> {
     let input = std.json.Writer.new()
     input.begin_object()
     input.field_str("id",board.widgets[index].id)
     input.field_str("action",action)
     input.field_str("resultField",result_field)
+    if native {
+        input.key("answers")
+        input.begin_array()
+        for answer in answers { input.raw(answer) ?? () }
+        input.end_array()
+    }
     input.key("widgets")
     input.begin_array()
-    for w in board.widgets { input.raw(widget_json(w)) ?? () }
+    for w in board.widgets {
+        if w.id == board.widgets[index].id || bound.is_empty() { input.raw(widget_json(w)) ?? (); continue }
+        let other = w.clone()
+        for table in bound {
+            if table.app == w.id && kit.state_index(other.state,table.name) is .Some(k) {
+                let _ = other.state.remove(k) ?? continue
+            }
+        }
+        input.raw(widget_json(other)) ?? ()
+    }
     input.end_array()
     input.end_object()
     let bytes = std.text.into_bytes(std.json.Writer.finish(move input))
@@ -32,7 +61,7 @@ priv fn start_worker(root:str) -> std.sys.IoChild needs { std.sys.Process } fail
     std.sys.spawn_io(cmd,std.sys.SpawnOptions.piped())?
 }
 
-priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool needs { std.sys.Process } {
+priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
     let changed = exchange_script(mut s,mut worker)
     if !s.busy { s.protect_draft_state = false }
     if !s.busy && s.draft.is_some() {
@@ -43,14 +72,33 @@ priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool ne
 }
 
 priv fn script_result(s: State,reply: str) -> Board fails { kit.InvalidBoard,std.json.Bad } {
-    let .Some((board,_)) = s.draft else { return updated(s.board,reply)? }
+    let .Some((board,_)) = s.draft else {
+        let next = updated(s.board,reply)?
+        for table in s.bound_tables {
+            if table.app == s.exchange.app { continue }
+            let i = find_widget(s.board,table.app) ?? continue
+            let j = kit.state_index(s.board.widgets[i].state,table.name) ?? continue
+            if next.widgets[i].state[j].json != s.board.widgets[i].state[j].json {
+                fail kit.InvalidBoard { message:"Cannot share changes to another application's table." }
+            }
+        }
+        return move next
+    }
     let next = updated(board,reply)?
     if s.protect_draft_state {
         // Rendering must not overwrite externally supplied state.
         for w in board.widgets {
             let i = find_widget(next,w.id) ?? fail kit.InvalidBoard {}
             let before = std.json.Value.parse(kit.state_json(w.state))?.encode()
-            let after = std.json.Value.parse(kit.state_json(next.widgets[i].state))?.encode()
+            let fields = next.widgets[i].state.clone()
+            if w.id == s.exchange.app {
+                for key in s.exchange.bindings {
+                    if kit.state_index(w.state,key).is_none() && kit.state_index(fields,key) is .Some(k) {
+                        let _ = fields.remove(k) ?? fail kit.InvalidBoard {}
+                    }
+                }
+            }
+            let after = std.json.Value.parse(kit.state_json(fields))?.encode()
             if before != after {
                 fail kit.InvalidBoard { message:"Page changed state during render. Put initial values in JSON and update state only in callbacks." }
             }
@@ -59,13 +107,21 @@ priv fn script_result(s: State,reply: str) -> Board fails { kit.InvalidBoard,std
     move next
 }
 
-priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool needs { std.sys.Process } {
+priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
     let now = std.perf.now_ns()
     if s.exchange.request.is_empty() {
-        let bytes = if s.draft is .Some((board,index)) { script_input(board,index,"mount","") }
-            else if s.selected is .Some(i) { script_input(s.board,i,s.request,s.result_field) }
+        let native = !s.save_path.is_empty() && !s.toolkit
+        let bytes = if s.draft is .Some((board,index)) {
+                s.exchange.app = board.widgets[index].id.clone()
+                script_input(board,index,"mount","",native,s.exchange.answers,s.bound_tables)
+            }
+            else if s.selected is .Some(i) {
+                s.exchange.app = s.board.widgets[i].id.clone()
+                script_input(s.board,i,s.request,s.result_field,native,s.exchange.answers,s.bound_tables)
+            }
             else { s.busy = false; return true }
-        s.exchange = Exchange { started:now,request:move bytes }
+        if s.exchange.answers.is_empty() { s.exchange.started = now }
+        s.exchange.request = move bytes
     }
     let old = std.mem.replace(mut worker,.None)
     let child = match move old {
@@ -110,8 +166,26 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
     let len = s.exchange.response.len()
     if len == 0 || s.exchange.response.view_of()[len - 1] != 10 { return false }
     let reply = s.exchange.response.to_str() ?? ""
+    if reply.starts_with("@") && !s.save_path.is_empty() {
+        s.feedback = ""
+        let accepted = try { database_request(mut s,reply[1..reply.len()].trim())?; true } catch {
+            kit.InvalidBoard { message } => { s.feedback = if message.is_empty() { "Invalid database request." } else { message }; false }
+            _ => { std.sys.Stdio.eprintln("Database request failed for ${s.exchange.app}."); false }
+        }
+        if !accepted {
+            if s.feedback.is_empty() { s.feedback = "Database query failed. Check columns, unique values and references." }
+            s.busy = false
+            s.exchange = Exchange {}
+            return true
+        }
+        s.exchange.request.clear()
+        s.exchange.sent = 0
+        s.exchange.response.clear()
+        return false
+    }
+    let changed = finish_script(mut s,reply)
     s.exchange = Exchange {}
-    finish_script(mut s,reply)
+    changed
 }
 
 priv fn finish_script(mut s: State,reply:str) -> bool {
@@ -128,6 +202,16 @@ priv fn finish_script(mut s: State,reply:str) -> bool {
         }
     }
     s.draft = .None
+    for key in s.exchange.bindings {
+        let known = false
+        for table in s.bound_tables {
+            if table.app == s.exchange.app && table.name == key { known = true; break }
+        }
+        if !known { s.bound_tables.push(BoundTable { app:s.exchange.app.clone(),name:key.clone() }) }
+    }
+    for change in s.exchange.changes {
+        s.pending_db.push(DbChange { app:change.app.clone(),query:change.query.clone() })
+    }
     let hovered = s.hover_action
     install(mut s,move next,"PsychoScript")
     s.hover_action = hovered

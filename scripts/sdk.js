@@ -178,13 +178,14 @@ function renderPage(Page, context) {
   ui.masterDetail = (list,body,bind) => ui.split(list,body).bind(bind)
   ui.editor = (actions,document,inspector,bind) => ui.column(ui.row(actions),ui.split(document,inspector).bind(bind))
   ui.workspace = (bind,pages) => ui.sidebar(Object.values(pages)).bind(bind).options(Object.keys(pages)).color("accent")
+  ADRIA_DATABASE
   ADRIA_RECIPES
   const render = () => {
     formIndex = 0
     pending = []
     page = {}
     const initialState = JSON.parse(baseline)
-    let tree = Page({ui,state,initialState,widget,share,literal})
+    let tree = Page({ui,state,initialState,widget,share,literal,db})
     if(tree?.detail===pageProto.detail) {
       page = tree.node
       if(page.density && !["sm","md","lg"].includes(page.density)) throw Error("Choose sm, md or lg density")

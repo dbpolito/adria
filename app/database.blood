@@ -1,0 +1,267 @@
+namespace adria
+
+// Never accept SQL or a physical table name from a worker. SQLite compares
+// identifiers case-insensitively, so use one spelling and reserve "__".
+priv fn db_name(name:str) -> str fails { kit.InvalidBoard } {
+    if !identifier(name) || name != std.text.lower(name) || name.contains("__") ||
+        name.starts_with("_") || name.ends_with("_") || name == "rowid" || name == "oid" {
+        fail kit.InvalidBoard { message:"Use lowercase database names without double underscores: $name" }
+    }
+    name.clone()
+}
+
+priv fn db_table(app:str,name:str) -> str fails { kit.InvalidBoard } {
+    "\"app_${db_name(app)?}__${db_name(name)?}\""
+}
+
+priv fn db_text(value:str) -> bsqlite.OwnedVal { .Text(std.bytes.of_str(value)) }
+
+priv fn db_catalog(mut db:bsqlite.Database) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS adria_migrations(app TEXT NOT NULL,name TEXT NOT NULL,definition TEXT NOT NULL,bound INTEGER NOT NULL,PRIMARY KEY(app,name))")?
+}
+
+// Kanban gestures mutate ordered arrays directly. Keep only these explicitly
+// bound collections in the view, and flush changed lists in display order.
+priv fn stored_state(mut db:bsqlite.Database,w:kit.Widget,previous:Board) -> str needs { std.sys.Fs }
+    fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error,std.Malformed } {
+    let tables = db.query_params("SELECT name,definition FROM adria_migrations WHERE app=? AND bound=1",[db_text(w.id)])?
+    let state = w.state.clone()
+    for j in 0..tables.len() {
+        let .Some(.Text(key)) = tables.cell(j,0) else { fail kit.InvalidBoard {} }
+        let .Some(.Text(spec)) = tables.cell(j,1) else { fail kit.InvalidBoard {} }
+        let name = std.bytes.to_str(key.view_of())?
+        let i = kit.state_index(state,name) ?? continue
+        let field = state.remove(i) ?? fail kit.InvalidBoard {}
+        if find_widget(previous,w.id) is .Some(index) {
+            let old = previous.widgets[index].state
+            if kit.state_index(old,name) is .Some(k) && old[k].json == field.json { continue }
+        }
+        let table = db_table(w.id,name)?
+        let _ = db.exec("DELETE FROM $table")?
+        let bytes = std.bytes.of_str(field.json)
+        db_seed(mut db,table,std.json.Cursor.new(spec.view_of()),std.json.Cursor.new(bytes.view_of()))?
+    }
+    kit.state_json(state)
+}
+
+priv fn db_column(columns:std.json.Cursor,name:str) -> str fails { kit.InvalidBoard,std.json.Bad } {
+    if columns.get_field(name)?.is_none() { fail kit.InvalidBoard { message:"Unknown database column: $name" } }
+    "\"${db_name(name)?}\""
+}
+
+priv fn db_value(column:std.json.Cursor,value:std.json.Cursor) -> bsqlite.OwnedVal fails { kit.InvalidBoard,std.json.Bad } {
+    if column.field("type")?.as_str()? == "integer" {
+        let n = value.as_i64()?
+        if n < -9007199254740991 || n > 9007199254740991 { fail kit.InvalidBoard {} }
+        return .Int(n)
+    }
+    let text = value.as_str()?
+    if text.len() > 4096 { fail kit.InvalidBoard {} }
+    db_text(text)
+}
+
+priv fn db_insert(mut db:bsqlite.Database,table:str,columns:std.json.Cursor,row:std.json.Cursor)
+    needs { std.sys.Fs } fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error } {
+    let fields:Vec<str> = []
+    let marks:Vec<str> = []
+    let params:Vec<bsqlite.OwnedVal> = []
+    let input = row
+    while input.next_field()? is .Some(f) { let _ = db_column(columns,f.key_str()?)? }
+    let spec = columns
+    while spec.next_field()? is .Some(f) {
+        let name = f.key_str()?
+        if row.get_field(name)? is .Some(v) { params.push(db_value(f.value,v)?) }
+        else if f.value.get_field("default")? is .Some(v) { params.push(db_value(f.value,v)?) }
+        else if name == "id" && f.value.field("type")?.as_str()? == "integer" { continue }
+        else { fail kit.InvalidBoard { message:"Missing database field: $name" } }
+        fields.push(db_column(columns,name)?)
+        marks.push("?")
+    }
+    let sql = if fields.is_empty() { "INSERT INTO $table DEFAULT VALUES" }
+        else { "INSERT INTO $table (${std.text.join(fields,",")}) VALUES (${std.text.join(marks,",")})" }
+    let _ = db.exec_params(sql,params.view_of())?
+}
+
+priv fn db_seed(mut db:bsqlite.Database,table:str,columns:std.json.Cursor,rows:std.json.Cursor)
+    needs { std.sys.Fs } fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error } {
+    let items = rows
+    let count:u64 = 0
+    while items.next_elem()? is .Some(row) {
+        count += 1
+        if count > 100 { fail kit.InvalidBoard { message:"At most 100 seed records per table." } }
+        db_insert(mut db,table,columns,row)?
+    }
+}
+
+priv fn db_create(mut db:bsqlite.Database,app:str,name:str,q:std.json.Cursor)
+    needs { std.sys.Fs } fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error } {
+    let table = db_table(app,name)?
+    let columns = q.field("columns")?
+    let _ = columns.field("id")?
+    let fields:Vec<str> = []
+    let spec = columns
+    while spec.next_field()? is .Some(f) {
+        let key = f.key_str()?
+        let kind = f.value.field("type")?.as_str()?
+        if fields.len() >= 32 || !kit.one_of(kind,["string","integer"]) { fail kit.InvalidBoard {} }
+        let sql = db_column(columns,key)?
+        sql.push(if kind == "integer" { " INTEGER" } else { " TEXT" })
+        sql.push(" NOT NULL")
+        if key == "id" { sql.push(" PRIMARY KEY") }
+        else if f.value.opt_bool("unique")? ?? false { sql.push(" UNIQUE") }
+        if f.value.opt_str("references")? is .Some(parent) {
+            sql.push(" REFERENCES ${db_table(app,parent)?}(id)")
+            if q.field("bound")?.as_bool()? { sql.push(" DEFERRABLE INITIALLY DEFERRED") }
+        }
+        fields.push(move sql)
+    }
+    let _ = db.exec("CREATE TABLE $table (${std.text.join(fields,",")})")?
+    let bound:i64 = if q.field("bound")?.as_bool()? { 1 } else { 0 }
+    let params:Vec<bsqlite.OwnedVal> = [db_text(app),db_text(name),db_text(raw(columns)?),.Int(bound)]
+    let _ = db.exec_params("INSERT INTO adria_migrations VALUES(?,?,?,?)",params.view_of())?
+    db_seed(mut db,table,columns,q.field("rows")?)?
+}
+
+priv fn db_result(rows:bsqlite.RowSet,names:Vec<str>) -> str fails { kit.InvalidBoard,std.Malformed } {
+    if names.is_empty() {
+        if rows.cell(0,0) is .Some(.Int(n)) { return "$n" }
+        return "0"
+    }
+    let out = std.json.Writer.new()
+    out.begin_array()
+    for i in 0..rows.len() {
+        out.begin_object()
+        for j in 0..names.len() {
+            let key = names[j]
+            if rows.cell(i,j) is .Some(.Int(n)) { out.field(key,n) }
+            else if rows.cell(i,j) is .Some(.Text(bytes)) { out.field_str(key,std.bytes.to_str(bytes.view_of())?) }
+            else { fail kit.InvalidBoard {} }
+        }
+        out.end_object()
+    }
+    out.end_array()
+    std.json.Writer.finish(move out)
+}
+
+priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
+    -> str needs { std.sys.Fs } fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error,std.Malformed } {
+    let bytes = std.bytes.of_str(text)
+    let q = std.json.Cursor.new(bytes.view_of())
+    let name = q.field("name")?.as_str()?
+    let table = db_table(app,name)?
+    let op = q.field("op")?.as_str()?
+    let existing = db.query_params("SELECT definition,bound FROM adria_migrations WHERE app=? AND name=?",[db_text(app),db_text(name)])?
+    let definition = ""
+    let bound = false
+    if existing.cell(0,0) is .Some(.Text(data)) {
+        definition = std.bytes.to_str(data.view_of())?
+        bound = existing.cell(0,1) is .Some(.Int(1))
+        if op == "create" && (definition != raw(q.field("columns")?)? || bound != q.field("bound")?.as_bool()?) {
+            fail kit.InvalidBoard { message:"Migration for $name has already run with a different definition." }
+        }
+    } else {
+        if op != "create" { fail kit.InvalidBoard { message:"Unknown table: $name" } }
+        if db.query_params("SELECT name FROM adria_migrations WHERE app=? LIMIT 16",[db_text(app)])?.len() >= 16 { fail kit.InvalidBoard {} }
+        db_create(mut db,app,name,q)?
+        changed = true
+        definition = raw(q.field("columns")?)?
+        bound = q.field("bound")?.as_bool()?
+    }
+    if op == "create" && !bound { return "null" }
+    if bound && op != "create" { fail kit.InvalidBoard {} }
+    let schema = std.bytes.of_str(definition)
+    let columns = std.json.Cursor.new(schema.view_of())
+    if op == "insert" {
+        db_insert(mut db,table,columns,q.field("fields")?)?
+        changed = true
+        return "null"
+    }
+    let params:Vec<bsqlite.OwnedVal> = []
+    let edits:Vec<str> = []
+    if op == "update" {
+        let fields = q.field("fields")?
+        while fields.next_field()? is .Some(f) {
+            let key = f.key_str()?
+            if key == "id" { fail kit.InvalidBoard {} }
+            edits.push("${db_column(columns,key)?}=?")
+            params.push(db_value(columns.field(key)?,f.value)?)
+        }
+        if edits.is_empty() { fail kit.InvalidBoard {} }
+    }
+    let filter = ""
+    if op != "create" {
+        let fields = q.field("where")?
+        while fields.next_field()? is .Some(f) {
+            let key = f.key_str()?
+            filter.push(if filter.is_empty() { " WHERE " } else { " AND " })
+            filter.push("${db_column(columns,key)?}=?")
+            params.push(db_value(columns.field(key)?,f.value)?)
+            if params.len() > 64 { fail kit.InvalidBoard {} }
+        }
+    }
+    if op == "update" || op == "delete" {
+        if filter.is_empty() { fail kit.InvalidBoard {} }
+        let sql = if op == "delete" { "DELETE FROM $table" } else { "UPDATE $table SET ${std.text.join(edits,",")}" }
+        let _ = db.exec_params("$sql$filter",params.view_of())?
+        changed = true
+        return "null"
+    }
+    let order = q.str_or("order","")?
+    let names:Vec<str> = []
+    let projection = "COUNT(*)"
+    if op == "sum" { projection = "SUM(${db_column(columns,order)?})" }
+    else if op == "get" || op == "create" {
+        let fields = columns
+        let cols:Vec<str> = []
+        while fields.next_field()? is .Some(f) {
+            let key = f.key_str()?
+            cols.push(db_column(columns,key)?)
+            names.push(move key)
+        }
+        projection = std.text.join(cols,",")
+        if !order.is_empty() {
+            filter.push(" ORDER BY ${db_column(columns,order)?}")
+            if q.opt_bool("desc")? ?? false { filter.push(" DESC") }
+            filter.push(",rowid")
+        } else { filter.push(" ORDER BY rowid") }
+        let limit = if op == "create" { 101 } else { q.field("limit")?.as_i64()? }
+        let offset = if op == "create" { 0 } else { q.field("offset")?.as_i64()? }
+        if limit < 1 || (limit > 100 && op != "create") || offset < 0 { fail kit.InvalidBoard {} }
+        filter.push(" LIMIT ? OFFSET ?")
+        params.push(.Int(limit))
+        params.push(.Int(offset))
+    } else if op != "count" { fail kit.InvalidBoard {} }
+    let rows = db.query_params("SELECT $projection FROM $table$filter",params.view_of())?
+    if rows.len() > 100 { fail kit.InvalidBoard { message:"Bound tables support 100 rows." } }
+    db_result(rows,names)?
+}
+
+// Preview writes inside a rollback-only transaction. A failed render never
+// commits; autosave replays validated writes alongside the UI state.
+priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
+    fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error,std.Malformed,std.sys.IoError } {
+    let app = s.exchange.app.clone()
+    if s.exchange.answers.len() >= 32 || query.len() > 65536 { fail kit.InvalidBoard { message:"Database request budget exceeded." } }
+    let path = "${s.save_path}/state.sqlite"
+    if s.revision > 0 && std.sys.Fs.lstat(path)?.kind != .File { fail kit.InvalidBoard {} }
+    let db = if s.revision > 0 { bsqlite.Database.open_rw(path)? } else { bsqlite.Database.open_memory_rw()? }
+    defer bsqlite.Database.close(move db)
+    let _ = db.exec("PRAGMA foreign_keys=ON; BEGIN")?
+    if s.revision > 0 && database_revision(mut db)? != s.revision { fail kit.InvalidBoard { message:"Another window saved this workspace. Reopen it." } }
+    db_catalog(mut db)?
+    let ignored = false
+    for item in s.pending_db {
+        if item.app == app { let _ = db_query(mut db,app,item.query,mut ignored)? }
+    }
+    for item in s.exchange.changes { let _ = db_query(mut db,app,item.query,mut ignored)? }
+    let changed = false
+    let result = db_query(mut db,app,query,mut changed)?
+    let bytes = std.bytes.of_str(query)
+    let q = std.json.Cursor.new(bytes.view_of())
+    if q.field("op")?.as_str()? == "create" {
+        if q.field("bound")?.as_bool()? { s.exchange.bindings.push(q.field("name")?.as_str()?) }
+    } else if changed && (s.draft.is_some() || s.request == "mount") { fail kit.InvalidBoard {} }
+    let _ = db.exec("ROLLBACK")?
+    if changed { s.exchange.changes.push(DbChange { app:app.clone(),query:query.clone() }) }
+    s.exchange.answers.push("{\"query\":$query,\"value\":$result}")
+}

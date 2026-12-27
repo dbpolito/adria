@@ -37,7 +37,7 @@ ui.routes = (field,routes) => {
       if(page.parent) go(page.parent)
       page.leave?.()
     }
-    path.unshift({title:page.title,back,when:true,render:()=>page.render({ui,state,literal,go,back})})
+    path.unshift({title:page.title,back,when:true,render:()=>page.render({ui,state,literal,go,back,db})})
     if(!page.parent) break
     name=page.parent
   }
@@ -218,6 +218,7 @@ ui.tableColumn = field => {
 }
 // Row and bulk callbacks use source records, even after a native sort or filter.
 ui.resourceTable = (rows,columns,options={}) => {
+  if(rows?.get) rows=rows.get()
   if(options.loading) return ui.skeleton(true)
   if(options.error) return ui.callout(safe(options.error)).tone("error")
   if(!Array.isArray(rows) || rows.length>100) throw Error("resourceTable expects up to 100 records")

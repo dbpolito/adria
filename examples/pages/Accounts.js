@@ -1,8 +1,9 @@
-export default function Accounts({ ui, state, literal, go }) {
-  const companies = ui.records("companies")
-  const contacts = ui.records("contacts")
+export default function Accounts({ db, ui, state, literal, go }) {
+  const companies = db.table("companies")
+  const contacts = db.table("contacts")
   const stages = ["Trial", "Active", "Pending"]
-  const total = companies.rows.reduce((sum, c) => sum + c.amount, 0)
+  const total = companies.sum("amount")
+  const people = contacts.get()
   const open = row => {
     state.account = row.id
     state.company = row.name
@@ -15,14 +16,14 @@ export default function Accounts({ ui, state, literal, go }) {
       ui.button("New account").icon("plus").key("new").variant("primary")
         .onClick(() => open({ id: "", name: "", stage: 0, amount: 0 }))),
     ui.grid(
-      ui.kpi(String(companies.rows.length)).label("Companies"),
+      ui.kpi(String(companies.count())).label("Companies"),
       ui.kpi("$" + String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ",")).label("Annual value").color("success"),
-      ui.kpi(String(contacts.rows.length)).label("Contacts")
+      ui.kpi(String(contacts.count())).label("Contacts")
     ).columns(3).minWidth(105),
     ui.input("query").hint("Search companies or stages").clearable(),
-    ui.resourceTable(companies.rows, [
+    ui.resourceTable(companies, [
       ui.tableColumn("name").label("Company").width(140).render((name, company) => {
-        const count = contacts.where("company", company.id).length
+        const count = people.filter(p => p.company === company.id).length
         return ui.column(
           ui.text(literal(name)).weight("medium"),
           ui.text(count === 1 ? "1 contact" : count + " contacts").size("small").color("muted")

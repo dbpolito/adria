@@ -13,6 +13,10 @@ export function stageWorkspace(dir, {desktop = false} = {}) {
   }
   for (const file of sources) {
     if (!desktop && file === 'app/storage.blood') continue
+    if (!desktop && file === 'app/database.blood') {
+      writeFileSync(join(dir,file),'namespace adria\npriv fn database_request(mut s:State,query:str) fails { kit.InvalidBoard } { fail kit.InvalidBoard {} }\n')
+      continue
+    }
     if (!desktop && file === 'app/main.blood') {
       // Filesystem and SQLite are confined to the native entry point.
       writeFileSync(join(dir,file),readFileSync(join(root,file),'utf8').split('pub fn main()',1)[0])

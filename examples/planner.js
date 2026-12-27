@@ -1,7 +1,10 @@
+import CreatePlanner from "./migrations/CreatePlanner.js"
+import SeedPlanner from "./seeders/SeedPlanner.js"
 import Board from "./pages/Board.js"
 import Task from "./pages/Task.js"
 
-export default function Planner({ ui, state }) {
+export default function Planner({ db, ui, state }) {
+  db.migrate(CreatePlanner, SeedPlanner)
   const done = ui.records("tasks").where("column", "done").length
   const count = state.tasks.length
   return ui.page().title("Project planner").color("mint").preview(ui.column(

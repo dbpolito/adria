@@ -1,10 +1,43 @@
-export default function CRM({ ui, state }) {
+export default function CRM({ db, ui, state }) {
+// @adria-page migrations/CreateCRM
+function CreateCRM({ schema }) {
+  schema.create("companies", table => {
+    table.string("id")
+    table.string("name").unique()
+    table.integer("amount")
+    table.integer("stage")
+  })
+  schema.create("contacts", table => {
+    table.string("id")
+    table.string("company").references("companies")
+    table.string("name")
+    table.string("email")
+  })
+}
+// @adria-page seeders/SeedCRM
+function SeedCRM() {
+  return {
+    companies: [
+      {"id": "co1", "name": "Northwind", "amount": 18000, "stage": 1},
+      {"id": "co2", "name": "Paper Mill", "amount": 9600, "stage": 0},
+      {"id": "co3", "name": "Linden", "amount": 4800, "stage": 2},
+      {"id": "co4", "name": "Atlas", "amount": 24000, "stage": 1},
+      {"id": "co5", "name": "Alpine", "amount": 3600, "stage": 0},
+      {"id": "co6", "name": "Estuary", "amount": 8000, "stage": 2}
+    ],
+    contacts: [
+      {"id": "p1", "company": "co1", "name": "Ari Lee", "email": "ari@example.org"},
+      {"id": "p2", "company": "co2", "name": "Sam Fox", "email": "sam@example.org"}
+    ],
+  }
+}
 // @adria-page Accounts
-function Accounts({ ui, state, literal, go }) {
-  const companies = ui.records("companies")
-  const contacts = ui.records("contacts")
+function Accounts({ db, ui, state, literal, go }) {
+  const companies = db.table("companies")
+  const contacts = db.table("contacts")
   const stages = ["Trial", "Active", "Pending"]
-  const total = companies.rows.reduce((sum, c) => sum + c.amount, 0)
+  const total = companies.sum("amount")
+  const people = contacts.get()
   const open = row => {
     state.account = row.id
     state.company = row.name
@@ -17,14 +50,14 @@ function Accounts({ ui, state, literal, go }) {
       ui.button("New account").icon("plus").key("new").variant("primary")
         .onClick(() => open({ id: "", name: "", stage: 0, amount: 0 }))),
     ui.grid(
-      ui.kpi(String(companies.rows.length)).label("Companies"),
+      ui.kpi(String(companies.count())).label("Companies"),
       ui.kpi("$" + String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ",")).label("Annual value").color("success"),
-      ui.kpi(String(contacts.rows.length)).label("Contacts")
+      ui.kpi(String(contacts.count())).label("Contacts")
     ).columns(3).minWidth(105),
     ui.input("query").hint("Search companies or stages").clearable(),
-    ui.resourceTable(companies.rows, [
+    ui.resourceTable(companies, [
       ui.tableColumn("name").label("Company").width(140).render((name, company) => {
-        const count = contacts.where("company", company.id).length
+        const count = people.filter(p => p.company === company.id).length
         return ui.column(
           ui.text(literal(name)).weight("medium"),
           ui.text(count === 1 ? "1 contact" : count + " contacts").size("small").color("muted")
@@ -40,15 +73,15 @@ function Accounts({ ui, state, literal, go }) {
   ).gap(16)
 }
 // @adria-page Account
-function Account({ ui, state, literal, go, back }) {
-  const companies = ui.records("companies")
-  const contacts = ui.records("contacts")
-  const account = companies.get(state.account)
-  const people = contacts.where("company", state.account)
+function Account({ db, ui, state, literal, go, back }) {
+  const companies = db.table("companies")
+  const contacts = db.table("contacts")
+  const account = state.account && companies.find(state.account)
+  const people = contacts.where("company", state.account).get()
   const save = () => {
     const fields = { name: state.company.trim(), stage: state.stage, amount: Number(state.amount) }
-    if (account) companies.edit(account.id, fields)
-    else companies.add({ id: "co" + state.sequence.next++, ...fields })
+    if (account) companies.where("id", account.id).update(fields)
+    else companies.insert({ id: "co" + state.sequence.next++, ...fields })
     state.query = ""
     state.page = 0
     back()
@@ -56,7 +89,7 @@ function Account({ ui, state, literal, go, back }) {
   return ui.column(
     ui.form(
       ui.input("company").label("Company").required().maxLength(64)
-        .validate(name => companies.rows.some(c => c.id !== state.account && c.name.toLowerCase() === name.trim().toLowerCase()) ? "Company already exists." : ""),
+        .validate(name => companies.get().some(c => c.id !== state.account && c.name.toLowerCase() === name.trim().toLowerCase()) ? "Company already exists." : ""),
       ui.row(
         ui.decimal("amount", 0).prefix("$").label("Annual value").required().min(0).max(10000000),
         ui.select("stage").label("Stage").options(["Trial", "Active", "Pending"]).reactive(false)
@@ -76,19 +109,19 @@ function Account({ ui, state, literal, go, back }) {
         })),
       ...people.map(p => ui.row(
         ui.text(literal(p.name)), ui.text(literal(p.email)).color("muted"),
-        ui.button("Remove").variant("ghost").confirm("Remove this contact?").onClick(() => contacts.remove(p.id))
+        ui.button("Remove").variant("ghost").confirm("Remove this contact?").onClick(() => contacts.where("id", p.id).delete())
       )),
       ...(people.length ? [] : [ui.button("Delete account").variant("danger").confirm("Delete this account?").onClick(() => {
-        companies.remove(account.id)
+        companies.where("id", account.id).delete()
         back()
       })])
     ] : [])
   ).gap(14)
 }
 // @adria-page Contact
-function Contact({ ui, state, literal, back }) {
-  const account = ui.records("companies").get(state.account)
-  const contacts = ui.records("contacts")
+function Contact({ db, ui, state, literal, back }) {
+  const account = db.table("companies").find(state.account)
+  const contacts = db.table("contacts")
   return ui.form(
     ui.text(literal(account.name)).color("muted"),
     ui.input("person").label("Full name").required().maxLength(60),
@@ -98,17 +131,18 @@ function Contact({ ui, state, literal, back }) {
       ui.button("Add contact").submit().variant("primary")
     )
   ).onSubmit(() => {
-    contacts.add({ id: "p" + state.sequence.next++, company: account.id, name: state.person.trim(), email: state.email.trim() })
+    contacts.insert({ id: "p" + state.sequence.next++, company: account.id, name: state.person.trim(), email: state.email.trim() })
     back()
   })
 }
 // @adria-main
-  const companies = ui.records("companies")
-  const account = companies.get(state.account)
+  db.migrate(CreateCRM, SeedCRM)
+  const companies = db.table("companies")
+  const account = state.account && companies.find(state.account)
   return ui.page().title("Accounts CRM").color("amber").preview(ui.column(
     ui.text("Accounts CRM").size("title"),
-    ui.text(companies.rows.length + " companies").size("display"),
-    ui.text(state.contacts.length + " contacts").color("amber")
+    ui.text(companies.count() + " companies").size("display"),
+    ui.text(db.table("contacts").count() + " contacts").color("amber")
   )).density("md").detail(ui.routes("route", {
     accounts: { render: Accounts },
     account: {

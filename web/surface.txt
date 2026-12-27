@@ -182,7 +182,7 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
         if p.app.resize_hover.is_some() { json.field_bool("corner",true) }
         if p.app.light { json.field_bool("light",true) }
         if p.app.busy && p.app.selected is .Some(i) {
-            let input = script_input(p.app.board,i,p.app.request,p.app.result_field)
+            let input = script_input(p.app.board,i,p.app.request,p.app.result_field,false,[],[])
             json.field_raw("request",std.text.from_utf8_slice(input.view_of()) ?? "{}") ?? ()
         }
     }

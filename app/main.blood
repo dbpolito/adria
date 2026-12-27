@@ -19,6 +19,8 @@ priv struct State {
     scripts: bool = false
     result_field: str = ""
     exchange: Exchange = Exchange {}
+    pending_db: Vec<DbChange> = []
+    bound_tables: Vec<BoundTable> = []
     worker: bool = false
     worker_root: str = ""
     history: Vec<str> = []

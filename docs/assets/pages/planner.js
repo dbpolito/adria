@@ -1,4 +1,35 @@
-export default function Planner({ ui, state }) {
+export default function Planner({ db, ui, state }) {
+// @adria-page migrations/CreatePlanner
+function CreatePlanner({ schema }) {
+  schema.create("lanes", table => {
+    table.bind()
+    table.string("id")
+    table.string("name")
+  })
+  schema.create("tasks", table => {
+    table.bind()
+    table.string("id")
+    table.string("name")
+    table.string("description")
+    table.string("column").references("lanes")
+  })
+}
+// @adria-page seeders/SeedPlanner
+function SeedPlanner() {
+  return {
+    lanes: [
+      {"id": "todo", "name": "To do"},
+      {"id": "doing", "name": "In progress"},
+      {"id": "done", "name": "Done"}
+    ],
+    tasks: [
+      {"id": "task1", "name": "Launch email", "description": "Write the announcement", "column": "todo"},
+      {"id": "task2", "name": "Help center", "description": "Review the FAQ", "column": "todo"},
+      {"id": "task3", "name": "Checkout", "description": "Test the trial flow", "column": "doing"},
+      {"id": "task4", "name": "Pricing", "description": "Publish plans", "column": "done"}
+    ],
+  }
+}
 // @adria-page Board
 function Board({ ui, state, go }) {
   const tasks = ui.records("tasks")
@@ -55,6 +86,7 @@ function Task({ ui, state, back }) {
   })
 }
 // @adria-main
+  db.migrate(CreatePlanner, SeedPlanner)
   const done = ui.records("tasks").where("column", "done").length
   const count = state.tasks.length
   return ui.page().title("Project planner").color("mint").preview(ui.column(

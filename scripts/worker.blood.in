@@ -12,7 +12,7 @@ priv fn execute(source: str,input: str,output: str) -> str needs { std.sys.Clock
         spec.bindings = [.Value { name:"inputJSON",value:ps.str(input) },.Value { name:"outputJSON",value:ps.str(output) }]
         spec.limits.timeout_ms = .Some(350)
         spec.limits.max_array_length = .Some(100000)
-        spec.limits.max_source_bytes = .Some(MAX_PROGRAM + 32768)
+        spec.limits.max_source_bytes = .Some(MAX_PROGRAM + 49152)
         spec.limits.max_output_bytes = .Some(MAX_JSON)
         spec.limits.max_result_bytes = .Some(MAX_JSON * 2 + 2)
         spec.limits.max_heap_bytes = .Some(33554432)
@@ -43,6 +43,9 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
     snapshot.begin_object()
     snapshot.field_str("id",id)
     snapshot.field_str("event",event)
+    if doc.get_field("answers")? is .Some(answers) {
+        snapshot.field_raw("answers",std.json.Value.parse_bytes(answers.raw()?)?.encode())?
+    }
     snapshot.key("widgets")
     snapshot.begin_array()
     let code = ""
@@ -78,12 +81,13 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
     if code.starts_with("export default function") {
         if code.ends_with(";") { code = code[0..code.len() - 1].clone() }
         source.push(sdk())
-        source.push("\nreturn JSON.stringify(renderPage((${code[15..code.len()]}\n),{state,initialState,event,widget,update,batch,literal}))")
+        source.push("\ntry { return JSON.stringify(renderPage((${code[15..code.len()]}\n),{state,initialState,event,widget,update,batch,literal,answers:JSON.parse(inputJSON).answers})) } catch(e) { if(e?.request) return '@'+JSON.stringify(e.request); throw e }")
     } else {
         source.push("\nconst result=(()=>{\n$code\n})(); return JSON.stringify(result) ?? 'null'")
     }
     let result = execute(source,std.json.Writer.finish(move snapshot),"")
     if result.starts_with("!") { return move result }
+    if result.starts_with("@") && doc.get_field("answers")?.is_some() { return move result }
     let _ = std.json.Value.parse(result)?
     if !field.is_empty() {
         if result.len() > 1024 { return "!Result exceeds 1024 bytes" }
