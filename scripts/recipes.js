@@ -1,6 +1,28 @@
 // Embedded inside renderPage. These helpers return ordinary Kit nodes.
 const safe = value => literal ? literal(value) : String(value)
 const listOf = items => items.length===1 && Array.isArray(items[0]) ? items[0] : items
+// Only build the active view. Each ancestor unwinds the same callbacks as Back.
+ui.pages = root => {
+  const path=[]
+  let view=root
+  while(true) {
+    const next=view.children?.filter(child=>child.when) ?? []
+    if(!next.length) break
+    if(next.length>1 || path.length>=8) throw Error("Choose one child page per level, up to eight deep")
+    view=next[0]
+    if(!view.title || typeof view.back!=="function") throw Error("Child pages need title and back")
+    path.push(view)
+  }
+  const node=view.render()
+  if(!isComponent(node)) throw Error("Page render must return a UI node")
+  if(path.length) node.node.trail=path.map((child,i)=>{
+    handlers["back:"+i]=()=>{
+      for(let j=path.length-1;j>=i;j--) path[j].back()
+    }
+    return String(child.title)
+  })
+  return node
+}
 ui.component = render => (props={}) => {
   const node=render(props,{ui,state,literal})
   if(!isComponent(node)) throw Error("Custom components must return a UI node")

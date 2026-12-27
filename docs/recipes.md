@@ -29,6 +29,28 @@ or `.remove(id)` in an event handler. The page controls relationship rules
 such as preventing deletion of a company with contacts. Table selection is
 positional, so capture the ID before opening an editor.
 
+### Child pages
+
+Use `ui.pages` as the page detail. Each level picks one child whose `when`
+is true. Only the active page calls `render`, so hidden forms do not run
+validation. Children use the same state and canvas widget as their parent.
+
+```js
+return ui.page().title("Accounts").detail(ui.pages({
+  render: () => ui.button("New account").onClick(() => state.editing = 1),
+  children: [{
+    when: state.editing, title: "New account",
+    render: () => ui.input("company").label("Company"),
+    back: () => state.editing = 0
+  }]
+}))
+```
+
+Start with `{"editing":0,"company":""}`. Escape runs the current child's
+`back` callback. Clicking an ancestor in the header runs each `back` callback
+up to that page, deepest first. Use `children` again to nest up to eight
+levels. Narrow headers show a Back button when the parent title won't fit.
+
 ## Project planner
 
 Drag a task between columns or use **Task list** to change its status with

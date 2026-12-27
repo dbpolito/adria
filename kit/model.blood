@@ -50,6 +50,7 @@ pub struct Action {
 }
 
 pub struct Node {
+    trail: Vec<str> = []
     dialog_title: str = ""
     dismissible: bool = true
     footer: Vec<Node> = []

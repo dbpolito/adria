@@ -14,8 +14,7 @@ export default function Planner({ ui, state }) {
     state.editing = ""
     state.row = 0
   }
-  if (state.editing) return ui.form(
-    ui.text(selected ? "Edit task" : "New task").size("title"),
+  const editor = () => ui.form(
     ui.input("name").label("Task").required().maxLength(40),
     ui.input("notes").label("Details").maxLength(120),
     ui.select("lane").options(lanes.rows.map(l => l.name)).label("Status").reactive(false),
@@ -33,11 +32,7 @@ export default function Planner({ ui, state }) {
     else tasks.add({ id: "task" + state.sequence.next++, ...fields })
     close()
   })
-  return ui.page().title("Project planner").color("mint").preview(ui.column(
-    ui.text("Project planner").size("title"),
-    ui.text(done + " of " + count + " tasks complete"),
-    ui.progress(String(Math.round(done * 100 / Math.max(1, count)))).color("mint")
-  )).detail(ui.column(
+  const board = () => ui.column(
     ui.row(ui.text("Product launch").size("title"), ui.space(true),
       ...(count < 12 ? [ui.button("New task").key("new").icon("plus").variant("primary").size("small").onClick(() => edit())]
         : [ui.badge("Board full")])),
@@ -52,5 +47,13 @@ export default function Planner({ ui, state }) {
         bind: "row", sort: "sort", page: "page", limit: 5,
         actions: [{ label: "Edit task", key: "edit", icon: "pencil", run: edit }]
       }) : ui.kanban("tasks").bind("lanes").key("board")
-  ).gap(14))
+  ).gap(14)
+  return ui.page().title("Project planner").color("mint").preview(ui.column(
+    ui.text("Project planner").size("title"),
+    ui.text(done + " of " + count + " tasks complete"),
+    ui.progress(String(Math.round(done * 100 / Math.max(1, count)))).color("mint")
+  )).detail(ui.pages({
+    render: board,
+    children: [{ when: state.editing, title: selected ? "Edit task" : "New task", render: editor, back: close }]
+  }))
 }

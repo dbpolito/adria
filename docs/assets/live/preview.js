@@ -19,7 +19,8 @@ function fail(error) {
 function show(widget) {
   // Long task lists and contact editors can outgrow their iframe. Keep the
   // scroll container in the host so the worker sees the original page tree.
-  const view=recipe ? {...widget,detail:{scroll:[widget.detail],height:parseInt(surface.style.height)-32}} : widget
+  const {trail,...content}=widget.detail
+  const view=recipe ? {...widget,detail:{scroll:[content],trail,height:parseInt(surface.style.height)-(trail?.length?74:32)}} : widget
   const board={title:'Playground',widgets:[view,...related]}
   const scene=JSON.stringify(browsing?{gallery,scene:board,part:galleryPart}:board)
   const previous=current

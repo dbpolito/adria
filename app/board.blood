@@ -179,7 +179,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         if kit.one_of(name, ["key","pad","radius","height","breakpoint","minWidth","style","tone","color","gap","align","size","weight","label","columns","onClick","onChange","onSubmit","disabled","loading",
             "bind","options","filter","sort","page","limit","show","equals","hint","description","error","prefix","suffix","min","max","step","confirm","year","month","required",
             "icon","trailingIcon","readOnly","clearable","copyable","panelWidth","descriptions","confirmDiscard","disabledDates","sundayFirst","shortcut","icons","badges","presence",
-            "selection","visible","widths","editable","expanded","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover"]) { continue }
+            "selection","visible","widths","editable","expanded","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","trail"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
     }
@@ -198,6 +198,13 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         pad:c.f64_or("pad",16.0)?.to_f32(),radius:c.f64_or("radius",10.0)?.to_f32(),
         height:c.f64_or("height",200.0)?.to_f32(),breakpoint:c.f64_or("breakpoint",540.0)?.to_f32()
         disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
+    }
+    if seen.contains("trail") {
+        n.trail = c.field("trail")?.decode<Vec<str>>()?
+        if depth != 0 || n.trail.len() > 8 { fail kit.InvalidBoard { message:"Use ui.pages at the detail root, up to eight levels deep." } }
+        for title in n.trail {
+            if title.trim().is_empty() || title.len() > 256 || title.contains("\n") { fail kit.InvalidBoard { message:"Invalid child page title." } }
+        }
     }
     if seen.contains("readOnly") || seen.contains("clearable") || seen.contains("copyable") {
         if !kit.one_of(kind,kit.entry_keys()) || (seen.contains("clearable") && kind != "input") { fail kit.InvalidBoard {} }

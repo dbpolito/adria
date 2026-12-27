@@ -227,6 +227,33 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
     }
 }
 
+priv fn parent_page(i:u64,level:u64) -> Msg {
+    .Act(i,kit.Action { kind:"script",name:"back:$level" })
+}
+
+priv fn page_trail(w:kit.Widget,i:u64,width:f32,mut v:ui.View<Msg>) {
+    let path: Vec<str> = [w.title.clone()]
+    for name in w.detail.trail { path.push(name.clone()) }
+    let t = w.theme
+    let last = path.len()-1
+    let remaining = width
+    let first = last
+    while first > 0 {
+        remaining -= 42.0 + v.measure_text(path[first-1],ui.Font.sized(13.0,0)) * 1.2
+        if remaining < 44.0 { break }
+        first -= 1
+    }
+    if first == last {
+        kit.nav_action(mut v,t,"parent","← Back",parent_page(i,last-1))
+        return
+    }
+    for j in first..last {
+        kit.nav_action(mut v,t,"crumb$j",path[j],parent_page(i,j))
+        v.text("sep$j","/",kit.font(mut v,13.0,t.muted,false))
+    }
+    v.text_box("current",path[last],.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
+}
+
 priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     let w = s.board.widgets[i]
     let t = w.theme
@@ -243,12 +270,20 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
         let left = std.num.max(16.0,s.titlebar_left)
         let compact = width - left < 450.0
         v.row("nav", ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left,right:16.0 },align: .Center, gap: 10.0 }) { mut v =>
-            kit.nav_action(mut v,t,"back",if s.inspect { "←  Preview" } else if !s.history.is_empty() { "←  Back" } else { "←  Canvas" },.Back)
-            if width - left > 660.0 {
-                v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
-                v.text("group",s.board.title,kit.font(mut v,13.0,t.muted,false))
+            if !s.inspect && !w.detail.trail.is_empty() {
+                if width - left > 580.0 {
+                    kit.nav_action(mut v,t,"canvas","←  Canvas",.Canvas)
+                    v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
+                }
+                page_trail(w,i,width - left - (if width - left > 580.0 { 382.0 } else { 240.0 }),mut v)
+            } else {
+                kit.nav_action(mut v,t,"back",if s.inspect { "←  Preview" } else if !s.history.is_empty() { "←  Back" } else { "←  Canvas" },.Back)
+                if width - left > 660.0 {
+                    v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
+                    v.text("group",s.board.title,kit.font(mut v,13.0,t.muted,false))
+                }
+                v.space()
             }
-            v.space()
             kit.nav_action(mut v,t,"appearance",if t.light { "Dark" } else { "Light" },.Appearance)
             if !s.inspect && !w.program.is_empty() { kit.nav_action(mut v,t,"code","‹ ›",.Inspect) }
             if !s.busy && s.inspect && !(std.os.target() is .Wasm) {
@@ -275,7 +310,8 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                 return
             }
             v.scroll("body",ui.Box { h:.Fill,gap:18.0 }) { mut v =>
-                v.text_box("title", w.title, .Fill, .Hug, kit.font(mut v, 26.0, t.text, true))
+                let path = w.detail.trail
+                v.text_box("title", if path.is_empty() { w.title.clone() } else { path[path.len()-1].clone() }, .Fill, .Hug, kit.font(mut v, 26.0, t.text, true))
                 render(w,w.detail,i,"content",content_width - 8.0,1.0,true,mut v)
             }
         }

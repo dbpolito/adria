@@ -15,15 +15,15 @@ export default function Directory({ ui, state }) {
     state.editing = 0
     state.query = ""
   }
-  if (state.editing) return ui.form(
-    ui.text(state.row ? "Edit member" : "Add member").size("title"),
+  const close = () => state.editing = 0
+  const editor = () => ui.form(
     ui.input("draft").label("Name").required().maxLength(60),
     ui.buttonGroup(
-      ui.button("Cancel").onClick(() => state.editing = 0),
+      ui.button("Cancel").onClick(close),
       ui.button("Save").variant("primary").submit()
     )
   ).onSubmit(save)
-  return ui.column(
+  const list = () => ui.column(
     ui.text("Members").size("title"),
     ui.row(
       ui.input("query").hint("Search members").clearable(true),
@@ -53,4 +53,8 @@ export default function Directory({ ui, state }) {
       empty: ui.emptyState("No members", "Add a member to get started.", ui.button("Add").onClick(add))
     })
   )
+  return ui.pages({
+    render: list,
+    children: [{ when: state.editing, title: state.row ? "Edit member" : "Add member", render: editor, back: close }]
+  })
 }

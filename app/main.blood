@@ -102,6 +102,7 @@ priv enum Msg {
     Remix
     Open(u64)
     Back
+    Canvas
     Edit(str)
     Generate
     Reset
@@ -409,6 +410,10 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             if s.palette { cmds.focus(ui.key("root").child("shade").child("palette").child("prompt")) }
         }
         .Open(i) => focus(mut s, i)
+        .Canvas => {
+            s.history.clear()
+            s.selected = .None
+        }
         .Back => {
             if s.pending_action.is_some() { s.pending_action = .None; return move cmds }
             if !s.palette && !s.popovers.is_empty() { close_popover(mut s,mut cmds); return move cmds }
@@ -417,6 +422,10 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 s.palette = false
             } else if s.inspect { s.inspect = false; s.code = SourceCode {} } else {
                 if s.overlay.is_some() { close_layer(mut s,true,mut cmds); return move cmds }
+                if s.selected is .Some(i) {
+                    let depth = s.board.widgets[i].detail.trail.len()
+                    if depth > 0 { return on(mut s,parent_page(i,depth-1),move cmds) }
+                }
                 while !s.history.is_empty() {
                     let id = s.history.pop() ?? ""
                     if find_widget(s.board,id) is .Some(index) { focus(mut s,index); return move cmds }
@@ -555,7 +564,7 @@ pub fn main() -> u8 {
                 if advance(mut state, std.num.min(elapsed.to_f32() * 0.000000001, 0.055)) { scene.invalidate() }
             }
             let current = if state.selected is .Some(i) && state.progress >= 0.5 && !state.inspect {
-                "${state.toolkit}:${state.board.widgets[i].id}"
+                "${state.toolkit}:${state.board.widgets[i].id}:${state.board.widgets[i].detail.trail.len()}"
             } else { "" }
             if current != page {
                 let body = ui.key("root").child("detail").child("page").child("body")

@@ -24,21 +24,20 @@ export default function CRM({ ui, state, literal }) {
     back()
   }
   const stages = ["Trial", "Active", "Pending"]
-  if (state.mode === 2) return ui.form(
-    ui.text("New contact").size("title"),
+  const closeContact = () => state.mode = 1
+  const contactForm = () => ui.form(
     ui.text(literal(account.name)).color("muted"),
     ui.input("person").label("Full name").required().maxLength(60),
     ui.input("email").label("Work email").email().required().maxLength(100),
     ui.buttonGroup(
-      ui.button("Cancel").onClick(() => state.mode = 1),
+      ui.button("Cancel").onClick(closeContact),
       ui.button("Add contact").submit().variant("primary")
     )
   ).onSubmit(() => {
     contacts.add({ id: "p" + state.sequence.next++, company: account.id, name: state.person.trim(), email: state.email.trim() })
-    state.mode = 1
+    closeContact()
   })
-  if (state.mode) return ui.column(
-    ui.breadcrumbs("Accounts", account ? literal(account.name) : "New account"),
+  const accountForm = () => ui.column(
     ui.form(
       ui.input("company").label("Company").required().maxLength(64)
         .validate(name => companies.rows.some(c => c.id !== state.account && c.name.toLowerCase() === name.trim().toLowerCase()) ? "Company already exists." : ""),
@@ -70,11 +69,7 @@ export default function CRM({ ui, state, literal }) {
     ] : [])
   ).gap(14)
   const total = companies.rows.reduce((sum, c) => sum + c.amount, 0)
-  return ui.page().title("Accounts CRM").color("amber").preview(ui.column(
-    ui.text("Accounts CRM").size("title"),
-    ui.text(companies.rows.length + " companies").size("display"),
-    ui.text(contacts.rows.length + " contacts").color("amber")
-  )).density("md").detail(ui.column(
+  const list = () => ui.column(
     ui.row(ui.text("Accounts").size("title"), ui.space(true),
       ui.button("New account").icon("plus").key("new").variant("primary")
         .onClick(() => open({ id: "", name: "", stage: 0, amount: 0 }))),
@@ -92,5 +87,16 @@ export default function CRM({ ui, state, literal }) {
       bind: "row", sort: "sort", filter: "query", page: "page", limit: 5,
       actions: [{ label: "Open account", key: "open", run: open }]
     })
-  ).gap(16))
+  ).gap(16)
+  return ui.page().title("Accounts CRM").color("amber").preview(ui.column(
+    ui.text("Accounts CRM").size("title"),
+    ui.text(companies.rows.length + " companies").size("display"),
+    ui.text(contacts.rows.length + " contacts").color("amber")
+  )).density("md").detail(ui.pages({
+    render: list,
+    children: [{
+      when: state.mode > 0, title: account ? account.name : "New account", render: accountForm, back,
+      children: [{ when: state.mode === 2, title: "New contact", render: contactForm, back: closeContact }]
+    }]
+  }))
 }

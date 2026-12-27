@@ -24,7 +24,7 @@ const methods={...modifiers,component:[],records:[],page:pageModifiers,accordion
   form:[...modifiers.column,'onSubmit'],decimal:modifiers.number,breadcrumbs:modifiers.row,kbd:modifiers.badge,
   descriptionList:modifiers.keyValue,avatarGroup:modifiers.row,tree:modifiers.column,panels:modifiers.split,
   verticalTabs:modifiers.sidebar,notifications:[],wizard:modifiers.column,repeater:modifiers.column,
-  tagsInput:modifiers.column,commandPalette:modifiers.column,resourceTable:[],
+  tagsInput:modifiers.column,commandPalette:modifiers.column,resourceTable:[],pages:[],
   searchSelect:modifiers.column,notice:modifiers.card,datePresets:modifiers.buttonGroup,
   dashboard:modifiers.column,resourceList:modifiers.column,resourceDetail:modifiers.column,settings:modifiers.column,
   masterDetail:modifiers.split,editor:modifiers.column,workspace:modifiers.sidebar}
