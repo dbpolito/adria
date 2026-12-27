@@ -4,6 +4,41 @@ priv fn showcase_paths() -> Vec<str> {
     ["examples/customers.js","examples/analytics.js","examples/projects.js","examples/settings.js"]
 }
 
+// Desktop and --compile-demo share the same pages and scene fixtures.
+priv fn load_demo(mut s:State) -> Option<u8> needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
+    let paths = showcase_paths()
+    for name in ["crm","planner","insights","directory","billing","onboarding","controls","counter","fluent"] {
+        paths.push("examples/$name.js")
+    }
+    if load_pages(mut s,paths,"Examples",false) is .Some(status) { return .Some(status) }
+    for name in ["apps","schedule","operations","playground"] {
+        let text = if name == "playground" { gallery() } else {
+            load_document("examples/$name.json") catch { _ => {
+                std.sys.Stdio.eprintln("Cannot read examples/$name.json")
+                return .Some(2)
+            } }
+        }
+        let scene = parse_board(text) catch { _ => {
+            std.sys.Stdio.eprintln("Invalid demo scene: $name")
+            return .Some(2)
+        } }
+        for widget in scene.widgets {
+            let w = widget.clone()
+            if name == "apps" && w.id == "studio" { w.id = "components" }
+            s.board.widgets.push(move w)
+        }
+    }
+    // The overview always names the page, even for chart-only previews.
+    for w in mut s.board.widgets { w.sources[0] = "" }
+    s.board = parse_board(board_json(s.board)) catch { _ => {
+        std.sys.Stdio.eprintln("Invalid combined demo. Check widget IDs and canvas limits.")
+        return .Some(2)
+    } }
+    s.demo_grid = true
+    fit(mut s)
+    .None
+}
+
 priv fn stage_generated_page(mut s: State,response: str,index: Option<u64>) fails { kit.InvalidBoard,std.json.Bad } {
     check_canvas(response)?
     let blocks = response.trim().replace("\r\n","\n").split("\n```")
@@ -158,7 +193,7 @@ priv fn stage_mount(mut s: State,move draft: Board,target: u64) {
 priv fn load_pages(mut s: State,paths: Vec<str>,title: str,emit: bool) -> Option<u8>
     needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
     if paths.is_empty() || paths.len() > MAX_WIDGETS {
-        std.sys.Stdio.eprintln("Supply 1–12 page files.")
+        std.sys.Stdio.eprintln("Supply 1–$MAX_WIDGETS page files.")
         return .Some(2)
     }
     let worker: Option<std.sys.IoChild> = .None

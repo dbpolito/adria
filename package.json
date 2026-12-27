@@ -6,6 +6,7 @@
     "node": ">=24.2"
   },
   "scripts": {
+    "studio": "node scripts/studio.mjs",
     "demo:build": "node web/build.mjs --if-needed && node web/demo/build.mjs && node --test web/demo/test.mjs",
     "build:windows": "blood pkg fetch && blood build adria.main -o adria.exe && node scripts/build-worker.mjs",
     "test:windows": "npm run build:windows && blood build counter.main -o counter.exe && blood test && blood check && blood lint && npm test && adria.exe --validate examples/apps.json && adria.exe --validate examples/schedule.json",

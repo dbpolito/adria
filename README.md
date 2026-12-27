@@ -8,7 +8,7 @@ or have OpenCode generate one. Blood validates and renders its output.
 [Live demo](https://adria-demo.dbpolito.dev/) · [Documentation](docs/index.md) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md)
 
 After `make` and `npm ci`, run `npm run demo:build` and serve `site-demo/` over HTTP.
-The demo runs the four Meridian pages and component kit in the browser. Changes
+The browser and desktop demos open the same canvas of 29 examples. Changes
 last until reload. OpenCode generation and local file editing require the desktop app.
 
 For native Blood apps, see the [UI kit](kit/README.md). Try the standalone
@@ -140,7 +140,12 @@ See [separate page inputs](APPLICATIONS.md#separate-page-inputs).
 `make test` checks both binaries. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
 
-### Meridian
+### Explore the demo
+
+Run `./adria` to open all 29 examples together. Click **Accounts CRM**,
+**Project planner** or **Sales analytics** to open a full page. Press Escape
+to return to the canvas. Zoom in for live previews, or choose **Fit** for
+the overview. **Gallery** opens all 113 components.
 
 Open [Customers](examples/previews/customers.png), add a company and follow
 **Revenue report** to see the count change. Switch the reporting period in
@@ -163,6 +168,23 @@ Click a widget to work with its controls. **Esc** goes back through linked
 pages, then returns to the canvas.
 
 ### Application studio
+
+Start a persistent workspace with the [CRM](examples/crm.js),
+[project planner](examples/planner.js) and [sales dashboard](examples/insights.js):
+
+```sh
+npm run studio -- workspace team.json examples/crm.js examples/planner.js examples/insights.js
+./adria --scripts --workspace team.json
+```
+
+Run the first command once. Reopen `team.json` with the second command
+to resume editing. The file contains the scripts and live data in plain
+text. Keep it private and only enable scripts for trusted files.
+
+For a new page, run `npm run studio -- new Contacts.js` followed by
+`npm run studio -- dev Contacts.js`. Saving a valid edit reloads the
+page from its source and initial state. See [development](docs/development.md)
+for shared components and [recipes](docs/recipes.md) for the live examples.
 
 [All six apps](examples/previews/applications.png) · [Editable grid](examples/previews/grid.png) · [OpenCode-generated estimator](examples/previews/estimator.png)
 
@@ -337,7 +359,7 @@ State merges by name. Each supplied view replaces its entire tree. Omitted
 fields survive, including unused state names. `{"add": WIDGET}` and
 `{"remove":"usage"}` change membership. Wrap up to 12 operations in
 `{"patches":[...]}` for an atomic batch. Full scenes replace the workspace.
-Focus follows stable IDs. Scenes have 1–12 widgets, up to 512 nodes per
+Focus follows stable IDs. Scenes have 1–32 widgets, up to 512 nodes per
 widget, nesting depth 9 from root depth 0, and a 512 KiB JSON input limit.
 Each page can contain up to 128 KiB of UTF-8 source and 128 top-level state fields.
 

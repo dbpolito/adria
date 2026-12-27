@@ -89,9 +89,18 @@ if (process.argv.includes('--worker')) {
   buildWorker()
   process.exit(0)
 }
+// Nested sidebar, split and card layouts exceed Blood's default 1 MiB
+// Wasm stack. Reserve more space for the renderer only.
+const rendererEnv = {...env}
+if (process.platform !== 'win32') {
+  const linker = join(src, 'surface-ld')
+  writeFileSync(linker, '#!/bin/sh\nexec "$ADRIA_WASM_LD" "$@" -z stack-size=4194304\n', {mode:0o755})
+  rendererEnv.ADRIA_WASM_LD = env.BLOOD_WASM_LD || 'wasm-ld'
+  rendererEnv.BLOOD_WASM_LD = linker
+}
 execFileSync('blood', [
   'build', 'adria', '--emit', 'cdylib', '--target', 'wasm32-unknown-unknown', '-o', join(out, 'surface.wasm'),
-], {cwd: src, env, stdio: 'inherit'})
+], {cwd: src, env:rendererEnv, stdio: 'inherit'})
 if (!uiOnly) buildWorker()
 
 // Use the exact host and shader shipped with the locked compiler packages.

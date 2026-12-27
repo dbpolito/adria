@@ -98,12 +98,12 @@ priv fn plot(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: bool,
                     accumulated += span
                 } else if k == "candlestick" {
                     let close = row[3].to_f32()
-                    let color = if a <= close { MINT } else { 0xff95b5u32 }
+                    let color = if a <= close { palette[1] } else { palette[4] }
                     c.line(pt(x,base - h * b / high),pt(x,base - h * row[2].to_f32() / high),stroke(color,1.0,1.5))
                     c.line(pt(x,base - h * a / high),pt(x,base - h * close / high),ui.canvas.StrokeStyle { caps:0,..stroke(color,0.88,dx * 0.55) })
                 } else {
                     let next = std.num.max(0.0,accumulated + a - b)
-                    c.line(pt(x,base - h * accumulated / high),pt(x,base - h * next / high),ui.canvas.StrokeStyle { caps:0,..stroke(if a >= b { MINT } else { 0xff95b5u32 },0.85,dx * 0.7) })
+                    c.line(pt(x,base - h * accumulated / high),pt(x,base - h * next / high),ui.canvas.StrokeStyle { caps:0,..stroke(if a >= b { palette[1] } else { palette[4] },0.85,dx * 0.7) })
                     accumulated = next
                 }
             }

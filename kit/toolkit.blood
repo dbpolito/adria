@@ -128,8 +128,8 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
         let current = if k == "number" { "$value" } else { string_value(w,n.text) }
         let hint = if !n.hint.is_empty() { n.hint.clone() } else { label.clone() }
         let error = bound(n.error,w.state)
-        v.col(key,ui.Box { w: .Fixed(width),gap: 7.0 }) { mut v =>
-            if !label.is_empty() { v.text_box("label",label,.Fill,.Hug,font(mut v,13.0,MUTED,true)) }
+        v.col(key,ui.Box { w: .Fixed(width),gap:CONTROL_GAP }) { mut v =>
+            if !label.is_empty() { v.text_box("label",label,.Fill,.Hug,font(mut v,CAPTION_SIZE,INK,true)) }
             if live {
                 entry(w,n,i,current,hint,value,width,error,mut v)
             } else { v.text_box("value",current,.Fill,.Hug,font(mut v,14.0 * scale,color,false)) }
@@ -137,14 +137,14 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
         }
     } else if k == "radio" || k == "select" || k == "segmented" {
         let error = bound(n.error,w.state)
-        v.col(key,ui.Box { w: .Fixed(width),gap: 6.0 }) { mut v =>
-            if !label.is_empty() { v.text_box("label",label,.Fill,.Hug,font(mut v,13.0,MUTED,true)) }
+        v.col(key,ui.Box { w: .Fixed(width),gap:CONTROL_GAP }) { mut v =>
+            if !label.is_empty() { v.text_box("label",label,.Fill,.Hug,font(mut v,CAPTION_SIZE,INK,true)) }
             if k == "select" {
                 let choice = if value.to_u64() < n.options.len() { bound(n.options[value.to_u64()],w.state) } else { "Choose…" }
                 let field = v.style(ui.Style {
                     clip_children:true,pressed_border:.Some(ink(MUTED)),..field_surface(w.theme,error)
                 })
-                v.row("selected",ui.Box { w:.Fixed(width),h:.Fixed(if n.size.is_empty() { 34.0 } else { control_height(n.size) }),align:.Center,
+                v.row("selected",ui.Box { w:.Fixed(width),h:.Fixed(control_height(n.size)),align:.Center,
                     pad:ui.Insets.xy(10.0,0.0),gap:CONTROL_GAP,style:field }) { mut v =>
                     if live { v.on_click(popover_msg(i,n,v.scope_id())) }
                     v.text_box("label",choice,.Fill,.Fixed(18.0),font(mut v,13.0,INK,false))

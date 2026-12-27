@@ -44,6 +44,51 @@ make frames
 
 Run `make` after editing the worker template, SDK, context or normalizer. Run `npm run examples` to regenerate the application scenes. Node supports development and the optional HTTP producer. The native app and worker run without it.
 
+## Live development
+
+After `make` and `npm ci`, create a page and a reusable component:
+
+```sh
+npm run studio -- new Contacts.js
+npm run studio -- component Summary.js
+npm run studio -- dev Contacts.js Summary.js
+```
+
+In `Contacts.js`, add `Summary({ title: "Customers" }),` inside the
+`ui.column(...)` call and save. Studio watches the page, its `.state.json`
+and `.schema.json` files and each named component. Syntax diagnostics include
+the filename and location. Adria compiles and validates the result before
+updating the window. A failed edit leaves the last working scene visible.
+A successful reload reads the initial state again, discarding transient edits.
+
+Each component file declares a single named function, for example:
+
+```js
+function Summary({ title }, { ui, literal }) {
+  return ui.card(ui.text(literal(title)).size("title")).pad(16)
+}
+```
+
+The launcher inserts the supplied functions inside the page as `ui.component`
+factories. Each receives props and `{ ui, state, literal }` and returns a
+normal builder. Use explicit, unique keys on repeated interactive elements.
+No JavaScript imports or filesystem APIs are added to PsychoScript.
+
+To distribute a standalone page and its sidecars, run:
+
+```sh
+npm run studio -- build Combined.js Contacts.js Summary.js
+./adria --page Combined.js
+```
+
+To persist records, create a workspace once and reopen it with the two
+flags shown below. Studio refuses to overwrite existing outputs.
+
+```sh
+npm run studio -- workspace team.json examples/crm.js examples/planner.js examples/insights.js
+./adria --scripts --workspace team.json
+```
+
 ## Checks and releases
 
 `make test` runs the native and SDK suites. `npm run bench:fluent` measures
@@ -84,7 +129,7 @@ The development server listens on all IPv4 interfaces (`0.0.0.0`). Use it on a t
 
 The editor runs one page in a dedicated browser worker with a fresh Wasm instance per evaluation, 2,000,000 interpreter steps, a 32 MiB interpreter heap and a five-second worker deadline. Scripts cannot access the DOM, network or filesystem. Each example gets its initial state from the catalog. The generator writes the same values to a `.state.json` file beside each stateful page. Invalid edits leave the last working preview available. The link example includes a read-only destination. Browser previews accept text for native panels, substitute text glyphs for system symbols and do not contact OpenCode.
 
-`npm run docs:wasm` rebuilds both modules, verifies zero host imports, mounts every page at two widths and exercises pointer events and worker callbacks. Use `node web/build.mjs --ui` or `node web/build.mjs --worker` to rebuild one module during development. The docs commands use `--if-needed` to skip compilation when the generated files are current.
+`npm run docs:wasm` rebuilds both modules, verifies zero host imports, mounts every gallery page at 320, 420 and 660 pixels and checks text bounds, pointer events and worker callbacks. Use `node web/build.mjs --ui` or `node web/build.mjs --worker` to rebuild one module during development. The docs commands use `--if-needed` to skip compilation when the generated files are current.
 
 Edit the landing page, schema and this guide directly in `docs/`. The component entries in `scripts/catalog.mjs` supply the descriptions, schema notes, starting state and detail nodes. `scripts/docs.mjs` checks catalog coverage against `kit/primitives.blood`, writes the navigation, component pages, runnable PsychoScript and native fixtures, and imports the actions, scripting and data guides from README.md and APPLICATIONS.md.
 

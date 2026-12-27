@@ -5,11 +5,14 @@ import {openWindow} from '../../site-demo/window.js'
 import {EV} from '../../site-demo/abi.js'
 import {runRequest} from '../../site-demo/programs.js'
 
-test('Meridian runs a profile action and retains the result across canvas navigation',async t=>{
+test('the shared canvas opens every example and retains edits across gallery navigation',async t=>{
   const read=name=>readFileSync(`site-demo/${name}`)
   const w=await openWindow(read('surface.wasm'),1080,790,true)
   t.after(()=>w.close())
-  w.scene(read('workspace.json').toString(),false)
+  const scene=read('workspace.json').toString()
+  const {workspace:{widgets}}=JSON.parse(scene)
+  assert.equal(widgets.length,29)
+  w.scene(scene,false)
   let time=1,frame=w.step(time)
   const find=text=>frame.runs.find(run=>run.text===text)
   function click(text){
@@ -19,12 +22,19 @@ test('Meridian runs a profile action and retains the result across canvas naviga
       frame=w.step(time+=32,kind,0,Math.round((run.x+run.w/2)*16),Math.round((run.y+run.h/2)*16))
     }
   }
+  const details={crm:'Companies',planner:'Product launch',insights:'Sales performance'}
+  for(const {id,title} of widgets){
+    click(title)
+    assert.ok(find('←  Canvas'),`Failed to open ${title}`)
+    if(details[id]) assert.ok(find(details[id]),`Missing detail for ${id}`)
+    click('←  Canvas')
+  }
   click('Settings')
   click('Profile')
   click('Confirm profile')
   const {request}=frame.snapshot
   assert.equal(request.id,'settings')
-  assert.equal(request.widgets.length,4)
+  assert.equal(request.widgets.length,widgets.length)
   async function run(request){
     const {instance:{exports:e}}=await WebAssembly.instantiate(read('worker.wasm'))
     e.__wasm_call_ctors?.()
@@ -34,8 +44,11 @@ test('Meridian runs a profile action and retains the result across canvas naviga
   await run(request)
   assert.ok(find('●   Profile confirmed'))
   click('←  Canvas')
+  const zoom=()=>frame.runs.find(run=>/^\d+%$/.test(run.text)).text
+  const initial=zoom()
   click('+')
-  assert.ok(find('125%'))
+  const enlarged=zoom()
+  assert.notEqual(initial,enlarged)
   click('Gallery')
   assert.ok(find('Components'))
   click('column')
@@ -45,15 +58,17 @@ test('Meridian runs a profile action and retains the result across canvas naviga
   click('State')
   assert.equal(frame.snapshot.galleryPart,'State')
   click('←  Canvas')
-  assert.ok(find('125%'))
+  assert.ok(find(enlarged))
   click('Gallery')
   assert.ok(find('Save'))
   frame=w.step(time+=32,EV.key,0,27,0)
-  assert.ok(find('125%'))
+  assert.ok(find(enlarged))
   click('Settings')
   assert.ok(find('●   Profile confirmed'))
   click('←  Canvas')
   click('Component kit  →')
   click('←  Canvas')
-  assert.ok(find('Relationships'))
+  assert.ok(find('Accounts CRM'))
+  frame=w.step(time+=32,EV.resize,0,390*16,844*16)
+  for(const {title} of widgets) assert.ok(find(title),`Missing narrow preview: ${title}`)
 })

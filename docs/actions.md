@@ -31,7 +31,7 @@ State merges by name. Each supplied view replaces its entire tree. Omitted
 fields survive, including unused state names. `{"add": WIDGET}` and
 `{"remove":"usage"}` change membership. Wrap up to 12 operations in
 `{"patches":[...]}` for an atomic batch. Full scenes replace the workspace.
-Focus follows stable IDs. Scenes have 1–12 widgets, up to 512 nodes per
+Focus follows stable IDs. Scenes have 1–32 widgets, up to 512 nodes per
 widget, nesting depth 9 from root depth 0, and a 512 KiB JSON input limit.
 Each page can contain up to 128 KiB of UTF-8 source and 128 top-level state fields.
 

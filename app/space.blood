@@ -26,7 +26,7 @@ priv fn depth_order(board: Board) -> Vec<u64> {
 priv fn window_size(w: kit.Widget, zoom: f32) -> WindowSize {
     let scale = (0.93 + w.depth * 0.14) * zoom
     if zoom < 0.28 { return WindowSize { width: 18.0, height: 18.0, scale } }
-    if zoom < 0.66 { return WindowSize { width: 158.0, height: 44.0, scale } }
+    if zoom < 0.66 { return WindowSize { width: std.num.min(172.0,360.0 * zoom), height: 52.0, scale } }
     if !w.dimensions.is_empty() { return WindowSize { width:w.dimensions[0] * scale,height:w.dimensions[1] * scale,scale } }
     WindowSize { width: (if w.wide { 346.0 } else { 280.0 }) * scale, height: 186.0 * scale, scale }
 }
@@ -49,6 +49,15 @@ priv fn magnify(mut camera: Camera, factor: f32, anchor: kit.Point) {
 }
 
 priv fn fit(mut s: State) {
+    let grid = s.demo_grid && !s.toolkit
+    if grid {
+        let cols = if s.camera.width < 520.0 { 3u64 } else if s.camera.width < 720.0 { 4u64 } else { 5u64 }
+        let rows = (s.board.widgets.len() + cols - 1) / cols
+        for i in 0..s.board.widgets.len() {
+            s.board.widgets[i].x = ((i % cols).to_f32() - (cols - 1).to_f32() * 0.5) * 400.0
+            s.board.widgets[i].y = ((i / cols).to_f32() - (rows - 1).to_f32() * 0.5) * 212.0
+        }
+    }
     let radius_x: f32 = 1.0
     let radius_y: f32 = 1.0
     for w in s.board.widgets {
@@ -58,7 +67,7 @@ priv fn fit(mut s: State) {
     }
     let x = (s.camera.width * 0.5 - 24.0) / radius_x
     let y = (s.camera.height * 0.5 - 94.0) / radius_y
-    s.camera.zoom = std.num.clamp(std.num.min(x, y), 0.001, 1.0)
+    s.camera.zoom = std.num.clamp(std.num.min(x, y), if grid { 0.29 } else { 0.001 }, 1.0)
     s.camera.pan = kit.Point {}
 }
 
@@ -116,6 +125,7 @@ priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent) {
         return
     }
     if index is .Some(i) {
+        if !s.toolkit { s.demo_grid = false }
         if resizing {
             let scale = window_size(s.board.widgets[i],s.camera.zoom).scale
             let width = std.num.clamp((event.rect.w + event.dx) / scale,180.0,900.0)
@@ -169,6 +179,7 @@ priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
     if ev.kind == ui.engine.EV_RESIZE {
         s.camera.width = a
         s.camera.height = b
+        if s.demo_grid && !s.toolkit && s.flight.is_none() { fit(mut s) }
     }
     if s.flight.is_some() || s.palette { return false }
     if ev.kind == ui.engine.EV_MOVE {

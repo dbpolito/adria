@@ -2,6 +2,15 @@ namespace kit
 
 pub const CONTROL_RADIUS: f32 = 7.0
 pub const CONTROL_GAP: f32 = 6.0
+pub const CAPTION_SIZE: f32 = 13.0
+pub const BODY_SIZE: f32 = 14.0
+pub const TITLE_SIZE: f32 = 18.0
+pub const DISPLAY_SIZE: f32 = 32.0
+
+pub fn text_size(size:str,code:bool = false) -> f32 {
+    if size == "display" { DISPLAY_SIZE } else if size == "title" { TITLE_SIZE }
+    else if size == "small" || code { CAPTION_SIZE } else { BODY_SIZE }
+}
 
 pub fn control_height(size:str) -> f32 {
     if size == "sm" { 30.0 } else if size == "lg" { 42.0 } else { 36.0 }
@@ -63,8 +72,10 @@ pub struct Theme {
 
 pub fn appearance(light: bool,accent: str) -> Theme {
     if light {
-        return Theme { light:true,paper:0xfafafa,surface:0xffffff,elevated:0xf0f0f2,text:0x202024,
-            muted:0x626672,accent:if accent.is_empty() { 0x6150c5 } else { tint(accent) } }
+        let theme = Theme { light:true,paper:0xfafafa,surface:0xffffff,elevated:0xf0f0f2,text:0x202024,
+            muted:0x626672,accent:0x6150c5 }
+        if !accent.is_empty() { theme.accent = tone(theme,accent) }
+        return theme
     }
     Theme { accent:if accent.is_empty() { LILAC } else { tint(accent) } }
 }
@@ -72,7 +83,7 @@ pub fn appearance(light: bool,accent: str) -> Theme {
 pub fn tone(t: Theme,value: str) -> u32 {
     let name = semantic(value)
     if name == "lilac" || name == "accent" { return t.accent }
-    if name == "ink" { return t.text }
+    if name == "ink" || name.is_empty() { return t.text }
     if name == "muted" { return t.muted }
     if t.light {
         if name == "mint" { return 0x087859 }
@@ -98,7 +109,8 @@ pub fn surface(t: Theme,radius: f32) -> ui.Style {
 pub fn control(color: u32,active: bool) -> ui.Style {
     ui.Style {
         bg:.Some(ui.Color.from_rgb(color,if active { 0.12 } else { 0.035 }))
-        hover_bg:.Some(ui.Color.from_rgb(color,0.10)),radius:7.0
+        hover_bg:.Some(ui.Color.from_rgb(color,if active { 0.16 } else { 0.10 })),radius:CONTROL_RADIUS
+        pressed_bg:.Some(ui.Color.from_rgb(color,0.19))
         border:.Some(ui.Color.from_rgb(color,if active { 0.22 } else { 0.08 })),border_w:1.0
         pad:ui.Insets.xy(6.0,7.0)
     }

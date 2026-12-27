@@ -257,8 +257,8 @@ views before Blood validates the updates.
 
 ## Page functions
 
-`./adria` mounts four Meridian source files from `examples/` in the native
-interpreter. To try a new page, save both files and run
+`./adria` opens the shared demo canvas with all the example pages and scenes.
+To try a new page by itself, save both files and run
 `./adria --page budget.js`.
 
 `budget.state.json`

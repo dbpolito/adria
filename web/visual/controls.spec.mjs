@@ -12,7 +12,8 @@ async function activate(page,name) {
 }
 
 // Compare the actual Canvas 2D output. Allow small differences in font rasterization.
-for (const [name,width,light] of [['controls',640,false],['billing',360,true],['directory',640,true],['onboarding',360,false]]) {
+for (const [name,width,light] of [['controls',640,false],['billing',360,true],['directory',640,true],['onboarding',360,false],
+  ['crm',720,true],['planner',720,false],['insights',720,true]]) {
   test(`${name} at ${width}px`,async ({page})=>{
     await page.setViewportSize({width,height:1100})
     await page.goto(`/assets/live/preview.html?recipe=${name}`)
@@ -38,6 +39,47 @@ test('Return exposes invalid feedback and correction restores the description',a
   await expect(page.locator('#state')).toContainText('"saved": 1')
   await expect(email).not.toHaveAttribute('aria-invalid','true')
   await expect(email).toHaveAttribute('aria-description',"We'll send the receipt here.")
+})
+
+test('sales pagination remains reachable on narrow screens',async ({page})=>{
+  await page.setViewportSize({width:322,height:1000})
+  await page.goto('/assets/live/preview.html?recipe=insights')
+  await expect(page.locator('#access button').first()).toBeAttached()
+  await page.locator('#surface').hover()
+  await page.mouse.wheel(0,500)
+  await activate(page,'›')
+  await expect(page.locator('#state')).toContainText('"page": 1')
+})
+
+test('encrypted backup restores values without passing the password into state',async ({page},testInfo)=>{
+  await page.goto('/assets/live/preview.html?recipe=billing')
+  const email=page.getByRole('textbox',{name:'Send to'})
+  await email.click()
+  await email.pressSequentially('ada@example.org')
+  await page.getByRole('button',{name:'State',exact:true}).click()
+  const backup=page.getByRole('button',{name:'Backup',exact:true})
+  await backup.click()
+  const password=page.getByLabel('Backup password')
+  const value='local test passphrase'
+  await password.fill(value)
+  await expect(password).toHaveAttribute('type','password')
+  await page.getByLabel('Show password').check()
+  await expect(password).toHaveAttribute('type','text')
+  const download=page.waitForEvent('download')
+  await page.getByText('Download backup').click()
+  const path=testInfo.outputPath('billing.adria')
+  await (await download).saveAs(path)
+  await page.getByRole('button',{name:'Reset'}).click()
+  await expect(email).toHaveValue('')
+  await backup.click()
+  await page.locator('input[type=file]').setInputFiles(path)
+  await password.fill(value+'x')
+  await page.getByText('Restore backup').click()
+  await expect(page.getByRole('alert')).toContainText('Check the password')
+  await password.fill(value)
+  await page.getByText('Restore backup').click()
+  await expect(email).toHaveValue('ada@example.org')
+  await expect(page.locator('#state')).not.toContainText(value)
 })
 
 test('attachment approval stores only the filename',async ({page})=>{

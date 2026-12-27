@@ -49,19 +49,19 @@ priv fn draw_shapes(n: Node, w: Widget, width: f32, height: f32, mut c: ui.canva
         for shape in n.kids {
             let p = shape.points
             let start = pt(width * p[0] * 0.01, height * p[1] * 0.01)
-            let pen = stroke(tint(shape.color), 0.95, 2.5)
+            let pen = stroke(tone(w.theme,shape.color), 0.95, 2.5)
             if shape.kind == "line" { c.line(start, pt(width * p[2] * 0.01, height * p[3] * 0.01), pen) }
             else { c.arc(start, side * p[2] * 0.01, 0.0, std.f32.TAU, pen) }
         }
         return
     }
-    let palette = [AMBER, MINT, LILAC, BLUE, 0xff95b5u32]
+    let palette = [tone(w.theme,"amber"),tone(w.theme,"mint"),w.theme.accent,tone(w.theme,"blue"),tone(w.theme,"rose")]
     let multi = n.kind == "rings"
     let count = if multi { n.kids.len() } else { 1u64 }
     let pitch = side * 0.41 / (count.to_f32() + 0.45)
     let thickness = std.num.min(pitch * 0.7, side * 0.083)
     for j in 0..count {
-        let color = if multi { palette[j] } else { tint(n.color) }
+        let color = if multi { palette[j] } else { tone(w.theme,n.color) }
         let text = if multi { n.kids[j].text } else { n.text }
         let value = std.num.min(100u64,std.num.parse_u64(bound(text, w.state)) ?? 0)
         let radius = side * 0.43 - pitch * j.to_f32()
@@ -93,7 +93,7 @@ priv fn spaced_row(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,mut v
         else if child.kind == "button" || child.kind == "dialog" || child.kind == "drawer" {
             size = v.measure_text(button_state(w,child).label,ui.Font.sized(13.0 * scale,ui.FACE_SEMIBOLD)) + 24.0
         } else if child.kind == "text" {
-            let pts = if child.size == "small" { 13.0 } else if child.size == "title" { 18.0 } else if child.size == "display" { 32.0 } else { 14.0 }
+            let pts = text_size(child.size)
             size = v.measure_text(bound(child.text,w.state),ui.Font.sized(pts * scale,ui.FACE_SEMIBOLD)) + 4.0
         } else { return false }
         sizes.push(size)
@@ -152,7 +152,7 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
         render_button(w,n,button_state(w,n),i,key,width,scale,interactive,false,mut v)
         return
     }
-    let color = if interactive { tone(w.theme,n.color) } else { tint(n.color) }
+    let color = tone(w.theme,n.color)
     let gap = n.gap * scale
     let count = n.kids.len()
     let label = if k == "code" { n.text.clone() } else { bound(n.text, w.state) }
@@ -225,7 +225,7 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
             let end = pt(pad + (width - 2.0 * pad) * value * 0.01, h * 0.5)
             c.line(start, pt(width - pad, h * 0.5), stroke(color, 0.18, 5.0))
             if value > 0.0 { c.line(start, end, stroke(color, 1.0, 5.0)) }
-            if k == "slider" { c.line(end, pt(end.x + 0.1, end.y), stroke(INK, 1.0, 16.0)) }
+            if k == "slider" { c.line(end, pt(end.x + 0.1, end.y), stroke(w.theme.text, 1.0, 16.0)) }
         }
         if interactive && k == "slider" {
             v.on_drag { ev =>
@@ -253,9 +253,7 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
             v.text_box("label", title, .Fill, .Hug, centered(mut v, size, color))
         }
     } else {
-        let size = if n.size == "display" { 32.0 }
-            else if n.size == "title" { 18.0 }
-            else if n.size == "small" || k == "code" { 13.0 } else { 14.0 }
+        let size = text_size(n.size,k == "code")
         let bold = n.weight == "medium" || (n.weight.is_empty() && (n.size == "display" || n.size == "title"))
         let face = if k == "code" { ui.FACE_MONO } else if bold { ui.FACE_SEMIBOLD } else { 0u8 }
         let align: ui.TextAlign = if n.align == "center" { .Center } else if n.align == "end" { .Right } else { .Left }

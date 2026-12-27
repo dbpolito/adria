@@ -141,7 +141,7 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
     }
     // End alignment permits negative origins while a window straddles the viewport.
     v.col("slot-$i", ui.Box { w: .Fixed(right), h: .Fixed(bottom), align: .End, justify: .End }) { mut v =>
-        let pad = if dot { 0.0 } else if compact { 12.0 } else { 19.0 * scale }
+        let pad = if dot { 0.0 } else if compact { 8.0 } else { 19.0 * scale }
         v.col("widget", ui.Box { w: .Fixed(cw), h: .Fixed(ch), style: st, pad: ui.Insets.all(pad), gap: 9.0 * scale, justify: .Center }) { mut v =>
             v.on_click(.Open(i))
             v.on_drag { ev => .Some(.Drag(.Some(i), ev)) }

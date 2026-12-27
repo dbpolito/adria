@@ -30,7 +30,7 @@ Save this as `capacity.json`. The slider writes `used`; the metric and both prev
 
 ## Document
 
-One UTF-8 JSON object, up to 512 KiB (524,288 bytes). `title` is a nonblank string of up to 64 bytes. `widgets` contains 1–12 widgets. Both fields are required. Unknown and duplicate fields are rejected. Identifiers use 1–40 ASCII letters, digits, underscores or hyphens.
+One UTF-8 JSON object, up to 512 KiB (524,288 bytes). `title` is a nonblank string of up to 64 bytes. `widgets` contains 1–32 widgets. Both fields are required. Unknown and duplicate fields are rejected. Identifiers use 1–40 ASCII letters, digits, underscores or hyphens.
 
 ## Widget
 

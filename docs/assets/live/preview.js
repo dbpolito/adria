@@ -1,6 +1,7 @@
 import {start} from './host.js'
 import {createEditor} from './code.js'
 import {chooseAttachment} from './attachment.js'
+import {backupDialog} from './backup.js'
 
 const el=id=>document.getElementById(id)
 const recipe=new URLSearchParams(location.search).get('recipe')
@@ -16,7 +17,10 @@ function fail(error) {
 }
 
 function show(widget) {
-  const board={title:'Playground',widgets:[widget,...related]}
+  // Long task lists and contact editors can outgrow their iframe. Keep the
+  // scroll container in the host so the worker sees the original page tree.
+  const view=recipe ? {...widget,detail:{scroll:[widget.detail],height:parseInt(surface.style.height)-32}} : widget
+  const board={title:'Playground',widgets:[view,...related]}
   const scene=JSON.stringify(browsing?{gallery,scene:board,part:galleryPart}:board)
   const previous=current
   current=widget
@@ -28,13 +32,13 @@ function evaluate(widget,action,resultField) {
   if(pending) return
   pending=true
   el('error').hidden=true
-  for(const id of ['run','reset','theme','edit']) el(id).disabled=true
+  for(const id of ['run','reset','theme','edit','backup']) el(id).disabled=true
   surface.inert=true
   function finish(error,result) {
     clearTimeout(timeout)
     pending=false
     surface.inert=false
-    for(const id of ['run','reset','theme','edit']) el(id).disabled=false
+    for(const id of ['run','reset','theme','edit','backup']) el(id).disabled=false
     try {
       if(error) throw error
       show(result)
@@ -96,7 +100,7 @@ async function init(){
     const {height,widgets}=catalog[key]
     ;[original,...related]=widgets
     surface.style.height=`${height}px`
-    surface.style.minWidth=['kanban','table','sheet'].includes(key)?'420px':'270px'
+    surface.style.minWidth=['kanban','table','sheet','planner'].includes(key)?'420px':recipe?'320px':'270px'
     restore()
     if(load){show(original);run()}
   }
@@ -155,10 +159,16 @@ async function init(){
     }
   }
   el('run').onclick=run
+  el('backup').onclick=()=>backupDialog(recipe,current.state,state=>{
+    source.value=original.program
+    initial.value=JSON.stringify(state,null,2)
+    run()
+  })
   for(const id of ['script','values']) el(id).onclick=()=>{
     const editing=id==='script'
     el('source').hidden=!editing
     el('format').hidden=!editing
+    el('backup').hidden=editing || !recipe || !globalThis.crypto?.subtle
     if(editing) source.measure()
     el('states').hidden=editing
     el('script').setAttribute('aria-pressed',String(editing))

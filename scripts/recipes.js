@@ -1,6 +1,45 @@
 // Embedded inside renderPage. These helpers return ordinary Kit nodes.
 const safe = value => literal ? literal(value) : String(value)
 const listOf = items => items.length===1 && Array.isArray(items[0]) ? items[0] : items
+ui.component = render => (props={}) => {
+  const node=render(props,{ui,state,literal})
+  if(!isComponent(node)) throw Error("Custom components must return a UI node")
+  return node
+}
+ui.records = name => {
+  const rows=state[name]
+  if(!Array.isArray(rows)) throw Error("Expected an array in state."+name)
+  const valid=id=>typeof id==="string" && id.trim()!=="" || Number.isSafeInteger(id)
+  const ids={}
+  for(const row of rows) {
+    const key=typeof row?.id+":"+row?.id
+    if(!valid(row?.id) || ids[key]) throw Error("Each "+name+" record needs a unique id")
+    ids[key]=true
+  }
+  const get=id=>rows.find(row=>row.id===id)
+  return {
+    rows,get,
+    where:(field,value)=>rows.filter(row=>row[field]===value),
+    add(row) {
+      if(!valid(row?.id) || get(row.id)) throw Error("Missing or duplicate id in "+name)
+      if(rows.length>=100) throw Error("Only 100 records fit in "+name)
+      rows.push(row)
+    },
+    edit(id,values) {
+      const row=get(id)
+      if(!row) throw Error("Unknown id in "+name)
+      for(const key of Object.keys(values)) {
+        if(["id","constructor","prototype","__proto__"].includes(key)) throw Error("Reserved field: "+key)
+        row[key]=values[key]
+      }
+    },
+    remove(id) {
+      const at=rows.indexOf(get(id))
+      if(at<0) throw Error("Unknown id in "+name)
+      rows.splice(at,1)
+    }
+  }
+}
 let failedForm
 let formIndex = 0
 
@@ -127,6 +166,12 @@ ui.searchSelect = (query,selection,search) => {
 
 // Row and bulk callbacks use source records, even after a native sort or filter.
 ui.resourceTable = (rows,columns,options={}) => {
+  if(options.loading) return ui.skeleton(true)
+  if(options.error) return ui.callout(safe(options.error)).tone("error")
+  if(!Array.isArray(rows) || rows.length>100) throw Error("resourceTable expects up to 100 records")
+  if(!columns.length || columns.length>8) throw Error("resourceTable expects 1–8 columns")
+  if(options.actions && !options.bind) throw Error("Row actions need a bind field")
+  if(options.bulkActions && !options.selection) throw Error("Bulk actions need a selection field")
   if(!rows.length) return options.empty ?? ui.emptyState("No records","")
   const table = ui.table([columns.map(c=>c.label ?? c.field),
     ...rows.map(row=>columns.map(c=>safe(c.value ? c.value(row) : row[c.field] ?? "")))])

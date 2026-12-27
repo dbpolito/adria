@@ -152,6 +152,39 @@ test('Wasm / templates mount, validate and update records through the shared wor
   assert.ok(paint(page).runs.some(r=>r.text==='Studio'))
 })
 
+test('Wasm / related contacts, task edits and regional sales update their views',async t=>{
+  const w=await openWindow(ui,720,740,true)
+  t.after(()=>w.close())
+  let time=0
+  function act(widget,action,changes={}) {
+    const page=run({...widget,state:{...widget.state,...changes}},action)
+    w.scene(JSON.stringify({title:'Test',widgets:[page]}),true)
+    assert.ok(w.step(++time).runs.length)
+    return page
+  }
+  let page=act(recipes.crm.widgets[0],'onClick:open',{row:1})
+  const contact=page.detail.column[3].row[2]
+  page=act(page,contact.onClick.script)
+  page=act(page,page.detail.column.at(-1).buttonGroup[1].onClick.script,{person:'Bee',email:'bee@example.org'})
+  assert.equal(page.state.contacts.at(-1).company,'co1')
+  page=act(page,'onClick:save',{company:'Renamed'})
+  assert.equal(page.state.companies[0].name,'Renamed')
+  page=act(page,'onClick:new')
+  page=act(page,'onClick:save',{company:'Studio',amount:'4000'})
+  assert.equal(page.state.companies.at(-1).amount,4000)
+  page=act(recipes.planner.widgets[0],'onClick:new')
+  page=act(page,'onClick:save',{name:'Test task',lane:2})
+  assert.equal(page.state.tasks.at(-1).column,'done')
+  page=act(page,'onClick:edit',{view:1,row:5})
+  page=act(page,'onClick:save',{name:'Review',lane:1})
+  assert.equal(page.state.tasks.at(-1).name,'Review')
+  const dashboard=recipes.insights.widgets[0]
+  page=act(dashboard,dashboard.detail.column[0].row[1].onChange.script,{region:2,chart:1,page:2})
+  assert.equal(page.state.page,0)
+  assert.deepEqual(page.detail.column[2].card[1].chart,[12,21,17,25,24,32])
+  assert.equal(page.detail.column.at(-1).table.length,7)
+})
+
 test('Wasm / composed controls render through the native parser',async t=>{
   const w=await openWindow(ui,520,580,true)
   t.after(()=>w.close())
@@ -306,10 +339,15 @@ test('every documented program mounts and paints in the shared gallery',async t=
       assert.deepEqual(widget.initialState,initial)
       assert.equal(nativeExamples[key].source,page.program)
       assert.deepEqual(nativeExamples[key].fields.toSorted(),Object.keys(widget.state).toSorted())
-      for(const [width,light] of [[660,false],[420,true]]){
+      for(const [width,light] of [[660,false],[420,true],[320,true]]){
         w.scene(JSON.stringify({title:'Preview',widgets:[widget,...related]}),light)
         const frame=w.step(performance.now(),EV.resize,0,width*16,height*16)
         assert.deepEqual(frame.snapshot.state,widget.state)
+        for(const run of frame.runs) {
+          assert.ok(run.size>=10,`${slug}: undersized text at ${width}px`)
+          assert.ok(run.x>=-1 && run.y>=-1 && run.x+run.w<=width+1 && run.y+run.h<=height+1,
+            `${slug}: ${run.text} extends outside the ${width} × ${height} preview`)
+        }
         assert.ok(frame.count>1 || frame.runs.length || frame.triCount || frame.strokeCount || frame.controls.length || slug==='space','empty frame')
       }
     } catch(error){throw Error(`${slug}: ${error.message}`,{cause:error})}

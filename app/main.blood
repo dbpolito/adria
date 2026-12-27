@@ -12,6 +12,7 @@ priv struct State {
     board: Board
     alternate: Option<Board> = .None
     toolkit: bool = false
+    demo_grid: bool = false
     open_gallery: bool = false
     external: bool = false
     scripts: bool = false
@@ -481,7 +482,7 @@ pub fn main() -> u8 {
                 let _ = args.remove(0) ?? ""
             }
             if args.len() == 1 && kit.one_of(args[0],["--showcase","--compile-demo","--gallery"]) {
-                if load_pages(mut state,showcase_paths(),"Meridian",false) is .Some(status) { return status }
+                if load_demo(mut state) is .Some(status) { return status }
                 if args[0] == "--compile-demo" { return compile_demo(state) }
                 state.open_gallery = args[0] == "--gallery"
                 args = []

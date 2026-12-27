@@ -48,3 +48,26 @@ patch via atomic rename. The target needs `query` (string), `sort`, `page` and
 `chosen` (numbers). Use a disposable output file: the producer replaces it.
 Endpoint selection is outside the generated scene. No API credentials are
 provided to the interpreter.
+
+### Browse records
+
+Open a JSON file you select explicitly, a public HTTP endpoint or a trusted
+HTTPS endpoint that requires a bearer token:
+
+```sh
+node scripts/data-feed.mjs browse ./accounts.json --file
+node scripts/data-feed.mjs browse "$RECORDS_URL"
+node scripts/data-feed.mjs browse "$PRIVATE_URL" --token
+```
+
+The launcher opens a temporary read-only view and loads records asynchronously.
+It shows loading, empty and error states. Search and sort operate on the
+loaded records. Pages show eight rows. Use an array of up to 100 flat objects
+with up to eight columns and 256,000 bytes total. The HTTP timeout is eight
+seconds. The viewer deletes its temporary scene on normal exit.
+
+`--token` reads a hidden value in an interactive terminal. Only use an
+endpoint you trust. The launcher includes the token in the HTTPS Authorization
+header and refuses redirects. Keep secrets out of URLs, scripts and records.
+Returned data can be displayed, inspected and shared with OpenCode. The
+interpreter cannot choose files, provide an endpoint or request credentials.

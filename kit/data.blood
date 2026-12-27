@@ -224,7 +224,7 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                                 let status = std.text.lower(value)
                                 let tone = if one_of(status,["paid","complete","active","delivered","resolved"]) { MINT }
                                     else if one_of(status,["pending","waiting","investigating"]) { AMBER }
-                                    else if one_of(status,["failed","overdue","cancelled"]) { 0xff95b5u32 } else { LILAC }
+                                    else if one_of(status,["failed","overdue","cancelled"]) { tone(w.theme,"danger") } else { LILAC }
                                 v.row("status",ui.Box { align:.Center,gap:6.0 }) { mut v =>
                                     v.rect("dot",ui.Box { w:.Fixed(6.0),h:.Fixed(6.0),style:v.style(ui.Style { radius:3.0,bg:.Some(ink(tone)) }) })
                                     v.text_box("value",value,.Fill,.Hug,font(mut v,size,tone,false))
@@ -264,7 +264,7 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
             for j in 0..n.rows.len() {
                 let left = bound(n.rows[j][0],w.state)
                 let right = bound(n.rows[j][1],w.state)
-                let tone = if k == "diff" { if left == "+" { MINT } else if left == "-" { 0xff95b5u32 } else { MUTED } } else { color }
+                let tone = if k == "diff" { if left == "+" { MINT } else if left == "-" { tone(w.theme,"danger") } else { MUTED } } else { color }
                 let prefix = if k == "timeline" { "●   " } else { "" }
                 let span = if k == "diff" { 26.0 } else if k == "keyValue" && width < 300.0 { width * 0.55 } else { width * 0.32 }
                 v.row_ix(j,ui.Box { gap:6.0,pad:ui.Insets.xy(0.0,4.0) }) { mut v =>
@@ -311,10 +311,10 @@ priv fn graph(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: bool
             c.arc(center,height * 0.4,2.36,7.07,stroke(color,0.14,height * 0.085))
             if fraction > 0.0 { c.arc(center,height * 0.4,2.36,2.36 + fraction * 4.71,stroke(color,1.0,height * 0.085)) }
             let angle = 2.36 + fraction * 4.71
-            c.line(center,pt(center.x + height * 0.28 * std.f32.cos(angle),center.y + height * 0.28 * std.f32.sin(angle)),stroke(INK,1.0,3.0))
+            c.line(center,pt(center.x + height * 0.28 * std.f32.cos(angle),center.y + height * 0.28 * std.f32.sin(angle)),stroke(w.theme.text,1.0,3.0))
             return
         }
-        let palette = [MINT,BLUE,LILAC,AMBER,0xff95b5u32]
+        let palette = [tone(w.theme,"mint"),tone(w.theme,"blue"),w.theme.accent,tone(w.theme,"amber"),tone(w.theme,"rose")]
         let angle: f32 = -1.571
         let pitch = width / count.to_f32()
         let last = pt(0.0,height)
@@ -352,7 +352,7 @@ priv fn graph(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: bool
                 let x = (j.to_f32() + 0.5) * pitch
                 let bar = pitch * (if k == "histogram" { 0.97 } else { 0.66 })
                 if value > 0.0 {
-                    c.line(pt(x,height),pt(x,height * (1.0 - fraction)),ui.canvas.StrokeStyle { caps:0,..stroke(if active { INK } else { color },if active { 1.0 } else { 0.74 },bar) })
+                    c.line(pt(x,height),pt(x,height * (1.0 - fraction)),ui.canvas.StrokeStyle { caps:0,..stroke(if active { w.theme.text } else { color },if active { 1.0 } else { 0.74 },bar) })
                 }
             }
         }

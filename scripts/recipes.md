@@ -4,6 +4,43 @@ Each example is a complete page. Save the script and its matching state file
 in one directory and run `./adria --page path/to/billing.js`, substituting the
 script you chose. Edits in the playground stay local.
 
+On desktop, [create a workspace](development.md#live-development) to keep
+changes between launches. In the browser, open **State → Backup** on a secure
+origin to download an encrypted copy of the live values. Restore it in the
+same template using the password you chose. Restoring replaces the current
+script with the original example. The password stays in the browser dialog,
+outside PsychoScript. Browser backups use Web Crypto with AES-GCM and a key
+derived from the password using PBKDF2-SHA-256. Keep your password safe.
+
+## Customer accounts
+
+Select a company and open its account. Add a contact, edit its annual value
+and save. Contacts use the company ID, so sorting or renaming a company
+keeps the relationship intact. Remove all contacts before deleting an account.
+
+<!-- crm -->
+
+`ui.records("companies")` wraps a state array. Each record needs a unique
+nonempty string or integer `id`. Use `.rows`, `.get(id)` and
+`.where("company", id)` for reads. Call `.add(record)`, `.edit(id, changes)`
+or `.remove(id)` in an event handler. The page controls relationship rules
+such as preventing deletion of a company with contacts. Table selection is
+positional, so capture the ID before opening an editor.
+
+## Project planner
+
+Drag a task between columns or use **Task list** to change its status with
+the keyboard. Both views edit the same records. The board holds 12 tasks.
+
+<!-- planner -->
+
+## Sales analytics
+
+Compare regional sales with targets. Pick a region to recalculate the
+metrics, switch the chart type and sort or page through the source records.
+
+<!-- insights -->
+
 ## Controls and design tokens
 
 Switch between light and dark. Try **Edit profile**, change the name, then
@@ -74,6 +111,8 @@ eight columns. A column has `field`, optional `label`, `format` (`text`,
 actions and `selection` for bulk actions. Clear both after deleting records:
 the native table identifies rows by one-based source position. `empty`
 accepts a replacement view when there are no records.
+Pass `loading: true` for a skeleton, or `error: message` for a callout.
+See [data sources](data.md) for the asynchronous host viewer.
 
 ## Guided setup
 

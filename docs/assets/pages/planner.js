@@ -1,0 +1,56 @@
+export default function Planner({ ui, state }) {
+  const tasks = ui.records("tasks")
+  const lanes = ui.records("lanes")
+  const selected = tasks.get(state.editing)
+  const done = tasks.where("column", "done").length
+  const count = tasks.rows.length
+  function edit(task) {
+    state.editing = task ? task.id : "new"
+    state.name = task ? task.name : ""
+    state.notes = task ? task.description : ""
+    state.lane = task ? lanes.rows.indexOf(lanes.get(task.column)) : 0
+  }
+  const close = () => {
+    state.editing = ""
+    state.row = 0
+  }
+  if (state.editing) return ui.form(
+    ui.text(selected ? "Edit task" : "New task").size("title"),
+    ui.input("name").label("Task").required().maxLength(40),
+    ui.input("notes").label("Details").maxLength(120),
+    ui.select("lane").options(lanes.rows.map(l => l.name)).label("Status").reactive(false),
+    ui.buttonGroup(
+      ui.button("Cancel").onClick(close),
+      ...(selected ? [ui.button("Delete").variant("danger").confirm("Delete task?").onClick(() => {
+        tasks.remove(selected.id)
+        close()
+      })] : []),
+      ui.button("Save task").submit().key("save").variant("primary")
+    )
+  ).onSubmit(() => {
+    const fields = { name: state.name.trim(), description: state.notes.trim(), column: lanes.rows[state.lane].id }
+    if (selected) tasks.edit(selected.id, fields)
+    else tasks.add({ id: "task" + state.sequence.next++, ...fields })
+    close()
+  })
+  return ui.page().title("Project planner").color("mint").preview(ui.column(
+    ui.text("Project planner").size("title"),
+    ui.text(done + " of " + count + " tasks complete"),
+    ui.progress(String(Math.round(done * 100 / Math.max(1, count)))).color("mint")
+  )).detail(ui.column(
+    ui.row(ui.text("Product launch").size("title"), ui.space(true),
+      ...(count < 12 ? [ui.button("New task").key("new").icon("plus").variant("primary").size("small").onClick(() => edit())]
+        : [ui.badge("Board full")])),
+    ui.text(done + " of " + count + " tasks complete").color("muted"),
+    ui.progress(String(Math.round(done * 100 / Math.max(1, count)))).color("success"),
+    ui.segmented("view").options(["Board", "Task list"]).color("accent"),
+    !count ? ui.emptyState("No tasks", "Add a task to plan the launch.") :
+      state.view ? ui.resourceTable(tasks.rows, [
+        { field: "name", label: "Task" },
+        { field: "column", label: "Status", value: task => lanes.get(task.column).name }
+      ], {
+        bind: "row", sort: "sort", page: "page", limit: 5,
+        actions: [{ label: "Edit task", key: "edit", icon: "pencil", run: edit }]
+      }) : ui.kanban("tasks").bind("lanes").key("board")
+  ).gap(14))
+}

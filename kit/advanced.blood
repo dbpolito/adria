@@ -329,12 +329,13 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
         }
     } else if k == "kpi" || k == "delta" || k == "swatch" {
         let text = bound(n.text,w.state)
-        let tone = if k == "delta" && text.starts_with("-") { 0xff95b5u32 }
+        let tone = if k == "delta" && text.starts_with("-") { tone(w.theme,"danger") }
             else if k == "swatch" { tint(text) } else if k == "delta" { MINT } else { color }
         v.col(key,ui.Box { w:.Fixed(width),gap:6.0,pad:ui.Insets.all(n.pad * scale),style:v.style(ui.Style {
             bg:.Some(ui.Color.from_rgb(tone,if k == "swatch" { 0.25 } else { 0.0 })),radius:n.radius }) }) { mut v =>
             if !n.label.is_empty() { v.text_box("name",bound(n.label,w.state),.Fill,.Hug,font(mut v,13.0 * scale,MUTED,true)) }
-            v.text_box("value",text,.Fill,.Hug,font(mut v,if k == "kpi" { 32.0 * scale } else { 15.0 * scale },tone,true))
+            let size = if k == "kpi" { DISPLAY_SIZE } else { 15.0 }
+            v.text_box("value",text,.Fill,.Hug,font(mut v,size * scale,if k == "swatch" { INK } else { tone },true))
         }
     } else { return false }
     true

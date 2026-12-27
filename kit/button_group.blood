@@ -55,6 +55,8 @@ pub fn button_style(t: Theme,n: Node,b: ButtonState,live: bool,placement: Placem
         clip_children:grouped
     }
     if live && !b.disabled {
+        style.pressed_bg = .Some(if primary { ui.Color.mix_srgb(fill,button_ink(fill),0.04) }
+            else { ui.Color.mix_srgb(ink(t.surface),fill,if filled || b.on { 0.21 } else { 0.11 }) })
         style.hover_bg = .Some(if primary {
             let hover = ui.Color.mix_srgb(fill,foreground,0.08)
             if button_ink(hover) == foreground { hover }
@@ -79,7 +81,7 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
     let popover = n.kind == "dropdown" || n.kind == "popover"
     let panel = n.kind == "dialog" || n.kind == "drawer"
     let small = ((n.kind == "button" || popover || panel) && n.size == "small") || n.kind == "iconButton"
-    let paint = button_style(if live { w.theme } else { Theme {} },n,b,live,if grouped { .Grouped } else { .Standalone })
+    let paint = button_style(w.theme,n,b,live,if grouped { .Grouped } else { .Standalone })
     let color = paint.color
     let style = v.style(paint)
     let height = control_height(n.size)
@@ -147,7 +149,7 @@ priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,liv
         buttons.push(GroupButton { index:j,width:std.num.min(width,size),state:move b })
     }
     if buttons.is_empty() || width <= 0.0 { return }
-    let line = field_line(if live { w.theme } else { Theme {} })
+    let line = field_line(w.theme)
     let frame = ui.Style { radius:7.0 * scale,clip_children:true }
     let outlined = v.style(ui.Style { border:.Some(line),border_w:1.0,..frame })
     let plain = v.style(frame)

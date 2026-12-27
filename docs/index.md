@@ -8,8 +8,8 @@ Drag a task between columns, then open **State** to see what changed. Edit the p
 
 ## Review the components
 
-Try the [application templates](recipes.md) to validate an invoice, manage
-members or build a setup wizard. The same page files run on desktop.
+Try the [application templates](recipes.md) to manage customer accounts,
+plan a launch or explore a sales dashboard. The same page files run on desktop.
 
 Explore the [live gallery](gallery.md), browse the [component reference](components/index.md) by family, or search for a component on the local server. Each entry runs the Blood UI component and PsychoScript interpreter in WebAssembly. You can switch appearance, try a narrow layout and download the same source to run in Adria.
 
@@ -39,6 +39,8 @@ make
 Drag empty space to pan. Use the wheel, pinch or dock to zoom. Drag a widget to move it or its lower-right corner to resize. ⌘G toggles a 20-point grid. Fit recenters the view. Click a widget to open it. Escape goes back through linked pages and then to the canvas.
 
 ## Explore the showcase
+
+Desktop and browser open the same 29 widgets. Try Accounts CRM, Project planner or Sales analytics. Press Escape to return to the canvas. Zoom in to see live previews, or open Gallery for the 113 individual components.
 
 Add a company in Customers. Open Revenue report and check that the company count increased. Change the reporting period. In Product roadmap, move a task into Completed and watch the total. In Settings, edit the workspace preferences. These examples use local data.
 

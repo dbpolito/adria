@@ -1,6 +1,10 @@
 namespace adria
 
 test "semantic colors and control sizes keep text readable on both surfaces" {
+    let light_theme = kit.appearance(true,"")
+    for accent in ["mint","blue","amber","lilac","rose"] {
+        assert kit.appearance(true,accent).accent == kit.tone(light_theme,accent)
+    }
     for light in [false,true] {
         let t = kit.appearance(light,"")
         for name in ["ink","muted","success","danger","warning","info"] {

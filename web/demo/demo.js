@@ -24,7 +24,7 @@ function evaluate(request){
 
 try {
   const response=await fetch('workspace.json')
-  if(!response.ok) throw Error('Could not load Meridian')
+  if(!response.ok) throw Error('Could not load the examples workspace')
   const workspace=await response.text()
   await start({
     captureScroll:true,

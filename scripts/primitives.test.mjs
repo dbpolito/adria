@@ -73,6 +73,26 @@ test("form validation gates clicks and Return and skips hidden fields",()=>{
   assert.equal(state.saved,1)
 })
 
+test("records use stable IDs, enforce unique keys and support related rows",()=>{
+  const state={rows:[{id:"a",team:3}]}
+  run(({ui})=>{
+    const records=ui.records("rows")
+    records.add({id:"b",team:3})
+    assert.equal(records.where("team",3).length,2)
+    records.edit("a",{team:2})
+    assert.equal(records.get("a").team,2)
+    assert.throws(()=>records.add({id:"b"}),/duplicate/)
+    assert.throws(()=>records.edit("b",{id:"x"}),/Reserved/)
+    records.remove("a")
+    assert.equal(records.get("a"),undefined)
+    assert.throws(()=>records.remove("absent"),/Unknown/)
+    assert.throws(()=>ui.component(()=>null)(),/UI node/)
+    assert.ok(ui.resourceTable([],[],{loading:true}).node.skeleton)
+    return ui.resourceTable([],[],{error:"Unavailable"})
+  },"mount",state)
+  assert.deepEqual(state.rows,[{id:"b",team:3}])
+})
+
 test("resource callbacks receive original records for single and bulk selection",()=>{
   const Page=({ui,state})=>ui.resourceTable(state.rows,[{field:"name"}],{
     bind:"row",selection:"ids",

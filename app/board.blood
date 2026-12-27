@@ -1,6 +1,6 @@
 namespace adria
 
-priv const MAX_WIDGETS: u64 = 12
+priv const MAX_WIDGETS: u64 = 32
 priv const MAX_JSON: u64 = 524288
 priv const MAX_PROGRAM: u64 = 131072
 priv const MAX_NODES: u64 = 512

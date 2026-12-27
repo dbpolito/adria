@@ -14,6 +14,8 @@ node_modules/
 /site/
 /site-web/
 /site-demo/
+/team.json
+*.adria
 /test-results/
 /playwright-report/
 /.docmd/
