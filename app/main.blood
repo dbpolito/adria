@@ -25,6 +25,11 @@ priv struct State {
     read_plan: Map<str,Vec<str>> = Map.new()
     typing: str = ""
     retype: bool = false
+    tool_config: str = ""
+    tool_wait: bool = false
+    tool_confirmed: bool = false
+    tool_due: Map<str,u64> = Map.new()
+    tool_catalog: str = ""
     worker: bool = false
     executable: str = ""
     history: Vec<str> = []
@@ -259,6 +264,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 let action = move a
                 action.confirm = ""
                 component_action(mut s, i, action, mut cmds)
+                s.tool_confirmed = s.busy && action.kind == "script"
             }
         }
         .Dismiss => { s.feedback = ""; s.pending_action = .None }
@@ -392,7 +398,14 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .InspectPart(part) => {
             if s.inspect && s.selected is .Some(i) {
-                if part == "Database" {
+                if part == "Tools" && !s.tool_config.is_empty() {
+                    s.tool_catalog = "Loading tools…"
+                    s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.tool_catalog)
+                    s.request = "mount"
+                    s.result_field = ""
+                    s.stage = .Script
+                    s.busy = true
+                } else if part == "Database" {
                     s.code = SourceCode { part:"Database" }
                     s.viewer = TableView { refresh:true }
                 } else { s.code = source_code(s.board.widgets[i],part) }
@@ -407,7 +420,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .CopySource => {
             if s.inspect && s.selected is .Some(i) {
-                s.copy_source = .Some(inspect_text(s.board.widgets[i],s.code.part))
+                s.copy_source = .Some(if s.code.part == "Tools" { s.tool_catalog.clone() } else { inspect_text(s.board.widgets[i],s.code.part) })
             } else if s.selected is .Some(i) && gallery_component(s,s.board.widgets[i]) is .Some(name) {
                 s.copy_source = .Some(gallery_text(s,s.board.widgets[i],name))
             }
@@ -416,11 +429,12 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.light = !s.light
             if s.selected is .Some(i) {
                 s.board.widgets[i].theme = kit.appearance(s.light,s.accent)
-                if s.inspect && s.code.part != "Database" { s.code = source_code(s.board.widgets[i],s.code.part) }
+                if s.inspect && s.code.part == "Tools" { s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.tool_catalog) }
+                else if s.inspect && s.code.part != "Database" { s.code = source_code(s.board.widgets[i],s.code.part) }
             }
         }
         .EditPage => {
-            if s.scripts && s.selected.is_some() && !s.busy && s.code.part != "Database" {
+            if s.scripts && s.selected.is_some() && !s.busy && !kit.one_of(s.code.part,["Database","Tools"]) {
                 s.edit_page = true
                 s.palette = false
             }
@@ -508,8 +522,8 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, Trackpad } {
         let args = std.os.args()
-        if args.len() == 1 && args[0] == "--worker" {
-            return worker.serve() catch { std.sys.IoError { .. } => 1 }
+        if args.len() == 1 && kit.one_of(args[0],["--worker","--tool-vm"]) {
+            return worker.serve(args[0] == "--tool-vm") catch { std.sys.IoError { .. } => 1 }
         }
         let path = [0u8; 32768]
         let n = Trackpad.executable(mut path)
@@ -520,6 +534,10 @@ pub fn main() -> u8 {
         let offset: u64 = 0
         while offset < args.len() {
             if args[offset] == "--light" { state.light = true }
+            else if args[offset] == "--tools" && offset + 1 < args.len() {
+                offset += 1
+                state.tool_config = std.sys.Fs.resolve(args[offset]) ?? return 2
+            }
             else if args[offset] == "--accent" && offset + 1 < args.len() && valid_color(args[offset + 1]) {
                 offset += 1
                 state.accent = args[offset].clone()
@@ -528,6 +546,7 @@ pub fn main() -> u8 {
         }
         if offset > 0 { args = args.slice(offset,args.len()) }
         if args.is_empty() { args = ["--workspace","Adria.workspace"] }
+        state.tool_wait = kit.one_of(args[0],["--compile-page","--compile-workspace"])
         if !args.is_empty() {
             if args[0] == "--scripts" {
                 state.scripts = true
@@ -659,6 +678,15 @@ pub fn main() -> u8 {
                 let anchor = state.camera.pointer
                 magnify(mut state.camera, factor, anchor)
                 scene.invalidate()
+            }
+            if !state.busy && !state.inspect && !state.palette && state.pending_action.is_none() &&
+                state.overlay.is_none() && state.popovers.is_empty() && state.selected is .Some(i) &&
+                state.tool_due.lookup(state.board.widgets[i].id) is .Some(due) && now >= due {
+                let _ = state.tool_due.remove(state.board.widgets[i].id)
+                state.stage = .Script
+                state.request = "mount"
+                state.result_field = ""
+                state.busy = true
             }
             let changed = state.busy && poll_request(mut state, mut pending)
             if changed { scene.invalidate() }

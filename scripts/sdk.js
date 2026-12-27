@@ -1,6 +1,6 @@
 // Compiled into the Blood worker. Handler closures never leave the VM.
 function renderPage(Page, context) {
-  const {state,event,widget,update,batch,literal} = context
+  const {state,event,widget,update,batch,literal,tools,query,search} = context
   // Capture before handlers run, even when the request omits an equal baseline.
   const baseline = JSON.stringify(context.initialState ?? state)
   function hydrate(initial,saved) {
@@ -181,11 +181,12 @@ function renderPage(Page, context) {
   ADRIA_DATABASE
   ADRIA_RECIPES
   const render = () => {
+    context.beforeRender?.()
     formIndex = 0
     pending = []
     page = {}
     const initialState = JSON.parse(baseline)
-    let tree = Page({ui,state,initialState,widget,share,literal,db})
+    let tree = Page({ui,state,initialState,widget,share,literal,db,tools,query,search})
     if(tree?.detail===pageProto.detail) {
       page = tree.node
       if(page.density && !["sm","md","lg"].includes(page.density)) throw Error("Choose sm, md or lg density")
@@ -198,12 +199,21 @@ function renderPage(Page, context) {
     register()
     return tree
   }
-  let detail = render()
+  const finish = detail => batch(update({...page,detail,state}),...writes)
+  const rerender = () => {
+    for(const name of Object.keys(handlers)) delete handlers[name]
+    return finish(render())
+  }
+  const detail = render()
   if(event!=="mount") {
     if(!Object.hasOwn(handlers,event)) throw Error("Unknown component action")
-    handlers[event]()
-    for(const name of Object.keys(handlers)) delete handlers[name]
-    detail = render()
+    context.beforeAction?.()
+    const result=handlers[event]()
+    if(result?.then) {
+      if(!tools) throw Error("Async actions require a tools connection")
+      return result.then(rerender)
+    }
+    return rerender()
   }
-  return batch(update({...page,detail,state}),...writes)
+  return finish(detail)
 }

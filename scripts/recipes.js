@@ -81,7 +81,7 @@ ui.routes = (field,...roots) => {
       if(page.parent) state[field]=resolve(page.parent)
       page.leave?.()
     }
-    path.unshift({name,title:page.title,back,when:true,render:()=>page.render({ui,state,literal,route,go,back,db})})
+    path.unshift({name,title:page.title,back,when:true,render:()=>page.render({ui,state,literal,route,go,back,db,tools,query,search})})
     if(!page.parent) break
     name=page.parent
   }
@@ -262,6 +262,11 @@ ui.tableColumn = field => {
 }
 // Row and bulk callbacks use source records, even after a native sort or filter.
 ui.resourceTable = (rows,columns,options={}) => {
+  if(rows?.refresh && typeof rows.refresh==="function") {
+    if(rows.error) return ui.callout(safe(rows.error)).tone("error")
+    if(rows.loading) return ui.skeleton(true)
+    rows=rows.data
+  }
   if(options.loading) return ui.skeleton(true)
   if(options.error) return ui.callout(safe(options.error)).tone("error")
   const fields = columns.map(c=>c.column ?? c)

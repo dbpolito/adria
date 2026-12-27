@@ -22,12 +22,23 @@ priv struct Exchange {
     app:str = ""
 }
 
-priv fn script_input(board: Board,index: u64,action: str,result_field: str,answers:Vec<str>,bound:Vec<BoundTable>) -> Vec<u8> {
+priv struct ToolRequest {
+    confirmed: bool = false
+    catalog: bool = false
+    wait: bool = false
+    initial: bool = false
+}
+
+priv fn script_input(board: Board,index: u64,action: str,result_field: str,answers:Vec<str>,bound:Vec<BoundTable>,options:ToolRequest = ToolRequest {}) -> Vec<u8> {
     let input = std.json.Writer.new()
     input.begin_object()
     input.field_str("id",board.widgets[index].id)
     input.field_str("action",action)
     input.field_str("resultField",result_field)
+    if options.confirmed { input.field_bool("confirmed",true) }
+    if options.catalog { input.field_bool("catalog",true) }
+    if options.wait { input.field_bool("wait",true) }
+    if options.initial && !options.wait { input.field_bool("defer",true) }
     input.key("answers")
     input.begin_array()
     for answer in answers { input.raw(answer) ?? () }
@@ -65,7 +76,15 @@ priv fn worker_path() -> str {
     if std.os.windows() { ".\\adria.exe" } else { "./adria" }
 }
 
-priv fn start_worker(exe:str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+priv fn start_worker(exe:str,config:str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    if !config.is_empty() {
+        let root = std.path.parent(exe) ?? "."
+        let cmd = std.sys.command("node")
+        std.sys.arg(mut cmd,"$root/scripts/tool-worker.mjs")
+        std.sys.arg(mut cmd,config.clone())
+        std.sys.arg(mut cmd,if exe.is_empty() { worker_path() } else { exe.clone() })
+        return std.sys.spawn_io(cmd,std.sys.SpawnOptions.piped())?
+    }
     // Tests and the headless frame renderer have their own entry points.
     let cmd = std.sys.command(if exe.is_empty() { worker_path() } else { exe.clone() })
     std.sys.arg(mut cmd,"--worker")
@@ -78,6 +97,7 @@ priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool ne
         s.protect_draft_state = false
         s.typing = ""
         s.retype = false
+        s.tool_confirmed = false
     }
     if !s.busy && s.draft.is_some() {
         s.draft = .None
@@ -129,13 +149,15 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         s.retype = false
     }
     if s.exchange.request.is_empty() {
+        let options = ToolRequest { confirmed:s.tool_confirmed,catalog:s.inspect && s.code.part == "Tools",
+            wait:s.tool_wait,initial:s.draft.is_some() }
         let bytes = if s.draft is .Some((board,index)) {
                 s.exchange.app = board.widgets[index].id.clone()
-                script_input(board,index,"mount","",s.exchange.answers,s.bound_tables)
+                script_input(board,index,"mount","",s.exchange.answers,s.bound_tables,options)
             }
             else if s.selected is .Some(i) {
                 s.exchange.app = s.board.widgets[i].id.clone()
-                script_input(s.board,i,s.request,s.result_field,s.exchange.answers,s.bound_tables)
+                script_input(s.board,i,s.request,s.result_field,s.exchange.answers,s.bound_tables,options)
             }
             else { s.busy = false; return true }
         if s.exchange.answers.is_empty() { s.exchange.started = now }
@@ -144,14 +166,15 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
     let old = std.mem.replace(mut worker,.None)
     let child = match move old {
         .Some(c) => move c
-        .None => start_worker(s.executable) catch { std.sys.IoError { .. } => {
+        .None => start_worker(s.executable,s.tool_config) catch { std.sys.IoError { .. } => {
             s.busy = false
             s.exchange = Exchange {}
             s.feedback = "Could not start Adria's PsychoScript worker."
             return true
         } }
     }
-    let expired = now - s.exchange.started >= 3_000_000_000
+    let connected = !s.tool_config.is_empty()
+    let expired = now - s.exchange.started >= (if connected { 60_000_000_000u64 } else { 3_000_000_000u64 })
     let failed = expired
     if !expired {
         while s.exchange.sent < s.exchange.request.len() {
@@ -175,7 +198,8 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         let oversized = s.exchange.response.len() > MAX_JSON + 1
         s.exchange = Exchange {}
         s.busy = false
-        s.feedback = if expired { "PsychoScript timed out after 3 seconds." }
+        s.feedback = if connected { "Tools worker failed or timed out. Check Node, npm dependencies and the --tools file." }
+            else if expired { "PsychoScript timed out after 3 seconds." }
             else if oversized { "Worker response exceeds $MAX_JSON bytes." }
             else { "PsychoScript worker stopped." }
         return true
@@ -192,6 +216,14 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         return false
     }
     let reply = s.exchange.response.to_str() ?? ""
+    if connected && s.inspect && s.code.part == "Tools" && s.selected is .Some(i) {
+        let text = reply.trim()
+        s.tool_catalog = if text.starts_with("#") { std.json.format_pretty(text[1..text.len()]) ?? "Invalid tool catalog" } else { text.clone() }
+        s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.tool_catalog)
+        s.exchange = Exchange {}
+        s.busy = false
+        return true
+    }
     if reply.starts_with("@") {
         s.feedback = ""
         let accepted = try { database_request(mut s,reply[1..reply.len()].trim())?; true } catch {
@@ -209,7 +241,12 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         s.exchange.response.clear()
         return false
     }
-    let changed = finish_script(mut s,reply)
+    let loading = connected && reply.starts_with("~")
+    let changed = finish_script(mut s,if loading { reply[1..reply.len()].clone() } else { reply.clone() })
+    if connected {
+        let _ = s.tool_due.remove(s.exchange.app)
+        if loading && s.feedback.is_empty() { s.tool_due.insert(s.exchange.app.clone(),now + 150_000_000) }
+    }
     s.exchange = Exchange {}
     changed
 }

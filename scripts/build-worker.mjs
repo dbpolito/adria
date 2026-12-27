@@ -22,7 +22,7 @@ function read(path) {
 function workerSource() {
   let source = read("scripts/worker.blood.in")
   if (wasm) {
-    const main = source.indexOf("pub fn serve()")
+    const main = source.indexOf("pub fn serve(")
     const timeout = "spec.limits.timeout_ms = .Some(350)"
     if (main === -1 || source.slice(0, main).split(timeout).length !== 2) {
       throw new Error("Check the WebAssembly worker entry point and step limit")

@@ -150,7 +150,7 @@ priv fn sync_source_scroll_at(mut s: State,mut scene: ui.Scene<Msg>,page: ui.Id)
 
 priv fn inspector(s: State,w: kit.Widget,width: f32,mut v: ui.View<Msg>) {
     let entry = if !s.save_path.is_empty() { "index.js" } else { s.source_files.lookup(w.id) ?? "Script" }
-    source_panel(w,s.code,source_id(w,s.code.part),s.source_top,width,false,mut v,entry)
+    source_panel(w,s.code,source_id(w,s.code.part),s.source_top,width,false,mut v,entry,!s.tool_config.is_empty())
     if s.code.part == "Database" { table_view(w,s.viewer,width,mut v) }
 }
 
@@ -161,7 +161,7 @@ priv fn source_tab(t:kit.Theme,active:bool,part:str,label:str,mut v:ui.View<Msg>
     v.button_styled(part,label,style,.InspectPart(part.clone()))
 }
 
-priv fn source_panel(w: kit.Widget,code: SourceCode,id: str,scroll_top: u64,width: f32,compact: bool,mut v: ui.View<Msg>,entry:str = "Script") {
+priv fn source_panel(w: kit.Widget,code: SourceCode,id: str,scroll_top: u64,width: f32,compact: bool,mut v: ui.View<Msg>,entry:str = "Script",tools:bool = false) {
     let t = w.theme
     let lines = code.lines
     let rows = source_rows(lines,std.num.max(12.0,(width - 98.0) / 8.6).to_u64())
@@ -176,7 +176,8 @@ priv fn source_panel(w: kit.Widget,code: SourceCode,id: str,scroll_top: u64,widt
     v.row("tools",ui.Box { align:.Center,gap:6.0,pad }) { mut v =>
         if show_title { v.text_box("name",w.title,.Fill,.Hug,kit.font(mut v,20.0,t.text,true)) }
         let page = w.program.trim().starts_with("export default function")
-        for part in ["Script","Initial","State","Schema","Database"] {
+        for part in ["Script","Initial","State","Schema","Database","Tools"] {
+            if part == "Tools" && !tools { continue }
             if part == "Database" && (compact || !w.program.contains(" auto\n")) { continue }
             if linked && part == "Script" { continue }
             if (part == "Initial" && !compact && !page) ||

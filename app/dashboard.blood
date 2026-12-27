@@ -286,7 +286,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             }
             kit.nav_action(mut v,t,"appearance",if t.light { "Dark" } else { "Light" },.Appearance)
             if !s.inspect && !w.program.is_empty() { kit.nav_action(mut v,t,"code","‹ ›",.Inspect) }
-            if !s.busy && s.inspect && s.code.part != "Database" && !(std.os.target() is .Wasm) {
+            if !s.busy && s.inspect && !kit.one_of(s.code.part,["Database","Tools"]) && !(std.os.target() is .Wasm) {
                 if s.scripts {
                     let state_edit = s.code.part == "State" && w.program.trim().starts_with("export default function")
                     kit.nav_action(mut v,t,"edit",if state_edit { "Edit state" } else { "Edit code" },.EditPage)
