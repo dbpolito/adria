@@ -1,8 +1,10 @@
-.PHONY: all test frames deps
+.PHONY: all rebuild test frames deps FORCE
 # Concurrent Blood builds in the same workspace supersede one another.
 .NOTPARALLEL:
 
 all: adria adria-ps
+
+rebuild: all
 
 deps:
 	blood pkg fetch
@@ -25,11 +27,28 @@ endif
 counter: $(wildcard examples/counter/*.blood kit/*.blood) workspace.blood package.lock
 	blood build counter.main -o counter
 
-adria: $(wildcard app/*.blood kit/*.blood) workspace.blood package.lock app/pinch.m app/linux.c app/windows.c
-	blood build adria.main -o adria
+app_sources := $(wildcard app/*.blood kit/*.blood) workspace.blood package.lock app/pinch.m app/linux.c app/windows.c scripts/linux-cc scripts/linux-wgpu
+worker_sources := kit/primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/recipes.js scripts/normalize.js
 
-adria-ps: kit/primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/recipes.js scripts/normalize.js
-	node scripts/build-worker.mjs
+# Check the executable too: a copied binary can be newer than its sources.
+# Only save a new fingerprint after the build succeeds.
+define build_if_changed
+	@set -eu; \
+	stamp=.adria-build/$@; \
+	if [ -z "$(filter rebuild,$(MAKECMDGOALS))" ] && [ -x "$@" ] && [ -f "$$stamp" ] && \
+	   cksum $@ Makefile $(1) | cmp -s - "$$stamp"; then exit 0; fi; \
+	echo "Building $@..."; \
+	$(2); \
+	mkdir -p .adria-build; \
+	cksum $@ Makefile $(1) > "$$stamp.tmp"; \
+	mv "$$stamp.tmp" "$$stamp"
+endef
+
+adria: FORCE
+	$(call build_if_changed,$(app_sources),blood build adria.main -o adria)
+
+adria-ps: FORCE
+	$(call build_if_changed,$(worker_sources),node scripts/build-worker.mjs)
 
 test: all counter
 	blood test

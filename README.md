@@ -34,9 +34,16 @@ with Blood 0.0.19, installed alongside 0.0.23. From a trusted checkout:
 
 ```sh
 blood toolchain install 0.0.19
-make
-./adria
+./run.sh
 ```
+
+On macOS and Linux, `./run.sh` checks each binary against its build inputs
+and rebuilds only what changed before opening the demo. The first run
+builds both binaries. Changes to example pages load directly.
+Use `./run.sh --rebuild` to force a fresh build of both Adria and its
+PsychoScript worker. Other arguments go to Adria, for example
+`./run.sh --page examples/projects.js`. Run `git pull` separately to update
+the checkout.
 
 ### Linux
 

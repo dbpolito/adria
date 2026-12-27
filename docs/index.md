@@ -32,9 +32,13 @@ On macOS and Linux, install the second compiler for the pinned PsychoScript work
 
 ```sh
 blood toolchain install 0.0.19
-make
-./adria
+./run.sh
 ```
+
+Use `./run.sh` for subsequent launches. It compares the contents of both
+binaries and their source files with the last successful build and rebuilds
+only what changed. `./run.sh --rebuild` forces both to rebuild. To open
+one page, run `./run.sh --page examples/projects.js`.
 
 Drag empty space to pan. Use the wheel, pinch or dock to zoom. Drag a widget to move it or its lower-right corner to resize. ⌘G toggles a 20-point grid. Fit recenters the view. Click a widget to open it. Escape goes back through linked pages and then to the canvas.
 
