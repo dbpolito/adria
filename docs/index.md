@@ -24,14 +24,14 @@ Explore the [live gallery](gallery.md), browse the [component reference](compone
 
 ## Run Adria
 
-Use Git, Node.js 24.2+ and Blood 0.0.23. See the [platform prerequisites](https://github.com/dbpolito/adria#run). The first build fetches upstream source.
+Use Git, Node.js 24.2+ and Blood 0.0.25. See the [platform prerequisites](https://github.com/dbpolito/adria#run). The first build fetches upstream source.
 
-On Windows, run `npm ci`, `npm run build:windows` and `.\adria.exe` in PowerShell. Both executables use Blood 0.0.23. Use Ctrl for ⌘ shortcuts on Windows and Linux.
+On Windows, run `npm ci`, `npm run build:windows` and `.\adria.exe` in PowerShell. Use Ctrl for ⌘ shortcuts on Windows and Linux.
 
-On macOS and Linux, install the second compiler for the pinned PsychoScript worker:
+On macOS and Linux, install the shared compiler for Adria and its PsychoScript worker:
 
 ```sh
-blood toolchain install 0.0.19
+blood toolchain install 0.0.25
 ./run.sh
 ```
 

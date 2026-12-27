@@ -10,10 +10,10 @@ jobs:
         include:
           - os: ubuntu-24.04
             target: linux-x86_64
-            sha: 22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a
+            sha: 0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84
           - os: macos-15
             target: macos-arm64
-            sha: f211878a859e2c230a952092a10b07979783afc18d68ab321f4ea927c3e34355
+            sha: d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -33,12 +33,11 @@ jobs:
       - name: Install Blood
         run: |
           cd "$RUNNER_TEMP"
-          curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-${{ matrix.target }}.tar.gz -o blood.tar.gz
+          curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-${{ matrix.target }}.tar.gz -o blood.tar.gz
           echo '${{ matrix.sha }}  blood.tar.gz' | shasum -a 256 -c -
           mkdir compiler
           tar -xzf blood.tar.gz -C compiler
           dirname "$(find "$RUNNER_TEMP/compiler" -type f -name blood -print -quit)" >> "$GITHUB_PATH"
-      - run: blood toolchain install 0.0.19
       - run: npm ci
       - run: make test
       - if: runner.os == 'Linux'

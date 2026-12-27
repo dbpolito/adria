@@ -42,7 +42,7 @@ priv fn edit(mut board: Board, op: std.json.Cursor) fails { kit.InvalidBoard, st
     for j in 0..3u64 {
         if op.get_field(names[j])? is .Some(tree) { w.sources[j] = raw(tree)? }
     }
-    let data = std.bytes.of_str(widget_json(w))
+    let data = std.text.into_bytes(widget_json(w))
     // A new program can introduce defaults. Explicit live edits must validate
     // exactly as written, even when bundled with a program change.
     let hydrate = op.get_field("program")?.is_some() && op.get_field("state")?.is_none()

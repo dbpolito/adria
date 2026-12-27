@@ -30,7 +30,7 @@ counter: $(wildcard examples/counter/*.blood kit/*.blood) workspace.blood packag
 	blood build counter.main -o counter
 
 app_sources := $(wildcard app/*.blood kit/*.blood) workspace.blood package.lock app/pinch.m app/linux.c app/windows.c scripts/linux-cc scripts/linux-wgpu
-worker_sources := kit/primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/recipes.js scripts/normalize.js
+worker_sources := workspace.blood kit/primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/recipes.js scripts/normalize.js
 
 # Check the executable too: a copied binary can be newer than its sources.
 # Only save a new fingerprint after the build succeeds.

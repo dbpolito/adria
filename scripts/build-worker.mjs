@@ -1,4 +1,4 @@
-// Build the isolated VM against the toolchain pinned by upstream.
+// Build the isolated VM with the same Blood toolchain as the host.
 import {execFileSync, spawnSync} from "node:child_process"
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from "node:fs"
 import {homedir, tmpdir} from "node:os"
@@ -71,8 +71,8 @@ try {
     `Package { name:"worker", ${entry}, deps:[Dep { name:"psychoscript",caps:[] }], caps:[.Stdio,.Clock] }\n`)
   writeFileSync(join(worker, "main.blood"), workerSource())
 
-  // 0.0.19 has no Windows release. Keep the VM source pinned on every host.
-  const env = {...process.env, BLOOD_TOOLCHAIN: windows ? "0.0.23" : "0.0.19"}
+  const [,toolchain] = read("workspace.blood").match(/toolchain:\s*"([^"]+)"/)
+  const env = {...process.env, BLOOD_TOOLCHAIN: toolchain}
   run("blood", ["load", "--stage-only", "."], {cwd, env})
   if (wasm) {
     run("blood", ["build", "worker", "--emit", "cdylib", "--target", "wasm32-unknown-unknown",

@@ -24,16 +24,16 @@ See [maintaining the docs](docs/development.md).
 
 ## Run
 
-Use Git, Node.js 24.2+ and Blood 0.0.23. For Windows, follow the [Windows instructions](#windows).
+Use Git, Node.js 24.2+ and Blood 0.0.25. For Windows, follow the [Windows instructions](#windows).
 On macOS and Linux, install Make.
 On macOS, use Apple Silicon, macOS 15+ and Xcode Command Line Tools 16.3+.
 On Linux, see the dependencies below.
-OpenCode v2 on `PATH` is needed only for generation. The native worker uses
-[PsychoScript's Blood VM](https://github.com/anomalyco/psychoscript/tree/dev/blood)
-with Blood 0.0.19, installed alongside 0.0.23. From a trusted checkout:
+OpenCode v2 on `PATH` is needed only for generation. The application and
+[PsychoScript worker](https://github.com/anomalyco/psychoscript/tree/dev/blood)
+share the toolchain pinned in `workspace.blood`. From a trusted checkout:
 
 ```sh
-blood toolchain install 0.0.19
+blood toolchain install 0.0.25
 ./run.sh
 ```
 
@@ -70,9 +70,8 @@ The file picker shares only filenames and has no built-in media preview.
 Windows support is experimental. Use x64 Windows 10 or 11 with Direct3D 12,
 Git for Windows (including Bash), Node.js 24.2+, LLVM with `clang` and `lld-link`,
 and Visual Studio Build Tools with the C++ desktop workload and Windows SDK.
-Follow [Blood's Windows guide](https://github.com/anomalyco/blood/blob/v0.0.23/docs/windows-bootstrap.md)
-to install 0.0.23. Windows uses that compiler for both executables because
-0.0.19 has no Windows release.
+Follow [Blood's Windows guide](https://github.com/anomalyco/blood/blob/v0.0.25/docs/windows-bootstrap.md)
+to install 0.0.25.
 
 From PowerShell in the repository root:
 

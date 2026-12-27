@@ -30,7 +30,7 @@ If generation cannot start, check that the CLI is on PATH for the process launch
 
 ## Checks
 
-On Windows, run `npm ci` and `npm run test:windows` from the repository root. Both executables use Blood 0.0.23.
+On Windows, run `npm ci` and `npm run test:windows` from the repository root. Both executables use Blood 0.0.25.
 
 On macOS and Linux, with Node 24.2+ and the [native prerequisites](index.md):
 
@@ -113,7 +113,7 @@ and the matching pages under `examples/`.
 
 ## Maintaining the docs
 
-Install both Blood toolchains described in [Run Adria](index.md), Clang with WebAssembly support and a compatible `wasm-ld` (tested with LLVM 22 and LLD 23). Set `BLOOD_CC` and `BLOOD_WASM_LD` to explicit executable paths if needed. The first build fetches the pinned packages and PsychoScript source.
+Install the Blood toolchain described in [Run Adria](index.md), Clang with WebAssembly support and a compatible `wasm-ld` (tested with LLVM 22 and LLD 23). Set `BLOOD_CC` and `BLOOD_WASM_LD` to explicit executable paths if needed. The first build fetches the pinned packages and PsychoScript source.
 
 ```sh
 npm run docs
@@ -125,7 +125,7 @@ The development server listens on all IPv4 interfaces (`0.0.0.0`). Use it on a t
 
 ### How previews work
 
-`node web/build.mjs` compiles the current Adria sources and `web/surface.txt` with Blood 0.0.23 and `ui.web`. It copies the locked browser host and WGSL shader and adds scene loading and state reporting. WebGPU renders shapes when available, with Canvas 2D fallback. `node scripts/build-worker.mjs --wasm` compiles the same PsychoScript interpreter, SDK and update validator as the desktop app with Blood 0.0.19.
+`node web/build.mjs` compiles the current Adria sources and `web/surface.txt` with Blood 0.0.25 and `ui.web`. It copies the locked browser host and WGSL shader and adds scene loading and state reporting. WebGPU renders shapes when available, with Canvas 2D fallback. `node scripts/build-worker.mjs --wasm` compiles the same PsychoScript interpreter, SDK and update validator as the desktop app using the workspace toolchain.
 
 The editor runs one page in a dedicated browser worker with a fresh Wasm instance per evaluation, 2,000,000 interpreter steps, a 32 MiB interpreter heap and a five-second worker deadline. Scripts cannot access the DOM, network or filesystem. Each example gets its initial state from the catalog. The generator writes the same values to a `.state.json` file beside each stateful page. Invalid edits leave the last working preview available. The link example includes a read-only destination. Browser previews accept text for native panels, substitute text glyphs for system symbols and do not contact OpenCode.
 

@@ -121,7 +121,7 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
     let id = ui.key("root").child("slot-$i").child("widget")
     let active = !s.palette && s.flight.is_none() &&
         (s.held == .Some(i) || (s.held.is_none() && v.hover_within(id)))
-    let light = v.spring("light-$i", if active { 1.0 } else { 0.0 }, ui.motion.SNAP)
+    let light = v.spring("light-$i", if active { 1.0 } else { 0.0 }, motion.SNAP)
     let opacity = 1.0 - ease(std.num.clamp(fade, 0.0, 1.0))
     let st = if dot {
         v.style(ui.Style { opacity, radius: 9.0, bg: .Some(kit.ink(tone)), hover_bg: .Some(kit.ink(kit.INK)) })

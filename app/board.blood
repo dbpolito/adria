@@ -615,7 +615,7 @@ priv fn read_widget(c: std.json.Cursor,hydrate: bool = true) -> kit.Widget fails
         read_state(fields,mut defaults,[])?
         let snapshot = kit.state_json(defaults)
         if hydrate {
-            let merged = std.bytes.of_str(hydrate_state(snapshot,kit.state_json(state))?)
+            let merged = std.text.into_bytes(hydrate_state(snapshot,kit.state_json(state))?)
             state.clear()
             read_state(std.json.Cursor.new(merged.view_of()),mut state,selects)?
         }

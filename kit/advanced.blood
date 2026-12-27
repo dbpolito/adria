@@ -27,7 +27,7 @@ priv fn dialog_footer(w: Widget,n: Node,i: u64,mut v: ui.View<Msg>) {
 pub fn show_panel(w: Widget,i: u64,overlay: Option<Node>,width: f32,height: f32,mut v: ui.View<Msg>) {
     // Sample while closed too, so a newly opened drawer starts offscreen.
     let opening = if overlay is .Some(layer) { layer.kind == "drawer" } else { false }
-    let progress = v.spring("drawer-slide",if opening { 1.0 } else { 0.0 },ui.motion.SETTLE)
+    let progress = v.spring("drawer-slide",if opening { 1.0 } else { 0.0 },motion.SETTLE)
     let .Some(n) = overlay else { return }
     let drawer = n.kind == "drawer"
     let size = std.num.min(width - 32.0,if n.panel_width > 0.0 { n.panel_width }

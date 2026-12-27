@@ -1,10 +1,9 @@
 #!/bin/bash
 set -eu
-# Blood forbids assembly in dependencies. Skip UI's optional ELF library
-# records and link the desktop libraries explicitly in package.blood.
+# Blood UI emits .blood.deplibs for the desktop libraries it detects.
 for arg in "$@"; do
     case "$arg" in
-        */linux/*.c) set -- -U__ELF__ "-I$WGPU_PREFIX/include" "$@" ;;
+        */linux/*.c) set -- "-I$WGPU_PREFIX/include" "$@" ;;
         */linux.c|linux.c) set -- $(pkg-config --cflags gtk+-3.0) "$@" ;;
         -lwgpu_native) set -- "-L$WGPU_PREFIX/lib" "-Wl,-rpath,$WGPU_PREFIX/lib" "$@" ;;
     esac

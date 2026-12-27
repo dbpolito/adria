@@ -18,9 +18,9 @@ priv fn script_input(board: Board,index: u64,action: str,result_field: str) -> V
     for w in board.widgets { input.raw(widget_json(w)) ?? () }
     input.end_array()
     input.end_object()
-    let bytes = std.bytes.of_str(std.json.Writer.finish(move input))
-    bytes.push(10)
-    move bytes
+    let bytes = std.text.into_bytes(std.json.Writer.finish(move input))
+    bytes.push_byte(10)
+    bytes.into_vec()
 }
 
 priv fn worker_path() -> str {

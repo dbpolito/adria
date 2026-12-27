@@ -21,7 +21,7 @@ if (process.argv.includes('--if-needed')) {
   const inputs = [
     ...sources.map(name => join(root, name)),
     ...globSync('*.txt', {cwd: web}).map(name => join(web, name)),
-    import.meta.filename, join(root,'scripts/workspace.mjs'), worker, join(root, 'scripts/worker.blood.in'),
+    import.meta.filename, join(root,'package.lock'), join(root,'scripts/workspace.mjs'), worker, join(root, 'scripts/worker.blood.in'),
     ...globSync('scripts/*.js', {cwd: root}).map(name => join(root, name)),
   ]
   const stamp = Math.max(...inputs.map(path => statSync(path).mtimeMs))
@@ -54,7 +54,9 @@ pub fn read_${name}(id:u64,mut out:[${element}]) -> u32 {
 }
 writeFileSync(join(src, 'app/surface.blood'), surface)
 const lock = join(src, 'package.lock')
-if (!existsSync(lock)) execFileSync('blood', ['pkg', 'lock'], {cwd: src, stdio: 'inherit'})
+const uiRef = read(join(root,'package.lock')).match(/name: "ui"[^}]*?ref: "([^"]+)"/)[1]
+if (!existsSync(lock) || !read(lock).includes(`ref: "${uiRef}"`))
+  execFileSync('blood', ['pkg', existsSync(lock) ? 'update' : 'lock'], {cwd: src, stdio: 'inherit'})
 
 function onPath(command) {
   return (process.env.PATH ?? '/bin:/usr/bin').split(delimiter).some(dir => {

@@ -4,7 +4,7 @@ Kit provides fluent constructors for the 113 components Adria renders on desktop
 
 ## Try the counter
 
-With Blood 0.0.23, run `blood pkg fetch` and `blood run counter.main` on macOS or Windows. On Linux, run `make counter` then `./counter` to use the [Linux build settings](../README.md#linux). The [counter](../examples/counter/main.blood) is a separate workspace member. Its [manifest](../examples/counter/package.blood) shows the dependencies for a desktop window.
+With Blood 0.0.25, run `blood pkg fetch` and `blood run counter.main` on macOS or Windows. On Linux, run `make counter` then `./counter` to use the [Linux build settings](../README.md#linux). The [counter](../examples/counter/main.blood) is a separate workspace member. Its [manifest](../examples/counter/package.blood) shows the dependencies for a desktop window.
 
 ```blood
 let w = kit.mount(kit.column([

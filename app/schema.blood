@@ -91,7 +91,7 @@ priv fn hydrate_state(initial: str,saved: str) -> str fails { kit.InvalidBoard,s
 priv fn validate_model(schema: std.json.Cursor,widget: std.json.Cursor,state: Vec<kit.Binding>) fails { kit.InvalidBoard,std.json.Bad } {
     if schema.raw()?[0] != 123 { fail kit.InvalidBoard {} }
     check_shape(schema,.None,0)?
-    let live = std.bytes.of_str(kit.state_json(state))
+    let live = std.text.into_bytes(kit.state_json(state))
     check_shape(schema,.Some(std.json.Cursor.new(live.view_of())),0)?
     if widget.get_field("initialState")? is .Some(initial) {
         check_shape(schema,.Some(initial),0)?

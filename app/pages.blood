@@ -60,7 +60,7 @@ priv fn stage_generated_page(mut s: State,response: str,index: Option<u64>) fail
         draft.widgets[i].initial_state = std.json.Writer.finish(move defaults)
         // A replacement starts the page again. Use the same hydration and
         // schema checks as loading both snapshots from a saved workspace.
-        let bytes = std.bytes.of_str(widget_json(draft.widgets[i]))
+        let bytes = std.text.into_bytes(widget_json(draft.widgets[i]))
         draft.widgets[i] = read_widget(std.json.Cursor.new(bytes.view_of()))?
         check_canvas(board_json(draft))?
         stage_mount(mut s,move draft,i)
