@@ -140,8 +140,14 @@ Pass a query directly to `ui.resourceTable` with a `page` binding for SQL
 paging. Sorting and searching use stored values. For bulk selection use
 an array. `table.bind()` exposes a small ordered table to controls such as
 Kanban that mutate `state.tasks` directly. These lists are kept in memory
-and written back to their own tables. Portable demos use in-memory arrays
-for all tables. Keep table names distinct from UI state keys.
+and written back to their own tables. Keep table names distinct from UI state keys.
+
+Desktop previews (`--showcase` and `--page`) and browser demos run SQLite
+in memory. Closing the preview discards its edits. Workspaces use `state.sqlite`.
+Open the inspector with **⌘I** (**Ctrl+I** on Linux and Windows) and choose
+**Database** to browse the current application's tables. Select a table to
+see its columns and records. The viewer is read-only. **State** shows UI
+values and explicitly bound collections.
 
 ### Separate page inputs
 

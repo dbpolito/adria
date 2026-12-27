@@ -21,13 +21,6 @@ priv fn write_document(path:str,text:str) needs { std.sys.Fs } fails { std.sys.I
     std.sys.Fs.write_atomic(path,bytes.view_of())?
 }
 
-priv fn database_revision(mut db:bsqlite.Database) -> i64 needs { std.sys.Fs } fails { bsqlite.Error,kit.InvalidBoard } {
-    let rows = db.query("SELECT revision FROM workspace")?
-    let .Some(.Int(version)) = rows.cell(0,0) else { fail kit.InvalidBoard {} }
-    if rows.len() != 1 || version < 1 { fail kit.InvalidBoard {} }
-    version
-}
-
 priv fn read_live(path:str,mut revision:i64) -> Map<str,str> needs { std.sys.Fs }
     fails { std.sys.IoError,bsqlite.Error,std.Malformed,kit.InvalidBoard } {
     let data = Map.new<str,str>()

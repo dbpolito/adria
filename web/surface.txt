@@ -87,7 +87,8 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
         let showcase = parse_board(std.text.from_utf8_slice(root.field("showcase")?.raw()?)?)?
         let gallery = root.field("samples")?.decode<Map<str,GallerySample>>()?
         other = .Some(State { board:move showcase,light,scripts:true,external:true,gallery:move gallery })
-        return State { board:move board,light,scripts:true,external:true,demo_grid:true,source:"Web demo" }
+        let pending_db = if root.get_field("database")? is .Some(ops) { ops.decode<Vec<DbChange>>()? } else { [] }
+        return State { board:move board,pending_db:move pending_db,light,scripts:true,external:true,demo_grid:true,source:"Web demo" }
     }
     if root.get_field("gallery")? is .Some(samples) {
         keys(root,["gallery","scene","part"])?
@@ -118,7 +119,19 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
         let reply = std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
         let p = std.hot.box_take<Preview>(id)
         if !p.app.preview && p.app.busy {
-            let _ = finish_script(mut p.app,reply)
+            if reply.starts_with("@") && p.app.selected is .Some(i) {
+                p.app.exchange.app = p.app.board.widgets[i].id.clone()
+                provide { std.sys.Fs.Empty } {
+                    database_request(mut p.app,reply[1..reply.len()].clone()) catch { _ => {
+                        p.app.feedback = "Database request failed."
+                        p.app.exchange = Exchange {}
+                        p.app.busy = false
+                    } }
+                }
+            } else {
+                let _ = finish_script(mut p.app,reply)
+                p.app.exchange = Exchange {}
+            }
             p.surface.win.invalidate()
         }
         std.hot.box_put(id,move p)
@@ -182,7 +195,7 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
         if p.app.resize_hover.is_some() { json.field_bool("corner",true) }
         if p.app.light { json.field_bool("light",true) }
         if p.app.busy && p.app.selected is .Some(i) {
-            let input = script_input(p.app.board,i,p.app.request,p.app.result_field,false,[],[])
+            let input = script_input(p.app.board,i,p.app.request,p.app.result_field,p.app.exchange.answers,p.app.bound_tables)
             json.field_raw("request",std.text.from_utf8_slice(input.view_of()) ?? "{}") ?? ()
         }
     }
@@ -232,7 +245,8 @@ pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]
     if p.app.preview && !p.app.gallery.is_empty() {
         sync_source_scroll_at(mut p.app,mut p.surface.win,ui.key("root").child("preview").child("page"))
     }
-    if sync_popovers(mut p.app,p.surface.win) || top != p.app.source_top || changed || switched {
+    let refreshed = provide { std.sys.Fs.Empty } { refresh_table(mut p.app) }
+    if refreshed || sync_popovers(mut p.app,p.surface.win) || top != p.app.source_top || changed || switched {
         p.surface.win.invalidate()
         h = p.surface.step_with(mut p.app,ns,ui.engine.EV_TICK,0,0,0,preview_draw,preview_on)
     }
@@ -246,4 +260,28 @@ pub fn browser_edit(id:u64,target:u64,ns:u64,basis:u64,command:u32,anchor:u32,ca
     let ok = p.surface.edit_with(mut p.app,target,ns,basis,command,anchor,caret,data,preview_draw,preview_on)
     std.hot.box_put(id,move p)
     if ok { 1 } else { 0 }
+}
+
+@export("preview_query")
+pub fn preview_query(input:[u8],mut out:[u8]) -> u32 {
+    provide { std.sys.Fs.Empty } {
+        let text = preview_sql(input) ?? return 0
+        if text.len() > out.len { return 0 }
+        for i in 0..text.len() { out[i] = text.byte(i) }
+        text.len().to_u32()
+    }
+}
+
+priv fn preview_sql(input:[u8]) -> str needs { std.sys.Fs } fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error,std.Malformed } {
+    let db = bsqlite.Database.open_memory_rw()?
+    defer bsqlite.Database.close(move db)
+    let _ = db.exec("PRAGMA foreign_keys=ON; BEGIN")?
+    db_catalog(mut db)?
+    let doc = std.json.Cursor.new(input)
+    let ops = doc.field("changes")?
+    let changed = false
+    while ops.next_elem()? is .Some(op) { let _ = db_query(mut db,"preview",raw(op)?,mut changed)? }
+    changed = false
+    let value = db_query(mut db,"preview",raw(doc.field("query")?)?,mut changed)?
+    "{\"changed\":$changed,\"value\":$value}"
 }

@@ -35,51 +35,6 @@ test("large generated page compiles, handles a callback and rejects oversized UT
   await assert.rejects(call(page.id,"mount",[page]),/131072 UTF-8 bytes/)
 })
 
-test("SDK handlers recompute the page and share only changed state",async()=>{
-  const {widgets} = compile("customers","analytics","projects","settings")
-  const crm = widgets[0]
-  crm.state.name = "A {new} account"
-  const [patch,shared] = await call(crm.id,"onClick:add",widgets)
-  assert.deepEqual(Object.keys(patch.state).sort(),["accounts","name"])
-  assert.equal(patch.preview.column[1].text,"9 companies")
-  assert.equal(patch.state.accounts.length,9)
-  assert.deepEqual(shared,{update:"analytics",state:{customers:9}})
-  assert.ok(JSON.stringify(patch.detail).includes("A ｛new｝ account"))
-  assert.deepEqual(await call("analytics","mount",widgets),[{update:"analytics",state:{}}])
-  widgets[2].state.tasks[0].column="done"
-  const [board] = await call("projects","mount",widgets)
-  assert.equal(board.preview.column[2].text,"3 completed")
-  assert.ok(JSON.stringify(board.detail).includes("3 of 6"))
-})
-
-test("columns keep their tasks when renamed or moved and only empty columns can be removed",async()=>{
-  const {widgets}=compile("projects")
-  const {state}=widgets[0]
-  const click=async key=>{
-    const [patch]=await call("projects","onClick:"+key,widgets)
-    Object.assign(state,patch.state)
-  }
-  state.columnName="QA"
-  await click("append")
-  await click("left")
-  assert.equal(state.column,2)
-  const {id}=state.columns[2]
-  await click("remove")
-  assert.equal(state.columns.length,3)
-  state.columnName="QA"
-  await click("append")
-  state.task="Review"
-  state.description="Check typography"
-  await click("create")
-  state.columnName="Ready"
-  await click("rename")
-  await click("left")
-  assert.deepEqual(state.columns[2],{id,name:"Ready"})
-  assert.equal(state.tasks.at(-1).column,id)
-  assert.equal(state.tasks.at(-1).description,"Check typography")
-  await assert.rejects(click("remove"),/Move the tasks first/)
-})
-
 test("counter loads external state and dispatches unkeyed callbacks across rerenders",async()=>{
   const {widgets} = compile("counter")
   const [counter] = widgets

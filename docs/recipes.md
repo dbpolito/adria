@@ -1,12 +1,13 @@
 # Recipes and templates
 
-Each example is a complete page. Save the script and its matching state file
-in one directory and run `./adria --page path/to/billing.js`, substituting the
+Each example is a complete page. Save the script and run
+`./adria --page path/to/billing.js`, substituting the
 script you chose. Edits in the playground stay local.
 
 On desktop, [create a workspace](development.md#live-development) to keep
 changes between launches. In the browser, open **State → Backup** on a secure
-origin to download an encrypted copy of the live values. Restore it in the
+origin to download an encrypted copy of the live values and database change
+history, which can include earlier or deleted values. Restore it in the
 same template using the password you chose. Restoring replaces the current
 script with the original example. The password stays in the browser dialog,
 outside PsychoScript. Browser backups use Web Crypto with AES-GCM and a key
@@ -48,7 +49,8 @@ Routes, filters and draft values stay in `state`.
 Passing a query to `ui.resourceTable` with `page` lets SQLite search, sort
 and fetch only the requested page. Use an input change callback to reset
 the page when the filter changes. `--showcase`, `--page` and browser demos
-use the same definitions with in-memory rows in the page snapshot.
+run SQLite in memory. In the showcase inspector, open **Database** to
+browse the current application's tables and records.
 `ui.records` remains available for ordinary state arrays.
 
 ### Linked page files

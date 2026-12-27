@@ -1,0 +1,105 @@
+namespace adria
+
+priv struct TableView {
+    refresh:bool = false
+    index:u64 = 0
+    page:u64 = 0
+    column:u64 = 0
+    names:Vec<str> = []
+    columns:u64 = 0
+    count:u64 = 0
+    rows:Vec<Vec<str>> = []
+    message:str = "No tables in this application."
+}
+
+priv fn refresh_table(mut s:State) -> bool needs { std.sys.Fs } {
+    if !s.viewer.refresh || !s.inspect || s.code.part != "Database" || s.busy { return false }
+    let i = s.selected ?? return false
+    s.viewer.refresh = false
+    s.viewer = read_table(s,s.board.widgets[i],s.viewer.clone()) ?? TableView { message:"Could not read this application's tables." }
+    true
+}
+
+// Read a single page. Never expose arbitrary SQL, internal metadata or other apps.
+priv fn read_table(s:State,w:kit.Widget,move view:TableView) -> TableView needs { std.sys.Fs }
+    fails { bsqlite.Error,kit.InvalidBoard,std.json.Bad,std.Malformed } {
+    let db = if s.revision > 0 { bsqlite.Database.open("${s.save_path}/state.sqlite")? }
+        else { bsqlite.Database.open_memory_rw()? }
+    defer bsqlite.Database.close(move db)
+    let _ = db.exec("BEGIN")?
+    if s.revision == 0 {
+        db_catalog(mut db)?
+        let changed = false
+        for item in s.pending_db {
+            if item.app == w.id { let _ = db_query(mut db,w.id,item.query,mut changed)? }
+        }
+        // Include direct Kanban gestures in this private snapshot.
+        let _ = stored_state(mut db,w,Board { title:"",widgets:[] })?
+    }
+    let tables = db.query_params("SELECT name,definition FROM adria_migrations WHERE app=? ORDER BY name",[db_text(w.id)])?
+    if tables.len() == 0 { return move view }
+    for i in 0..tables.len() {
+        let .Some(.Text(name)) = tables.cell(i,0) else { fail kit.InvalidBoard {} }
+        view.names.push(std.bytes.to_str(name.view_of())?)
+    }
+    let .Some(.Text(spec)) = tables.cell(view.index,1) else { fail kit.InvalidBoard {} }
+    let table = db_table(w.id,view.names[view.index])?
+    let total = db.query("SELECT COUNT(*) FROM $table")?
+    let .Some(.Int(n)) = total.cell(0,0) else { fail kit.InvalidBoard {} }
+    view.count = n.to_u64()
+    let fields = std.json.Cursor.new(spec.view_of())
+    let columns = fields
+    let projection:Vec<str> = []
+    let header:Vec<str> = []
+    while fields.next_field()? is .Some(field) {
+        if view.columns >= view.column && header.len() < 4 {
+            let key = field.key_str()?
+            projection.push(db_column(columns,key)?)
+            header.push(move key)
+        }
+        view.columns += 1
+    }
+    view.rows.push(move header)
+    let rows = db.query("SELECT ${std.text.join(projection,",")} FROM $table ORDER BY rowid LIMIT 12 OFFSET ${view.page * 12}")?
+    for i in 0..rows.len() {
+        let cells:Vec<str> = []
+        for j in 0..projection.len() {
+            if rows.cell(i,j) is .Some(.Int(value)) { cells.push("$value") }
+            else if rows.cell(i,j) is .Some(.Text(bytes)) { cells.push(std.bytes.to_str(bytes.view_of())?) }
+            else { fail kit.InvalidBoard {} }
+        }
+        view.rows.push(move cells)
+    }
+    move view
+}
+
+priv fn table_view(w:kit.Widget,d:TableView,width:f32,mut v:ui.View<Msg>) {
+    let t = w.theme
+    if d.names.is_empty() {
+        v.text("empty",d.message,kit.font(mut v,14.0,t.muted,false))
+        return
+    }
+    v.scroll("database",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
+        for i in 0..d.names.len() {
+            if i % 3 != 0 { continue }
+            v.row("tables$i",ui.Box { gap:6.0 }) { mut v =>
+                for j in i..std.num.min(i+3,d.names.len()) {
+                    kit.toolbar_button(mut v,"table$j",d.names[j],d.index == j,.BrowseTable(j,0,0))
+                }
+            }
+        }
+        v.row("controls",ui.Box { align:.Center,gap:6.0 }) { mut v =>
+            v.text("count","${d.count} rows",kit.font(mut v,13.0,t.muted,false))
+            v.space()
+            if d.column > 0 { kit.nav_action(mut v,t,"left","← Columns",.BrowseTable(d.index,d.page,d.column-4)) }
+            if d.column+4 < d.columns { kit.nav_action(mut v,t,"right","Columns →",.BrowseTable(d.index,d.page,d.column+4)) }
+            if d.page > 0 { kit.nav_action(mut v,t,"prev","Previous",.BrowseTable(d.index,d.page-1,d.column)) }
+            if (d.page+1)*12 < d.count { kit.nav_action(mut v,t,"next","Next",.BrowseTable(d.index,d.page+1,d.column)) }
+        }
+        let node = kit.table(d.rows.clone())
+        node.options = Vec.filled(d.rows[0].len(),"text")
+        let display = w.clone()
+        display.state.clear()
+        render(display,node,0,"records",width,1.0,false,mut v)
+    }
+}

@@ -1,5 +1,6 @@
 namespace adria
 
+@derive(std.Json)
 priv struct DbChange {
     app:str
     query:str
@@ -21,18 +22,16 @@ priv struct Exchange {
     app:str = ""
 }
 
-priv fn script_input(board: Board,index: u64,action: str,result_field: str,native:bool,answers:Vec<str>,bound:Vec<BoundTable>) -> Vec<u8> {
+priv fn script_input(board: Board,index: u64,action: str,result_field: str,answers:Vec<str>,bound:Vec<BoundTable>) -> Vec<u8> {
     let input = std.json.Writer.new()
     input.begin_object()
     input.field_str("id",board.widgets[index].id)
     input.field_str("action",action)
     input.field_str("resultField",result_field)
-    if native {
-        input.key("answers")
-        input.begin_array()
-        for answer in answers { input.raw(answer) ?? () }
-        input.end_array()
-    }
+    input.key("answers")
+    input.begin_array()
+    for answer in answers { input.raw(answer) ?? () }
+    input.end_array()
     input.key("widgets")
     input.begin_array()
     for w in board.widgets {
@@ -112,14 +111,13 @@ priv fn script_result(s: State,reply: str) -> Board fails { kit.InvalidBoard,std
 priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
     let now = std.perf.now_ns()
     if s.exchange.request.is_empty() {
-        let native = !s.save_path.is_empty() && !s.toolkit
         let bytes = if s.draft is .Some((board,index)) {
                 s.exchange.app = board.widgets[index].id.clone()
-                script_input(board,index,"mount","",native,s.exchange.answers,s.bound_tables)
+                script_input(board,index,"mount","",s.exchange.answers,s.bound_tables)
             }
             else if s.selected is .Some(i) {
                 s.exchange.app = s.board.widgets[i].id.clone()
-                script_input(s.board,i,s.request,s.result_field,native,s.exchange.answers,s.bound_tables)
+                script_input(s.board,i,s.request,s.result_field,s.exchange.answers,s.bound_tables)
             }
             else { s.busy = false; return true }
         if s.exchange.answers.is_empty() { s.exchange.started = now }
@@ -168,7 +166,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
     let len = s.exchange.response.len()
     if len == 0 || s.exchange.response.view_of()[len - 1] != 10 { return false }
     let reply = s.exchange.response.to_str() ?? ""
-    if reply.starts_with("@") && !s.save_path.is_empty() {
+    if reply.starts_with("@") {
         s.feedback = ""
         let accepted = try { database_request(mut s,reply[1..reply.len()].trim())?; true } catch {
             kit.InvalidBoard { message } => { s.feedback = if message.is_empty() { "Invalid database request." } else { message }; false }

@@ -6,7 +6,7 @@ import {backupDialog} from './backup.js'
 const el=id=>document.getElementById(id)
 const recipe=new URLSearchParams(location.search).get('recipe')
 const route=recipe ?? location.search.slice(1)
-let original, related
+let original, related, database=[]
 let gallery, galleryPage, galleryPart='Script', browsing=route==='browse'
 const surface=el('surface')
 let light=false, current, load, worker, timeout, pending=false
@@ -29,13 +29,13 @@ function show(widget) {
   catch(error) { current=previous; throw error }
 }
 
-function evaluate(widget,action,resultField) {
+function evaluate(widget,action,resultField,changes=database) {
   if(pending) return
   pending=true
   el('error').hidden=true
   for(const id of ['run','reset','theme','edit','backup']) el(id).disabled=true
   surface.inert=true
-  function finish(error,result) {
+  function finish(error,result,writes) {
     clearTimeout(timeout)
     pending=false
     surface.inert=false
@@ -43,6 +43,7 @@ function evaluate(widget,action,resultField) {
     try {
       if(error) throw error
       show(result)
+      database=writes
     } catch(err) {
       fail(err)
       if(current) show(current)
@@ -51,14 +52,14 @@ function evaluate(widget,action,resultField) {
   try {
     worker ??= new Worker(globalThis.adriaWorkerURL ?? './evaluate.js',{type:'module'})
   } catch(error){finish(error);return}
-  worker.onmessage=({data})=>finish(data.error?Error(data.error):null,data.widget)
+  worker.onmessage=({data})=>finish(data.error?Error(data.error):null,data.widget,data.changes)
   worker.onerror=()=>{ worker.terminate();worker=null;finish(Error('Could not load PsychoScript.')) }
   timeout=setTimeout(()=>{
     worker.terminate()
     worker=null
     finish(Error('Script timed out.'))
   },5000)
-  worker.postMessage({widget,action,resultField})
+  worker.postMessage({widget,action,resultField,changes})
 }
 
 function editValue(panel,binding) {
@@ -79,7 +80,7 @@ function editValue(panel,binding) {
 async function init(){
   const catalog=await fetch(recipe ? './recipes.json' : './catalog.json').then(r=>r.json())
   const initial=el('initial')
-  function run(){
+  function run(changes=[]){
     if(browsing) return
     let state
     try {
@@ -89,9 +90,9 @@ async function init(){
       fail(Error(`Initial JSON: ${error.message}`))
       return
     }
-    evaluate({...original,initialState:structuredClone(state),state,program:source.value},'mount')
+    evaluate({...original,initialState:structuredClone(state),state,program:source.value},'mount','',changes)
   }
-  const source=createEditor(el('source'),run)
+  const source=createEditor(el('source'),()=>run())
   function restore(){
     source.value=original.program
     initial.value=JSON.stringify(original.initialState ?? original.state ?? {},null,2)
@@ -159,11 +160,12 @@ async function init(){
       run()
     }
   }
-  el('run').onclick=run
-  el('backup').onclick=()=>backupDialog(recipe,current.state,state=>{
+  el('run').onclick=()=>run()
+  el('backup').onclick=()=>backupDialog(recipe,{format:'adria-preview-2',state:current.state,database},snapshot=>{
+    const versioned=snapshot.format==='adria-preview-2' && Array.isArray(snapshot.database)
     source.value=original.program
-    initial.value=JSON.stringify(state,null,2)
-    run()
+    initial.value=JSON.stringify(versioned?snapshot.state:snapshot,null,2)
+    run(versioned?snapshot.database:[])
   })
   for(const id of ['script','values']) el(id).onclick=()=>{
     const editing=id==='script'

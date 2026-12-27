@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {openWindow} from '../../site-demo/window.js'
 import {EV} from '../../site-demo/abi.js'
-import {runRequest} from '../../site-demo/programs.js'
+import {runRequest,previewDatabase} from '../../site-demo/programs.js'
 
 test('the shared canvas opens every example and retains edits across gallery navigation',async t=>{
   const read=name=>readFileSync(`site-demo/${name}`)
@@ -30,6 +30,14 @@ test('the shared canvas opens every example and retains edits across gallery nav
     click('←  Canvas')
   }
   click('Accounts CRM')
+  click('‹ ›')
+  click('Database')
+  assert.ok(find('companies'))
+  assert.ok(find('Northwind'))
+  assert.ok(find('6 rows'))
+  click('contacts')
+  assert.ok(find('email'))
+  click('←  Preview')
   click('+  New account')
   await run(frame.snapshot.request)
   assert.ok(find('New account'))
@@ -53,6 +61,7 @@ test('the shared canvas opens every example and retains edits across gallery nav
     e.__wasm_call_ctors?.()
     w.scene('='+runRequest(e,request),false)
     frame=w.step(time+=32)
+    if(frame.snapshot.request) await run(frame.snapshot.request)
   }
   await run(request)
   assert.ok(find('●   Profile confirmed'))
@@ -93,4 +102,63 @@ test('the shared canvas opens every example and retains edits across gallery nav
   assert.ok(parseInt(zoom())>280)
   click('Fit')
   for(const {title} of widgets) assert.ok(find(title),`Missing narrow preview: ${title}`)
+})
+
+const examples=()=>JSON.parse(readFileSync('site-demo/workspace.json')).workspace
+const script=new WebAssembly.Module(readFileSync('site-demo/worker.wasm'))
+const host=new WebAssembly.Instance(new WebAssembly.Module(readFileSync('site-demo/surface.wasm'))).exports
+host.__wasm_call_ctors?.()
+const databases=new Map()
+async function call(id,action,widgets){
+  if(!databases.has(id)) databases.set(id,previewDatabase(host))
+  const e=new WebAssembly.Instance(script).exports
+  e.__wasm_call_ctors?.()
+  const {reply,commit}=databases.get(id).evaluate(e,{id,action,widgets})
+  commit()
+  return JSON.parse(reply).patches
+}
+
+test("SDK handlers recompute the page and share only changed state",async()=>{
+  const {widgets} = examples()
+  const crm = widgets[0]
+  crm.state.name = "A {new} account"
+  const [patch,shared] = await call(crm.id,"onClick:add",widgets)
+  assert.deepEqual(Object.keys(patch.state).sort(),["name"])
+  assert.equal(patch.preview.column[1].text,"9 companies")
+  assert.equal(patch.state.accounts,undefined)
+  assert.deepEqual(shared,{update:"analytics",state:{customers:9}})
+  assert.ok(JSON.stringify(patch.detail).includes("A ｛new｝ account"))
+  assert.deepEqual(await call("analytics","mount",widgets),[{update:"analytics",state:{}}])
+  widgets[2].state.tasks[0].column="done"
+  const [board] = await call("projects","mount",widgets)
+  assert.equal(board.preview.column[2].text,"3 completed")
+  assert.ok(JSON.stringify(board.detail).includes("3 of 6"))
+})
+
+test("columns keep their tasks when renamed or moved and only empty columns can be removed",async()=>{
+  const widgets=examples().widgets.filter(w=>w.id==="projects")
+  const {state}=widgets[0]
+  const click=async key=>{
+    const [patch]=await call("projects","onClick:"+key,widgets)
+    Object.assign(state,patch.state)
+  }
+  state.columnName="QA"
+  await click("append")
+  await click("left")
+  assert.equal(state.column,2)
+  const {id}=state.columns[2]
+  await click("remove")
+  assert.equal(state.columns.length,3)
+  state.columnName="QA"
+  await click("append")
+  state.task="Review"
+  state.description="Check typography"
+  await click("create")
+  state.columnName="Ready"
+  await click("rename")
+  await click("left")
+  assert.deepEqual(state.columns[2],{id,name:"Ready"})
+  assert.equal(state.tasks.at(-1).column,id)
+  assert.equal(state.tasks.at(-1).description,"Check typography")
+  await assert.rejects(click("remove"),/Move the tasks first/)
 })

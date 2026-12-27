@@ -20,6 +20,7 @@ priv struct State {
     result_field: str = ""
     exchange: Exchange = Exchange {}
     pending_db: Vec<DbChange> = []
+    viewer: TableView = TableView {}
     bound_tables: Vec<BoundTable> = []
     worker: bool = false
     executable: str = ""
@@ -101,6 +102,7 @@ priv enum Msg {
     Palette
     Inspect
     InspectPart(str)
+    BrowseTable(u64,u64,u64)
     CopySource
     Appearance
     EditPage
@@ -374,12 +376,18 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .InspectPart(part) => {
             if s.inspect && s.selected is .Some(i) {
-                s.code = source_code(s.board.widgets[i],part)
+                if part == "Database" {
+                    s.code = SourceCode { part:"Database" }
+                    s.viewer = TableView { refresh:true }
+                } else { s.code = source_code(s.board.widgets[i],part) }
                 s.source_top = 0
             } else if s.selected is .Some(i) && gallery_component(s,s.board.widgets[i]).is_some() && kit.one_of(part,["Script","Initial","State"]) {
                 s.gallery_part = part.clone()
                 s.source_top = 0
             }
+        }
+        .BrowseTable(index,page,column) => {
+            s.viewer = TableView { index,page,column,refresh:true }
         }
         .CopySource => {
             if s.inspect && s.selected is .Some(i) {
@@ -392,11 +400,11 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.light = !s.light
             if s.selected is .Some(i) {
                 s.board.widgets[i].theme = kit.appearance(s.light,s.accent)
-                if s.inspect { s.code = source_code(s.board.widgets[i],s.code.part) }
+                if s.inspect && s.code.part != "Database" { s.code = source_code(s.board.widgets[i],s.code.part) }
             }
         }
         .EditPage => {
-            if s.scripts && s.selected.is_some() && !s.busy {
+            if s.scripts && s.selected.is_some() && !s.busy && s.code.part != "Database" {
                 s.edit_page = true
                 s.palette = false
             }
@@ -638,6 +646,7 @@ pub fn main() -> u8 {
             let changed = state.busy && poll_request(mut state, mut pending)
             if changed { scene.invalidate() }
             if !state.save_path.is_empty() && (n > 0 || changed || !running) && save_workspace(mut state) { scene.invalidate() }
+            if refresh_table(mut state) { scene.invalidate() }
         }
         match move pending {
             .Some(child) => std.sys.IoChild.abort(move child)

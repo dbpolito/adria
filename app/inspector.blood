@@ -151,6 +151,7 @@ priv fn sync_source_scroll_at(mut s: State,mut scene: ui.Scene<Msg>,page: ui.Id)
 priv fn inspector(s: State,w: kit.Widget,width: f32,mut v: ui.View<Msg>) {
     let entry = if !s.save_path.is_empty() { "index.js" } else { s.source_files.lookup(w.id) ?? "Script" }
     source_panel(w,s.code,source_id(w,s.code.part),s.source_top,width,false,mut v,entry)
+    if s.code.part == "Database" { table_view(w,s.viewer,width,mut v) }
 }
 
 priv fn source_tab(t:kit.Theme,active:bool,part:str,label:str,mut v:ui.View<Msg>) {
@@ -175,7 +176,8 @@ priv fn source_panel(w: kit.Widget,code: SourceCode,id: str,scroll_top: u64,widt
     v.row("tools",ui.Box { align:.Center,gap:6.0,pad }) { mut v =>
         if show_title { v.text_box("name",w.title,.Fill,.Hug,kit.font(mut v,20.0,t.text,true)) }
         let page = w.program.trim().starts_with("export default function")
-        for part in ["Script","Initial","State","Schema"] {
+        for part in ["Script","Initial","State","Schema","Database"] {
+            if part == "Database" && (compact || !w.program.contains(" auto\n")) { continue }
             if linked && part == "Script" { continue }
             if (part == "Initial" && !compact && !page) ||
                 (part == "State" && w.state.is_empty() && !page) ||
@@ -183,7 +185,7 @@ priv fn source_panel(w: kit.Widget,code: SourceCode,id: str,scroll_top: u64,widt
             source_tab(t,code.part == part,part,if part == "Script" { entry.clone() } else { part.clone() },mut v)
         }
         if !show_title { v.space() }
-        kit.nav_action(mut v,t,"copy","Copy",.CopySource)
+        if code.part != "Database" { kit.nav_action(mut v,t,"copy","Copy",.CopySource) }
     }
     if linked {
         let start:u64 = 0
@@ -204,6 +206,7 @@ priv fn source_panel(w: kit.Widget,code: SourceCode,id: str,scroll_top: u64,widt
             start = end
         }
     }
+    if code.part == "Database" { return }
     // One native scroll surface. Keep the full document height while only
     // building text nodes for the viewport and a small margin on either side.
     let height = if compact { std.num.min(v.height(),rows.len().to_f32() * SOURCE_HEIGHT + 34.0) } else { v.height() }

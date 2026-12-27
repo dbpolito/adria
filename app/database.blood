@@ -186,8 +186,14 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
     let existing = db.query_params("SELECT definition,bound FROM adria_migrations WHERE app=? AND name=?",[db_text(app),db_text(name)])?
     let .Some(.Text(schema)) = existing.cell(0,0) else { fail kit.InvalidBoard { message:"Unknown table: $name" } }
     let bound = existing.cell(0,1) is .Some(.Int(1))
-    if bound != (op == "bound") { fail kit.InvalidBoard {} }
+    if !bound && (op == "bound" || op == "sync") { fail kit.InvalidBoard {} }
     let columns = std.json.Cursor.new(schema.view_of())
+    if op == "sync" {
+        let _ = db.exec("DELETE FROM $table")?
+        db_seed(mut db,table,columns,q.field("rows")?)?
+        changed = true
+        return "null"
+    }
     if op == "insert" {
         db_insert(mut db,table,columns,q.field("fields")?)?
         changed = true
@@ -206,7 +212,7 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
         if edits.is_empty() { fail kit.InvalidBoard {} }
     }
     let filter = ""
-    if !bound {
+    if op != "bound" {
         let fields = q.field("where")?
         while fields.next_field()? is .Some(f) {
             let key = f.key_str()?
@@ -241,7 +247,8 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
     let names:Vec<str> = []
     let projection = "COUNT(*)"
     if op == "sum" { projection = "SUM(${db_column(columns,order)?})" }
-    else if op == "get" || bound {
+    else if op == "get" || op == "bound" {
+        let all_rows = op == "bound"
         let fields = columns
         let cols:Vec<str> = []
         while fields.next_field()? is .Some(f) {
@@ -255,9 +262,9 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
             if q.opt_bool("desc")? ?? false { filter.push(" DESC") }
             filter.push(",rowid")
         } else { filter.push(" ORDER BY rowid") }
-        let limit = if bound { 101 } else { q.field("limit")?.as_i64()? }
-        let offset = if bound { 0 } else { q.field("offset")?.as_i64()? }
-        if limit < 1 || (limit > 100 && !bound) || offset < 0 { fail kit.InvalidBoard {} }
+        let limit = if all_rows { 101 } else { q.field("limit")?.as_i64()? }
+        let offset = if all_rows { 0 } else { q.field("offset")?.as_i64()? }
+        if limit < 1 || (limit > 100 && !all_rows) || offset < 0 { fail kit.InvalidBoard {} }
         filter.push(" LIMIT ? OFFSET ?")
         params.push(.Int(limit))
         params.push(.Int(offset))
@@ -265,6 +272,13 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
     let rows = db.query_params("SELECT $projection FROM $table$filter",params.view_of())?
     if rows.len() > 100 { fail kit.InvalidBoard { message:"Bound tables support 100 rows." } }
     db_result(rows,names)?
+}
+
+priv fn database_revision(mut db:bsqlite.Database) -> i64 needs { std.sys.Fs } fails { bsqlite.Error,kit.InvalidBoard } {
+    let rows = db.query("SELECT revision FROM workspace")?
+    let .Some(.Int(version)) = rows.cell(0,0) else { fail kit.InvalidBoard {} }
+    if rows.len() != 1 || version < 1 { fail kit.InvalidBoard {} }
+    version
 }
 
 // Preview writes inside a rollback-only transaction. A failed render never
@@ -291,7 +305,17 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     let q = std.json.Cursor.new(bytes.view_of())
     let op = q.field("op")?.as_str()?
     if op == "bound" { s.exchange.bindings.push(q.field("name")?.as_str()?) }
-    else if changed && op != "migrate" && (s.draft.is_some() || s.request == "mount") { fail kit.InvalidBoard {} }
+    else if changed && op != "migrate" && (s.draft.is_some() || s.request == "mount") {
+        // A drag updates the widget before its mount callback. Only mirror
+        // the host's existing binding; a render cannot invent new rows.
+        if op != "sync" { fail kit.InvalidBoard {} }
+        let i = find_widget(s.board,app) ?? fail kit.InvalidBoard {}
+        let fields = s.board.widgets[i].state
+        let j = kit.state_index(fields,q.field("name")?.as_str()?) ?? fail kit.InvalidBoard {}
+        if std.json.Value.parse(fields[j].json)?.encode() != std.json.Value.parse_bytes(q.field("rows")?.raw()?)?.encode() {
+            fail kit.InvalidBoard {}
+        }
+    }
     let _ = db.exec("ROLLBACK")?
     if changed { s.exchange.changes.push(DbChange { app:app.clone(),query:query.clone() }) }
     s.exchange.answers.push("{\"query\":$query,\"value\":$result}")

@@ -75,12 +75,12 @@ pub fn main() -> u8 {
             }
             if s.feedback.is_empty() || board_json(s.board) != before || s.draft.is_some() { ok = false }
         }
-        stage_page(mut s,"```js\nexport default function Test({ui,state}) { return ui.text(state.accounts.length) }\n```",.Some(0)) catch { _ => return 7 }
+        stage_page(mut s,"```js\nexport default function Test({ui,state}) { return ui.text(state.name || 'Saved') }\n```",.Some(0)) catch { _ => return 7 }
         while s.busy {
             let _ = poll_request(mut s,mut worker)
             std.time.sleep(std.time.millis(2))
         }
-        if !s.feedback.is_empty() || s.board.widgets[0].detail.text != "9" { ok = false }
+        if !s.feedback.is_empty() || s.board.widgets[0].detail.text != "Saved" { ok = false }
         if !ok || kit.number(s.board.widgets[1].state,"customers") != 9 || !widget_json(s.board.widgets[2]).contains("7 tasks") { return 3 }
         for group in ["kit","demo","apps"] {
             s.board = if group == "kit" { toolkit_board() } else if group == "demo" { demo_board() } else { parse_board(load_document("examples/apps.json") ?? "") ?? demo_board() }

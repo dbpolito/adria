@@ -13,6 +13,25 @@ priv fn database_action(mut s:State,action:str) needs { std.sys.Fs,std.sys.Proce
     }
 }
 
+test "in-memory previews use SQLite and show successful changes in the inspector" {
+    provide { std.sys.Host } {
+        if !std.sys.Fs.exists(worker_path())? { return }
+        let s = State { board:Board { title:"Test",widgets:[] } }
+        assert load_pages(mut s,["examples/customers.js","examples/analytics.js"],"Preview",false).is_none()
+        assert kit.state_index(s.board.widgets[0].state,"accounts").is_none()
+        let name = kit.state_index(s.board.widgets[0].state,"name") ?? fail kit.InvalidBoard {}
+        s.board.widgets[0].state[name].text = .Some("A {new} account")
+        database_action(mut s,"onClick:add")
+        assert s.feedback.is_empty() && kit.number(s.board.widgets[1].state,"customers") == 9
+        let _ = on(mut s,.Inspect,ui.Cmds.new<Msg>())
+        let _ = on(mut s,.InspectPart("Database"),ui.Cmds.new<Msg>())
+        assert refresh_table(mut s)
+        assert s.viewer.count == 9 && s.viewer.names.len() == 1
+        assert s.viewer.rows[9].contains("A {new} account")
+        assert kit.state_index(s.board.widgets[0].state,"accounts").is_none()
+    }
+}
+
 test "workspace queries commit with UI state and discard writes on render errors" {
     provide { std.sys.Host } {
         if !std.sys.Fs.exists(worker_path())? { return }
@@ -55,6 +74,8 @@ test "workspace queries commit with UI state and discard writes on render errors
         assert mount_workspace(mut opened).is_none()
         assert opened.board.widgets[0].sources[2].contains("1:7")
         assert kit.number(opened.board.widgets[0].state,"saved") == 1
+        let view = read_table(opened,opened.board.widgets[0],TableView {})?
+        assert view.count == 1 && view.rows[1].contains("O'Brien") && view.rows[1].contains("7")
         opened.saved = board_json(opened.board)
         database_action(mut opened,"onClick:remove")
         assert opened.feedback.is_empty() && save_workspace(mut opened) && opened.source == "Saved"

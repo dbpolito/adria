@@ -4,13 +4,17 @@ import {readFileSync} from 'node:fs'
 import {splitPage} from '../scripts/page-source.mjs'
 import {openWindow} from '../docs/assets/live/window.js'
 import {EV,EDIT_OP} from '../docs/assets/live/abi.js'
-import {runPage} from '../docs/assets/live/programs.js'
+import {runPage,previewDatabase} from '../docs/assets/live/programs.js'
 import {entries} from '../scripts/catalog.mjs'
 import {gallerySource} from '../scripts/large-page.mjs'
 
 const read=name=>readFileSync(`docs/assets/live/${name}`)
 const ui=Uint8Array.from(read('surface.wasm'))
 const script=new WebAssembly.Module(read('worker.wasm'))
+const host=new WebAssembly.Instance(new WebAssembly.Module(ui)).exports
+host.__wasm_call_ctors?.()
+const databases=new Map()
+const rows=(widget,name)=>databases.get(widget.id).read({op:'get',name,where:{},limit:100,offset:0})
 const catalog=JSON.parse(read('catalog.json'))
 const recipes=JSON.parse(read('recipes.json'))
 const nativeExamples=JSON.parse(readFileSync('examples/gallery-sources.json'))
@@ -18,7 +22,8 @@ const {program:showcase,defaults:galleryState}=splitPage(readFileSync('examples/
 const run=(widget,action='mount',field='')=>{
   const e=new WebAssembly.Instance(script).exports
   e.__wasm_call_ctors?.()
-  return runPage(e,widget,action,field)
+  if(!databases.has(widget.id)) databases.set(widget.id,previewDatabase(host))
+  return runPage(e,widget,action,field,databases.get(widget.id))
 }
 test('both browser modules have zero imports',()=>{
   for(const mod of [new WebAssembly.Module(ui),script])
@@ -153,17 +158,17 @@ test('Wasm / templates mount, validate and update records through the shared wor
   click('Grace')
   assert.equal(page.state.row,2)
   click('Activate',0,click('More',1))
-  assert.equal(page.state.people[1].status,'Active')
+  assert.equal(rows(page,'people')[1].status,'Active')
   click('Edit',1)
   assert.equal(page.state.draft,'Grace')
   page.state.draft='Hopper'
   click('Save')
-  assert.equal(page.state.people[1].name,'Hopper')
+  assert.equal(rows(page,'people')[1].name,'Hopper')
   page.state.checked='2,3'
   page=run(page)
   click('Activate checked')
   assert.equal(page.state.checked,'')
-  assert.equal(page.state.people[2].status,'Active')
+  assert.equal(rows(page,'people')[2].status,'Active')
   page=run(recipes.onboarding.widgets[0])
   click('Next')
   assert.equal(page.state.step,0)
@@ -241,18 +246,25 @@ test('Wasm / related contacts, task edits and regional sales update their views'
   assert.equal(parent.state.company,'Draft')
   assert.equal(parent.state.account,'co1')
   page=act(page,page.detail.column.at(-1).buttonGroup[1].onClick.script,{person:'Bee',email:'bee@example.org'})
-  assert.equal(page.state.contacts.at(-1).company,'co1')
+  assert.equal(page.state.contacts,undefined)
+  assert.equal(rows(page,'contacts').at(-1).company,'co1')
   page=act(page,'onClick:save',{company:'Renamed'})
-  assert.equal(page.state.companies[0].name,'Renamed')
+  assert.equal(page.state.companies,undefined)
+  assert.equal(rows(page,'companies')[0].name,'Renamed')
   page=act(page,'onClick:new')
   page=act(page,'onClick:save',{company:'Studio',amount:'4000'})
-  assert.equal(page.state.companies.at(-1).amount,4000)
+  assert.equal(rows(page,'companies').at(-1).amount,4000)
   page=act(recipes.planner.widgets[0],'onClick:new')
   page=act(page,'onClick:save',{name:'Test task',lane:2})
   assert.equal(page.state.tasks.at(-1).column,'done')
   page=act(page,'onClick:edit-task5',{view:1})
   page=act(page,'onClick:save',{name:'Review',lane:1})
   assert.equal(page.state.tasks.at(-1).name,'Review')
+  const tasks=structuredClone(page.state.tasks)
+  tasks[0].column='done'
+  page=act(page,'mount',{tasks,view:0})
+  assert.equal(page.detail.column[1].text,'2 of 5 tasks complete')
+  assert.equal(rows(page,'tasks')[0].column,'done')
   const dashboard=recipes.insights.widgets[0]
   page=act(dashboard,dashboard.detail.column[0].row[1].onChange.script,{region:2,chart:1,page:2})
   assert.equal(page.state.page,0)
