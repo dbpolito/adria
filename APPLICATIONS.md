@@ -240,6 +240,9 @@ input schemas. MCP results prefer `structuredContent`, then JSON or plain text.
 
 ```js
 export default function Orders({ui, query, tools}) {
+  if (!query || !tools?.inventory?.list || !tools?.support?.open_ticket) {
+    return ui.callout("Connect inventory and support in the desktop MCP panel.")
+  }
   const orders = query("orders", async () => {
     const result = await tools.inventory.list({})
     return result.orders

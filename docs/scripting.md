@@ -163,6 +163,142 @@ Open the inspector with **⌘I** (**Ctrl+I** on Linux and Windows) and choose
 see its columns and records. The viewer is read-only. **State** shows UI
 values and explicitly bound collections.
 
+### Connected pages (desktop)
+
+#### Manage MCP servers
+
+Open **MCP** in the canvas toolbar. Choose **Add server**, give it a name
+such as `linear`, and enter a Streamable HTTP URL or a local stdio command.
+Use a JSON array for commands with spaces in an argument. Local commands run
+as your user, without a shell. Only add servers you trust.
+
+1. Choose **Manage → Connect** to check the connection and list tools.
+2. If prompted, choose **Sign in** and finish authorization in your browser.
+   Adria uses OAuth discovery, PKCE and a loopback callback. It tries dynamic
+   client registration unless you supplied a public client ID. For a fixed
+   callback, set `"oauth": {"client_id":"…","callback_port":19876}` in the
+   server entry and register `http://127.0.0.1:19876/callback`. Servers with
+   custom headers or `"oauth":false` skip browser sign-in.
+3. **Choose app**, then set each tool to **Off**, **Read** for safe automatic
+   queries, or **Write** for confirmed actions. Connecting alone grants no
+   tools. Permissions apply to the app ID, including future source edits.
+4. **Disable** suspends access without losing grants. **Sign out** deletes
+   the local session. **Remove** also deletes the server and its grants.
+
+Server settings are stored by workspace path under `~/.adria/mcp/`. The
+showcase has a separate profile. With `--tools FILE`, the manager edits that
+file directly. Keep passwords and tokens out of URLs and commands.
+OAuth sessions refresh automatically and live in `~/.adria/auth.sqlite`,
+outside the workspace and its backups. This database is **unencrypted**.
+Keep it private. Sign-out does not revoke access at the provider.
+
+#### Examples and configuration
+
+Run `./run.sh --showcase` and open **Microsoft Learn** for a working example.
+With Go 1.25+ installed, the launcher builds `adria-tools` automatically.
+Search or select a suggested topic to send a query to the
+[free Microsoft Learn MCP server](https://learn.microsoft.com/en-us/training/support/mcp).
+No credentials are required. The built-in grant in tools/learn.json (`tools/learn.json`)
+allows only `microsoft_docs_search` for this page. Use **Article URL** to copy
+a result's address. Browser previews and installations without the helper use
+three local samples. An explicit `--tools` configuration replaces the showcase
+grant. To enable live search in a workspace that includes the `learn` app, run
+`./adria --tools tools/learn.json --workspace Adria.workspace`.
+
+Build the optional `adria-tools` helper with Go 1.25+ and keep it beside
+`adria`. On Windows use `go -C tools build -o ../adria-tools.exe .`.
+Try the public GitHub example:
+
+```sh
+make adria-tools
+./adria --tools examples/connected/tools.json --page examples/connected/issues.js
+```
+
+Add `--tools /path/to/tools.json` before `--workspace` to enable connections
+for a workspace. Only use a trusted configuration and trusted page code:
+local MCP commands run as you, and grants apply by app ID, including after
+source edits. Keep the file outside untrusted workspaces. A page can read
+other widgets' state and send data to authorized tools. No OpenCode session,
+model, or shared OAuth credentials are involved. The two executables run
+without Node, Go or `node_modules`. Local MCP servers may have their own
+runtime requirements. Browser previews have no connections.
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "inventory": {
+        "type": "local",
+        "command": ["inventory-server"],
+        "environment": {"TOKEN": "{env:INVENTORY_TOKEN}"}
+      },
+      "support": {
+        "type": "remote",
+        "url": "https://support.example.org/mcp",
+        "headers": {"Authorization": "Bearer {env:SUPPORT_TOKEN}"}
+      }
+    }
+  },
+  "apps": {
+    "orders": {"read": ["inventory.list"], "write": ["support.open_ticket"]}
+  }
+}
+```
+
+Local servers use stdio with the configuration directory as their working
+directory. Remote servers use Streamable HTTP. For JSON APIs, configure
+`api.<server>.<name>` as in the example. GET sends query parameters; other
+methods require a write grant and send a JSON body. Use HTTPS or loopback HTTP.
+Only grant `read` for operations safe to repeat. Adria checks arguments against
+input schemas. MCP results prefer `structuredContent`, then JSON or plain text.
+
+```js
+export default function Orders({ ui, query, tools }) {
+  if (
+    !query ||
+    !tools?.inventory?.list ||
+    !tools?.support?.open_ticket
+  ) {
+    return ui.callout(
+      "Connect inventory and support in the desktop MCP panel.",
+    )
+  }
+  const orders = query("orders", async () => {
+    const result = await tools.inventory.list({})
+    return result.orders
+  })
+  return ui.column(
+    ui.button("Refresh").onClick(() => orders.refresh()),
+    ui.resourceTable(orders, [ui.tableColumn("number")]),
+    ui
+      .button("Request review")
+      .confirm("Create a support ticket?")
+      .onClick(async () => {
+        await tools.support.open_ticket({
+          subject: "Review orders",
+        })
+        orders.refresh()
+      }),
+  )
+}
+```
+
+Pass `search` into a page and call `search("list")` or
+`search({namespace: "inventory"})` for granted paths and schemas. The Tools
+inspector and `./adria-tools /path/to/tools.json` show the catalog.
+Use bracket notation for names with hyphens. Compose independent calls with
+`await Promise.all([...])`. A query exposes `data`, `loading`, `error` and
+`refresh()`. Include filters in its key. Results and errors are cached in
+memory per app and source until refresh, eviction or worker restart. Keep
+SQLite operations outside loaders. Desktop opens with a deferred render;
+`--compile-page` and `--compile-workspace` wait for the initial queries.
+
+Writes require a confirmed click or submit. Confirmation authorizes the
+handler, which may call several granted tools. SQLite replay reuses tool
+results for that interaction. A remote write cannot roll back if a later
+render fails or the connection drops; check the remote service before retrying.
+Each evaluation allows 24 tool calls, with a 256 KiB limit per tool result.
+
 ### Separate page inputs
 
 Run `./adria --page examples/projects.js`. The project board uses these files:
@@ -513,7 +649,10 @@ return ui.workspace("tab", {
 - Adria launches itself with `--worker` in a separate process.
   The build (`scripts/build-worker.mjs`) pins upstream PsychoScript
   and uses its pure Blood core with zero OS capabilities. The interpreter
-  receives the snapshot through a JSON binding. No host functions are registered.
+  receives the snapshot through a JSON binding. The default worker registers
+  no host functions. With `--tools`, granted pages run in separate `--tool-vm`
+  processes with one callback that suspends execution for a host permission
+  check and an asynchronous result.
 - Programs can read **all widget state on this canvas**. Do not put
   secrets in the workspace. Sending a request to OpenCode includes the scene,
   user-entered text, approved filenames, programs and data.

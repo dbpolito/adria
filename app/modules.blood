@@ -121,7 +121,8 @@ priv fn linked_source(path:str,source:str) -> str needs { std.sys.Fs }
     if source.contains("\n// @adria-page ") { return source.clone() }
     let names:Vec<str> = []
     let pages:Vec<str> = []
-    let root = std.path.parent(path) ?? "."
+    let normalized = path.replace("\\","/")
+    let root = std.path.parent(normalized) ?? "."
     let size = source.len()
     for raw_line in source.trim().split("\n") {
         let line = raw_line.trim()
@@ -141,7 +142,7 @@ priv fn linked_source(path:str,source:str) -> str needs { std.sys.Fs }
         pages.push(move page)
     }
     let automatic:Vec<str> = []
-    let file = path.replace("\\","/").split("/")
+    let file = normalized.split("/")
     let base = file[file.len()-1]
     // Standalone examples share a parent, so allow <page>/migrations too.
     let nested = if base.ends_with(".js") { "$root/${base[0..base.len()-3]}" } else { root.clone() }

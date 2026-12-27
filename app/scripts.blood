@@ -78,8 +78,8 @@ priv fn worker_path() -> str {
 }
 
 priv fn tool_executable(exe:str) -> str {
-    let root = std.path.parent(exe) ?? "."
-    if std.os.windows() { "$root/adria-tools.exe" } else { "$root/adria-tools" }
+    let root = std.path.parent(exe.replace("\\","/")) ?? "."
+    if std.os.windows() { "$root/adria-tools.exe".replace("/","\\") } else { "$root/adria-tools" }
 }
 
 priv fn tools_enabled(s:State,id:str) -> bool {

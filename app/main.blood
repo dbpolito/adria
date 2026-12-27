@@ -628,7 +628,7 @@ pub fn main() -> u8 {
             }
             let now = std.perf.now_ns()
             if state.open_gallery && other.is_none() {
-                let root = std.path.parent(exe) ?? ""
+                let root = std.path.parent(exe.replace("\\","/")) ?? ""
                 if !root.is_empty() { other = load_gallery("$root/",exe) }
                 if other.is_none() {
                     state.open_gallery = false
