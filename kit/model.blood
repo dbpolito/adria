@@ -107,6 +107,7 @@ pub struct Node {
     sort: str = ""
     page: str = ""
     limit: u64 = 8
+    total_rows: u64 = 0
     show: str = ""
     equals: i64 = 1
     hint: str = ""

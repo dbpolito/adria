@@ -5,7 +5,7 @@ function CreateCRM({ schema }) {
     table.string("id")
     table.string("name").unique()
     table.integer("amount")
-    table.integer("stage")
+    table.string("stage")
   })
   schema.create("contacts", table => {
     table.string("id")
@@ -18,12 +18,12 @@ function CreateCRM({ schema }) {
 function SeedCRM() {
   return {
     companies: [
-      {"id": "co1", "name": "Northwind", "amount": 18000, "stage": 1},
-      {"id": "co2", "name": "Paper Mill", "amount": 9600, "stage": 0},
-      {"id": "co3", "name": "Linden", "amount": 4800, "stage": 2},
-      {"id": "co4", "name": "Atlas", "amount": 24000, "stage": 1},
-      {"id": "co5", "name": "Alpine", "amount": 3600, "stage": 0},
-      {"id": "co6", "name": "Estuary", "amount": 8000, "stage": 2}
+      {"id": "co1", "name": "Northwind", "amount": 18000, "stage": "Active"},
+      {"id": "co2", "name": "Paper Mill", "amount": 9600, "stage": "Trial"},
+      {"id": "co3", "name": "Linden", "amount": 4800, "stage": "Pending"},
+      {"id": "co4", "name": "Atlas", "amount": 24000, "stage": "Active"},
+      {"id": "co5", "name": "Alpine", "amount": 3600, "stage": "Trial"},
+      {"id": "co6", "name": "Estuary", "amount": 8000, "stage": "Pending"}
     ],
     contacts: [
       {"id": "p1", "company": "co1", "name": "Ari Lee", "email": "ari@example.org"},
@@ -37,34 +37,33 @@ function Accounts({ db, ui, state, literal, go }) {
   const contacts = db.table("contacts")
   const stages = ["Trial", "Active", "Pending"]
   const total = companies.sum("amount")
-  const people = contacts.get()
   const open = row => {
     state.account = row.id
     state.company = row.name
-    state.stage = row.stage
+    state.stage = stages.indexOf(row.stage)
     state.amount = String(row.amount)
     go("account")
   }
   return ui.column(
     ui.row(ui.text("Accounts").size("title"), ui.space(true),
       ui.button("New account").icon("plus").key("new").variant("primary")
-        .onClick(() => open({ id: "", name: "", stage: 0, amount: 0 }))),
+        .onClick(() => open({ id: "", name: "", stage: "Trial", amount: 0 }))),
     ui.grid(
       ui.kpi(String(companies.count())).label("Companies"),
       ui.kpi("$" + String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ",")).label("Annual value").color("success"),
       ui.kpi(String(contacts.count())).label("Contacts")
     ).columns(3).minWidth(105),
-    ui.input("query").hint("Search companies or stages").clearable(),
+    ui.input("query").hint("Search companies or stages").clearable().onChange(() => state.page = 0),
     ui.resourceTable(companies, [
       ui.tableColumn("name").label("Company").width(140).render((name, company) => {
-        const count = people.filter(p => p.company === company.id).length
+        const count = contacts.where("company", company.id).count()
         return ui.column(
           ui.text(literal(name)).weight("medium"),
           ui.text(count === 1 ? "1 contact" : count + " contacts").size("small").color("muted")
         ).gap(2)
       }),
       ui.tableColumn("amount").label("Annual").format("usd").align("end").searchable(false),
-      ui.tableColumn("stage").label("Stage").align("center").value(c => stages[c.stage])
+      ui.tableColumn("stage").label("Stage").align("center")
         .badge(stage => stage === "Active" ? "success" : stage === "Pending" ? "amber" : "accent")
     ], {
       bind: "row", sort: "sort", filter: "query", page: "page", limit: 5,
@@ -76,10 +75,11 @@ function Accounts({ db, ui, state, literal, go }) {
 function Account({ db, ui, state, literal, go, back }) {
   const companies = db.table("companies")
   const contacts = db.table("contacts")
+  const stages = ["Trial", "Active", "Pending"]
   const account = state.account && companies.find(state.account)
   const people = contacts.where("company", state.account).get()
   const save = () => {
-    const fields = { name: state.company.trim(), stage: state.stage, amount: Number(state.amount) }
+    const fields = { name: state.company.trim(), stage: stages[state.stage], amount: Number(state.amount) }
     if (account) companies.where("id", account.id).update(fields)
     else companies.insert({ id: "co" + state.sequence.next++, ...fields })
     state.query = ""
@@ -92,7 +92,7 @@ function Account({ db, ui, state, literal, go, back }) {
         .validate(name => companies.get().some(c => c.id !== state.account && c.name.toLowerCase() === name.trim().toLowerCase()) ? "Company already exists." : ""),
       ui.row(
         ui.decimal("amount", 0).prefix("$").label("Annual value").required().min(0).max(10000000),
-        ui.select("stage").label("Stage").options(["Trial", "Active", "Pending"]).reactive(false)
+        ui.select("stage").label("Stage").options(stages).reactive(false)
       ),
       ui.buttonGroup(
         ui.button("Cancel").onClick(back),

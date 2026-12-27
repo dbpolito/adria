@@ -180,7 +180,7 @@ test('Wasm / row controls follow source records across sorting, filtering and pa
   let time=1
   const crm=recipes.crm.widgets[0]
   for(const [query,page,id] of [['',0,'co5'],['',1,'co2'],['north',0,'co1']]){
-    const widget={...crm,state:{...crm.state,sort:1,query,page}}
+    const widget=run({...crm,state:{...crm.state,sort:1,query,page}})
     w.scene(JSON.stringify({title:'CRM',widgets:[widget]}),true)
     const r=w.step(time++).runs.find(r=>r.text==='Open')
     assert.ok(r)

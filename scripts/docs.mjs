@@ -193,7 +193,14 @@ if(validate){
       for(const [,name,initial] of guide.matchAll(/^`(\w+)\.state\.json`\s+```json\n([\s\S]*?)^```/gm)){
         writeFileSync(join(dir,`${name}.state.json`),initial)
       }
-      for(const [,source,name] of guide.matchAll(/^```js\n(export default function (\w+)\([\s\S]*?)^```/gm)){
+      const modules=new Set()
+      for(const [,folder,name,source] of guide.matchAll(/^`(migrations|seeders|pages)\/(\w+)\.js`\s+```js\n([\s\S]*?)^```/gm)){
+        mkdirSync(join(dir,folder),{recursive:true})
+        writeFileSync(join(dir,folder,`${name}.js`),source)
+        modules.add(source)
+      }
+      for(const [,source,name] of guide.matchAll(/^```js\n((?:import [^\n]+\n\s*)*export default function (\w+)\([\s\S]*?)^```/gm)){
+        if(modules.has(source)) continue
         const file=join(dir,`${name.toLowerCase()}.js`)
         writeFileSync(file,source)
         execFileSync('./adria',['--compile-page',file],{stdio:'pipe'})

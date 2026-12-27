@@ -54,22 +54,23 @@ const db={
       if(!Object.hasOwn(columns,key)) throw Error("Unknown column "+key)
       return key
     }
-    function query(where={},order="",desc=false,limit=100,offset=0) {
+    function query(where={},order="",desc=false,limit=100,offset=0,search=null) {
       function run(op,fields={},column=order) {
         if(["insert","update","delete"].includes(op) && event==="mount") throw Error("Write records in an event handler")
         if((op==="update"||op==="delete") && !Object.keys(where).length) throw Error("Missing where clause")
         for(const key of Object.keys(fields)) check(key)
-        const statement={op,name,where,order:column,desc,limit,offset,fields}
+        const statement={op,name,where,order:column,desc,limit,offset,fields,search}
         return context.answers&&!bound?request(statement):localQuery(statement,columns)
       }
       return {
-        where(key,value){return query({...where,[check(key)]:value},order,desc,limit,offset)},
+        where(key,value){return query({...where,[check(key)]:value},order,desc,limit,offset,search)},
+        search(keys,text){return query(where,order,desc,limit,offset,{keys:keys.map(check),text})},
         orderBy(key,direction="asc"){
           if(!["asc","desc"].includes(direction)) throw Error("Use asc or desc")
-          return query(where,check(key),direction==="desc",limit,offset)
+          return query(where,check(key),direction==="desc",limit,offset,search)
         },
-        limit(n){if(!Number.isInteger(n)||n<1||n>100) throw Error("Limit must be 1–100");return query(where,order,desc,n,offset)},
-        offset(n){if(!Number.isSafeInteger(n)||n<0) throw Error("Invalid offset");return query(where,order,desc,limit,n)},
+        limit(n){if(!Number.isInteger(n)||n<1||n>100) throw Error("Limit must be 1–100");return query(where,order,desc,n,offset,search)},
+        offset(n){if(!Number.isSafeInteger(n)||n<0) throw Error("Invalid offset");return query(where,order,desc,limit,n,search)},
         get:()=>run("get"),
         find(id){return this.where("id",id).limit(1).get()[0]},
         count:()=>run("count"),
@@ -84,9 +85,10 @@ const db={
 }
 
 // Portable previews and drag-and-drop bindings use the same operations.
-function localQuery({op,name,where,order,desc,limit,offset,fields},columns) {
+function localQuery({op,name,where,order,desc,limit,offset,fields,search},columns) {
   const rows=state[name]
-  const matches=rows.filter(row=>Object.keys(where).every(k=>row[k]===where[k]))
+  const matches=rows.filter(row=>Object.keys(where).every(k=>row[k]===where[k]) &&
+    (!search || search.keys.some(k=>String(row[k]).toLowerCase().includes(search.text.toLowerCase()))))
   if(op==="count") return matches.length
   if(op==="sum") return matches.reduce((total,row)=>total+row[order],0)
   if(op==="get") {

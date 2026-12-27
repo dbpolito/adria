@@ -1,5 +1,10 @@
 namespace kit
 
+priv fn table_change(i:u64,n:Node,key:str,value:i64) -> Msg {
+    if n.total_rows > 0 { .Change(i,key.clone(),"$value",script("mount")) }
+    else { set_value(i,key,value) }
+}
+
 priv fn table_selection(i:u64,n:Node,move value:str) -> Msg {
     if n.change is .Some(after) { .Change(i,n.selection.clone(),move value,after.clone()) }
     else { .Input(i,n.selection.clone(),move value) }
@@ -58,6 +63,10 @@ priv fn resize_column(w: Widget,n: Node,j: u64,dx: f32,cell: f32) -> str {
 
 pub fn visible_rows(w: Widget,n: Node) -> Vec<u64> {
     let order: Vec<u64> = []
+    if n.total_rows > 0 {
+        for j in 1..n.rows.len() { order.push(j) }
+        return move order
+    }
     let query = if binding(w.state,n.filter) is .Some(j) { std.text.lower(w.state[j].text.clone() ?? "") } else { "" }
     for j in 1..n.rows.len() {
         let matches = query.is_empty()
@@ -142,9 +151,10 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
             let order = visible_rows(w,n)
             let cols = n.rows[0].len()
             let sort = number(w.state,n.sort).to_u64()
-            let pages = std.num.max(1u64,(order.len() + n.limit - 1) / n.limit)
+            let total = if n.total_rows > 0 { n.total_rows } else { order.len() }
+            let pages = std.num.max(1u64,(total + n.limit - 1) / n.limit)
             let page = std.num.min(pages - 1,number(w.state,n.page).to_u64())
-            let first = page * n.limit
+            let first = if n.total_rows > 0 { 0 } else { page * n.limit }
             let last = if n.page.is_empty() { order.len() } else { std.num.min(first + n.limit,order.len()) }
             let bulk = !n.selection.is_empty()
             let checked = parts(string_value(w,n.selection),44)
@@ -201,7 +211,7 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                     let label = if mark.is_empty() { title.clone() } else if right { "$mark  $title" } else { "$title  $mark" }
                     let inset = ui.Insets { top:11.0 * scale,bottom:11.0 * scale,..insets[j] }
                     v.col("h$j",ui.Box { w:.Fixed(widths[j] - grip),pad:inset }) { mut v =>
-                        if live && enabled { v.on_click(set_value(i,n.sort,(if sort == asc { asc + 1 } else { asc }).to_i64())) }
+                        if live && enabled { v.on_click(table_change(i,n,n.sort,(if sort == asc { asc + 1 } else { asc }).to_i64())) }
                         v.text_box("name",label,.Fill,.Hug,table_text(mut v,size - 1.0,if active { color } else { MUTED },aligns[j],true))
                     }
                     if grip > 0.0 {
@@ -291,7 +301,8 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
             if !n.page.is_empty() {
                 table_rule("foot-rule",w.theme,mut v)
                 v.row("pages",ui.Box { align:.Center,pad:ui.Insets.xy(pad,8.0),gap:8.0 }) { mut v =>
-                    let range = if order.is_empty() { "0 records" } else { "${first + 1}–$last of ${order.len()}" }
+                    let start = page * n.limit
+                    let range = if order.is_empty() { "0 records" } else { "${start + 1}–${start + last - first} of $total" }
                     v.text_box("count",range,.Fill,.Hug,font(mut v,12.0,MUTED,false))
                     v.text("page","Page ${page + 1} of $pages",font(mut v,12.0,MUTED,false))
                     for direction in ["prev","next"] {
@@ -300,7 +311,7 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                         v.col(direction,ui.Box { w:.Fixed(28.0),h:.Fixed(28.0),justify:.Center,style:v.style(ui.Style {
                             radius:6.0,border_w:1.0,border:.Some(ui.Color.from_rgb(INK,if enabled { 0.2 } else { 0.07 }))
                         }) }) { mut v =>
-                            if live && enabled { v.on_click(set_value(i,n.page,page.to_i64() + (if prev { -1 } else { 1 }))) }
+                            if live && enabled { v.on_click(table_change(i,n,n.page,page.to_i64() + (if prev { -1 } else { 1 }))) }
                             v.text_box("arrow",if prev { "‹" } else { "›" },.Fill,.Hug,centered(mut v,17.0,if enabled { INK } else { 0x596276u32 }))
                         }
                     }

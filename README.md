@@ -135,8 +135,9 @@ Edit each demo once in [the catalog](scripts/catalog.mjs). After `make`,
 run `npm run demos` to regenerate the [native gallery](examples/showcase.js)
 and [interactive documentation](docs/gallery.md) together.
 
-Keep initial control values and records together in `name.state.json`
-and the optional type contract in `name.schema.json`. Stateless pages
+Keep initial control values in `name.state.json` and the optional type
+contract in `name.schema.json`. For persistent records, see
+[application tables](APPLICATIONS.md#application-tables). Stateless pages
 can omit both files.
 See [separate page inputs](APPLICATIONS.md#separate-page-inputs).
 
@@ -197,23 +198,28 @@ team/
   workspace.json          Canvas layout and app IDs
   apps/crm/index.js       Editable page source
   apps/crm/index.state.json
+  apps/crm/migrations/CreateCRM.js
+  apps/crm/seeders/SeedCRM.js
   apps/crm/pages/Accounts.js
   apps/crm/pages/Account.js
   apps/crm/pages/Contact.js
   apps/planner/…
   apps/insights/…
-  state.sqlite            Live state, one JSON document per app
+  state.sqlite            UI state and app-specific tables
 ```
 
-`index.state.json` holds defaults. Reopen the workspace to pick up external
+`index.state.json` holds UI defaults. The CRM stores records in
+`app_crm__companies` and `app_crm__contacts`. Inside a page use the local
+name, for example `db.table("companies").where("stage", "Active").get()`.
+Migrations run when you create or reopen a workspace. Reopen to pick up external
 edits. Commit the manifest and app files to share a starting point. Keep
 `state.sqlite` and its sidecars private. SQLite data is unencrypted. To back
 up live data, close Adria and copy the whole folder.
 
 To migrate a trusted JSON workspace, run `./adria --import-workspace team old.json`
 with a **new** directory name. Adria leaves `old.json` untouched. Use
-`./adria --compile-workspace team` for a portable snapshot containing
-both source and live values.
+`./adria --compile-workspace team` to inspect the rendered canvas, source
+and UI state. It does not export the full contents of application tables.
 
 For a new page, run `npm run studio -- new Contacts.js` followed by
 `npm run studio -- dev Contacts.js`. Saving a valid edit reloads the

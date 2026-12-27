@@ -218,15 +218,31 @@ ui.tableColumn = field => {
 }
 // Row and bulk callbacks use source records, even after a native sort or filter.
 ui.resourceTable = (rows,columns,options={}) => {
-  if(rows?.get) rows=rows.get()
   if(options.loading) return ui.skeleton(true)
   if(options.error) return ui.callout(safe(options.error)).tone("error")
+  const fields = columns.map(c=>c.column ?? c)
+  let totalRows
+  if(rows?.get) {
+    if(options.page) {
+      if(options.selection) throw Error("Use an array for positional bulk selection")
+      const search=state[options.filter]
+      const keys=fields.filter(c=>c.searchable!==false).map(c=>c.field)
+      if(search && keys.length) rows=rows.search(keys,search)
+      const sort=state[options.sort]
+      const col=fields[Math.floor((sort-1)/2)]
+      if(col && col.sortable!==false) rows=rows.orderBy(col.field,sort%2?"asc":"desc")
+      totalRows=rows.count()
+      const limit=options.limit??8
+      const page=Math.min(state[options.page]??0,Math.max(0,Math.ceil(totalRows/limit)-1))
+      rows=rows.limit(limit).offset(page*limit)
+    }
+    rows=rows.get()
+  }
   if(!Array.isArray(rows) || rows.length>100) throw Error("resourceTable expects up to 100 records")
   if(!columns.length || columns.length>8) throw Error("resourceTable expects 1–8 columns")
   if(options.actions && !options.bind) throw Error("Row actions need a bind field")
   if(options.bulkActions && !options.selection) throw Error("Bulk actions need a selection field")
   if(!rows.length) return options.empty ?? ui.emptyState("No records","")
-  const fields = columns.map(c=>c.column ?? c)
   const defs = fields.map(({width,align,sortable,searchable,render})=>
     ({width,align,sortable,searchable,cells:render ? [] : undefined}))
   const table = ui.table([fields.map(c=>c.label ?? c.field),
@@ -240,6 +256,7 @@ ui.resourceTable = (rows,columns,options={}) => {
       return safe(value)
     }))]).options(fields.map(c=>c.format ?? "text"))
   if(defs.some(d=>Object.values(d).some(x=>x!==undefined))) table.columnDefs(defs)
+  if(totalRows!==undefined) table.node.totalRows=totalRows
   if(options.rowActions) table.rowActions(rows.map((row,i)=>options.rowActions(row,i)))
   for(const prop of ["key","bind","selection","filter","sort","limit","page","widths","visible","expanded"])
     if(options[prop]!==undefined) table[prop](options[prop])

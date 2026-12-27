@@ -71,17 +71,87 @@ same builder, so create a fresh one for each variation. Avoid spreading the
 builder or reading its properties as a plain object. Set `.key("save")`
 before or after `.onClick(save)`; both register the same handler.
 
+### Application tables
+
+Save these three files, then run `./adria --init-workspace Team notes.js`
+and `./adria --workspace Team`.
+
+`migrations/CreateNotes.js`
+
+```js
+export default function CreateNotes({ schema }) {
+  schema.create("notes", table => {
+    table.id()
+    table.string("body")
+    table.integer("priority").default(0)
+  })
+}
+```
+
+`seeders/SeedNotes.js`
+
+```js
+export default function SeedNotes() {
+  return { notes: [{ id: 1, body: "Check the launch plan", priority: 1 }] }
+}
+```
+
+`notes.js`
+
+```js
+import CreateNotes from "./migrations/CreateNotes.js"
+import SeedNotes from "./seeders/SeedNotes.js"
+
+export default function Notes({ ui, db, literal }) {
+  db.migrate(CreateNotes, SeedNotes)
+  const notes = db.table("notes")
+  return ui.column(
+    ui.button("Add note").onClick(() => notes.insert({ body: "New note" })),
+    ...notes.orderBy("priority", "desc").limit(10).get().map(note =>
+      ui.button(literal(note.body)).key("note-" + note.id)
+        .onClick(() => notes.where("id", note.id).update({ priority: note.priority + 1 }))
+    )
+  )
+}
+```
+
+The native host creates `app_notes__notes` in `Team/state.sqlite`.
+Another application can declare its own `notes`. Use lowercase names with
+single underscores. Each table requires an `id`: use `table.id()` for an
+automatic integer or `table.string("id")` for an explicit string.
+Columns support `.default(value)`, `.unique()` and `.references("table")`.
+Create the parent first. For integer keys use
+`table.foreignId("company_id").references("companies")`.
+
+`db.migrate` takes an optional seeder. Definitions are checked on reopen,
+and new tables are seeded once. To add a table, call `db.migrate` with
+another migration. Changing or dropping an existing column is not supported.
+Older state-only apps continue to use their saved data.
+
+Queries support equality filters with `.where(field, value)`, substring
+matching with `.search(["body"], text)`, one sort key, `.offset(n)` and
+`.limit(1..100)`. Finish with `.get()`, `.find(id)`, `.count()` or
+`.sum("priority")`. Writes belong in event handlers. Updates and deletes
+require a filter, e.g. `notes.where("id", id).delete()`.
+
+Pass a query directly to `ui.resourceTable` with a `page` binding for SQL
+paging. Sorting and searching use stored values. For bulk selection use
+an array. `table.bind()` exposes a small ordered table to controls such as
+Kanban that mutate `state.tasks` directly. These lists are kept in memory
+and written back to their own tables. Portable demos use in-memory arrays
+for all tables. Keep table names distinct from UI state keys.
+
 ### Separate page inputs
 
-Run `./adria --page examples/projects.js`. Adria loads the initial state
-and optional schema beside the script. They share its filename stem:
+Run `./adria --page examples/projects.js`. The project board uses these files:
 
 | File | Purpose |
 | --- | --- |
-| `projects.state.json` | Initial controls, drafts, columns and tasks |
-| `projects.schema.json` | Exact shape of the state object |
+| `projects.state.json` | Initial controls and drafts |
+| `migrations/CreateProjects.js` | Column and task tables |
+| `seeders/SeedProjects.js` | Starting board data |
 
-For example, `ui.kanban("tasks").bind("columns")` can use this minimal state:
+For a state-only board, `ui.kanban("tasks").bind("columns")` can use this minimal state:
 
 ```json
 {
@@ -90,7 +160,7 @@ For example, `ui.kanban("tasks").bind("columns")` can use this minimal state:
 }
 ```
 
-Its schema is:
+Its optional `.schema.json` is:
 
 ```json
 {

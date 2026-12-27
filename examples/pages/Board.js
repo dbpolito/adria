@@ -1,13 +1,13 @@
-export default function Board({ ui, state, go }) {
-  const tasks = ui.records("tasks")
-  const lanes = ui.records("lanes")
-  const done = tasks.where("column", "done").length
-  const count = tasks.rows.length
+export default function Board({ db, ui, state, go }) {
+  const tasks = db.table("tasks")
+  const lanes = db.table("lanes")
+  const done = tasks.where("column", "done").count()
+  const count = tasks.count()
   function edit(task) {
     state.editing = task ? task.id : ""
     state.name = task ? task.name : ""
     state.notes = task ? task.description : ""
-    state.lane = task ? lanes.rows.indexOf(lanes.get(task.column)) : 0
+    state.lane = task ? lanes.get().findIndex(l => l.id === task.column) : 0
     go("task")
   }
   return ui.column(
@@ -18,9 +18,9 @@ export default function Board({ ui, state, go }) {
     ui.progress(String(Math.round(done * 100 / Math.max(1, count)))).color("success"),
     ui.segmented("view").options(["Board", "Task list"]).color("accent"),
     !count ? ui.emptyState("No tasks", "Add a task to plan the launch.") :
-      state.view ? ui.resourceTable(tasks.rows, [
+      state.view ? ui.resourceTable(tasks.get(), [
         ui.tableColumn("name").label("Task").width(180),
-        ui.tableColumn("column").label("Status").value(task => lanes.get(task.column).name)
+        ui.tableColumn("column").label("Status").value(task => lanes.find(task.column).name)
           .badge(status => status === "Done" ? "success" : "accent")
       ], {
         bind: "row", sort: "sort", page: "page", limit: 5,

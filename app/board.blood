@@ -161,6 +161,8 @@ priv fn select_bindings(c:std.json.Cursor,mut selects:Vec<str>,depth:u64,mut cou
         } else if field.value.raw()?[0] == 91 && container_kind(kind) {
             let kids = field.value
             while kids.next_elem()? is .Some(child) { select_bindings(child,mut selects,depth+1,mut count)? }
+        } else if kind == "page" && c.get_field("totalRows")?.is_some() {
+            selects.push(field.value.as_str()?)
         } else if kind == "select" && c.get_field("options")? is .Some(options) && grouped_options(options)? {
             selects.push(field.value.as_str()?)
         }
@@ -177,7 +179,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         if kit.one_of(name, seen) { fail kit.InvalidBoard {} }
         seen.push(name.clone())
         if kit.one_of(name, ["key","pad","radius","height","breakpoint","minWidth","style","tone","color","gap","align","size","weight","label","columns","onClick","onChange","onSubmit","disabled","loading",
-            "bind","options","filter","sort","page","limit","show","equals","hint","description","error","prefix","suffix","min","max","step","confirm","year","month","required",
+            "bind","options","filter","sort","page","limit","totalRows","show","equals","hint","description","error","prefix","suffix","min","max","step","confirm","year","month","required",
             "icon","trailingIcon","readOnly","clearable","copyable","panelWidth","descriptions","confirmDiscard","disabledDates","sundayFirst","shortcut","icons","badges","presence",
             "selection","visible","widths","editable","expanded","rowActions","columnDefs","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","trail"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
@@ -200,6 +202,10 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
     }
     if (seen.contains("rowActions") || seen.contains("columnDefs")) && kind != "table" { fail kit.InvalidBoard {} }
+    if seen.contains("totalRows") {
+        n.total_rows = c.field("totalRows")?.as_u64()?
+        if kind != "table" || n.page.is_empty() || n.total_rows > 9007199254740991 { fail kit.InvalidBoard {} }
+    }
     if seen.contains("trail") {
         n.trail = c.field("trail")?.decode<Vec<str>>()?
         if depth != 0 || n.trail.len() > 8 { fail kit.InvalidBoard { message:"Use ui.pages at the detail root, up to eight levels deep." } }

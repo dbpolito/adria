@@ -3,7 +3,7 @@ export default function CreateCRM({ schema }) {
     table.string("id")
     table.string("name").unique()
     table.integer("amount")
-    table.integer("stage")
+    table.string("stage")
   })
   schema.create("contacts", table => {
     table.string("id")

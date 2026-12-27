@@ -1,10 +1,11 @@
 export default function Account({ db, ui, state, literal, go, back }) {
   const companies = db.table("companies")
   const contacts = db.table("contacts")
+  const stages = ["Trial", "Active", "Pending"]
   const account = state.account && companies.find(state.account)
   const people = contacts.where("company", state.account).get()
   const save = () => {
-    const fields = { name: state.company.trim(), stage: state.stage, amount: Number(state.amount) }
+    const fields = { name: state.company.trim(), stage: stages[state.stage], amount: Number(state.amount) }
     if (account) companies.where("id", account.id).update(fields)
     else companies.insert({ id: "co" + state.sequence.next++, ...fields })
     state.query = ""
@@ -17,7 +18,7 @@ export default function Account({ db, ui, state, literal, go, back }) {
         .validate(name => companies.get().some(c => c.id !== state.account && c.name.toLowerCase() === name.trim().toLowerCase()) ? "Company already exists." : ""),
       ui.row(
         ui.decimal("amount", 0).prefix("$").label("Annual value").required().min(0).max(10000000),
-        ui.select("stage").label("Stage").options(["Trial", "Active", "Pending"]).reactive(false)
+        ui.select("stage").label("Stage").options(stages).reactive(false)
       ),
       ui.buttonGroup(
         ui.button("Cancel").onClick(back),

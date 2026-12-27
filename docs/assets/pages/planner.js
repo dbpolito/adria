@@ -31,16 +31,16 @@ function SeedPlanner() {
   }
 }
 // @adria-page Board
-function Board({ ui, state, go }) {
-  const tasks = ui.records("tasks")
-  const lanes = ui.records("lanes")
-  const done = tasks.where("column", "done").length
-  const count = tasks.rows.length
+function Board({ db, ui, state, go }) {
+  const tasks = db.table("tasks")
+  const lanes = db.table("lanes")
+  const done = tasks.where("column", "done").count()
+  const count = tasks.count()
   function edit(task) {
     state.editing = task ? task.id : ""
     state.name = task ? task.name : ""
     state.notes = task ? task.description : ""
-    state.lane = task ? lanes.rows.indexOf(lanes.get(task.column)) : 0
+    state.lane = task ? lanes.get().findIndex(l => l.id === task.column) : 0
     go("task")
   }
   return ui.column(
@@ -51,9 +51,9 @@ function Board({ ui, state, go }) {
     ui.progress(String(Math.round(done * 100 / Math.max(1, count)))).color("success"),
     ui.segmented("view").options(["Board", "Task list"]).color("accent"),
     !count ? ui.emptyState("No tasks", "Add a task to plan the launch.") :
-      state.view ? ui.resourceTable(tasks.rows, [
+      state.view ? ui.resourceTable(tasks.get(), [
         ui.tableColumn("name").label("Task").width(180),
-        ui.tableColumn("column").label("Status").value(task => lanes.get(task.column).name)
+        ui.tableColumn("column").label("Status").value(task => lanes.find(task.column).name)
           .badge(status => status === "Done" ? "success" : "accent")
       ], {
         bind: "row", sort: "sort", page: "page", limit: 5,
@@ -62,33 +62,34 @@ function Board({ ui, state, go }) {
   ).gap(14)
 }
 // @adria-page Task
-function Task({ ui, state, back }) {
-  const tasks = ui.records("tasks")
-  const lanes = ui.records("lanes")
-  const selected = tasks.get(state.editing)
+function Task({ db, ui, state, back }) {
+  const tasks = db.table("tasks")
+  const lanes = db.table("lanes").get()
+  const selected = tasks.find(state.editing)
   return ui.form(
     ui.input("name").label("Task").required().maxLength(40),
     ui.input("notes").label("Details").maxLength(120),
-    ui.select("lane").options(lanes.rows.map(l => l.name)).label("Status").reactive(false),
+    ui.select("lane").options(lanes.map(l => l.name)).label("Status").reactive(false),
     ui.buttonGroup(
       ui.button("Cancel").onClick(back),
       ...(selected ? [ui.button("Delete").variant("danger").confirm("Delete task?").onClick(() => {
-        tasks.remove(selected.id)
+        tasks.where("id", selected.id).delete()
         back()
       })] : []),
       ui.button("Save task").submit().key("save").variant("primary")
     )
   ).onSubmit(() => {
-    const fields = { name: state.name.trim(), description: state.notes.trim(), column: lanes.rows[state.lane].id }
-    if (selected) tasks.edit(selected.id, fields)
-    else tasks.add({ id: "task" + state.sequence.next++, ...fields })
+    const fields = { name: state.name.trim(), description: state.notes.trim(), column: lanes[state.lane].id }
+    if (selected) tasks.where("id", selected.id).update(fields)
+    else tasks.insert({ id: "task" + state.sequence.next++, ...fields })
     back()
   })
 }
 // @adria-main
   db.migrate(CreatePlanner, SeedPlanner)
-  const done = ui.records("tasks").where("column", "done").length
-  const count = state.tasks.length
+  const tasks = db.table("tasks")
+  const done = tasks.where("column", "done").count()
+  const count = tasks.count()
   return ui.page().title("Project planner").color("mint").preview(ui.column(
     ui.text("Project planner").size("title"),
     ui.text(done + " of " + count + " tasks complete"),

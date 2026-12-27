@@ -5,8 +5,9 @@ import Task from "./pages/Task.js"
 
 export default function Planner({ db, ui, state }) {
   db.migrate(CreatePlanner, SeedPlanner)
-  const done = ui.records("tasks").where("column", "done").length
-  const count = state.tasks.length
+  const tasks = db.table("tasks")
+  const done = tasks.where("column", "done").count()
+  const count = tasks.count()
   return ui.page().title("Project planner").color("mint").preview(ui.column(
     ui.text("Project planner").size("title"),
     ui.text(done + " of " + count + " tasks complete"),

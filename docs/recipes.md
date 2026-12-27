@@ -22,12 +22,33 @@ keeps the relationship intact. Remove all contacts before deleting an account.
 
 [crm.js](/assets/pages/crm.js) · [crm.state.json](/assets/pages/crm.state.json)
 
-`ui.records("companies")` wraps a state array. Each record needs a unique
-nonempty string or integer `id`. Use `.rows`, `.get(id)` and
-`.where("company", id)` for reads. Call `.add(record)`, `.edit(id, changes)`
-or `.remove(id)` in an event handler. The page controls relationship rules
-such as preventing deletion of a company with contacts. Table selection is
-positional, so capture the ID before opening an editor.
+### Application tables
+
+In a workspace the CRM uses `app_crm__companies` and `app_crm__contacts`
+in `state.sqlite`. The host supplies the prefix. For example, these reads
+use the current app's tables:
+
+```js
+const companies = db.table("companies")
+const active = companies.where("stage", "Active").orderBy("name")
+const rows = active.limit(10).offset(0).get()
+const total = active.sum("amount")
+const account = companies.find(state.account)
+```
+
+`db.migrate(CreateCRM, SeedCRM)` links the definitions in `migrations/`
+and starter records in `seeders/`. Each new table is seeded once. Keep
+applied table definitions unchanged. A new migration can add another table.
+In a callback, call `companies.insert(record)`,
+`companies.where("id", id).update(fields)` or
+`companies.where("id", id).delete()`. Capture the ID when opening an editor.
+Routes, filters and draft values stay in `state`.
+
+Passing a query to `ui.resourceTable` with `page` lets SQLite search, sort
+and fetch only the requested page. Use an input change callback to reset
+the page when the filter changes. `--showcase`, `--page` and browser demos
+use the same definitions with in-memory rows in the page snapshot.
+`ui.records` remains available for ordinary state arrays.
 
 ### Linked page files
 
@@ -72,7 +93,8 @@ Only the active page renders. Pages share `state` and receive `ui`,
 `leave` callback runs when navigating back past that page. The route field
 is a string; choose its initial value in the app's defaults.
 
-Adria accepts up to eight local default imports in the exact form above.
+Adria accepts up to 16 local default imports from `pages/`, `migrations/`
+and `seeders/` in the exact form above.
 Keep them at the top, one per line. Each filename must match its exported
 function name. The desktop host bundles them before running the sandbox.
 Browser previews and downloadable scripts contain the complete bundle.

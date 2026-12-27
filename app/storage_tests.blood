@@ -23,7 +23,12 @@ test "workspace queries commit with UI state and discard writes on render errors
         defer { std.sys.Fs.remove_tree(root) ?? () }
         let code = """
             export default function Notes({ui,db,state}) {
-              db.migrate(({schema})=>schema.create("notes",t=>{t.id();t.string("body").unique();t.integer("score").default(2)}))
+            // @adria-page migrations/CreateNotes
+            function CreateNotes({schema}) { schema.create("notes",t=>{t.id();t.string("body").unique();t.integer("score").default(2)}) }
+            // @adria-page seeders/SeedNotes
+            function SeedNotes() { return {notes:[]} }
+            // @adria-main
+              db.migrate(CreateNotes,SeedNotes)
               const notes=db.table("notes")
               return ui.column(
                 ui.text(String(notes.count())+":"+notes.sum("score")),
@@ -37,6 +42,8 @@ test "workspace queries commit with UI state and discard writes on render errors
         stage_generated_page(mut s,"```js\n$code\n```\n```json\n{\"saved\":0}\n```",.None)?
         database_action(mut s,"mount")
         assert s.feedback.is_empty() && save_workspace(mut s) && s.source == "Saved"
+        assert workspace_file("$root/apps/notes/migrations/CreateNotes.js")?.contains("schema.create")
+        assert workspace_file("$root/apps/notes/seeders/SeedNotes.js")?.contains("notes:[]")
         database_action(mut s,"onClick:add")
         assert s.feedback.is_empty() && s.board.widgets[0].sources[2].contains("1:2")
         assert save_workspace(mut s) && s.source == "Saved"

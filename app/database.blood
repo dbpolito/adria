@@ -199,6 +199,20 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
             if params.len() > 64 { fail kit.InvalidBoard {} }
         }
     }
+    if q.get_field("search")? is .Some(search) && search.raw()?[0] != 110 {
+        let term = search.field("text")?.as_str()?
+        let keys = search.field("keys")?
+        let clauses:Vec<str> = []
+        while keys.next_elem()? is .Some(key) {
+            if clauses.len() >= 8 { fail kit.InvalidBoard {} }
+            let column = db_column(columns,key.as_str()?)?
+            clauses.push("instr(lower($column),lower(?))>0")
+            params.push(db_text(term))
+        }
+        if clauses.is_empty() || term.len() > 1024 { fail kit.InvalidBoard {} }
+        filter.push(if filter.is_empty() { " WHERE " } else { " AND " })
+        filter.push("(${std.text.join(clauses," OR ")})")
+    }
     if op == "update" || op == "delete" {
         if filter.is_empty() { fail kit.InvalidBoard {} }
         let sql = if op == "delete" { "DELETE FROM $table" } else { "UPDATE $table SET ${std.text.join(edits,",")}" }
@@ -220,7 +234,7 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
         }
         projection = std.text.join(cols,",")
         if !order.is_empty() {
-            filter.push(" ORDER BY ${db_column(columns,order)?}")
+            filter.push(" ORDER BY ${db_column(columns,order)?} COLLATE NOCASE")
             if q.opt_bool("desc")? ?? false { filter.push(" DESC") }
             filter.push(",rowid")
         } else { filter.push(" ORDER BY rowid") }
