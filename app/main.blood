@@ -11,6 +11,7 @@ priv struct State {
     accent: str = ""
     board: Board
     alternate: Option<Board> = .None
+    alternate_camera: Camera = Camera {}
     toolkit: bool = false
     demo_grid: bool = false
     open_gallery: bool = false
@@ -342,7 +343,13 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.notice = ""
             s.prompt = ""
             clear_motion(mut s)
-            fit(mut s)
+            let saved = s.alternate_camera
+            s.alternate_camera = s.camera
+            if saved.manual {
+                s.camera.zoom = saved.zoom
+                s.camera.pan = saved.pan
+                s.camera.manual = true
+            } else { fit(mut s) }
         }
         .Drag(i, event) => drag(mut s, i, event)
         .Cards(i,n,event) => drag_card(mut s,i,n,event,mut cmds)

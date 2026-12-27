@@ -380,6 +380,26 @@ test "zoom stays anchored and fit brings the workspace back" {
     assert state.camera.zoom == 1.0
 }
 
+test "manual camera survives resize notifications until Fit" {
+    let s = State { board:demo_board(),demo_grid:true }
+    fit(mut s)
+    let resize = ui.engine.HostEvent { kind:ui.engine.EV_RESIZE,mods:0,a:1080*16,b:790*16,t_ns:0 }
+    magnify(mut s.camera,6.0,kit.Point { x:220.0,y:180.0 })
+    let before = s.camera
+    assert before.zoom > 2.8
+    assert !camera_event(mut s,resize)
+    resize.a = 600*16
+    assert camera_event(mut s,resize)
+    assert s.camera.zoom == before.zoom && s.camera.pan.x == before.pan.x && s.camera.pan.y == before.pan.y
+    fit(mut s)
+    assert !s.camera.manual && s.camera.zoom <= 1.0
+    let pan = ui.engine.HostEvent { kind:ui.engine.EV_SCROLL,mods:ui.engine.WHEEL_PRECISE,a:160,b:320,t_ns:0 }
+    assert camera_event(mut s,pan)
+    resize.a = 1080*16
+    assert camera_event(mut s,resize)
+    assert s.camera.pan.x == 10.0 && s.camera.pan.y == 20.0
+}
+
 test "palette accepts a request and Return starts generation" {
     let state = State { board: demo_board(),scripts:true }
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)

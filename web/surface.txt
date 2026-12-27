@@ -209,7 +209,6 @@ pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]
     if !p.app.preview {
         let ev = ui.engine.HostEvent { kind,mods,a,b,t_ns:ns }
         if camera_event(mut p.app,ev) { p.surface.win.invalidate() }
-        if kind == ui.engine.EV_RESIZE && p.app.flight.is_none() { fit(mut p.app) }
         let interval = if p.app.flight.is_some() { 8_000_000 } else { 32_000_000 }
         if ns > p.last && ns - p.last >= interval {
             let dt = if p.reduced { 1.0 } else { std.num.min((ns-p.last).to_f32()*0.000000001,0.055) }

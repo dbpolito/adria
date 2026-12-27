@@ -35,13 +35,16 @@ priv fn window_size(w: kit.Widget, zoom: f32) -> WindowSize {
 priv struct Camera {
     pan: kit.Point = kit.Point {}
     zoom: f32 = 1.0
+    manual: bool = false
     width: f32 = 1080.0
     height: f32 = 790.0
     pointer: kit.Point = kit.Point { x: 540.0, y: 395.0 }
 }
 
 priv fn magnify(mut camera: Camera, factor: f32, anchor: kit.Point) {
-    let next = std.num.clamp(camera.zoom * factor, 0.001, 2.8)
+    let next = std.num.clamp(camera.zoom * factor, 0.001, 8.0)
+    if next == camera.zoom { return }
+    camera.manual = true
     let ratio = next / camera.zoom
     camera.pan.x = camera.pan.x * ratio + (anchor.x - camera.width * 0.5) * (1.0 - ratio)
     camera.pan.y = camera.pan.y * ratio + (anchor.y - camera.height * 0.5) * (1.0 - ratio)
@@ -49,6 +52,7 @@ priv fn magnify(mut camera: Camera, factor: f32, anchor: kit.Point) {
 }
 
 priv fn fit(mut s: State) {
+    s.camera.manual = false
     let grid = s.demo_grid && !s.toolkit
     if grid {
         let cols = if s.camera.width < 520.0 { 3u64 } else if s.camera.width < 720.0 { 4u64 } else { 5u64 }
@@ -147,6 +151,7 @@ priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent) {
         s.wake.x = std.num.clamp(s.wake.x + old.x - next.x, -100.0, 100.0)
         s.wake.y = std.num.clamp(s.wake.y + old.y - next.y, -90.0, 90.0)
     } else {
+        s.camera.manual = true
         s.camera.pan = kit.Point { x: s.origin.x + event.dx, y: s.origin.y + event.dy }
     }
 }
@@ -177,9 +182,11 @@ priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
     let a = ev.a.to_f32() / 16.0
     let b = ev.b.to_f32() / 16.0
     if ev.kind == ui.engine.EV_RESIZE {
+        if a <= 0.0 || b <= 0.0 || (a == s.camera.width && b == s.camera.height) { return false }
         s.camera.width = a
         s.camera.height = b
-        if s.demo_grid && !s.toolkit && s.flight.is_none() { fit(mut s) }
+        if !s.camera.manual && s.demo_grid && !s.toolkit && s.flight.is_none() { fit(mut s) }
+        return true
     }
     if s.flight.is_some() || s.palette { return false }
     if ev.kind == ui.engine.EV_MOVE {
@@ -191,6 +198,8 @@ priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
         let anchor = s.camera.pointer
         magnify(mut s.camera, std.f32.exp(std.num.clamp(b * 0.009, -0.7, 0.7)), anchor)
     } else {
+        if a == 0.0 && b == 0.0 { return false }
+        s.camera.manual = true
         s.camera.pan.x += a
         s.camera.pan.y += b
     }
