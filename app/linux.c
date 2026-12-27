@@ -10,12 +10,10 @@ float adria_titlebar_height(void) { return 52; }
 float adria_pinch(void) { return 1; }
 void adria_resize_cursor(int32_t enabled) { (void)enabled; }
 
-int32_t adria_project_root(uint8_t *out, size_t cap) {
+int32_t adria_executable(uint8_t *out, size_t cap) {
     g_autofree char *exe = g_file_read_link("/proc/self/exe", NULL);
     if (!exe) return 0;
-    const char *slash = strrchr(exe, '/');
-    if (!slash) return 0;
-    size_t n = slash + 1 - exe;
+    size_t n = strlen(exe);
     if (n > cap) return 0;
     memcpy(out, exe, n);
     return (int32_t)n;

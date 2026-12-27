@@ -22,13 +22,11 @@ void adria_resize_cursor(int32_t enabled) {
     }
 }
 
-int32_t adria_project_root(uint8_t *out, size_t cap) {
+int32_t adria_executable(uint8_t *out, size_t cap) {
     WCHAR exe[32768];
     DWORD n = GetModuleFileNameW(NULL, exe, ARRAYSIZE(exe));
     if (!n || n >= ARRAYSIZE(exe)) return 0;
-    WCHAR *leaf = wcsrchr(exe, L'\\');
-    if (!leaf) return 0;
-    return WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, exe, (int)(leaf + 1 - exe),
+    return WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, exe, (int)n,
                                (char *)out, (int)cap, NULL, NULL);
 }
 

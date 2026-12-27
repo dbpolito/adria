@@ -521,8 +521,8 @@ return ui.workspace("tab", {
 
 ### Trust boundary
 
-- Launch from the trusted checkout. `./adria-ps` is the executable Adria
-  starts. The build (`scripts/build-worker.mjs`) pins upstream PsychoScript
+- Adria launches itself with `--worker` in a separate process.
+  The build (`scripts/build-worker.mjs`) pins upstream PsychoScript
   and uses its pure Blood core with zero OS capabilities. The interpreter
   receives the snapshot through a JSON binding. No host functions are registered.
 - Programs can read **all widget state on this canvas**. Do not put

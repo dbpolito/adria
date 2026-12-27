@@ -53,11 +53,13 @@ priv fn script_input(board: Board,index: u64,action: str,result_field: str,nativ
 }
 
 priv fn worker_path() -> str {
-    if std.os.windows() { ".\\adria-ps.exe" } else { "./adria-ps" }
+    if std.os.windows() { ".\\adria.exe" } else { "./adria" }
 }
 
-priv fn start_worker(root:str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
-    let cmd = std.sys.command("$root${worker_path()}")
+priv fn start_worker(exe:str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    // Tests and the headless frame renderer have their own entry points.
+    let cmd = std.sys.command(if exe.is_empty() { worker_path() } else { exe.clone() })
+    std.sys.arg(mut cmd,"--worker")
     std.sys.spawn_io(cmd,std.sys.SpawnOptions.piped())?
 }
 
@@ -126,10 +128,10 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
     let old = std.mem.replace(mut worker,.None)
     let child = match move old {
         .Some(c) => move c
-        .None => start_worker(s.worker_root) catch { std.sys.IoError { .. } => {
+        .None => start_worker(s.executable) catch { std.sys.IoError { .. } => {
             s.busy = false
             s.exchange = Exchange {}
-            s.feedback = "Could not start ./adria-ps. Run node scripts/build-worker.mjs."
+            s.feedback = "Could not start Adria's PsychoScript worker."
             return true
         } }
     }
@@ -158,7 +160,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         s.busy = false
         s.feedback = if expired { "PsychoScript timed out after 3 seconds." }
             else if oversized { "Worker response exceeds $MAX_JSON bytes." }
-            else { "PsychoScript worker stopped. Check ./adria-ps." }
+            else { "PsychoScript worker stopped." }
         return true
     }
     let prev = std.mem.replace(mut worker,.Some(move child))

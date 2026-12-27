@@ -2,11 +2,11 @@
 # Concurrent Blood builds in the same workspace supersede one another.
 .NOTPARALLEL:
 
-all: adria adria-ps
+all: adria
 
 rebuild: all
 
-deps:
+deps: .adria-build/runtime/worker/main.blood
 	blood pkg fetch
 
 adria counter: | deps
@@ -32,12 +32,12 @@ counter: $(wildcard examples/counter/*.blood kit/*.blood) workspace.blood packag
 app_sources := $(wildcard app/*.blood kit/*.blood) workspace.blood package.lock app/pinch.m app/linux.c app/windows.c scripts/linux-cc scripts/linux-wgpu
 worker_sources := workspace.blood kit/primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/recipes.js scripts/database.js scripts/normalize.js
 
-# Check the executable too: a copied binary can be newer than its sources.
+# Check the output too: a copied binary can be newer than its sources.
 # Only save a new fingerprint after the build succeeds.
 define build_if_changed
 	@set -eu; \
-	stamp=.adria-build/$@; \
-	if [ -z "$(filter rebuild,$(MAKECMDGOALS))" ] && [ -x "$@" ] && [ -f "$$stamp" ] && \
+	stamp=.adria-build/$(@F); \
+	if [ -z "$(filter rebuild,$(MAKECMDGOALS))" ] && [ $(3) "$@" ] && [ -f "$$stamp" ] && \
 	   cksum $@ Makefile $(1) | cmp -s - "$$stamp"; then exit 0; fi; \
 	echo "Building $@..."; \
 	$(2); \
@@ -47,10 +47,10 @@ define build_if_changed
 endef
 
 adria: FORCE
-	$(call build_if_changed,$(app_sources),blood build adria.main -o adria)
+	$(call build_if_changed,$(app_sources) .adria-build/runtime/worker/main.blood $(worker_sources),blood build adria.main -o adria,-x)
 
-adria-ps: FORCE
-	$(call build_if_changed,$(worker_sources),node scripts/build-worker.mjs)
+.adria-build/runtime/worker/main.blood: FORCE
+	$(call build_if_changed,$(worker_sources),node scripts/build-worker.mjs,-f)
 
 test: all counter
 	blood test

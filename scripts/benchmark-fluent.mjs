@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import {spawn,spawnSync} from "node:child_process"
 import {createInterface} from "node:readline"
-import {binary} from "./native.mjs"
+import {app} from "./native.mjs"
 
 const warmups=2, samples=10
 const id="bench"
@@ -29,7 +29,7 @@ function expected(rows,count,state) {
   return {patches:[{update:id,state,detail:{column,gap:8}}]}
 }
 
-const worker=spawn(binary,[],{stdio:["pipe","pipe","inherit"]})
+const worker=spawn(app,["--worker"],{stdio:["pipe","pipe","inherit"]})
 const replies=createInterface({input:worker.stdout})[Symbol.asyncIterator]()
 
 function request(action,widget) {
@@ -40,7 +40,7 @@ function request(action,widget) {
 // VM, allocator, native worker and normalization pass, not just the JS heap.
 function peakRSS(widget) {
   if(process.platform!=="darwin") return "n/a"
-  const {status,stdout,stderr}=spawnSync("/usr/bin/time",["-l",binary],{
+  const {status,stdout,stderr}=spawnSync("/usr/bin/time",["-l",app,"--worker"],{
     input:request("onClick:save",widget),encoding:"utf8",timeout:5000
   })
   assert.equal(status,0,stderr)
@@ -87,7 +87,7 @@ async function benchmark(size) {
   console.log([size,1+4*size,bytes,median(mounts),median(clicks),rss].join("\t"))
 }
 
-console.log(`Native adria-ps round trips including IPC and normalization; ${warmups} warmups, ${samples} samples per case, medians in ms.`)
+console.log(`Native adria --worker round trips including IPC and normalization; ${warmups} warmups, ${samples} samples per case, medians in ms.`)
 console.log("VM heap usage unavailable via worker protocol. Successful sizes fit the 32 MiB heap and 350 ms limits per VM run.")
 console.log("rows\tnodes\tpage_B\tmount_ms\tclick_ms\tclick_peak_RSS_MiB")
 try {

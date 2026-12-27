@@ -18,7 +18,7 @@ Retain `w` in application state. Draw with `w.view(width,mut v)` and handle `.Ac
 1. `main.blood` selects the CLI mode. `feed.blood` reads a local scene or watches a producer. `server.blood` supplies the component catalog to OpenCode. Inspect the instructions with `./adria --scripts --catalog`.
 2. `app/board.blood` validates the document and bindings. `kit/primitives.blood` lists the component names shared by the SDK, OpenCode and the documentation. The original JSON for each supplied view is kept for serialization.
 3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. `app/components.blood` maps Kit events into Adria messages. `kit/components.blood` dispatches to specialized renderers. `kit/design.blood` holds appearance tokens. `app/package.blood` selects the platform bridge for window geometry, native panels and gallery launching: `pinch.m`, `linux.c` or `windows.c`.
-4. Input updates local bindings or dispatches an action. `scripts.blood` exchanges JSON with the separate `adria-ps` worker for script actions. The host validates returned updates before installing them. See [runtime boundaries](scripting.md).
+4. Input updates local bindings or dispatches an action. `scripts.blood` exchanges JSON with a separate `adria --worker` process for script actions. The host validates returned updates before installing them. See [runtime boundaries](scripting.md).
 
 ## OpenCode requests
 
@@ -30,7 +30,7 @@ If generation cannot start, check that the CLI is on PATH for the process launch
 
 ## Checks
 
-On Windows, run `npm ci` and `npm run test:windows` from the repository root. Both executables use Blood 0.0.25.
+On Windows, run `npm ci` and `npm run test:windows` from the repository root with Blood 0.0.25.
 
 On macOS and Linux, with Node 24.2+ and the [native prerequisites](index.md):
 
@@ -40,9 +40,9 @@ make test
 make frames
 ```
 
-`make test` builds both binaries, runs Blood tests, checks and lint, runs protocol and producer tests and validates the shipped scenes. `make frames` uses ffmpeg and headless Metal to capture the galleries and scripted interactions in `examples/frames/`.
+`make test` builds Adria, runs Blood tests, checks and lint, runs protocol and producer tests and validates the shipped scenes. `make frames` uses ffmpeg and headless Metal to capture the galleries and scripted interactions in `examples/frames/`.
 
-Run `make` after editing the worker template, SDK, context or normalizer. Run `npm run examples` to regenerate the application scenes. Node supports development and the optional HTTP producer. The native app and worker run without it.
+`make deps` stages the pinned worker packages in `.adria-build/runtime` before fetching Blood dependencies. Run `make` after editing the worker template, SDK, context or normalizer. Run `npm run examples` to regenerate the application scenes. Node supports development and the optional HTTP producer. The native app and worker run without it.
 
 ## Live development
 

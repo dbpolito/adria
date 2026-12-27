@@ -3,13 +3,9 @@
 /.linux/
 .b2-link-*/
 /adria
-/adria-ps
-/adria-ps.new
 /adria.exe
 /counter
 /counter.exe
-/adria-ps.exe
-/adria-ps.exe.new
 node_modules/
 /examples/frames/
 /site/

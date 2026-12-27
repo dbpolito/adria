@@ -22,7 +22,7 @@ priv struct State {
     pending_db: Vec<DbChange> = []
     bound_tables: Vec<BoundTable> = []
     worker: bool = false
-    worker_root: str = ""
+    executable: str = ""
     history: Vec<str> = []
     overlay: Option<kit.Node> = .None
     parents: Vec<kit.Node> = []
@@ -484,7 +484,14 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, Trackpad } {
         let args = std.os.args()
-        let state = State { board: demo_board() }
+        if args.len() == 1 && args[0] == "--worker" {
+            return worker.serve() catch { std.sys.IoError { .. } => 1 }
+        }
+        let path = [0u8; 32768]
+        let n = Trackpad.executable(mut path)
+        if n <= 0 { return 1 }
+        let exe = std.bytes.to_str(path[0..n.to_u64()]) ?? return 1
+        let state = State { board: demo_board(),executable:exe.clone() }
         let feed = Feed {}
         let offset: u64 = 0
         while offset < args.len() {
@@ -556,15 +563,11 @@ pub fn main() -> u8 {
             }
             let now = std.perf.now_ns()
             if state.open_gallery && other.is_none() {
-                let path = [0u8; 32768]
-                let n = Trackpad.project_root(mut path)
-                if n > 0 {
-                    let root = std.bytes.to_str(path[0..n.to_u64()]) ?? ""
-                    if !root.is_empty() { other = load_gallery(root) }
-                }
+                let root = std.path.parent(exe) ?? ""
+                if !root.is_empty() { other = load_gallery("$root/",exe) }
                 if other.is_none() {
                     state.open_gallery = false
-                    state.notice = "Could not load Gallery. Check the examples and adria-ps beside Adria."
+                    state.notice = "Could not load Gallery. Check the examples beside Adria."
                     scene.invalidate()
                 }
             }

@@ -4,7 +4,7 @@ import {readFile,mkdtemp,writeFile,rm} from "node:fs/promises"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
 import {gallerySource} from "./large-page.mjs"
-import {app,binary,run} from "./native.mjs"
+import {app,run} from "./native.mjs"
 import {execFileSync} from "node:child_process"
 import {fileURLToPath} from "node:url"
 
@@ -22,7 +22,7 @@ test("large generated page compiles, handles a callback and rejects oversized UT
   const source=gallerySource()
   await writeFile(file,source)
   await writeFile(join(dir,"gallery.state.json"),JSON.stringify({count:0}))
-  const {widgets:[page]}=JSON.parse(execFileSync(app,["--compile-page",file],{encoding:"utf8",timeout:10000}))
+  const {widgets:[page]}=JSON.parse(execFileSync(app,["--compile-page",file],{cwd:dir,encoding:"utf8",timeout:10000}))
   assert.equal(page.program,source)
   assert.equal(page.detail.column[1].text,"0")
   assert.equal(page.detail.column.length,202)
@@ -194,7 +194,7 @@ test("mount never follows inherited properties when filling defaults",async()=>{
 test("persistent worker recovers from an error and isolates interpreter globals",()=>{
   const input = ["Array.prototype.leak=42; throw Error('failure')","return update({state:{value:typeof [].leak}})"]
     .map(action=>JSON.stringify({id:"x",action,widgets:[{id:"x"}]})+"\n").join("")
-  const lines = execFileSync(binary,[],{input,encoding:"utf8",timeout:3000}).trim().split("\n")
+  const lines = execFileSync(app,["--worker"],{input,encoding:"utf8",timeout:3000}).trim().split("\n")
   assert.match(lines[0],/^!/)
   assert.equal(JSON.parse(lines[1]).patches[0].state.value,"undefined")
 })
@@ -223,7 +223,7 @@ test("expression console only writes its designated output",async()=>{
   assert.deepEqual(Object.keys((await execute()).state),["out"])
 })
 test("the shipped worker reads UTF-8 from stdin and emits only JSON",()=>{
-  const result=execFileSync(binary,[],{input:JSON.stringify({widgets,id:"custom",action:"draw"})+"\n",timeout:3000})
+  const result=execFileSync(app,["--worker"],{input:JSON.stringify({widgets,id:"custom",action:"draw"})+"\n",timeout:3000})
   assert.equal(JSON.parse(result).patches[0].detail.tabs[0].column[0].canvas.length,7)
 })
 test("schedule navigates across years, adds and removes local events",async()=>{

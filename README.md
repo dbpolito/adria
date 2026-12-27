@@ -37,11 +37,10 @@ blood toolchain install 0.0.25
 ./run.sh
 ```
 
-On macOS and Linux, `./run.sh` checks each binary against its build inputs
-and rebuilds only what changed before opening the demo. The first run
-builds both binaries. Changes to example pages load directly.
-Use `./run.sh --rebuild` to force a fresh build of both Adria and its
-PsychoScript worker. Other arguments go to Adria, for example
+On macOS and Linux, `./run.sh` rebuilds Adria when its inputs change.
+Changes to example pages load directly.
+Use `./run.sh --rebuild` to force a fresh build.
+Other arguments go to Adria, for example
 `./run.sh --page examples/projects.js`. Run `git pull` separately to update
 the checkout.
 
@@ -81,7 +80,7 @@ npm run build:windows
 .\adria.exe
 ```
 
-Run `npm run test:windows` to rebuild and test. Keep `adria-ps.exe` and
+Run `npm run test:windows` to rebuild and test. Keep
 `examples` beside `adria.exe` and launch from that directory. Use Ctrl for ⌘
 shortcuts and the wheel to zoom. Windows uses native text and file dialogs,
 with the same text fields and filename-only selection as Linux. Trackpad
@@ -141,10 +140,11 @@ contract in `name.schema.json`. For persistent records, see
 can omit both files.
 See [separate page inputs](APPLICATIONS.md#separate-page-inputs).
 
-`make` uses Node.js and Git to fetch the pinned upstream sources and build
-`adria-ps` alongside `adria`. The build scripts use only Node built-ins, so
-`make` works without `npm install`. Both binaries run without Node.
-`make test` checks both binaries. `make frames` uses ffmpeg
+`make` uses Node.js and Git to stage the pinned PsychoScript sources and
+build one `adria` executable. Adria launches itself with `--worker` to run
+scripts in a separate process. Building requires no `npm install`, and
+running Adria requires no Node.js.
+`make test` checks both modes. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
 
 ### Icons

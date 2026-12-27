@@ -1,6 +1,6 @@
 // Build the isolated VM with the same Blood toolchain as the host.
 import {execFileSync, spawnSync} from "node:child_process"
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from "node:fs"
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from "node:fs"
 import {homedir, tmpdir} from "node:os"
 import {dirname, join} from "node:path"
 import {embedSdk} from "./primitives.js"
@@ -22,7 +22,7 @@ function read(path) {
 function workerSource() {
   let source = read("scripts/worker.blood.in")
   if (wasm) {
-    const main = source.indexOf("pub fn main()")
+    const main = source.indexOf("pub fn serve()")
     const timeout = "spec.limits.timeout_ms = .Some(350)"
     if (main === -1 || source.slice(0, main).split(timeout).length !== 2) {
       throw new Error("Check the WebAssembly worker entry point and step limit")
@@ -65,24 +65,28 @@ try {
   const worker = join(cwd, "worker")
   mkdirSync(worker)
   const entry = wasm
-    ? 'ffi:.Some { value:Ffi { symbols:["run_page"],common:Link { ld_flags:["--export-memory"] } } }'
-    : 'entry:"worker.main"'
+    ? 'ffi:.Some { value:Ffi { symbols:["run_page"],common:Link { ld_flags:["--export-memory"] } } },'
+    : ''
   writeFileSync(join(worker, "package.blood"),
-    `Package { name:"worker", ${entry}, deps:[Dep { name:"psychoscript",caps:[] }], caps:[.Stdio,.Clock] }\n`)
+    `Package { name:"worker", ${entry} deps:[Dep { name:"psychoscript",caps:[] }], caps:[.Stdio,.Clock] }\n`)
   writeFileSync(join(worker, "main.blood"), workerSource())
 
-  const [,toolchain] = read("workspace.blood").match(/toolchain:\s*"([^"]+)"/)
-  const env = {...process.env, BLOOD_TOOLCHAIN: toolchain}
-  run("blood", ["load", "--stage-only", "."], {cwd, env})
   if (wasm) {
+    const [,toolchain] = read("workspace.blood").match(/toolchain:\s*"([^"]+)"/)
+    const env = {...process.env, BLOOD_TOOLCHAIN: toolchain}
+    run("blood", ["load", "--stage-only", "."], {cwd, env})
     run("blood", ["build", "worker", "--emit", "cdylib", "--target", "wasm32-unknown-unknown",
       "-o", join(root, "docs/assets/live/worker.wasm")], {cwd, env})
   } else {
-    const name = windows ? "adria-ps.exe" : "adria-ps"
-    run("blood", ["build", "worker.main", "-o", name], {cwd, env})
-    const staged = join(root, name + ".new")
-    cpSync(join(cwd, name), staged, {preserveTimestamps: true})
-    renameSync(staged, join(root, name))
+    const runtime = join(root, ".adria-build/runtime")
+    rmSync(runtime, {recursive:true, force:true})
+    for (const dir of ["worker","psychoscript","pkg/regex"]) {
+      cpSync(join(cwd,dir),join(runtime,dir),{
+        recursive:true, filter:path=>!path.endsWith("_tests.blood")
+      })
+    }
+    // Upstream batches use workspace-relative paths and depend on verify for tests.
+    writeFileSync(join(runtime,"pkg/regex/package.blood"),'Package { name:"regex", caps:[] }\n')
   }
 } finally {
   rmSync(tmp, {recursive: true, force: true})

@@ -129,27 +129,25 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
     execute(normalize(),line,result)
 }
 
-pub fn main() -> u8 fails { std.sys.IoError } {
-    provide { std.sys.Host } {
-        let line = std.bytes.Bytes.new()
-        loop {
-            let chunk = std.bytes.Bytes.new()
-            if std.sys.Stdio.read_in(mut chunk)? == 0 { break }
-            for b in chunk.view_of() {
-                if b != 10 {
-                    if line.len() <= MAX_FRAME { line.push_byte(b) }
-                    continue
-                }
-                let result = request(line.to_str() ?? "") ?? "!Invalid input"
-                line.clear()
-                if result.starts_with("!") {
-                    let end = result.floor_char_boundary(std.num.min(300u64,result.len()))
-                    result = result[0..end].clone().replace("\n"," ").replace("\r"," ")
-                } else if result.len() > MAX_JSON { result = "!Update exceeds $MAX_JSON bytes." }
-                else if result.contains("\n") || result.contains("\r") { result = "!Invalid worker frame" }
-                std.sys.Stdio.write_out("$result\n")?
+pub fn serve() -> u8 needs { std.sys.Stdio,std.sys.Clock } fails { std.sys.IoError } {
+    let line = std.bytes.Bytes.new()
+    loop {
+        let chunk = std.bytes.Bytes.new()
+        if std.sys.Stdio.read_in(mut chunk)? == 0 { break }
+        for b in chunk.view_of() {
+            if b != 10 {
+                if line.len() <= MAX_FRAME { line.push_byte(b) }
+                continue
             }
+            let result = request(line.to_str() ?? "") ?? "!Invalid input"
+            line.clear()
+            if result.starts_with("!") {
+                let end = result.floor_char_boundary(std.num.min(300u64,result.len()))
+                result = result[0..end].clone().replace("\n"," ").replace("\r"," ")
+            } else if result.len() > MAX_JSON { result = "!Update exceeds $MAX_JSON bytes." }
+            else if result.contains("\n") || result.contains("\r") { result = "!Invalid worker frame" }
+            std.sys.Stdio.write_out("$result\n")?
         }
-        0
     }
+    0
 }

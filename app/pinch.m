@@ -4,13 +4,12 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <MapKit/MapKit.h>
 
-// Resolve the trusted worker and page beside this executable, even when a
+// Resolve this executable for worker launches and gallery pages, even when a
 // snapshot was opened from a different working directory.
-int32_t adria_project_root(uint8_t *out, size_t cap) {
+int32_t adria_executable(uint8_t *out, size_t cap) {
     @autoreleasepool {
         NSURL *exe = NSBundle.mainBundle.executableURL;
-        NSURL *root = exe.URLByDeletingLastPathComponent;
-        NSData *path = [[root.path stringByAppendingString:@"/"] dataUsingEncoding:NSUTF8StringEncoding];
+        NSData *path = [exe.path dataUsingEncoding:NSUTF8StringEncoding];
         if (!path.length || path.length > cap) return 0;
         memcpy(out, path.bytes, path.length);
         return (int32_t)path.length;

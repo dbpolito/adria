@@ -2,7 +2,7 @@ Package {
     name: "adria"
     entry: "adria.main"
     ffi: .Some { value: Ffi {
-        symbols: ["adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_project_root"]
+        symbols: ["adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_executable"]
         windows: Link {
             c_sources: ["windows.c"]
             libs: ["comdlg32","user32","gdi32"]
@@ -18,6 +18,7 @@ Package {
         }
     } }
     deps: [
+        Dep { name:"worker", caps:[.Stdio,.Clock] },
         Dep { name:"bsqlite", source:.Blood, caps:[.Clock,.Fs,.Stdio] },
         Dep { name: "kit" },
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
