@@ -12,6 +12,8 @@ function keys(name) {
 }
 
 export const components = keys("component_keys")
+export const feedback = keys("feedback_keys")
+export const entries = keys("entry_keys")
 const reactiveChange = keys("reactive_change_keys")
 const reactiveSubmit = keys("reactive_submit_keys")
 export const change = [...keys("explicit_change_keys"), ...reactiveChange]

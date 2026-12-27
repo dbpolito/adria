@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {openWindow} from '../../site-demo/window.js'
 import {EV} from '../../site-demo/abi.js'
+import {runRequest} from '../../site-demo/programs.js'
 
 test('Meridian runs a profile action and retains the result across canvas navigation',async t=>{
   const read=name=>readFileSync(`site-demo/${name}`)
@@ -27,13 +28,7 @@ test('Meridian runs a profile action and retains the result across canvas naviga
   async function run(request){
     const {instance:{exports:e}}=await WebAssembly.instantiate(read('worker.wasm'))
     e.__wasm_call_ctors?.()
-    const bytes=Buffer.from(JSON.stringify(request))
-    const input=e.blood_alloc(bytes.length,16),output=e.blood_alloc(524288,16)
-    new Uint8Array(e.memory.buffer,input,bytes.length).set(bytes)
-    const size=e.run_page(input,bytes.length,output,524288)
-    const reply=Buffer.from(e.memory.buffer,output,size).toString()
-    assert.ok(!reply.startsWith('!'),reply)
-    w.scene('='+reply,false)
+    w.scene('='+runRequest(e,request),false)
     frame=w.step(time+=32)
   }
   await run(request)

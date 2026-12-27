@@ -374,14 +374,14 @@ pub fn Node.on_click(move n: Node,move action: Action) -> Node {
     move n
 }
 pub fn Node.on_change(move n: Node,move action: Action) -> Node {
-    if one_of(n.kind,reactive_change_keys()) || one_of(n.kind,explicit_change_keys()) {
+    if supports_change(n.kind) {
         action.keep_parent = n.kind == "select" || is_date_picker(n.kind)
         n.change = .Some(move action)
     }
     move n
 }
 pub fn Node.on_submit(move n: Node,move action: Action) -> Node {
-    if one_of(n.kind,reactive_submit_keys()) || one_of(n.kind,explicit_submit_keys()) {
+    if supports_submit(n.kind) {
         n.submit = .Some(move action)
     }
     move n

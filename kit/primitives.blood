@@ -16,6 +16,23 @@ pub fn component_keys() -> Vec<str> {
     ]
 }
 
+pub fn feedback_keys() -> Vec<str> {
+    ["input","number","select","segmented","radio","combo","command","multiSelect","transfer",
+     "reorder","timePicker","colorPicker","datePicker","dateTimePicker","dateRange","monthPicker"]
+}
+
+pub fn entry_keys() -> Vec<str> {
+    ["input","number"]
+}
+
+pub fn supports_change(kind:str) -> bool {
+    one_of(kind,reactive_change_keys()) || one_of(kind,explicit_change_keys())
+}
+
+pub fn supports_submit(kind:str) -> bool {
+    one_of(kind,reactive_submit_keys()) || one_of(kind,explicit_submit_keys())
+}
+
 // Both groups accept explicit handlers. Only reactive events refresh SDK pages by default.
 pub fn reactive_change_keys() -> Vec<str> {
     ["slider","stepper","checkbox","toggle","switch","calendar","datePicker","dateTimePicker","dateRange","monthPicker","rating","radio","select","segmented","kanban","reorder"]

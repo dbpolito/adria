@@ -123,7 +123,7 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
             if disabled { v.text_box(item,label,.Fill,.Fixed(34.0),style) }
             else {
                 v.button_box(item,label,.Fill,.Fixed(34.0),style,.PickItem(j))
-                if btn.hover_action.is_some() || !btn.hover_panel.is_empty() {
+                if has_hover(btn) {
                     hover_input(btn,i,v.scope_id().child(item),mut v)
                 }
             }

@@ -3,7 +3,7 @@ import {start} from './host.js'
 let load,worker,pending=false
 function evaluate(request){
   pending=true
-  worker??=new Worker('./actions.js',{type:'module'})
+  worker??=new Worker('./evaluate.js',{type:'module'})
   const timeout=setTimeout(()=>fail('Page took too long to respond'),10000)
   function finish(reply){
     clearTimeout(timeout)
@@ -17,8 +17,8 @@ function evaluate(request){
     finish('!'+message)
   }
   worker.onerror=()=>fail('Could not run the page')
-  worker.onmessage=({data})=>finish(data)
-  worker.postMessage(request)
+  worker.onmessage=({data})=>finish(data.error ? '!'+data.error : data.reply)
+  worker.postMessage({request})
 }
 
 try {

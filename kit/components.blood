@@ -117,7 +117,7 @@ priv fn spaced_row(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,mut v
 pub fn render(w: Widget, n: Node, i: u64, fallback: str, width: f32, scale: f32, interactive: bool, mut v: ui.View<Msg>) {
     if !n.show.is_empty() && number(w.state,n.show) != n.equals { return }
     let key = if n.key.is_empty() { fallback.clone() } else { "key-${n.key}" }
-    if interactive && (!n.hover_panel.is_empty() || n.hover_action.is_some()) {
+    if interactive && has_hover(n) {
         let trigger = v.scope_id().child(key)
         v.col(key,ui.Box { w:.Hug }) { mut v =>
             if !n.hover_panel.is_empty() { v.on_click(popover_msg(i,n.hover_panel[0],trigger)) }
@@ -127,6 +127,10 @@ pub fn render(w: Widget, n: Node, i: u64, fallback: str, width: f32, scale: f32,
         return
     }
     render_content(w,n,i,key,width,scale,interactive,mut v)
+}
+
+priv fn has_hover(n:Node) -> bool {
+    n.hover_action.is_some() || !n.hover_panel.is_empty()
 }
 
 priv fn hover_input(n: Node,i: u64,trigger: ui.Id,mut v: ui.View<Msg>) {

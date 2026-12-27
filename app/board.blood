@@ -186,15 +186,14 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
     }
     if seen.contains("description") || seen.contains("error") {
-        if !kit.one_of(kind,["input","number","select","segmented","radio","combo","command","multiSelect","transfer",
-            "reorder","timePicker","colorPicker","datePicker","dateTimePicker","dateRange","monthPicker"]) { fail kit.InvalidBoard {} }
+        if !kit.one_of(kind,kit.feedback_keys()) { fail kit.InvalidBoard {} }
         n.description = c.str_or("description","")?
         n.error = c.str_or("error","")?
         validate_text(n.description,state)?
         validate_text(n.error,state)?
     }
     if seen.contains("prefix") || seen.contains("suffix") {
-        if kind != "input" && kind != "number" { fail kit.InvalidBoard {} }
+        if !kit.one_of(kind,kit.entry_keys()) { fail kit.InvalidBoard {} }
         n.prefix = c.str_or("prefix","")?
         n.suffix = c.str_or("suffix","")?
         for part in [n.prefix.clone(),n.suffix.clone()] {
@@ -304,13 +303,13 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         (kind != "dropdown" && (!n.disabled.is_empty() || !n.loading.is_empty()))) { fail kit.InvalidBoard {} }
     for flag in [n.disabled.clone(),n.loading.clone()] { if !flag.is_empty() && !kit.numeric(state,flag) { fail kit.InvalidBoard {} } }
     if c.get_field("onChange")? is .Some(action) {
-        if !kit.one_of(kind,kit.reactive_change_keys()) && !kit.one_of(kind,kit.explicit_change_keys()) { fail kit.InvalidBoard {} }
+        if !kit.supports_change(kind) { fail kit.InvalidBoard {} }
         let after = read_action(action,state)?
         after.keep_parent = kind == "select" || kit.is_date_picker(kind)
         n.change = .Some(move after)
     }
     if c.get_field("onSubmit")? is .Some(action) {
-        if !kit.one_of(kind,kit.reactive_submit_keys()) && !kit.one_of(kind,kit.explicit_submit_keys()) { fail kit.InvalidBoard {} }
+        if !kit.supports_submit(kind) { fail kit.InvalidBoard {} }
         n.submit = .Some(read_action(action,state)?)
     }
     if shapes {

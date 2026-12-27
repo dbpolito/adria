@@ -16,7 +16,7 @@ priv fn dialog_footer(w: Widget,n: Node,i: u64,mut v: ui.View<Msg>) {
             else {
                 let msg = if btn.action.kind.is_empty() { Msg.CloseLayer } else { Msg.Act(i,btn.action.clone()) }
                 v.button_styled(btn.kind,b.label,style,move msg)
-                if btn.hover_action.is_some() || !btn.hover_panel.is_empty() {
+                if has_hover(btn) {
                     hover_input(btn,i,v.scope_id().child(btn.kind),mut v)
                 }
             }

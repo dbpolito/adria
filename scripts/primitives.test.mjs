@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import test from "node:test"
 import {modifierHelp} from "./modifier-help.js"
-import {change, components, containers, embedSdk, modifiers, pageModifiers, submit} from "./primitives.js"
+import {change, components, containers, embedSdk, entries, feedback, modifiers, pageModifiers, submit} from "./primitives.js"
 
 const sdk = embedSdk(readFileSync(new URL("./sdk.js", import.meta.url), "utf8"))
 const renderPage = Function(`${sdk}\nreturn renderPage`)()
@@ -23,8 +23,9 @@ test("catalog covers native kinds and the worker SDK fits the source budget", ()
     assert.equal(new Set(fields).size,fields.length,kind)
     for(const field of fields) assert.ok(modifierHelp(kind,field)?.[1],kind+'.'+field)
     assert.ok(!fields.includes(kind))
-    assert.equal(fields.includes("onChange"),change.includes(kind),kind)
-    assert.equal(fields.includes("onSubmit"),submit.includes(kind),kind)
+    for(const [name,kinds] of Object.entries({
+      onChange:change, onSubmit:submit, description:feedback, error:feedback, prefix:entries, suffix:entries
+    })) assert.equal(fields.includes(name),kinds.includes(kind),kind+"."+name)
     assert.equal(fields.includes("onClick"),["button","iconButton"].includes(kind),kind)
   }
 })
