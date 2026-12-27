@@ -140,7 +140,7 @@ ${behavior}
 ${playground(slug,key,height)}
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
-${section==='Native panels'?'\nThe browser accepts text or a filename in place of the macOS panel. Run the page locally for the native experience.\n':''}${['symbol','iconButton','table'].includes(key)?'\nThe browser uses text glyphs for system symbols.\n':''}
+${section==='Native panels'?'\nThe browser accepts text or a filename in place of the macOS panel. Run the page locally for the native experience.\n':''}${['symbol','iconButton','table'].includes(key)?'\nLucide icons use the same vector paths on desktop and web. The browser uses text glyphs for legacy system symbols.\n':''}
 ## Run in Adria
 
 \`\`\`sh

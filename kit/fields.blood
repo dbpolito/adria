@@ -52,9 +52,10 @@ priv fn entry(w:Widget,n:Node,i:u64,current:str,hint:str,value:i64,width:f32,err
     let style = ui.Style { color:.Some(field_ink(w.theme,current)),font:ui.Font.sized(14.0,0),pad:ui.Insets.xy(10.0,5.0),..base }
     let height = control_height(n.size)
     let clear = n.clearable && !n.read_only && n.kind == "input"
-    let prefix = if n.icon.is_empty() { n.prefix.clone() } else { "${web_symbol(n.icon)} ${n.prefix}" }
+    let icon = lucide(n.icon)
+    let prefix = if n.icon.is_empty() || !icon.is_empty() { n.prefix.clone() } else { "${web_symbol(n.icon)} ${n.prefix}" }
     let small = ui.Font.sized(13.0,0)
-    let before = if prefix.is_empty() { 0.0 } else { v.measure_text(prefix,small) + 10.0 }
+    let before = (if prefix.is_empty() { 0.0 } else { v.measure_text(prefix,small) + 10.0 }) + (if icon.is_empty() { 0.0 } else { 21.0 })
     let after = if n.suffix.is_empty() { 0.0 } else { v.measure_text(n.suffix,small) + 10.0 }
     // Keep the editor usable even inside a narrow grid cell.
     let extra = (if clear { 34.0 } else { 0.0 }) + (if n.copyable { 56.0 } else { 0.0 })
@@ -66,7 +67,8 @@ priv fn entry(w:Widget,n:Node,i:u64,current:str,hint:str,value:i64,width:f32,err
     v.row("entry",ui.Box { w:.Fixed(width),align:.Center,gap:5.0,style:v.style(base),pad:ui.Insets {
         top:2.0,bottom:2.0,left:if before > 0.0 { 10.0 } else { 2.0 },right:if after > 0.0 { 10.0 } else { 2.0 }
     } }) { mut v =>
-        if before > 0.0 { v.text("prefix",prefix,unit) }
+        draw_icon("icon",icon,16.0,ink(w.theme.muted),mut v)
+        if !prefix.is_empty() { v.text("prefix",prefix,unit) }
         entry_control(n,i,current,hint,value,ui.Style { font:style.font,color:style.color,bg:base.bg,
             radius:5.0,pad:ui.Insets.xy(8.0,3.0) },mut v,height - 4.0)
         if after > 0.0 { v.text("suffix",n.suffix,unit) }

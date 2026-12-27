@@ -10,13 +10,13 @@
         0.5
       ],
       "wide": true,
-      "program": "export default function Symbol({ ui, state }) {\n  return ui.symbol(\"heart.fill\").color(\"rose\")\n}",
+      "program": "export default function Symbol({ ui, state }) {\n  return ui.symbol(\"lucide:sparkles\").color(\"rose\")\n}",
       "preview": {
         "text": "Symbol",
         "size": "title"
       },
       "detail": {
-        "symbol": "heart.fill",
+        "symbol": "lucide:sparkles",
         "color": "rose"
       },
       "state": {}

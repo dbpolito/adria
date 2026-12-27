@@ -12,7 +12,15 @@ priv fn dialog_footer(w: Widget,n: Node,i: u64,mut v: ui.View<Msg>) {
                 pad:ui.Insets.xy(14.0,8.0),font:ui.Font.sized(13.0,ui.FACE_SEMIBOLD),
                 ..button_style(w.theme,btn,b,true,.Standalone)
             })
-            if b.disabled { v.text(btn.kind,b.label,style) }
+            if icon_span(b,1.0) > 0.0 {
+                v.row(btn.kind,ui.Box { w:.Hug,style,align:.Center,gap:6.0 }) { mut v =>
+                    if !b.disabled { v.on_click(if btn.action.kind.is_empty() { Msg.CloseLayer } else { Msg.Act(i,btn.action.clone()) }) }
+                    let color = button_style(w.theme,btn,b,true,.Standalone).color ?? ink(w.theme.text)
+                    draw_icon("leading",b.leading,16.0,color,mut v)
+                    v.text("label",b.label,v.style(ui.Style { color:.Some(color),font:ui.Font.sized(13.0,ui.FACE_SEMIBOLD) }))
+                    draw_icon("trailing",b.trailing,16.0,color,mut v)
+                }
+            } else if b.disabled { v.text(btn.kind,b.label,style) }
             else {
                 let msg = if btn.action.kind.is_empty() { Msg.CloseLayer } else { Msg.Act(i,btn.action.clone()) }
                 v.button_styled(btn.kind,b.label,style,move msg)
@@ -148,9 +156,12 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                         for j in 0..n.options.len() {
                             let st = v.style(ui.Style { radius:8.0,bg:.Some(ui.Color.from_rgb(color,if j == index { 0.12 } else { 0.0 })),
                                 hover_bg:.Some(ui.Color.from_rgb(color,0.08)) })
-                            v.col("nav$j",ui.Box { style:st,pad:ui.Insets.all(11.0) }) { mut v =>
+                            v.row("nav$j",ui.Box { style:st,pad:ui.Insets.all(11.0),gap:7.0,align:.Center }) { mut v =>
                                 if live { v.on_click(set_value(i,n.bind,j.to_i64())) }
-                                v.text_box("item",tab_label(w,n,j),.Fill,.Hug,font(mut v,14.0,if j == index { color } else { MUTED },true))
+                                let icon = tab_icon(n,j)
+                                let fg = if j == index { color } else { MUTED }
+                                draw_icon("icon",icon,16.0,ink(fg),mut v)
+                                v.text_box("item",tab_label(w,n,j,icon),.Fill,.Hug,font(mut v,14.0,fg,true))
                             }
                         }
                     }

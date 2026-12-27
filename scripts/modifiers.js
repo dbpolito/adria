@@ -52,7 +52,7 @@ export const modifiers = {
   list: [...color, "bind", "style"],
 
   button: [...button, ...decorated, "submit", "shortcut"],
-  iconButton: [...button,"size"],
+  iconButton: [...button,"size","label"],
   dropdown: [...labeled, "variant", ...decorated, "disabled", "loading"],
   buttonGroup: [...common, "align"],
   link: [...color, "bind", "align"],

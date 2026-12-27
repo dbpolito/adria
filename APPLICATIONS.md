@@ -497,7 +497,7 @@ and removal, run `./adria --scripts --scene examples/schedule.json`.
 | `dropdown`, `buttonGroup` | Use `ui.dropdown(buttons).label("More")` for an action menu. `ui.buttonGroup` joins buttons, icon buttons and dropdowns into a compact control. |
 | `popover`, `contextMenu` | Pass children and set `.label("Options")` for the trigger. Both open beside the trigger. Context menus also respond to a right-click. |
 | `hoverCard`, `tooltip` | Shortcuts for a labeled info icon with floating content. Use `.onHover(ui.popover(content))` on an existing component to choose your own trigger. |
-| `iconButton` | SF Symbol plus `onClick`. Buttons accept numeric `disabled` and `loading` bindings. |
+| `iconButton` | Lucide or system icon name plus `onClick`. Use `.label("Delete")` to name the action. Buttons accept numeric `disabled` and `loading` bindings. |
 | `select` | Supply strings or groups such as `.options([{label:"Product",options:["Design","Engineering"]},{label:"Insights",options:["Research"]}])`. Search filters option names without changing their indexes, so Research is always 2. Use `.searchable(false)` to hide search. |
 | `combo`, `command` | Filter `options` using a string binding. Combo writes the choice to the query. Command sets a separate numeric `bind` index. |
 | `multiSelect`, `transfer`, `reorder` | String binding with comma-separated zero-based indices into `options`. |

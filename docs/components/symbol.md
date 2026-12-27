@@ -3,13 +3,13 @@ title: symbol
 ---
 # symbol
 
-Render a macOS system symbol. Availability depends on the OS.
+Use a [Lucide](https://lucide.dev/icons/) name such as `lucide:sparkles`. The bundled vectors work offline on desktop and web. Existing system symbols are also supported.
 
 <iframe title="Interactive symbol playground" src="../../assets/live/preview.html?symbol" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
 
-The browser uses text glyphs for system symbols.
+Lucide icons use the same vector paths on desktop and web. The browser uses text glyphs for legacy system symbols.
 
 ## Run in Adria
 
@@ -31,13 +31,13 @@ Type a dot after `ui.symbol(…)` in the editor for suggestions.
 
 ## Snapshot schema
 
-**symbol** · SF Symbol name, ≤80 bytes, no slash
+**symbol** · Icon name, ≤80 bytes, no slash
 
 ### Detail
 
 ```json
 {
-  "symbol": "heart.fill",
+  "symbol": "lucide:sparkles",
   "color": "rose"
 }
 ```

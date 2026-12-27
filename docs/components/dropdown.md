@@ -29,8 +29,8 @@ Type a dot after `ui.dropdown(…)` in the editor for suggestions.
 | `.label(text)` | Visible label. Use {field} to include a state value. |
 | `.variant(style)` | Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color. |
 | `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
-| `.icon(name)` | Leading symbol such as plus, checkmark, star, pencil or arrow.right. |
-| `.trailingIcon(name)` | Symbol after the label, such as arrow.up.right. |
+| `.icon(name)` | Leading [Lucide](https://lucide.dev/icons/) icon, e.g. `"lucide:plus"` or `"lucide:save"`. |
+| `.trailingIcon(name)` | Icon after the label, e.g. `"lucide:arrow-right"`. |
 | `.disabled(field)` | Block clicks when this numeric field is positive. |
 | `.loading(field)` | Show Working… and block clicks when this numeric field is positive. |
 

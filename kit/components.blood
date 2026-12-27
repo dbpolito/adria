@@ -91,7 +91,8 @@ priv fn spaced_row(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,mut v
         if child.kind == "select" { size = std.num.min(208.0 * scale,width) }
         else if child.kind == "iconButton" { size = if control_size(child.size) { control_height(child.size) } else { 38.0 } }
         else if child.kind == "button" || child.kind == "dialog" || child.kind == "drawer" {
-            size = v.measure_text(button_state(w,child).label,ui.Font.sized(13.0 * scale,ui.FACE_SEMIBOLD)) + 24.0
+            let b = button_state(w,child)
+            size = v.measure_text(b.label,ui.Font.sized(13.0 * scale,ui.FACE_SEMIBOLD)) + 24.0 + icon_span(b,scale)
         } else if child.kind == "text" {
             let pts = text_size(child.size)
             size = v.measure_text(bound(child.text,w.state),ui.Font.sized(pts * scale,ui.FACE_SEMIBOLD)) + 4.0
@@ -242,15 +243,17 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
         let text = if n.label.is_empty() { label.clone() } else { bound(n.label,w.state) }
         choice_row(key,text,width,scale,w.theme,tone(w.theme,n.color),false,on,interactive,toggle_control(i,n,on),mut v)
     } else if k == "badge" {
-        let title = caption(n,label)
+        let b = decorated(n,ButtonState { label:label.clone(),loading:false,disabled:false,on:false })
         let pill = v.style(ui.Style {
             bg: .Some(ui.Color.from_rgb(color, 0.09)), corners: .Capsule,
             radius: 16.0, pad: ui.Insets.all(6.0 * scale)
         })
         let size = (if n.size == "sm" { 11.0 } else if n.size == "lg" { 15.0 } else { 13.0 }) * scale
-        let span = std.num.min(width,v.measure_text(title,ui.Font.sized(size,ui.FACE_SEMIBOLD)) + 20.0 * scale)
-        v.col(key, ui.Box { w:.Fixed(span), style: pill }) { mut v =>
-            v.text_box("label", title, .Fill, .Hug, centered(mut v, size, color))
+        let span = std.num.min(width,v.measure_text(b.label,ui.Font.sized(size,ui.FACE_SEMIBOLD)) + 20.0 * scale + icon_span(b,scale))
+        v.row(key, ui.Box { w:.Fixed(span), style:pill,align:.Center,gap:6.0 * scale }) { mut v =>
+            draw_icon("leading",b.leading,16.0 * scale,ink(color),mut v)
+            v.text_box("label", b.label, .Fill, .Hug, centered(mut v, size, color))
+            draw_icon("trailing",b.trailing,16.0 * scale,ink(color),mut v)
         }
     } else {
         let size = text_size(n.size,k == "code")

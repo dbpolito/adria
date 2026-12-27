@@ -3,13 +3,13 @@ title: iconButton
 ---
 # iconButton
 
-Register a callback with `.onClick(save)`. Use `primary` for the main action, `filled` for a softer background, or `danger` for an irreversible action. Pair `danger` with `.confirm("Delete this draft?")` when you need confirmation. `.required(["name"])` checks state before prompting.
+Use a [Lucide](https://lucide.dev/icons/) name and give the action an accessible `.label("Bookmark")`. Register a callback with `.onClick(save)`. Use `primary` for the main action, `filled` for a softer background, or `danger` for an irreversible action. Pair `danger` with `.confirm("Delete this draft?")` when you need confirmation. `.required(["name"])` checks state before prompting.
 
 <iframe title="Interactive iconButton playground" src="../../assets/live/preview.html?iconbutton" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
 
-The browser uses text glyphs for system symbols.
+Lucide icons use the same vector paths on desktop and web. The browser uses text glyphs for legacy system symbols.
 
 ## Run in Adria
 
@@ -35,16 +35,18 @@ Type a dot after `ui.iconButton(…)` in the editor for suggestions.
 | `.loading(field)` | Show Working… and block clicks when this numeric field is positive. |
 | `.onClick(action)` | Run a callback, an action object or a sequence of up to 12 actions. |
 | `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
+| `.label(text)` | Visible label. Use {field} to include a state value. |
 
 ## Snapshot schema
 
-**iconButton** · SF Symbol name ≤80 bytes without slash. Required `onClick`: action or 1–12 actions.
+**iconButton** · Icon name ≤80 bytes without slash. Required `onClick`: action or 1–12 actions.
 
 ### Detail
 
 ```json
 {
-  "iconButton": "checkmark",
+  "iconButton": "lucide:bookmark",
+  "label": "Bookmark",
   "variant": "ghost",
   "onClick": {
     "toast": "Saved"

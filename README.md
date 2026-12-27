@@ -147,6 +147,22 @@ See [separate page inputs](APPLICATIONS.md#separate-page-inputs).
 `make test` checks both binaries. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
 
+### Icons
+
+Use any [Lucide icon](https://lucide.dev/icons/) by its kebab-case name.
+All 2,212 icons ship with the app and render offline on desktop and web.
+
+```js
+ui.button("Save").icon("lucide:save").onClick(save)
+ui.button("Next").trailingIcon("lucide:arrow-right").onClick(next)
+ui.iconButton("lucide:trash-2").label("Delete").onClick(remove)
+ui.symbol("lucide:calendar-days").color("mint")
+```
+
+Use `lucide:` to always select the vector version. Bare names such as `save`
+also work. Existing short glyphs such as `plus` keep their original appearance.
+See the [Lucide and Feather licenses](docs/assets/live/LUCIDE.txt).
+
 ### Explore the demo
 
 On first launch `./adria` creates `Adria.workspace/` with all 29 examples.
@@ -345,7 +361,7 @@ and the [application guide](APPLICATIONS.md) covers reusable layouts.
 | `column`, `row`, `grid`, `stack`, `scroll` | Nonempty child arrays. Rows and grids wrap at `minWidth` (default 88); stack overlays; scroll creates a 200-point viewport. `gap` 0–40, `columns` 1–6. |
 | `card`, `section`, `accordion` | Child arrays with optional `label`. Bind an accordion to a numeric open flag via `bind`. |
 | `space`, `divider`, `skeleton` | `true` |
-| `text`, `badge`, `status`, `avatar`, `symbol` | Strings. Use text for glyphs, initials for avatar and an SF Symbol name for symbol. |
+| `text`, `badge`, `status`, `avatar`, `symbol` | Strings. Use text for glyphs, initials for avatar and a Lucide or system icon name for symbol. |
 | `code`, `markdown` | Strings. Code is literal. Markdown handles lines beginning with `# `, `## `, `- ` or `> `. |
 | `callout` | Text with an optional `label`. Choose `tone`: `info`, `success`, `warning`, `error` or `neutral`. Use `align: "center"` for empty states. |
 | `tabs` | Child views with matching `options` strings and numeric `bind`. |

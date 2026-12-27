@@ -4,10 +4,11 @@ pub fn set_value(i: u64, name: str, value: i64) -> Msg {
     .Act(i, Action { kind: "set", name: name.clone(), amount: value })
 }
 
-priv fn chip(key: str, text: str, width: f32, color: u32, active: bool, live: bool, move msg: Msg, mut v: ui.View<Msg>) {
+priv fn chip(key: str, text: str, width: f32, color: u32, active: bool, live: bool, move msg: Msg, mut v: ui.View<Msg>,icon:str = "") {
     let st = v.style(control(color,active))
-    v.col(key,ui.Box { w: .Fixed(width), style: st }) { mut v =>
+    v.row(key,ui.Box { w: .Fixed(width), style: st,align:.Center,gap:5.0 }) { mut v =>
         if live { v.on_click(move msg) }
+        draw_icon("icon",icon,15.0,ink(color),mut v)
         v.text_box("label",text,.Fill,.Hug,centered(mut v,13.0,color))
     }
 }
@@ -33,9 +34,13 @@ priv fn option_row(key: str,label: str,width: f32,scale: f32,color: u32,active: 
     }
 }
 
-priv fn tab_label(w:Widget,n:Node,j:u64) -> str {
+priv fn tab_icon(n:Node,j:u64) -> str {
+    if j < n.icons.len() { lucide(n.icons[j]) } else { "" }
+}
+
+priv fn tab_label(w:Widget,n:Node,j:u64,icon:str) -> str {
     let label = bound(n.options[j],w.state)
-    if j < n.icons.len() && !n.icons[j].is_empty() { label = "${web_symbol(n.icons[j])}  $label" }
+    if icon.is_empty() && j < n.icons.len() && !n.icons[j].is_empty() { label = "${web_symbol(n.icons[j])}  $label" }
     if j < n.badges.len() {
         let count = bound(n.badges[j],w.state)
         if !count.is_empty() { label = "$label  ($count)" }
@@ -54,13 +59,18 @@ priv fn option_grid(w: Widget, n: Node, i: u64, key: str, name: str, width: f32,
                 for j in row * cols..std.num.min(count,(row + 1) * cols) {
                     let msg = if n.change.is_some() { control_value(i,n,j.to_i64()) } else { set_value(i,name,j.to_i64()) }
                     let color = if selected == j { tone(w.theme,n.color) } else { w.theme.muted }
+                    let icon = tab_icon(n,j)
+                    let title = tab_label(w,n,j,icon)
                     if n.kind == "tabs" {
                         v.col("choice-$j",ui.Box { w:.Fixed(cell),gap:8.0,style:v.style(ui.Style { hover_bg:.Some(ui.Color.from_rgb(color,0.05)) }) }) { mut v =>
                             if live { v.on_click(move msg) }
-                            v.text_box("name",tab_label(w,n,j),.Fill,.Hug,centered(mut v,13.0,color))
+                            v.row("title",ui.Box { align:.Center,gap:5.0 }) { mut v =>
+                                draw_icon("icon",icon,15.0,ink(color),mut v)
+                                v.text_box("name",title,.Fill,.Hug,centered(mut v,13.0,color))
+                            }
                             v.rect("line",ui.Box { h:.Fixed(2.0),style:v.style(ui.Style { bg:.Some(ui.Color.from_rgb(color,if selected == j { 1.0 } else { 0.12 })) }) })
                         }
-                    } else { chip("choice-$j",tab_label(w,n,j),cell,color,selected == j,live,move msg,mut v) }
+                    } else { chip("choice-$j",title,cell,color,selected == j,live,move msg,mut v,icon) }
                 }
             }
         }
@@ -197,7 +207,11 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
     } else if k == "symbol" {
         let side = std.num.min(34.0 * scale,width)
         v.col(key,ui.Box { w:.Fixed(width),align:.Center }) { mut v =>
-            if one_of(n.text,["heart.fill","star.fill","star","checkmark"]) { mark(n.text,side * 0.8,ink(color),mut v) }
+            let data = lucide(n.text)
+            if !data.is_empty() {
+                v.describe_image(n.text.replace("lucide:","").replace("-"," "))
+                draw_icon("symbol",data,side,ink(color),mut v)
+            } else if one_of(n.text,["heart.fill","star.fill","star","checkmark"]) { mark(n.text,side * 0.8,ink(color),mut v) }
             else if std.os.target() is .Wasm { v.text("symbol",web_symbol(n.text),font(mut v,side * 0.72,color,false)) }
             else { v.system_symbol_styled("symbol",n.text,side,side * 0.72,1,.StyleInk,font(mut v,16.0,color,false)) }
         }

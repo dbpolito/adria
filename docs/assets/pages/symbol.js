@@ -1,3 +1,3 @@
 export default function Symbol({ ui, state }) {
-  return ui.symbol("heart.fill").color("rose")
+  return ui.symbol("lucide:sparkles").color("rose")
 }

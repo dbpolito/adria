@@ -1,6 +1,7 @@
 export default function IconButton({ ui, state }) {
   return ui
-    .iconButton("checkmark")
+    .iconButton("lucide:bookmark")
+    .label("Bookmark")
     .variant("ghost")
     .onClick({ toast: "Saved" })
 }

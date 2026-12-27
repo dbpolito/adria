@@ -142,7 +142,7 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
         if btn.kind == "divider" { continue }
         let b = button_state(w,btn)
         if !b.disabled { enabled.push(j) }
-        size = std.num.max(size,v.measure_text(menu_caption(btn,b),face) + 40.0)
+        size = std.num.max(size,v.measure_text(menu_caption(btn,b),face) + 40.0 + icon_span(b,1.0))
     }
     let desired = 12.0 + 34.0 * std.num.clamp(visible.len(),1u64,8u64).to_f32()
     anchored_panel(key,w.theme,anchor,width,height,std.num.min(size,320.0),desired,5.0,0.0,.None,false,mut v) { mut v,_ =>
@@ -170,10 +170,21 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
                 opacity:if disabled { 0.52 } else { 1.0 },bg:.Some(ui.Color.clear()),
                 hover_bg:if disabled { .None } else { .Some(ui.Color.from_rgb(color,0.09)) }
             })
-            if disabled || !top { v.text_box(item,label,.Fill,.Fixed(34.0),style) }
+            if icon_span(b,1.0) > 0.0 {
+                v.row(item,ui.Box { w:.Fill,h:.Fixed(34.0),style,align:.Center,gap:6.0 }) { mut v =>
+                    if top && !disabled {
+                        v.on_click(if btn.kind == "dropdown" { popover_msg(i,btn,v.scope_id()) } else { Msg.PickItem(j) })
+                    }
+                    draw_icon("leading",b.leading,16.0,ink(color),mut v)
+                    v.text_box("caption",label,.Fill,.Hug,v.style(ui.Style { font:face,color:.Some(ink(color)) }))
+                    draw_icon("trailing",b.trailing,16.0,ink(color),mut v)
+                }
+            } else if disabled || !top { v.text_box(item,label,.Fill,.Fixed(34.0),style) }
             else {
                 let next = if btn.kind == "dropdown" { popover_msg(i,btn,v.scope_id().child(item)) } else { Msg.PickItem(j) }
                 v.button_box(item,label,.Fill,.Fixed(34.0),style,move next)
+            }
+            if !disabled && top {
                 if !btn.shortcut.is_empty() {
                     v.key(.Char { ch:btn.shortcut.byte(0).to_u32() },ui.Mods {},.PickItem(j))
                 }

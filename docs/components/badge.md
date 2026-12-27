@@ -27,8 +27,8 @@ Type a dot after `ui.badge(…)` in the editor for suggestions.
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
 | `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
 | `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
-| `.icon(name)` | Leading symbol such as plus, checkmark, star, pencil or arrow.right. |
-| `.trailingIcon(name)` | Symbol after the label, such as arrow.up.right. |
+| `.icon(name)` | Leading [Lucide](https://lucide.dev/icons/) icon, e.g. `"lucide:plus"` or `"lucide:save"`. |
+| `.trailingIcon(name)` | Icon after the label, e.g. `"lucide:arrow-right"`. |
 | `.onRemove(callback)` | Render a compact dismiss action with a trailing ×. Remove the record in your handler. |
 
 ## Snapshot schema

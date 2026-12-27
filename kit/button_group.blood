@@ -1,10 +1,22 @@
 namespace kit
 
-pub struct ButtonState { pub label: str, pub loading: bool, pub disabled: bool, pub on: bool }
+pub struct ButtonState {
+    pub label: str, pub loading: bool, pub disabled: bool, pub on: bool
+    leading:str = ""
+    trailing:str = ""
+}
 
-priv fn caption(n:Node,label:str) -> str {
-    let title = if n.icon.is_empty() { label.clone() } else { "${web_symbol(n.icon)}  $label" }
-    if n.trailing_icon.is_empty() { move title } else { "$title  ${web_symbol(n.trailing_icon)}" }
+priv fn decorated(n:Node,move b:ButtonState) -> ButtonState {
+    if b.loading { return move b }
+    b.leading = lucide(n.icon)
+    b.trailing = lucide(n.trailing_icon)
+    if b.leading.is_empty() && !n.icon.is_empty() { b.label = "${web_symbol(n.icon)}  ${b.label}" }
+    if b.trailing.is_empty() && !n.trailing_icon.is_empty() { b.label.push("  ${web_symbol(n.trailing_icon)}") }
+    move b
+}
+
+priv fn icon_span(b:ButtonState,scale:f32) -> f32 {
+    (if b.leading.is_empty() { 0.0 } else { 22.0 * scale }) + (if b.trailing.is_empty() { 0.0 } else { 22.0 * scale })
 }
 
 pub fn button_state(w: Widget,n: Node) -> ButtonState {
@@ -18,7 +30,7 @@ pub fn button_state(w: Widget,n: Node) -> ButtonState {
             if n.label.is_empty() { bound(n.text,w.state) } else { bound(n.label,w.state) }
         } else if n.kind == "button" && n.action.kind == "ask" { "✦   ${bound(n.text,w.state)}" }
         else { bound(n.text,w.state) }
-    ButtonState { label:if loading { move label } else { caption(n,label) },loading,disabled,on }
+    decorated(n,ButtonState { label:move label,loading,disabled,on })
 }
 
 // ui.Color channels are linear sRGB. Choose the higher contrast ink for any fill.
@@ -106,20 +118,33 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
             }
         }
         if n.kind == "iconButton" && !b.loading {
+            let action_name = if n.label.is_empty() { n.text.replace("lucide:","").replace("-"," ") } else { bound(n.label,w.state) }
+            v.describe_click_label(action_name)
             let zoom = if grouped { scale } else { 1.0 }
             let icon = v.style(ui.Style { color,font:ui.Font.sized(16.0 * zoom,0) })
-            if one_of(n.text,["heart.fill","star.fill","star","checkmark"]) {
+            let data = lucide(n.text)
+            if !data.is_empty() {
+                let side = 18.0 * zoom
+                v.stack("glyph",ui.Box { w:.Fixed(side),h:.Fixed(side) }) { mut v =>
+                    // Blood 0.0.25 derives button names from descendant text.
+                    v.text_box("action",action_name,.Fixed(side),.Fixed(side),v.style(ui.Style { color:.Some(ui.Color.clear()) }))
+                    draw_icon("icon",data,side,color ?? ink(w.theme.text),mut v)
+                }
+            }
+            else if one_of(n.text,["heart.fill","star.fill","star","checkmark"]) {
                 mark(n.text,18.0 * zoom,color ?? ink(w.theme.text),mut v)
             } else if std.os.target() is .Wasm { v.text("icon",web_symbol(n.text),icon) }
             else { v.system_symbol_styled("icon",n.text,20.0 * zoom,16.0 * zoom,1,.StyleInk,icon) }
-        } else if !b.loading && (popover || b.on) {
+        } else if !b.loading && (popover || b.on || icon_span(b,scale) > 0.0) {
             let size = 13.0 * scale
             let span = v.measure_text(b.label,ui.Font.sized(size,ui.FACE_SEMIBOLD)) + 4.0 * scale
-            let room = std.num.max(1.0,width - 20.0 * scale - (if grouped { 0.0 } else { 24.0 }))
+            let room = std.num.max(1.0,width - icon_span(b,scale) - (if popover || b.on { 20.0 * scale } else { 0.0 }) - (if grouped { 0.0 } else { 24.0 }))
             v.row("caption",ui.Box { w:if small && !grouped { .Hug } else { .Fill },align:.Center,justify:.Center,gap:6.0 * scale }) { mut v =>
                 if b.on { mark("checkmark",14.0 * scale,color ?? ink(w.theme.text),mut v) }
+                draw_icon("leading",b.leading,16.0 * scale,color ?? ink(w.theme.text),mut v)
                 v.text_box("label",b.label,.Fixed(std.num.min(room,span)),.Hug,
                     v.style(ui.Style { color,font:ui.Font.aligned(size,ui.FACE_SEMIBOLD,.Center) }))
+                draw_icon("trailing",b.trailing,16.0 * scale,color ?? ink(w.theme.text),mut v)
                 if popover { mark("chevron.down",14.0 * scale,color ?? ink(w.theme.text),mut v) }
             }
         } else {
@@ -138,7 +163,7 @@ priv fn button_width(child:Node,b:ButtonState,scale:f32,mut v:ui.View<Msg>) -> f
     if child.kind == "iconButton" && !b.loading { return 34.0 * scale }
     let text = v.measure_text(b.label,ui.Font.sized(13.0 * scale,ui.FACE_SEMIBOLD))
     let extra = if !b.loading && (child.kind == "dropdown" || b.on) { 20.0 } else { 0.0 }
-    std.num.max(44.0 * scale,text + (22.0 + extra) * scale)
+    std.num.max(44.0 * scale,text + (22.0 + extra) * scale + icon_span(b,scale))
 }
 
 priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: bool,mut v: ui.View<Msg>) {

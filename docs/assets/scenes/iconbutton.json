@@ -10,13 +10,14 @@
         0.5
       ],
       "wide": true,
-      "program": "export default function IconButton({ ui, state }) {\n  return ui\n    .iconButton(\"checkmark\")\n    .variant(\"ghost\")\n    .onClick({ toast: \"Saved\" })\n}",
+      "program": "export default function IconButton({ ui, state }) {\n  return ui\n    .iconButton(\"lucide:bookmark\")\n    .label(\"Bookmark\")\n    .variant(\"ghost\")\n    .onClick({ toast: \"Saved\" })\n}",
       "preview": {
         "text": "IconButton",
         "size": "title"
       },
       "detail": {
-        "iconButton": "checkmark",
+        "iconButton": "lucide:bookmark",
+        "label": "Bookmark",
         "variant": "ghost",
         "onClick": {
           "toast": "Saved"

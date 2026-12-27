@@ -9,7 +9,7 @@ Click a header to sort or a row to inspect. `bind` stores the original one-based
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
 
-The browser uses text glyphs for system symbols.
+Lucide icons use the same vector paths on desktop and web. The browser uses text glyphs for legacy system symbols.
 
 ## Run in Adria
 

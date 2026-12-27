@@ -1,5 +1,64 @@
 namespace kit
 
+// Existing short glyphs keep their original metrics. A lucide: prefix
+// explicitly requests the vector version when names overlap.
+priv fn lucide(name:str) -> str {
+    if name.is_empty() { return "" }
+    let key = if name.starts_with("lucide:") { name[7..name.len()].clone() }
+        else if web_symbol(name) != name { return "" }
+        else { name.clone() }
+    let slot:u64 = 0
+    for i in 0..key.len() {
+        let b = key.byte(i).to_u64()
+        if b != 45 && !(b >= 48 && b <= 57) && !(b >= 97 && b <= 122) { return "" }
+        slot = (slot * 31 + b) % 128
+    }
+    let bucket = lucide_bucket(slot)
+    let start = bucket.find("~$key:") ?? return ""
+    let first = start + key.len() + 2
+    let end = first
+    while end < bucket.len() && bucket.byte(end) != 126 { end += 1 }
+    bucket[first..end].clone()
+}
+
+priv fn icon_point(data:str,index:u64,scale:f32) -> ui.canvas.Pt {
+    pt((data.byte(index).to_f32()-41.0)*scale,(data.byte(index+1).to_f32()-41.0)*scale)
+}
+
+priv fn draw_icon(key:str,data:str,side:f32,color:ui.Color,mut v:ui.View<Msg>) {
+    if data.is_empty() { return }
+    v.canvas_static(key,ui.Size { w:side,h:side }) { mut c =>
+        let pen = ui.canvas.StrokeStyle { ink:color,width:side/12.0,caps:ui.CAP_ROUND }
+        let s = side/72.0
+        let last = pt(0.0,0.0)
+        let i:u64 = 0
+        while i < data.len() {
+            let cmd = data.byte(i)
+            i += 1
+            if cmd == 68 { // D: round dot
+                c.line(last,pt(last.x+0.05,last.y),pen)
+                continue
+            }
+            let a = icon_point(data,i,s)
+            i += 2
+            if cmd == 67 { // C
+                let end = icon_point(data,i+2,s)
+                c.cubic_bezier(last,a,icon_point(data,i,s),end,pen)
+                last = end
+                i += 4
+            } else if cmd == 81 { // Q
+                let end = icon_point(data,i,s)
+                c.quad_bezier(last,a,end,pen)
+                last = end
+                i += 2
+            } else {
+                if cmd == 76 { c.line(last,a,pen) } // L, otherwise M
+                last = a
+            }
+        }
+    }
+}
+
 // Keep common control marks independent of the platform's symbol fonts.
 priv fn mark(name: str,side: f32,color: ui.Color,mut v: ui.View<Msg>) {
     let s = side / 16.0

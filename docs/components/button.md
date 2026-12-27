@@ -35,8 +35,8 @@ Type a dot after `ui.button(…)` in the editor for suggestions.
 | `.loading(field)` | Show Working… and block clicks when this numeric field is positive. |
 | `.onClick(action)` | Run a callback, an action object or a sequence of up to 12 actions. |
 | `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
-| `.icon(name)` | Leading symbol such as plus, checkmark, star, pencil or arrow.right. |
-| `.trailingIcon(name)` | Symbol after the label, such as arrow.up.right. |
+| `.icon(name)` | Leading [Lucide](https://lucide.dev/icons/) icon, e.g. `"lucide:plus"` or `"lucide:save"`. |
+| `.trailingIcon(name)` | Icon after the label, e.g. `"lucide:arrow-right"`. |
 | `.submit()` | Run the enclosing form’s submit handler after validation. |
 | `.shortcut(letter)` | Focus an input with Ctrl/Command + Shift + letter. Buttons use the letter alone while the menu is open or the button is focused. |
 

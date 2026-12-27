@@ -6,6 +6,7 @@
     "node": ">=24.2"
   },
   "scripts": {
+    "icons": "node scripts/lucide.mjs",
     "studio": "node scripts/studio.mjs",
     "demo:build": "node web/build.mjs --if-needed && node web/demo/build.mjs && node --test web/demo/test.mjs",
     "build:windows": "blood pkg fetch && blood build adria.main -o adria.exe && node scripts/build-worker.mjs",
@@ -32,6 +33,8 @@
     "@lezer/highlight": "^1.2.5",
     "@playwright/test": "1.66.1",
     "esbuild": "^0.28.2",
-    "prettier": "^3.10.3"
+    "lucide-static": "1.96.0",
+    "prettier": "^3.10.3",
+    "svgpath": "2.6.0"
   }
 }

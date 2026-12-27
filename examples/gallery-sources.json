@@ -80,7 +80,7 @@
     "fields": []
   },
   "symbol": {
-    "source": "export default function Symbol({ ui, state }) {\n  return ui.symbol(\"heart.fill\").color(\"rose\")\n}",
+    "source": "export default function Symbol({ ui, state }) {\n  return ui.symbol(\"lucide:sparkles\").color(\"rose\")\n}",
     "fields": []
   },
   "code": {
@@ -104,7 +104,7 @@
     ]
   },
   "iconButton": {
-    "source": "export default function IconButton({ ui, state }) {\n  return ui\n    .iconButton(\"checkmark\")\n    .variant(\"ghost\")\n    .onClick({ toast: \"Saved\" })\n}",
+    "source": "export default function IconButton({ ui, state }) {\n  return ui\n    .iconButton(\"lucide:bookmark\")\n    .label(\"Bookmark\")\n    .variant(\"ghost\")\n    .onClick({ toast: \"Saved\" })\n}",
     "fields": []
   },
   "dropdown": {

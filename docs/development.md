@@ -99,6 +99,13 @@ replays the function with the results. Keep render and migration functions
 deterministic. Autosave commits the validated writes and UI state together.
 Source, defaults and layout files are each replaced separately.
 
+## Icons
+
+`npm run icons` converts the pinned Lucide package to `kit/lucide.blood`.
+The native and WebAssembly builds use this checked-in data. Regenerate
+it and the bundled license after upgrading `lucide-static`. Use
+`node scripts/lucide.mjs --check` to check for drift.
+
 ## Checks and releases
 
 `make test` runs the native and SDK suites. `npm run bench:fluent` measures

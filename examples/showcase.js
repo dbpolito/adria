@@ -203,8 +203,8 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "symbol",
-          hint: "Render a macOS system symbol.",
-          view: () => ui.symbol("heart.fill").color("rose"),
+          hint: "Use a Lucide name such as lucide:sparkles.",
+          view: () => ui.symbol("lucide:sparkles").color("rose"),
         },
         {
           name: "code",
@@ -238,8 +238,13 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "iconButton",
-          hint: "Register a callback with .onClick(save).",
-          view: () => ui.iconButton("checkmark").variant("ghost").onClick({ toast: "Saved" }),
+          hint: 'Use a Lucide name and give the action an accessible .label("Bookmark").',
+          view: () =>
+            ui
+              .iconButton("lucide:bookmark")
+              .label("Bookmark")
+              .variant("ghost")
+              .onClick({ toast: "Saved" }),
         },
         {
           name: "dropdown",

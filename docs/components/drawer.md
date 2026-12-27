@@ -35,8 +35,8 @@ Type a dot after `ui.drawer(…)` in the editor for suggestions.
 | `.dismissible(boolean)` | Pass false to ignore backdrop clicks. Escape and the close button still work. |
 | `.variant(style)` | Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color. |
 | `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
-| `.icon(name)` | Leading symbol such as plus, checkmark, star, pencil or arrow.right. |
-| `.trailingIcon(name)` | Symbol after the label, such as arrow.up.right. |
+| `.icon(name)` | Leading [Lucide](https://lucide.dev/icons/) icon, e.g. `"lucide:plus"` or `"lucide:save"`. |
+| `.trailingIcon(name)` | Icon after the label, e.g. `"lucide:arrow-right"`. |
 | `.panelWidth(points)` | Preferred width from 200 to 1200 points, capped by the viewport. |
 | `.confirmDiscard(message)` | Ask before canceling changed edits. Confirming restores the widget state from when the panel opened. |
 | `.primary(button)` | Place a button in the main footer position. Defaults to the primary variant. |

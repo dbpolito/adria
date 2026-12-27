@@ -230,7 +230,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         n.icon = c.str_or("icon","")?
         n.trailing_icon = c.str_or("trailingIcon","")?
         for icon in [n.icon.clone(),n.trailing_icon.clone()] {
-            if icon.len() > 32 || icon.contains("\n") || icon.contains("\r") { fail kit.InvalidBoard {} }
+            if icon.len() > 80 || icon.contains("\n") || icon.contains("\r") { fail kit.InvalidBoard {} }
         }
     }
     if seen.contains("description") || seen.contains("error") {

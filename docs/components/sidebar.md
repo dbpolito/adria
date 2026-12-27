@@ -31,7 +31,7 @@ Type a dot after `ui.sidebar(…)` in the editor for suggestions.
 | `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
 | `.bind(field)` | Name the state field used by this component. |
 | `.options(items)` | Supply the labels or configuration in display order. |
-| `.icons(names)` | Provide a symbol per tab. Use an empty string to omit a symbol. |
+| `.icons(names)` | Provide a Lucide icon per tab, e.g. `["lucide:house", "lucide:settings"]`. Use an empty string to omit an icon. |
 | `.badges(labels)` | Provide a short badge per tab. Use an empty string to omit a badge. |
 | `.breakpoint(points)` | Switch to the narrow layout below this width (200–1800). |
 

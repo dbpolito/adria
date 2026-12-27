@@ -63,7 +63,7 @@ entries.push({
 add('text',null,text,'Use `.size("title")` for headings. Other sizes are `small`, `body` and `display`. Title and display default to medium weight. Adjust `weight`, `align` and `color` as needed. `ui.text(amount).format("currency")` formats numbers in PsychoScript.',{},{},{
   column:[{text:'Quarterly revenue',size:'title'},{text:'$48,300',size:'display'},{text:'Updated 12 minutes ago',size:'small',color:'muted'},{text:'“Make the next step clear.”',size:'title',weight:'regular'}]
 })
-add('symbol','heart.fill','SF Symbol name, ≤80 bytes, no slash','Render a macOS system symbol. Availability depends on the OS.',{color:'rose'})
+add('symbol','lucide:sparkles','Icon name, ≤80 bytes, no slash','Use a [Lucide](https://lucide.dev/icons/) name such as `lucide:sparkles`. The bundled vectors work offline on desktop and web. Existing system symbols are also supported.',{color:'rose'})
 add('code','const total = hours * rate','Literal string ≤2,048 bytes','Render monospaced source. Braces remain literal.')
 add('markdown','## Release notes\n- New reports\n> Local preview','Template string ≤2,048 bytes, ≤40 lines','Render lightweight line formatting for headings, lists and quotes.')
 add('list',items,indexed,'Use `.bind("current")` for selectable rows. Add `.style("chips")` for compact choices with the same binding. For read-only lists omit `bind` and choose `bullets`, `numbered` or `logs`.',{bind:'current',style:'chips'},{current:1})
@@ -79,8 +79,9 @@ entries.push({
     .variant("primary")
     .onClick(() => state.clicks = (state.clicks + 1) % 101)`,
 })
-add('iconButton','checkmark','SF Symbol name ≤80 bytes without slash'+clickSchema,
-  clickBehavior,{variant:'ghost',onClick:action.onClick})
+add('iconButton','lucide:bookmark','Icon name ≤80 bytes without slash'+clickSchema,
+  'Use a [Lucide](https://lucide.dev/icons/) name and give the action an accessible `.label("Bookmark")`. '+clickBehavior,
+  {label:'Bookmark',variant:'ghost',onClick:action.onClick})
 const draftActions = [
   {button:'Duplicate',onClick:{toast:'Draft duplicated'}},
   {button:'Archive',onClick:{toast:'Draft archived'}},

@@ -35,7 +35,7 @@ Type a dot after `ui.number(…)` in the editor for suggestions.
 | `.prefix(text)` | Fixed text before the value, such as https://. Up to 48 bytes. |
 | `.suffix(text)` | Fixed text after the value, such as kg. Up to 48 bytes. |
 | `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
-| `.icon(name)` | Leading symbol such as plus, checkmark, star, pencil or arrow.right. |
+| `.icon(name)` | Leading [Lucide](https://lucide.dev/icons/) icon, e.g. `"lucide:plus"` or `"lucide:save"`. |
 | `.readOnly(boolean)` | Display the bound value without an editor. |
 | `.copyable(boolean)` | Show a Copy action for the current value without units. |
 | `.required(message)` | Require a value in ui.form. Optionally supply a custom error message. |

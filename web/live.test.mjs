@@ -24,6 +24,31 @@ test('both browser modules have zero imports',()=>{
   for(const mod of [new WebAssembly.Module(ui),script])
     assert.deepEqual(WebAssembly.Module.imports(mod),[])
 })
+test('Lucide paths render on controls and the icon button has an accessible action',async t=>{
+  const w=await openWindow(ui,480,640,true)
+  t.after(()=>w.close())
+  const widget=run({...catalog.iconbutton.widgets[0],state:{query:''},initialState:{query:''},
+    program:`export default function Icons({ui,state}){
+      return ui.column(
+        ui.button("Continue").icon("lucide:save").trailingIcon("lucide:arrow-right").onClick(()=>{}),
+        ui.iconButton("lucide:bookmark").label("Bookmark").key("save").onClick(()=>state.query="saved"),
+        ui.symbol("lucide:camera"),
+        ui.input("query").icon("lucide:search"),
+        ui.badge("Done").icon("lucide:circle-check")
+      )
+    }`})
+  w.scene(JSON.stringify({title:'Icons',widgets:[widget]}),true)
+  const frame=w.step(1)
+  assert.ok(frame.strokeCount>15)
+  assert.ok(frame.runs.some(r=>r.text==='Continue'))
+  assert.ok(!frame.runs.some(r=>r.text.includes('lucide:')))
+  const button=frame.controls.find(c=>c.name==='Bookmark')
+  assert.ok(button,JSON.stringify(frame.controls.map(c=>c.name)))
+  const [x,y,width,height]=button.rect
+  const step=(time,event)=>w.step(time,event,0,Math.round((x+width/2)*16),Math.round((y+height/2)*16))
+  step(2,EV.down)
+  assert.equal(run(widget,step(3,EV.up).snapshot.action).state.query,'saved')
+})
 test('fluent page metadata and helper compositions survive the Wasm boundary',()=>{
   const program=`export default function Overview({ui,state}){
     return ui.page()

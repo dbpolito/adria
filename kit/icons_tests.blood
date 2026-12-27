@@ -1,0 +1,29 @@
+namespace kit
+
+test "Lucide lookup preserves legacy glyphs and resolves each generated path" {
+    assert lucide("plus").is_empty()
+    assert !lucide("lucide:plus").is_empty()
+    assert lucide("camera") == lucide("lucide:camera")
+    assert lucide("lucide:../plus").is_empty()
+    assert lucide("lucide:missing-name").is_empty()
+    let total:u64 = 0
+    for slot in 0..128u64 {
+        let bucket = lucide_bucket(slot)
+        for entry in bucket.split("~") {
+            if entry.is_empty() { continue }
+            let colon = entry.find(":") ?? 0
+            assert colon > 0
+            let path = lucide("lucide:${entry[0..colon]}")
+            assert !path.is_empty() && path == entry[colon+1..entry.len()]
+            let i:u64 = 0
+            while i < path.len() {
+                let op = path.byte(i)
+                assert op == 77 || op == 76 || op == 68 || op == 67 || op == 81
+                i += if op == 68 { 1 } else if op == 67 { 7 } else if op == 81 { 5 } else { 3 }
+            }
+            assert i == path.len()
+            total += 1
+        }
+    }
+    assert total == 2212
+}

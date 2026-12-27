@@ -33,8 +33,8 @@ Type a dot after `ui.popover(…)` in the editor for suggestions.
 | `.gap(points)` | Space between children, from 0 to 40. |
 | `.variant(style)` | Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color. |
 | `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
-| `.icon(name)` | Leading symbol such as plus, checkmark, star, pencil or arrow.right. |
-| `.trailingIcon(name)` | Symbol after the label, such as arrow.up.right. |
+| `.icon(name)` | Leading [Lucide](https://lucide.dev/icons/) icon, e.g. `"lucide:plus"` or `"lucide:save"`. |
+| `.trailingIcon(name)` | Icon after the label, e.g. `"lucide:arrow-right"`. |
 
 ## Snapshot schema
 

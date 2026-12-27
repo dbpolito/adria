@@ -9,7 +9,7 @@ function Buttons({ ui, state }) {
     )).columns(3).minWidth(88),
     ui.text("Control sizes").size("title"),
     ui.row(["sm", "md", "lg"].map(size =>
-      ui.button("Add").icon("plus").size(size).onClick(save)
+      ui.button("Add").icon("lucide:circle-plus").size(size).onClick(save)
     )),
     ui.text("Semantic colors").size("title"),
     ui.grid(["success", "info", "warning", "danger"].map(color =>
@@ -18,7 +18,7 @@ function Buttons({ ui, state }) {
     ui.dialog(
       ui.input("draft").label("Display name").clearable(true),
       ui.dialog(ui.text("Use your public name.")).label("Name guidelines").panelWidth(330)
-    ).label("Edit profile").trailingIcon("arrow.right").panelWidth(440)
+    ).label("Edit profile").trailingIcon("lucide:arrow-right").panelWidth(440)
       .confirmDiscard().secondary("Cancel").primary(ui.button("Save").onClick(save)),
     ui.text("Action completed").color("success").show("saved")
   )
