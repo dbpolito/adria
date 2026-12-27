@@ -14,6 +14,8 @@ adria counter: | deps
 ifeq ($(shell uname -s),Linux)
 export ADRIA_CLANG := $(or $(BLOOD_CC),clang)
 export WGPU_PREFIX := $(CURDIR)/.linux
+# Direct ld.lld bypasses the library search path and rpath in scripts/linux-cc.
+adria counter test frames: private export BLOOD_DIRECT_LD := 0
 adria counter test frames: private export BLOOD_CC := $(WGPU_PREFIX)/bin/clang
 adria counter: $(WGPU_PREFIX)/bin/clang | $(WGPU_PREFIX)/lib/libwgpu_native.so
 
