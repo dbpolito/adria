@@ -164,7 +164,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         if kit.one_of(name, seen) { fail kit.InvalidBoard {} }
         seen.push(name.clone())
         if kit.one_of(name, ["key","pad","radius","height","breakpoint","minWidth","style","tone","color","gap","align","size","weight","label","columns","onClick","onChange","onSubmit","disabled","loading",
-            "bind","options","filter","sort","page","limit","show","equals","hint","min","max","step","confirm","year","month","required",
+            "bind","options","filter","sort","page","limit","show","equals","hint","description","error","prefix","suffix","min","max","step","confirm","year","month","required",
             "selection","visible","widths","editable","expanded","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
@@ -185,6 +185,22 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         height:c.f64_or("height",200.0)?.to_f32(),breakpoint:c.f64_or("breakpoint",540.0)?.to_f32()
         disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
     }
+    if seen.contains("description") || seen.contains("error") {
+        if !kit.one_of(kind,["input","number","select","segmented","radio","combo","command","multiSelect","transfer",
+            "reorder","timePicker","colorPicker","datePicker","dateTimePicker","dateRange","monthPicker"]) { fail kit.InvalidBoard {} }
+        n.description = c.str_or("description","")?
+        n.error = c.str_or("error","")?
+        validate_text(n.description,state)?
+        validate_text(n.error,state)?
+    }
+    if seen.contains("prefix") || seen.contains("suffix") {
+        if kind != "input" && kind != "number" { fail kit.InvalidBoard {} }
+        n.prefix = c.str_or("prefix","")?
+        n.suffix = c.str_or("suffix","")?
+        for part in [n.prefix.clone(),n.suffix.clone()] {
+            if part.len() > 48 || part.contains("\n") || part.contains("\r") { fail kit.InvalidBoard {} }
+        }
+    }
     if c.get_field("onHover")? is .Some(hover) {
         if shapes { fail kit.InvalidBoard {} }
         if hover.get_field("popover")?.is_some() {
@@ -200,7 +216,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
     if seen.contains("variant") {
         n.variant = c.field("variant")?.as_str()?
         if !kit.one_of(kind,["button","iconButton","dropdown","popover","toggle","dialog","drawer"]) ||
-            !kit.one_of(n.variant,["outline","primary","ghost","subtle"]) { fail kit.InvalidBoard {} }
+            !kit.button_variant(n.variant) { fail kit.InvalidBoard {} }
         if n.variant == "subtle" && !seen.contains("color") { n.color = "muted" }
     }
     if kind == "callout" {

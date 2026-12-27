@@ -4,7 +4,10 @@ export default function ButtonGroup({ ui, state }) {
       .button("Save")
       .variant("primary")
       .onClick({ toast: "Saved" }),
-    ui.button("Preview").onClick({ toast: "Preview opened" }),
+    ui
+      .button("Preview")
+      .variant("filled")
+      .onClick({ toast: "Preview opened" }),
     ui
       .dropdown(
         ui

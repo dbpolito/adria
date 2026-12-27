@@ -10,7 +10,7 @@
         0.5
       ],
       "wide": true,
-      "program": "export default function ButtonGroup({ ui, state }) {\n  return ui.buttonGroup(\n    ui\n      .button(\"Save\")\n      .variant(\"primary\")\n      .onClick({ toast: \"Saved\" }),\n    ui.button(\"Preview\").onClick({ toast: \"Preview opened\" }),\n    ui\n      .dropdown(\n        ui\n          .button(\"Duplicate\")\n          .onClick({ toast: \"Draft duplicated\" }),\n        ui\n          .button(\"Archive\")\n          .onClick({ toast: \"Draft archived\" }),\n      )\n      .label(\"More\"),\n  )\n}",
+      "program": "export default function ButtonGroup({ ui, state }) {\n  return ui.buttonGroup(\n    ui\n      .button(\"Save\")\n      .variant(\"primary\")\n      .onClick({ toast: \"Saved\" }),\n    ui\n      .button(\"Preview\")\n      .variant(\"filled\")\n      .onClick({ toast: \"Preview opened\" }),\n    ui\n      .dropdown(\n        ui\n          .button(\"Duplicate\")\n          .onClick({ toast: \"Draft duplicated\" }),\n        ui\n          .button(\"Archive\")\n          .onClick({ toast: \"Draft archived\" }),\n      )\n      .label(\"More\"),\n  )\n}",
       "preview": {
         "text": "ButtonGroup",
         "size": "title"
@@ -26,6 +26,7 @@
           },
           {
             "button": "Preview",
+            "variant": "filled",
             "onClick": {
               "toast": "Preview opened"
             }

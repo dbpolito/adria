@@ -19,7 +19,17 @@ Adria loads [radar.state.json](/assets/pages/radar.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.radar(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.height(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.radar(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.height(points)` | Set the height in points (48–1000). |
+| `.bind(field)` | Name the state field used by this component. |
+| `.options(items)` | Supply the labels or configuration in display order. |
 
 ## Snapshot schema
 

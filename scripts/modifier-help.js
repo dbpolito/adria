@@ -1,0 +1,67 @@
+// Shared by the component reference and the editor's completion popup.
+const help = {
+  key: ['id','Stable name for focus and callbacks across renders. Keep it unique among siblings.'],
+  show: ['field','Show when the numeric field equals 1, or the value set by equals.'],
+  equals: ['value','Change the value that makes show pass.'],
+  onHover: ['contentOrAction','Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry.'],
+  gap: ['points','Space between children, from 0 to 40.'],
+  minWidth: ['points','Wrap children when each would get less than this width (40–1800).'],
+  align: ['position','Choose start, center or end.'],
+  columns: ['count','Use 1–6 columns.'],
+  color: ['name','Use a theme color such as accent, muted or mint, or a #RRGGBB value.'],
+  label: ['text','Visible label. Use {field} to include a state value.'],
+  pad: ['points','Inside spacing, from 0 to 64.'],
+  radius: ['points','Corner radius, from 0 to 60.'],
+  height: ['points','Set the height in points (48–1000).'],
+  breakpoint: ['points','Switch to the narrow layout below this width (200–1800).'],
+  bind: ['field','Name the state field used by this component.'],
+  size: ['size','Use small for a compact trigger or omit for the default size.'],
+  weight: ['weight','Choose regular or medium.'],
+  format: ['format','Use currency to display a dollar amount with two decimals.'],
+  style: ['style','Choose bullets, numbered, logs or chips. Chips require a binding.'],
+  variant: ['style','Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color.'],
+  required: ['fields','Check these state fields before continuing. Empty strings and zero fail.'],
+  confirm: ['message','Prompt before running the action. Cancel leaves the action uncalled.'],
+  disabled: ['field','Block clicks when this numeric field is positive.'],
+  loading: ['field','Show Working… and block clicks when this numeric field is positive.'],
+  onClick: ['action','Run a callback, an action object or a sequence of up to 12 actions.'],
+  options: ['items','Supply the labels or configuration in display order.'],
+  tone: ['level','Choose info, success, warning, error or neutral.'],
+  title: ['text','Override the panel heading independently of the trigger label.'],
+  dismissible: ['boolean','Pass false to ignore backdrop clicks. Escape and the close button still work.'],
+  primary: ['button','Place a button in the main footer position. Defaults to the primary variant.'],
+  secondary: ['buttonOrLabel','Pass a button or a label for a simple dismiss action.'],
+  actionsAlign: ['position','Set footer alignment to right (default), left or split.'],
+  hint: ['text','Placeholder for an empty value.'],
+  description: ['text','Show help below the control. Supports {field} templates.'],
+  error: ['message','Replace the description with inline feedback. An empty string restores help. Validate separately.'],
+  prefix: ['text','Fixed text before the value, such as https://. Up to 48 bytes.'],
+  suffix: ['text','Fixed text after the value, such as kg. Up to 48 bytes.'],
+  onChange: ['action','Run after the binding changes.'],
+  onSubmit: ['action','Run on Return with the current field value in state.'],
+  min: ['value','Lower bound of the control.'],
+  max: ['value','Upper bound of the control.'],
+  reactive: ['boolean','Pass false to skip the automatic page refresh. Explicit handlers still run.'],
+  step: ['amount','Amount to change per step.'],
+  year: ['year','Calendar year.'],
+  month: ['month','Month number, from 1 (January) to 12 (December).'],
+  searchable: ['boolean','Pass false to hide the search box. Filtering preserves original indexes.'],
+  filter: ['field','Use this text field to filter records.'],
+  sort: ['field','Store the active sort in this numeric field.'],
+  page: ['field','Bind the current page to a numeric field.'],
+  limit: ['rows','Show up to 1–24 rows at a time.'],
+  selection: ['field','Store comma-separated one-based row IDs.'],
+  visible: ['field','Read zero-based column indexes from this text field.'],
+  widths: ['field','Store comma-separated column weights (40–300).'],
+  editable: ['boolean','Enable inline cell editing.'],
+  expanded: ['details','Provide one detail string per record and bind the selected row.'],
+}
+
+export function modifierHelp(kind, name) {
+  if(name==='size' && ['text','code'].includes(kind)) return ['size','Choose small, body, title or display.']
+  if(name==='bind' && kind==='link') return ['id','Open the widget with this ID.']
+  if(name==='onChange' && kind==='slider') return ['action','Run on release, after the slider updates its binding.']
+  if(name==='options' && kind==='select') return ['items','Pass strings or groups with label and options. The binding stores a zero-based index.']
+  if(name==='title' && kind==='page') return ['text','Name this page on the canvas.']
+  return help[name]
+}

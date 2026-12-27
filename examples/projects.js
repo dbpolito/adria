@@ -56,7 +56,8 @@ export default function Projects({ ui, state, literal }) {
         .key("right")
         .onClick(() => move(1)),
       ui.button("Remove")
-        .variant("subtle")
+        .variant("danger")
+        .confirm("Remove this column?")
         .key("remove")
         .onClick(() => {
           if (current.id === "done") throw Error("Keep the completion column for progress tracking")

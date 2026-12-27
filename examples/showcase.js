@@ -48,12 +48,27 @@ export default function Showcase({ ui, initialState, state }) {
           name: "card",
           hint: "Put related values on a surface.",
           view: () =>
-            ui
-              .card(
-                ui.input("name"),
-                ui.button("Save").variant("primary").onClick({ toast: "Saved" }).required(["name"]),
-              )
-              .label("Workspace"),
+            state.created
+              ? ui
+                  .card(
+                    ui.text("Meridian").size("title"),
+                    ui
+                      .button("Remove project")
+                      .variant("danger")
+                      .confirm("Remove Meridian?")
+                      .key("remove-project")
+                      .onClick(() => (state.created = 0)),
+                  )
+                  .label("Projects")
+              : ui.emptyState(
+                  "No projects yet",
+                  "Create a project to organize your tasks.",
+                  ui
+                    .button("Create project")
+                    .variant("primary")
+                    .key("create-project")
+                    .onClick(() => (state.created = 1)),
+                ),
         },
         {
           name: "scroll",
@@ -243,7 +258,7 @@ export default function Showcase({ ui, initialState, state }) {
           view: () =>
             ui.buttonGroup(
               ui.button("Save").variant("primary").onClick({ toast: "Saved" }),
-              ui.button("Preview").onClick({ toast: "Preview opened" }),
+              ui.button("Preview").variant("filled").onClick({ toast: "Preview opened" }),
               ui
                 .dropdown(
                   ui.button("Duplicate").onClick({ toast: "Draft duplicated" }),
@@ -345,8 +360,10 @@ export default function Showcase({ ui, initialState, state }) {
           view: () =>
             ui
               .drawer(
-                ui.input("draft").label("Project name"),
-                ui.text("Use a short name your team will recognize.").size("small").color("muted"),
+                ui
+                  .input("draft")
+                  .label("Project name")
+                  .description("Use a short name your team will recognize."),
               )
               .label("Edit {project}")
               .title("Edit project")
@@ -409,7 +426,7 @@ export default function Showcase({ ui, initialState, state }) {
           hint: "Edit a single line.",
           view: () =>
             ui.column(
-              ui.input("query").hint("Search accounts…"),
+              ui.input("query").hint("Search accounts…").description("Search by company or city."),
               ui
                 .table([
                   ["Account", "City"],
@@ -421,8 +438,16 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "number",
-          hint: "Use min and max to constrain the integer.",
-          view: () => ui.number("value").label("Seats").onSubmit({ toast: "Accepted" }),
+          hint: "Enter 12 and press Return to see an inline error.",
+          view: () =>
+            ui
+              .number("value")
+              .label("Team size")
+              .min(1)
+              .max(100)
+              .suffix("seats")
+              .description("Your plan includes 10 seats.")
+              .error(state.value > 10 ? "Choose 10 seats or fewer, or upgrade your plan." : ""),
         },
         {
           name: "slider",
@@ -464,10 +489,13 @@ export default function Showcase({ ui, initialState, state }) {
           name: "select",
           hint: "Open the menu and type to filter by option name.",
           view: () =>
-            ui.select("team").options([
-              { label: "Product", options: ["Design", "Engineering"] },
-              { label: "Insights", options: ["Research", "Analytics"] },
-            ]),
+            ui
+              .select("team")
+              .description("Choose the team that owns this project.")
+              .options([
+                { label: "Product", options: ["Design", "Engineering"] },
+                { label: "Insights", options: ["Research", "Analytics"] },
+              ]),
         },
         {
           name: "radio",

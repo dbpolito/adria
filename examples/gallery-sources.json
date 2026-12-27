@@ -16,9 +16,9 @@
     "fields": []
   },
   "card": {
-    "source": "export default function Card({ ui, state }) {\n  return ui\n    .card(\n      ui.input(\"name\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" })\n        .required([\"name\"]),\n    )\n    .label(\"Workspace\")\n}",
+    "source": "export default function Card({ ui, state }) {\n  return state.created\n    ? ui\n        .card(\n          ui.text(\"Meridian\").size(\"title\"),\n          ui\n            .button(\"Remove project\")\n            .variant(\"danger\")\n            .confirm(\"Remove Meridian?\")\n            .key(\"remove-project\")\n            .onClick(() => (state.created = 0)),\n        )\n        .label(\"Projects\")\n    : ui.emptyState(\n        \"No projects yet\",\n        \"Create a project to organize your tasks.\",\n        ui\n          .button(\"Create project\")\n          .variant(\"primary\")\n          .key(\"create-project\")\n          .onClick(() => (state.created = 1)),\n      )\n}",
     "fields": [
-      "name"
+      "created"
     ]
   },
   "scroll": {
@@ -112,7 +112,7 @@
     "fields": []
   },
   "buttonGroup": {
-    "source": "export default function ButtonGroup({ ui, state }) {\n  return ui.buttonGroup(\n    ui\n      .button(\"Save\")\n      .variant(\"primary\")\n      .onClick({ toast: \"Saved\" }),\n    ui.button(\"Preview\").onClick({ toast: \"Preview opened\" }),\n    ui\n      .dropdown(\n        ui\n          .button(\"Duplicate\")\n          .onClick({ toast: \"Draft duplicated\" }),\n        ui\n          .button(\"Archive\")\n          .onClick({ toast: \"Draft archived\" }),\n      )\n      .label(\"More\"),\n  )\n}",
+    "source": "export default function ButtonGroup({ ui, state }) {\n  return ui.buttonGroup(\n    ui\n      .button(\"Save\")\n      .variant(\"primary\")\n      .onClick({ toast: \"Saved\" }),\n    ui\n      .button(\"Preview\")\n      .variant(\"filled\")\n      .onClick({ toast: \"Preview opened\" }),\n    ui\n      .dropdown(\n        ui\n          .button(\"Duplicate\")\n          .onClick({ toast: \"Draft duplicated\" }),\n        ui\n          .button(\"Archive\")\n          .onClick({ toast: \"Draft archived\" }),\n      )\n      .label(\"More\"),\n  )\n}",
     "fields": []
   },
   "link": {
@@ -156,7 +156,7 @@
     "fields": []
   },
   "drawer": {
-    "source": "export default function Drawer({ ui, state }) {\n  return ui\n    .drawer(\n      ui.input(\"draft\").label(\"Project name\"),\n      ui\n        .text(\"Use a short name your team will recognize.\")\n        .size(\"small\")\n        .color(\"muted\"),\n    )\n    .label(\"Edit {project}\")\n    .title(\"Edit project\")\n    .dismissible(false)\n    .actionsAlign(\"right\")\n    .secondary(\"Cancel\")\n    .primary(\n      ui\n        .button(\"Save\")\n        .required([\"draft\"])\n        .onClick({ set: \"project\", to: \"{draft}\" }),\n    )\n}",
+    "source": "export default function Drawer({ ui, state }) {\n  return ui\n    .drawer(\n      ui\n        .input(\"draft\")\n        .label(\"Project name\")\n        .description(\n          \"Use a short name your team will recognize.\",\n        ),\n    )\n    .label(\"Edit {project}\")\n    .title(\"Edit project\")\n    .dismissible(false)\n    .actionsAlign(\"right\")\n    .secondary(\"Cancel\")\n    .primary(\n      ui\n        .button(\"Save\")\n        .required([\"draft\"])\n        .onClick({ set: \"project\", to: \"{draft}\" }),\n    )\n}",
     "fields": [
       "project",
       "draft"
@@ -181,13 +181,13 @@
     "fields": []
   },
   "input": {
-    "source": "export default function Input({ ui, state }) {\n  return ui.column(\n    ui.input(\"query\").hint(\"Search accounts…\"),\n    ui\n      .table([\n        [\"Account\", \"City\"],\n        [\"Pine\", \"Oslo\"],\n        [\"Halo\", \"Lima\"],\n      ])\n      .filter(\"query\"),\n  )\n}",
+    "source": "export default function Input({ ui, state }) {\n  return ui.column(\n    ui\n      .input(\"query\")\n      .hint(\"Search accounts…\")\n      .description(\"Search by company or city.\"),\n    ui\n      .table([\n        [\"Account\", \"City\"],\n        [\"Pine\", \"Oslo\"],\n        [\"Halo\", \"Lima\"],\n      ])\n      .filter(\"query\"),\n  )\n}",
     "fields": [
       "query"
     ]
   },
   "number": {
-    "source": "export default function Number({ ui, state }) {\n  return ui\n    .number(\"value\")\n    .label(\"Seats\")\n    .onSubmit({ toast: \"Accepted\" })\n}",
+    "source": "export default function Number({ ui, state }) {\n  return ui\n    .number(\"value\")\n    .label(\"Team size\")\n    .min(1)\n    .max(100)\n    .suffix(\"seats\")\n    .description(\"Your plan includes 10 seats.\")\n    .error(\n      state.value > 10\n        ? \"Choose 10 seats or fewer, or upgrade your plan.\"\n        : \"\",\n    )\n}",
     "fields": [
       "value"
     ]
@@ -241,7 +241,7 @@
     ]
   },
   "select": {
-    "source": "export default function Select({ ui, state }) {\n  return ui.select(\"team\").options([\n    { label: \"Product\", options: [\"Design\", \"Engineering\"] },\n    { label: \"Insights\", options: [\"Research\", \"Analytics\"] },\n  ])\n}",
+    "source": "export default function Select({ ui, state }) {\n  return ui\n    .select(\"team\")\n    .description(\"Choose the team that owns this project.\")\n    .options([\n      {\n        label: \"Product\",\n        options: [\"Design\", \"Engineering\"],\n      },\n      {\n        label: \"Insights\",\n        options: [\"Research\", \"Analytics\"],\n      },\n    ])\n}",
     "fields": [
       "team"
     ]

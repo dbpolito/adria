@@ -17,7 +17,25 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.dialog(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.height(…)`, `.gap(…)`, `.title(…)`, `.dismissible(…)`, `.variant(…)`, `.size(…)`, `.primary(…)`, `.secondary(…)`, `.actionsAlign(…)`.
+Type a dot after `ui.dialog(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.label(text)` | Visible label. Use {field} to include a state value. |
+| `.height(points)` | Set the height in points (48–1000). |
+| `.gap(points)` | Space between children, from 0 to 40. |
+| `.title(text)` | Override the panel heading independently of the trigger label. |
+| `.dismissible(boolean)` | Pass false to ignore backdrop clicks. Escape and the close button still work. |
+| `.variant(style)` | Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color. |
+| `.size(size)` | Use small for a compact trigger or omit for the default size. |
+| `.primary(button)` | Place a button in the main footer position. Defaults to the primary variant. |
+| `.secondary(buttonOrLabel)` | Pass a button or a label for a simple dismiss action. |
+| `.actionsAlign(position)` | Set footer alignment to right (default), left or split. |
 
 ## Snapshot schema
 

@@ -17,7 +17,20 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.dropdown(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.variant(…)`, `.size(…)`, `.disabled(…)`, `.loading(…)`.
+Type a dot after `ui.dropdown(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.label(text)` | Visible label. Use {field} to include a state value. |
+| `.variant(style)` | Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color. |
+| `.size(size)` | Use small for a compact trigger or omit for the default size. |
+| `.disabled(field)` | Block clicks when this numeric field is positive. |
+| `.loading(field)` | Show Working… and block clicks when this numeric field is positive. |
 
 ## Snapshot schema
 

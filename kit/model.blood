@@ -98,6 +98,10 @@ pub struct Node {
     show: str = ""
     equals: i64 = 1
     hint: str = ""
+    description: str = ""
+    error: str = ""
+    prefix: str = ""
+    suffix: str = ""
     min: i64 = 0
     max: i64 = 100
     step: i64 = 1

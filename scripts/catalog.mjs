@@ -21,12 +21,22 @@ for (const [key,description] of Object.entries({
   row:'Arrange controls or content in equal cells. `.minWidth(120)` sets when they wrap (40–1,800, default 88). Use `.align("center")` to center them vertically. In a toolbar of text, buttons, icon buttons and selects, insert `ui.space(true)` to separate two compact groups. The second group moves below the first on narrow pages.',
   grid:'Request 1–6 equal columns with `.columns(3)` (default 2). Set `.minWidth(120)` (40–1,800, default 88) to control when columns wrap.',
   section:'Group related content under a heading with `.label("Workspace")`.',
-  card:'Put related values on a surface. Adjust spacing and corners with `.pad(12).radius(8)`.',
+  card:'Put related values on a surface. Adjust spacing and corners with `.pad(12).radius(8)`. For an empty collection, `ui.emptyState(title, description, ...actions)` returns a card with optional centered actions. Try creating a project, then removing it.',
   scroll:'Constrain children to a scroll area with `.height(130)`. Previews fall back to a column.'
 })) {
-  const props = {section:{label:'Workspace'},card:{label:'Workspace'},scroll:{height:130},row:{minWidth:135}}
-  const content = {scroll:Array(5).fill(kids).flat(),card:[{input:'name'},{...action,required:['name']}],row:pair,grid:[...kids,...kids]}
-  add(key,content[key]??kids,children,description,props[key]??{gap:10},key==='card'?{name:'Meridian'}:{})
+  if(key==='card'){
+    entries.push({section,key,schema:children,behavior:description,state:{created:0},
+      view:`state.created ? ui.card(
+        ui.text("Meridian").size("title"),
+        ui.button("Remove project").variant("danger").confirm("Remove Meridian?").key("remove-project").onClick(()=>state.created=0)
+      ).label("Projects") : ui.emptyState("No projects yet","Create a project to organize your tasks.",
+        ui.button("Create project").variant("primary").key("create-project").onClick(()=>state.created=1)
+      )`})
+    continue
+  }
+  const props = {section:{label:'Workspace'},scroll:{height:130},row:{minWidth:135}}
+  const content = {scroll:Array(5).fill(kids).flat(),row:pair,grid:[...kids,...kids]}
+  add(key,content[key]??kids,children,description,props[key]??{gap:10})
 }
 add('stack',[{ring:'72',color:'mint'},{text:'72% complete',size:'small'}],children,'Overlay children in source order. Later children paint above earlier ones.')
 add('appShell',[{text:'Account',size:'title'},{text:'Profile and preferences'}],'Exactly two nodes','Place a narrow leading pane beside the main content. Below `breakpoint` they stack.')
@@ -60,7 +70,7 @@ add('list',items,indexed,'Use `.bind("current")` for selectable rows. Add `.styl
 
 section = 'Actions and navigation'
 const clickSchema = '. Required `onClick`: action or 1–12 actions.'
-const clickBehavior = 'Register a callback with `.onClick(save)`. Choose `.variant("primary")` for the main action, `"outline"` for a standard button, `"ghost"` for toolbar controls or `"subtle"` for quieter actions. `.required(["name"])` checks state first, then `.confirm("Save?")` prompts. Numeric `disabled` and `loading` fields prevent clicks when positive.'
+const clickBehavior = 'Register a callback with `.onClick(save)`. Use `primary` for the main action, `filled` for a softer background, or `danger` for an irreversible action. Pair `danger` with `.confirm("Delete this draft?")` when you need confirmation. `.required(["name"])` checks state before prompting.'
 entries.push({
   section,key:'button',schema:text+clickSchema,behavior:clickBehavior,
   state:{clicks:0},
@@ -77,7 +87,7 @@ const draftActions = [
 ]
 add('dropdown',draftActions,'Nonempty array of buttons and a trigger `label`',
   'Open the menu and choose an action. Escape dismisses the menu. Use [select](select.md) when the choice should remain visible as a selected value.',{label:'Draft actions'})
-add('buttonGroup',[action,{button:'Preview',onClick:{toast:'Preview opened'}},{dropdown:draftActions,label:'More'}],
+add('buttonGroup',[action,{button:'Preview',variant:'filled',onClick:{toast:'Preview opened'}},{dropdown:draftActions,label:'More'}],
   'Nonempty array of `button`, `iconButton` or `dropdown` children',
   'Join related actions into a compact control. Each child handles its own click. Use [segmented](segmented.md) when one option should stay selected.')
 add('link','View report','Text and required `bind`: destination widget ID','Open another widget on the canvas. Escape returns to the previous page.',{bind:'report',color:'accent'})
@@ -114,7 +124,7 @@ add('skeleton',true,'Literal `true`','Reserve a placeholder while content loads.
 add('dialog',[{text:'Submit this draft for review? Your team will be notified.'}],children+'; `label` names the trigger. Optional `title` overrides the heading.',
   'Click the backdrop, press Escape or use × to close. Set `.dismissible(false)` to ignore backdrop clicks. Style the trigger with `.variant("primary")` or `.size("small")`. The body scrolls independently of the footer. Add optional actions with `.primary(ui.button("Save").onClick(save)).secondary("Cancel")`. The secondary action can also be a button. `actionsAlign` accepts `right` (default), `left` or `split` for opposite edges. Footer actions close the dialog after required fields and confirmations pass. Bound fields update immediately; for cancelable edits, bind inputs to draft fields and copy them on submit.',
   {label:'Review draft',title:'Submit for review',height:82,actionsAlign:'right',secondary:'Cancel',primary:{button:'Submit',onClick:{toast:'Draft submitted'}}})
-add('drawer',[{input:'draft',label:'Project name'},{text:'Use a short name your team will recognize.',size:'small',color:'muted'}],
+add('drawer',[{input:'draft',label:'Project name',description:'Use a short name your team will recognize.'}],
   children+'; `label` names the trigger and `title` overrides the panel heading.',
   'Open a full-height flyout from the right. The body scrolls between the heading and optional footer. Use `primary` and `secondary` as in [dialog](dialog.md). `actionsAlign` accepts `right` (default), `left` or `split`. Backdrop clicks close the drawer by default. This example uses `.dismissible(false)` to keep the editor open. Escape, × and Cancel still close it. Inputs update their bindings immediately. Only Save copies the draft into the project name.',
   {label:'Edit {project}',title:'Edit project',dismissible:false,actionsAlign:'right',secondary:'Cancel',primary:{button:'Save',required:['draft'],onClick:{set:'project',to:'{draft}'}}},
@@ -128,9 +138,15 @@ add('tooltip','Includes archived projects.',text+'; `label` names the trigger','
 
 section = 'Fields and choices'
 add('input',null,str,'Edit a single line. `hint` appears when empty. Return runs `onSubmit`. To search, bind a table’s `filter` to the same field. Try typing “Pine”.',{},{query:''},{
-  column:[{input:'query',hint:'Search accounts…'},{table:[['Account','City'],['Pine','Oslo'],['Halo','Lima']],filter:'query'}]
+  column:[{input:'query',hint:'Search accounts…',description:'Search by company or city.'},{table:[['Account','City'],['Pine','Oslo'],['Halo','Lima']],filter:'query'}]
 })
-add('number','value',num,'Use min and max to constrain the integer. Return runs `onSubmit`.',{label:'Seats',onSubmit:{toast:'Accepted'}},{value:5})
+entries.push({
+  section,key:'number',schema:num,state:{value:5},
+  behavior:'Enter 12 and press Return to see an inline error. Try 5 to restore the description. The suffix stays outside the editable value. Use `min` and `max` for hard bounds; `.error()` displays feedback and leaves validation to the page.',
+  view:`ui.number("value").label("Team size").min(1).max(100).suffix("seats")
+    .description("Your plan includes 10 seats.")
+    .error(state.value > 10 ? "Choose 10 seats or fewer, or upgrade your plan." : "")`
+})
 for (const [key,description,value] of [
   ['slider','Drag to change the value. `onChange` fires on release.',65],
   ['stepper','Adjust by `step` within `min` and `max`.',4],
@@ -143,6 +159,7 @@ for (const [key,description,value] of [
 ]) add(key,'value',num,description,key==='calendar'?{year:2026,month:12}:key==='slider'?{color:'accent',step:1}:value===1?{label:'Send updates'}:{},{value})
 add('select','team',`${num}. Use 1–20 strings or an array of groups with a \`label\` and a nonempty \`options\` array (up to 512 choices across all groups).`,
   'Open the menu and type to filter by option name. Search ignores case. Use `.searchable(false)` to hide the search field. Supply strings or groups as shown below. Filtering keeps the original zero-based index across groups, skipping headings. Research is always index 2.',{
+    description:'Choose the team that owns this project.',
     options:[
       {label:'Product',options:['Design','Engineering']},
       {label:'Insights',options:['Research','Analytics']},

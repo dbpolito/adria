@@ -135,6 +135,13 @@ pub fn buttons(move items: Vec<Node>) -> Node {
     layout_node("buttonGroup",move items)
 }
 
+pub fn empty_state(title:str,description:str,move actions:Vec<Node> = []) -> Node {
+    let content: Vec<Node> = [text(title).size("title").align("center")]
+    if !description.is_empty() { content.push(text(description).color("muted").align("center")) }
+    if !actions.is_empty() { content.push(buttons(move actions).align("center")) }
+    card(move content).pad(24.0).gap(10.0)
+}
+
 // Controls take binding names. For choices, numeric bindings store the index;
 // combo, multi-select, transfer and reorder use text bindings.
 priv fn field_node(kind: str,name: str,label: str = "") -> Node {
@@ -298,6 +305,10 @@ pub fn canvas(move shapes: Vec<Node>) -> Node {
 pub fn Node.key(move n: Node,value: str) -> Node { n.key = value.clone(); move n }
 pub fn Node.label(move n: Node,value: str) -> Node { n.label = value.clone(); move n }
 pub fn Node.hint(move n: Node,value: str) -> Node { n.hint = value.clone(); move n }
+pub fn Node.description(move n: Node,value: str) -> Node { n.description = value.clone(); move n }
+pub fn Node.error(move n: Node,value: str) -> Node { n.error = value.clone(); move n }
+pub fn Node.prefix(move n: Node,value: str) -> Node { n.prefix = value.clone(); move n }
+pub fn Node.suffix(move n: Node,value: str) -> Node { n.suffix = value.clone(); move n }
 pub fn Node.color(move n: Node,value: str) -> Node { n.color = value.clone(); move n }
 pub fn Node.size(move n: Node,value: str) -> Node {
     if one_of(value,["small","body","title","display"]) { n.size = value.clone() }
@@ -312,7 +323,7 @@ pub fn Node.align(move n: Node,value: str) -> Node {
     move n
 }
 pub fn Node.variant(move n: Node,value: str) -> Node {
-    if one_of(value,["outline","ghost","primary","subtle"]) { n.variant = value.clone() }
+    if button_variant(value) { n.variant = value.clone() }
     move n
 }
 pub fn Node.primary(move n: Node) -> Node { n.variant = "primary"; move n }

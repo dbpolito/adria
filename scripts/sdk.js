@@ -124,6 +124,12 @@ function renderPage(Page, context) {
     }
     return ui.column(rows).gap(0)
   }
+  ui.emptyState = (title,description,...actions) => {
+    const content = [ui.text(title).size("title").align("center")]
+    if(description) content.push(ui.text(description).color("muted").align("center"))
+    if(actions.length) content.push(ui.buttonGroup(...actions).align("center"))
+    return ui.card(content).pad(24).gap(10)
+  }
   ui.dashboard = (metrics,...sections) => ui.column(ui.row(metrics),...sections).gap(20)
   ui.resourceList = (filters,grid,...footer) => ui.column(ui.row(filters),grid,...footer)
   ui.resourceDetail = (title,properties,related) => ui.column(ui.text(title).size("title"),ui.keyValue(properties),related)

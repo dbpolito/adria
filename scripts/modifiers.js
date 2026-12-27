@@ -14,7 +14,10 @@ const panel = [...labeled, "height", "gap"]
 const dialog = [...panel, "title", "dismissible", "variant", "size", "primary", "secondary", "actionsAlign"]
 const button = [...color, "variant", "required", "confirm", "disabled", "loading", "onClick"]
 const change = ["onChange", "reactive"]
-const choice = [...labeled, "options", ...change]
+const field = [...labeled, "description", "error"]
+const entry = [...field, "hint", "prefix", "suffix", "onChange", "onSubmit"]
+const choice = [...field, "options", ...change]
+const date = [...field, "hint", "year", "month", ...change]
 const range = [...color, "min", "max", "step"]
 const plot = [...color, "height"]
 const series = [...common, "height", "bind", "options"]
@@ -63,8 +66,8 @@ export const modifiers = {
   hoverCard: panel,
   tooltip: [...labeled, "height"],
 
-  input: [...labeled, "hint", "onChange", "onSubmit"],
-  number: [...labeled, "hint", "min", "max", "onChange", "onSubmit", "reactive"],
+  input: entry,
+  number: [...entry, "min", "max", "reactive"],
   slider: [...range, ...change],
   stepper: [...range, "label", ...change],
   pagination: range,
@@ -76,20 +79,20 @@ export const modifiers = {
   select: [...choice, "searchable"],
   radio: choice,
   segmented: choice,
-  combo: [...labeled, "options", "hint"],
-  command: [...labeled, "options", "hint", "bind"],
-  multiSelect: [...labeled, "options"],
-  transfer: [...labeled, "options"],
+  combo: [...field, "options", "hint"],
+  command: [...field, "options", "hint", "bind"],
+  multiSelect: [...field, "options"],
+  transfer: [...field, "options"],
   reorder: choice,
-  datePicker: [...labeled, "hint", "year", "month", ...change],
-  dateTimePicker: [...labeled, "hint", "year", "month", ...change],
-  timePicker: labeled,
-  colorPicker: [...common, "label"],
+  datePicker: date,
+  dateTimePicker: date,
+  timePicker: field,
+  colorPicker: [...common, "label", "description", "error"],
   textarea: labeled,
   codeEditor: labeled,
   richText: labeled,
-  dateRange: [...labeled, "hint", "year", "month", ...change],
-  monthPicker: [...labeled, "hint", "year", "month", ...change],
+  dateRange: date,
+  monthPicker: date,
   map: labeled,
   attachment: labeled,
   image: labeled,

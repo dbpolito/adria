@@ -24,6 +24,19 @@ let w = kit.mount(kit.card([
 ]).pad(16.0),[kit.text_binding("name","Sam"),kit.number_binding("alerts",1)],kit.appearance(true,"mint"))
 ```
 
+## Empty collections and form feedback
+
+For an empty collection, `kit.empty_state("No projects", "Create your first project.", [kit.button("Create",kit.flip("creating")).primary()])`
+returns a card. Omit the third argument for a message without actions.
+
+Use `kit.number_input("seats").label("Team size").suffix("seats").description("Includes 10 seats.")`
+for a numeric field with a unit. `.error("Choose 10 or fewer.")` replaces the
+description until cleared with `.error("")`. Validate the value in your handler.
+Buttons accept `.variant("filled")` for soft emphasis and `.variant("danger")`
+for destructive actions. Use `.confirm("Remove this item?")` to request confirmation.
+
+See [UI kit research](REFERENCES.md) for the design references and follow-up ideas.
+
 ## Handle events
 
 Attach `.hover_popover(kit.popover("",[kit.text("Details")]))` to a component for a floating preview, or `.on_hover(kit.increment("visits"))` for an action on pointer entry. The host tracks the trigger and panel bounds while the preview is open.

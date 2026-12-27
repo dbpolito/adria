@@ -17,7 +17,17 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.swatch(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.label(…)`, `.pad(…)`, `.radius(…)`.
+Type a dot after `ui.swatch(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.label(text)` | Visible label. Use {field} to include a state value. |
+| `.pad(points)` | Inside spacing, from 0 to 64. |
+| `.radius(points)` | Corner radius, from 0 to 60. |
 
 ## Snapshot schema
 

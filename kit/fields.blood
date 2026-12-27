@@ -1,0 +1,63 @@
+namespace kit
+
+priv fn field_surface(t:Theme,error:str) -> ui.Style {
+    let line = if error.is_empty() { field_line(t) } else { ink(tone(t,"rose")) }
+    ui.Style {
+        bg:.Some(ink(t.surface)),radius:7.0,border_w:1.0,border:.Some(line),
+        hover_border:.Some(ui.Color.mix_srgb(line,ink(t.text),0.18))
+    }
+}
+
+priv fn field_feedback(w:Widget,n:Node,error:str,scale:f32,mut v:ui.View<Msg>) {
+    let invalid = !error.is_empty()
+    if !invalid && n.description.is_empty() { return }
+    let message = if invalid { error.clone() } else { bound(n.description,w.state) }
+    if message.is_empty() { return }
+    let color = if invalid { tone(w.theme,"rose") } else { w.theme.muted }
+    if invalid {
+        v.row("error",ui.Box { align:.Start,gap:6.0 * scale }) { mut v =>
+            mark("info",14.0 * scale,ink(color),mut v)
+            v.text_box("message",message,.Fill,.Hug,font(mut v,13.0 * scale,color,false))
+        }
+    } else {
+        v.text_box("description",message,.Fill,.Hug,font(mut v,13.0 * scale,color,false))
+    }
+}
+
+priv fn entry_control(n:Node,i:u64,current:str,hint:str,value:i64,style:ui.Style,mut v:ui.View<Msg>,height:f32 = 36.0) {
+    v.field("field",hint,current,ui.FieldSpec { style:v.style(style),h:.Fixed(height) },
+        { move next =>
+            if n.kind == "number" {
+                let parsed = if next.is_empty() { n.min } else { std.num.parse_i64(next) ?? value }
+                control_value(i,n,std.num.clamp(parsed,n.min,n.max))
+            } else if n.change is .Some(after) { .Change(i,n.text.clone(),move next,after.clone()) }
+            else { .Input(i,n.text.clone(),move next) }
+        })
+    if n.submit is .Some(action) { v.on_key(.Enter,ui.Mods {},.Act(i,action.clone())) }
+}
+
+priv fn entry(w:Widget,n:Node,i:u64,current:str,hint:str,value:i64,width:f32,error:str,mut v:ui.View<Msg>) {
+    let base = field_surface(w.theme,error)
+    let style = ui.Style { color:.Some(ink(w.theme.text)),font:ui.Font.sized(14.0,0),pad:ui.Insets.xy(10.0,5.0),..base }
+    if n.prefix.is_empty() && n.suffix.is_empty() {
+        entry_control(n,i,current,hint,value,style,mut v)
+        return
+    }
+    let small = ui.Font.sized(13.0,0)
+    let before = if n.prefix.is_empty() { 0.0 } else { v.measure_text(n.prefix,small) + 10.0 }
+    let after = if n.suffix.is_empty() { 0.0 } else { v.measure_text(n.suffix,small) + 10.0 }
+    // Keep the editor usable even inside a narrow grid cell.
+    if width < before + after + 80.0 {
+        entry_control(n,i,current,hint,value,style,mut v)
+        return
+    }
+    let unit = v.style(ui.Style { font:small,color:.Some(ink(w.theme.muted)) })
+    v.row("entry",ui.Box { w:.Fixed(width),align:.Center,gap:5.0,style:v.style(base),pad:ui.Insets {
+        top:2.0,bottom:2.0,left:if before > 0.0 { 10.0 } else { 2.0 },right:if after > 0.0 { 10.0 } else { 2.0 }
+    } }) { mut v =>
+        if before > 0.0 { v.text("prefix",n.prefix,unit) }
+        entry_control(n,i,current,hint,value,ui.Style { font:style.font,color:style.color,bg:base.bg,
+            radius:5.0,pad:ui.Insets.xy(8.0,3.0) },mut v,32.0)
+        if after > 0.0 { v.text("suffix",n.suffix,unit) }
+    }
+}

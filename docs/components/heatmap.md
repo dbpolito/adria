@@ -17,7 +17,17 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.heatmap(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.height(…)`, `.columns(…)`.
+Type a dot after `ui.heatmap(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.height(points)` | Set the height in points (48–1000). |
+| `.columns(count)` | Use 1–6 columns. |
 
 ## Snapshot schema
 

@@ -28,6 +28,15 @@ test "click modifiers preserve validation and scalar updates respect field types
     assert number(w.state,"count") == 100 && bound("{name}",w.state) == "Ada"
 }
 
+test "empty states compose cards and field modifiers preserve bindings" {
+    let empty = empty_state("No items","Add an item.",[button("Add",flip("adding")).variant("filled")])
+    assert empty.kind == "card" && empty.kids[2].kind == "buttonGroup"
+    assert empty.kids[2].kids[0].variant == "filled"
+    let field = number_input("count").label("Quantity").prefix("~").suffix("kg").description("Estimate").error("Too heavy")
+    assert field.text == "count" && field.prefix == "~" && field.suffix == "kg"
+    assert field.description == "Estimate" && field.error == "Too heavy"
+}
+
 test "fluent modifiers retain nested children and click metadata" {
     let root = card([
         text("Inbox").size("title").weight("medium").align("center"),

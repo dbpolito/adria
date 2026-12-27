@@ -3,9 +3,9 @@ title: number
 ---
 # number
 
-Use min and max to constrain the integer. Return runs `onSubmit`.
+Enter 12 and press Return to see an inline error. Try 5 to restore the description. The suffix stays outside the editable value. Use `min` and `max` for hard bounds; `.error()` displays feedback and leaves validation to the page.
 
-<iframe title="Interactive number playground" src="../../assets/live/preview.html?number" loading="lazy" style="display:block;width:100%;height:476px;border:0;border-radius:12px"></iframe>
+<iframe title="Interactive number playground" src="../../assets/live/preview.html?number" loading="lazy" style="display:block;width:100%;height:600px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
 
@@ -19,7 +19,26 @@ Adria loads [number.state.json](/assets/pages/number.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.number(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.min(…)`, `.max(…)`, `.onChange(…)`, `.onSubmit(…)`, `.reactive(…)`.
+Type a dot after `ui.number(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.label(text)` | Visible label. Use {field} to include a state value. |
+| `.description(text)` | Show help below the control. Supports {field} templates. |
+| `.error(message)` | Replace the description with inline feedback. An empty string restores help. Validate separately. |
+| `.hint(text)` | Placeholder for an empty value. |
+| `.prefix(text)` | Fixed text before the value, such as https://. Up to 48 bytes. |
+| `.suffix(text)` | Fixed text after the value, such as kg. Up to 48 bytes. |
+| `.onChange(action)` | Run after the binding changes. |
+| `.onSubmit(action)` | Run on Return with the current field value in state. |
+| `.min(value)` | Lower bound of the control. |
+| `.max(value)` | Upper bound of the control. |
+| `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 
 ## Snapshot schema
 
@@ -40,9 +59,14 @@ Accepts one `onChange` action. Also accepts one `onSubmit` action.
 ```json
 {
   "number": "value",
-  "label": "Seats",
+  "label": "Team size",
+  "min": 1,
+  "max": 100,
+  "suffix": "seats",
+  "description": "Your plan includes 10 seats.",
+  "error": "",
   "onSubmit": {
-    "toast": "Accepted"
+    "script": "mount"
   }
 }
 ```

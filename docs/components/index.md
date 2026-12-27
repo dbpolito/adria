@@ -8,6 +8,7 @@ Each page runs an editable PsychoScript example in Blood WebAssembly. Chain modi
 | --- | --- |
 | Heading, caption or metric | [text](text.md) with `.size("title")`, `.size("small")` or `.size("display")` |
 | Search | [input](input.md) and a table sharing a query field |
+| Units and validation feedback | [number](number.md) with `.suffix("seats")`, `.description(…)` and `.error(…)` |
 | Toolbar | [row](row.md) with optional `.minWidth(…)` |
 | Connected actions | [buttonGroup](buttongroup.md) |
 | Form or panel | [card](card.md) with inputs and actions |
@@ -18,7 +19,8 @@ Each page runs an editable PsychoScript example in Blood WebAssembly. Chain modi
 | Searchable choices | [select](select.md) with strings or labeled groups |
 | Schedule an event | [dateTimePicker](datetimepicker.md) for a local date and time |
 | Custom floating content | [popover](popover.md) with child nodes |
-| Warnings, errors or empty states | [callout](callout.md) with a tone and optional label |
+| Empty collection with a next action | [ui.emptyState](card.md) with a title, description and buttons |
+| Warnings or messages | [callout](callout.md) with a tone and optional label |
 
 ## Layout
 

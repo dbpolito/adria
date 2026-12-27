@@ -11,9 +11,9 @@
       ],
       "wide": true,
       "state": {
-        "name": "Meridian"
+        "created": 0
       },
-      "program": "export default function Card({ ui, state }) {\n  return ui\n    .card(\n      ui.input(\"name\"),\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" })\n        .required([\"name\"]),\n    )\n    .label(\"Workspace\")\n}",
+      "program": "export default function Card({ ui, state }) {\n  return state.created\n    ? ui\n        .card(\n          ui.text(\"Meridian\").size(\"title\"),\n          ui\n            .button(\"Remove project\")\n            .variant(\"danger\")\n            .confirm(\"Remove Meridian?\")\n            .key(\"remove-project\")\n            .onClick(() => (state.created = 0)),\n        )\n        .label(\"Projects\")\n    : ui.emptyState(\n        \"No projects yet\",\n        \"Create a project to organize your tasks.\",\n        ui\n          .button(\"Create project\")\n          .variant(\"primary\")\n          .key(\"create-project\")\n          .onClick(() => (state.created = 1)),\n      )\n}",
       "preview": {
         "text": "Card",
         "size": "title"
@@ -21,20 +21,31 @@
       "detail": {
         "card": [
           {
-            "input": "name"
+            "text": "No projects yet",
+            "size": "title",
+            "align": "center"
           },
           {
-            "button": "Save",
-            "variant": "primary",
-            "onClick": {
-              "toast": "Saved"
-            },
-            "required": [
-              "name"
-            ]
+            "text": "Create a project to organize your tasks.",
+            "color": "muted",
+            "align": "center"
+          },
+          {
+            "buttonGroup": [
+              {
+                "button": "Create project",
+                "variant": "primary",
+                "key": "create-project",
+                "onClick": {
+                  "script": "onClick:create-project"
+                }
+              }
+            ],
+            "align": "center"
           }
         ],
-        "label": "Workspace"
+        "pad": 24,
+        "gap": 10
       }
     }
   ]

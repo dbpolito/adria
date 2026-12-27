@@ -130,6 +130,14 @@ for (const name of hostModules) {
     splice('          abi,', '          abi, snapshot,')
   }
   if (name === 'host') {
+    // The upstream mirror handles Escape but returns early for other text keys.
+    // Give single-line fields the same Return binding as native v.on_key.
+    splice("      if (e.target.isComposing?.()) return", `      if (e.target.isComposing?.()) return
+      if (e.key === 'Enter' && !e.shiftKey && e.target.tagName === 'INPUT' && isEditableTarget(e.target) && inAccess(e.target)) {
+        e.preventDefault()
+        if (!e.repeat) send(ev.key, 0, 13)
+        return
+      }`)
     splice("if (frame.wakeup.kind === 'now') {", "if (frame.snapshot.moving || frame.wakeup.kind === 'now') {")
     splice('  runtimeReady = true', `  runtimeReady = true
   opts.ready?.((scene,light) => { ui.scene(scene,light); if (width) send() })`)

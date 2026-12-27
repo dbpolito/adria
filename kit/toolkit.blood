@@ -117,31 +117,22 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
     } else if k == "input" || k == "number" {
         let current = if k == "number" { "$value" } else { string_value(w,n.text) }
         let hint = if !n.hint.is_empty() { n.hint.clone() } else { label.clone() }
+        let error = bound(n.error,w.state)
         v.col(key,ui.Box { w: .Fixed(width),gap: 7.0 }) { mut v =>
             if !label.is_empty() { v.text_box("label",label,.Fill,.Hug,font(mut v,13.0,MUTED,true)) }
             if live {
-                let st = v.style(ui.Style { color:.Some(ink(INK)),font:ui.Font.sized(14.0,0),pad:ui.Insets.xy(10.0,5.0),..surface(w.theme,7.0) })
-                v.field("field",hint,current,ui.FieldSpec { style:st,h:.Fixed(36.0),w:.Fixed(width) },
-                    { move next =>
-                        if k == "number" {
-                            let parsed = if next.is_empty() { n.min } else { std.num.parse_i64(next) ?? value }
-                            control_value(i,n,std.num.clamp(parsed,n.min,n.max))
-                        } else if n.change is .Some(after) { .Change(i,n.text.clone(),move next,after.clone()) }
-                        else { .Input(i,n.text.clone(),move next) }
-                    })
-                if n.submit is .Some(action) { v.on_key(.Enter,ui.Mods {},.Act(i,action.clone())) }
+                entry(w,n,i,current,hint,value,width,error,mut v)
             } else { v.text_box("value",current,.Fill,.Hug,font(mut v,14.0 * scale,color,false)) }
+            field_feedback(w,n,error,scale,mut v)
         }
     } else if k == "radio" || k == "select" || k == "segmented" {
+        let error = bound(n.error,w.state)
         v.col(key,ui.Box { w: .Fixed(width),gap: 6.0 }) { mut v =>
             if !label.is_empty() { v.text_box("label",label,.Fill,.Hug,font(mut v,13.0,MUTED,true)) }
             if k == "select" {
                 let choice = if value.to_u64() < n.options.len() { bound(n.options[value.to_u64()],w.state) } else { "Choose…" }
                 let field = v.style(ui.Style {
-                    bg:.Some(ink(w.theme.surface)),radius:7.0,clip_children:true,
-                    border_w:1.0,border:.Some(field_line(w.theme)),
-                    hover_border:.Some(ui.Color.mix_srgb(field_line(w.theme),ink(INK),0.18)),
-                    pressed_border:.Some(ink(MUTED))
+                    clip_children:true,pressed_border:.Some(ink(MUTED)),..field_surface(w.theme,error)
                 })
                 v.row("selected",ui.Box { w:.Fixed(width),h:.Fixed(34.0),align:.Center,
                     pad:ui.Insets.xy(10.0,0.0),gap:6.0,style:field }) { mut v =>
@@ -163,6 +154,7 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
                     }
                 }
             } else { option_grid(w,n,i,"options",n.text,width,live,mut v) }
+            field_feedback(w,n,error,scale,mut v)
         }
     } else if k == "stepper" || k == "pagination" {
         let side = std.num.min(width * 0.24,44.0)

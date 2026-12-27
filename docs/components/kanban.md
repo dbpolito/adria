@@ -19,7 +19,18 @@ Adria loads [kanban.state.json](/assets/pages/kanban.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.kanban(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.label(…)`, `.bind(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.kanban(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.label(text)` | Visible label. Use {field} to include a state value. |
+| `.bind(field)` | Name the state field used by this component. |
+| `.onChange(action)` | Run after the binding changes. |
+| `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 
 ## Snapshot schema
 

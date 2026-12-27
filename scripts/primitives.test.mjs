@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import test from "node:test"
+import {modifierHelp} from "./modifier-help.js"
 import {change, components, containers, embedSdk, modifiers, pageModifiers, submit} from "./primitives.js"
 
 const sdk = embedSdk(readFileSync(new URL("./sdk.js", import.meta.url), "utf8"))
@@ -20,6 +21,7 @@ test("catalog covers native kinds and the worker SDK fits the source budget", ()
   assert.deepEqual(containers,JSON.parse(kinds))
   for(const [kind,fields] of Object.entries(modifiers)) {
     assert.equal(new Set(fields).size,fields.length,kind)
+    for(const field of fields) assert.ok(modifierHelp(kind,field)?.[1],kind+'.'+field)
     assert.ok(!fields.includes(kind))
     assert.equal(fields.includes("onChange"),change.includes(kind),kind)
     assert.equal(fields.includes("onSubmit"),submit.includes(kind),kind)
@@ -48,6 +50,14 @@ test("every kind chains, preserves payload shape and rejects legacy props", () =
     assert.equal(nodes[i].show,"flag")
     assert.equal(nodes[i].equals,2)
   }
+})
+
+test("emptyState composes existing controls and retains callback keys",()=>{
+  const Page=({ui,state})=>state.added ? ui.text("Created") :
+    ui.emptyState("No projects","Create one.",ui.button("Create").key("create").onClick(()=>state.added=1))
+  const empty=run(Page).detail
+  assert.equal(empty.card[2].buttonGroup[0].onClick.script,"onClick:create")
+  assert.equal(run(Page,"onClick:create").detail.text,"Created")
 })
 
 test("onHover accepts popovers and registers callbacks independently of clicks",()=>{

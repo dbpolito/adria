@@ -17,7 +17,18 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.grid(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.gap(…)`, `.columns(…)`, `.minWidth(…)`, `.align(…)`.
+Type a dot after `ui.grid(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.gap(points)` | Space between children, from 0 to 40. |
+| `.columns(count)` | Use 1–6 columns. |
+| `.minWidth(points)` | Wrap children when each would get less than this width (40–1800). |
+| `.align(position)` | Choose start, center or end. |
 
 ## Snapshot schema
 

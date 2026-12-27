@@ -19,7 +19,18 @@ Adria loads [tabs.state.json](/assets/pages/tabs.state.json) alongside the scrip
 
 ## Modifiers
 
-Type a dot after `ui.tabs(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.gap(…)`, `.color(…)`, `.bind(…)`, `.options(…)`.
+Type a dot after `ui.tabs(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.gap(points)` | Space between children, from 0 to 40. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.bind(field)` | Name the state field used by this component. |
+| `.options(items)` | Supply the labels or configuration in display order. |
 
 ## Snapshot schema
 

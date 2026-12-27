@@ -3,7 +3,7 @@ title: button
 ---
 # button
 
-Register a callback with `.onClick(save)`. Choose `.variant("primary")` for the main action, `"outline"` for a standard button, `"ghost"` for toolbar controls or `"subtle"` for quieter actions. `.required(["name"])` checks state first, then `.confirm("Save?")` prompts. Numeric `disabled` and `loading` fields prevent clicks when positive.
+Register a callback with `.onClick(save)`. Use `primary` for the main action, `filled` for a softer background, or `danger` for an irreversible action. Pair `danger` with `.confirm("Delete this draft?")` when you need confirmation. `.required(["name"])` checks state before prompting.
 
 <iframe title="Interactive button playground" src="../../assets/live/preview.html?button" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
 
@@ -19,7 +19,22 @@ Adria loads [button.state.json](/assets/pages/button.state.json) alongside the s
 
 ## Modifiers
 
-Type a dot after `ui.button(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.variant(…)`, `.required(…)`, `.confirm(…)`, `.disabled(…)`, `.loading(…)`, `.onClick(…)`, `.size(…)`.
+Type a dot after `ui.button(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.variant(style)` | Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color. |
+| `.required(fields)` | Check these state fields before continuing. Empty strings and zero fail. |
+| `.confirm(message)` | Prompt before running the action. Cancel leaves the action uncalled. |
+| `.disabled(field)` | Block clicks when this numeric field is positive. |
+| `.loading(field)` | Show Working… and block clicks when this numeric field is positive. |
+| `.onClick(action)` | Run a callback, an action object or a sequence of up to 12 actions. |
+| `.size(size)` | Use small for a compact trigger or omit for the default size. |
 
 ## Snapshot schema
 

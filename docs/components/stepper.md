@@ -19,7 +19,21 @@ Adria loads [stepper.state.json](/assets/pages/stepper.state.json) alongside the
 
 ## Modifiers
 
-Type a dot after `ui.stepper(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.min(…)`, `.max(…)`, `.step(…)`, `.label(…)`, `.onChange(…)`, `.reactive(…)`.
+Type a dot after `ui.stepper(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.min(value)` | Lower bound of the control. |
+| `.max(value)` | Upper bound of the control. |
+| `.step(amount)` | Amount to change per step. |
+| `.label(text)` | Visible label. Use {field} to include a state value. |
+| `.onChange(action)` | Run after the binding changes. |
+| `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 
 ## Snapshot schema
 

@@ -91,6 +91,34 @@ test('Wasm scene loading and page mounting agree on persisted state',async t=>{
   assert.deepEqual(mounted.initialState,initialState)
   assert.equal(mounted.detail.column[1].text,'1')
 })
+test('Wasm / units stay outside the editor and field errors replace help',async t=>{
+  const w=await openWindow(ui,380,240,true)
+  t.after(()=>w.close())
+  const page=run(catalog.number.widgets[0])
+  const load=(widget,light)=>{
+    const detail={...widget.detail,prefix:'About'}
+    w.scene(JSON.stringify({title:'Plan',widgets:[{...widget,detail}]}),light)
+  }
+  load(page,false)
+  const frame=w.step(1)
+  const find=(f,text)=>f.runs.find(r=>r.text===text)
+  const field=frame.controls.find(c=>c.value==='5')
+  assert.ok(find(frame,'Your plan includes 10 seats.'))
+  const [x,y,width]=field.rect
+  assert.ok(find(frame,'About').x<x && find(frame,'seats').x>=x+width-1)
+  for(const [i,kind] of [EV.down,EV.up].entries()) w.step(2+i,kind,0,(x+10)*16,(y+10)*16)
+  assert.ok(w.edit(4,field.id,EDIT_OP.paste,0,1,'12'))
+  const next=w.step(5,EV.key,0,13,0).snapshot
+  assert.equal(next.state.value,12)
+  assert.equal(next.action,'mount')
+  load(run({...page,state:next.state},next.action),true)
+  const invalid=w.step(6)
+  assert.ok(!find(invalid,'Your plan includes 10 seats.'))
+  assert.ok(invalid.runs.some(r=>r.text.includes('Choose 10 seats')))
+  load(page,true)
+  assert.ok(find(w.step(7),'Your plan includes 10 seats.'))
+})
+
 test('fluent controls render in Blood and dispatch submit, click and reset',async t=>{
   const program=readFileSync('examples/fluent.js','utf8')
   const state=JSON.parse(readFileSync('examples/fluent.state.json'))

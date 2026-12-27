@@ -25,16 +25,22 @@ priv fn button_ink(fill: ui.Color) -> ui.Color {
 @derive(Copy)
 pub enum Placement { Standalone, Grouped }
 
+pub fn button_variant(value:str) -> bool {
+    one_of(value,["outline","ghost","primary","subtle","filled","danger"])
+}
+
 pub fn button_style(t: Theme,n: Node,b: ButtonState,live: bool,placement: Placement) -> ui.Style {
     let grouped = placement is .Grouped
-    let color = tone(t,n.color)
+    let color = if n.variant == "danger" { if t.light { 0xbe123c } else { 0xe11d48 } } else { tone(t,n.color) }
     let fill = ink(color)
-    let primary = n.variant == "primary"
+    let primary = n.variant == "primary" || n.variant == "danger"
+    let filled = n.variant == "filled"
     let outline = n.variant == "outline"
     let foreground = if primary { button_ink(fill) } else { fill }
     let style = ui.Style {
         color:.Some(foreground)
         bg:.Some(if primary { fill } else if b.on { ui.Color.from_rgb(color,0.16) }
+            else if filled { ui.Color.mix_srgb(ink(t.surface),fill,0.10) }
             else if outline { ink(t.surface) } else { ui.Color.clear() })
         opacity:if b.disabled { 0.55 } else { 1.0 }
         clip_children:grouped
@@ -45,7 +51,7 @@ pub fn button_style(t: Theme,n: Node,b: ButtonState,live: bool,placement: Placem
             if button_ink(hover) == foreground { hover }
             else { ui.Color.mix_srgb(fill,button_ink(hover),0.08) }
         } else if b.on { ui.Color.from_rgb(color,0.22) }
-        else { ui.Color.mix_srgb(ink(t.surface),fill,0.07) })
+        else { ui.Color.mix_srgb(ink(t.surface),fill,if filled { 0.16 } else { 0.07 }) })
     }
     if !grouped {
         style.radius = 7.0

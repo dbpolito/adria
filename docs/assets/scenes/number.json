@@ -13,16 +13,21 @@
       "state": {
         "value": 5
       },
-      "program": "export default function Number({ ui, state }) {\n  return ui\n    .number(\"value\")\n    .label(\"Seats\")\n    .onSubmit({ toast: \"Accepted\" })\n}",
+      "program": "export default function Number({ ui, state }) {\n  return ui\n    .number(\"value\")\n    .label(\"Team size\")\n    .min(1)\n    .max(100)\n    .suffix(\"seats\")\n    .description(\"Your plan includes 10 seats.\")\n    .error(\n      state.value > 10\n        ? \"Choose 10 seats or fewer, or upgrade your plan.\"\n        : \"\",\n    )\n}",
       "preview": {
         "text": "Number",
         "size": "title"
       },
       "detail": {
         "number": "value",
-        "label": "Seats",
+        "label": "Team size",
+        "min": 1,
+        "max": 100,
+        "suffix": "seats",
+        "description": "Your plan includes 10 seats.",
+        "error": "",
         "onSubmit": {
-          "toast": "Accepted"
+          "script": "mount"
         }
       }
     }

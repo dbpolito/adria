@@ -5,7 +5,7 @@ title: input
 
 Edit a single line. `hint` appears when empty. Return runs `onSubmit`. To search, bind a table’s `filter` to the same field. Try typing “Pine”.
 
-<iframe title="Interactive input playground" src="../../assets/live/preview.html?input" loading="lazy" style="display:block;width:100%;height:670px;border:0;border-radius:12px"></iframe>
+<iframe title="Interactive input playground" src="../../assets/live/preview.html?input" loading="lazy" style="display:block;width:100%;height:736px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
 
@@ -19,7 +19,23 @@ Adria loads [input.state.json](/assets/pages/input.state.json) alongside the scr
 
 ## Modifiers
 
-Type a dot after `ui.input(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.hint(…)`, `.onChange(…)`, `.onSubmit(…)`.
+Type a dot after `ui.input(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.label(text)` | Visible label. Use {field} to include a state value. |
+| `.description(text)` | Show help below the control. Supports {field} templates. |
+| `.error(message)` | Replace the description with inline feedback. An empty string restores help. Validate separately. |
+| `.hint(text)` | Placeholder for an empty value. |
+| `.prefix(text)` | Fixed text before the value, such as https://. Up to 48 bytes. |
+| `.suffix(text)` | Fixed text after the value, such as kg. Up to 48 bytes. |
+| `.onChange(action)` | Run after the binding changes. |
+| `.onSubmit(action)` | Run on Return with the current field value in state. |
 
 ## Snapshot schema
 
@@ -42,7 +58,8 @@ Accepts one `onChange` action. Also accepts one `onSubmit` action.
   "column": [
     {
       "input": "query",
-      "hint": "Search accounts…"
+      "hint": "Search accounts…",
+      "description": "Search by company or city."
     },
     {
       "table": [

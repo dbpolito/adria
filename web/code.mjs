@@ -5,6 +5,7 @@ import {javascript} from '@codemirror/lang-javascript'
 import {HighlightStyle,syntaxHighlighting,bracketMatching,syntaxTree} from '@codemirror/language'
 import {autocompletion,snippet} from '@codemirror/autocomplete'
 import {modifiers,pageModifiers} from '../scripts/modifiers.js'
+import {modifierHelp} from '../scripts/modifier-help.js'
 import {tags as t} from '@lezer/highlight'
 import {formatScript} from './format.mjs'
 
@@ -19,7 +20,7 @@ export const colors=HighlightStyle.define([
   {tag:t.punctuation,color:'var(--muted)'}
 ])
 
-const methods={...modifiers,page:pageModifiers,accordionGroup:modifiers.column}
+const methods={...modifiers,page:pageModifiers,accordionGroup:modifiers.column,emptyState:modifiers.card}
 const constructors=Object.keys(methods).map(label=>({
   label,type:'function',detail:'ui',apply:snippet(label==='page'?'page()':label+'(${})')
 }))
@@ -44,7 +45,7 @@ export function completeModifier(context) {
     if(call.name==='VariableName' && state.sliceDoc(call.from,call.to)==='ui'){
       if(!Object.hasOwn(methods,name)) return null
       const options=methods[name].filter(key=>!used.has(key)).map(label=>({
-        label,type:'method',detail:`ui.${name}`,apply:snippet(label+'(${})')
+        label,type:'method',detail:`ui.${name}`,info:modifierHelp(name,label)?.[1],apply:snippet(label+'(${})')
       }))
       return {from:word.from+1,options,validFor:/^\w*$/}
     }

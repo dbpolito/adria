@@ -17,7 +17,19 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 
 ## Modifiers
 
-Type a dot after `ui.text(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.size(…)`, `.weight(…)`, `.color(…)`, `.align(…)`, `.format(…)`.
+Type a dot after `ui.text(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.size(size)` | Choose small, body, title or display. |
+| `.weight(weight)` | Choose regular or medium. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.align(position)` | Choose start, center or end. |
+| `.format(format)` | Use currency to display a dollar amount with two decimals. |
 
 ## Snapshot schema
 

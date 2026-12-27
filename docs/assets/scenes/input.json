@@ -13,7 +13,7 @@
       "state": {
         "query": ""
       },
-      "program": "export default function Input({ ui, state }) {\n  return ui.column(\n    ui.input(\"query\").hint(\"Search accounts…\"),\n    ui\n      .table([\n        [\"Account\", \"City\"],\n        [\"Pine\", \"Oslo\"],\n        [\"Halo\", \"Lima\"],\n      ])\n      .filter(\"query\"),\n  )\n}",
+      "program": "export default function Input({ ui, state }) {\n  return ui.column(\n    ui\n      .input(\"query\")\n      .hint(\"Search accounts…\")\n      .description(\"Search by company or city.\"),\n    ui\n      .table([\n        [\"Account\", \"City\"],\n        [\"Pine\", \"Oslo\"],\n        [\"Halo\", \"Lima\"],\n      ])\n      .filter(\"query\"),\n  )\n}",
       "preview": {
         "text": "Input",
         "size": "title"
@@ -22,7 +22,8 @@
         "column": [
           {
             "input": "query",
-            "hint": "Search accounts…"
+            "hint": "Search accounts…",
+            "description": "Search by company or city."
           },
           {
             "table": [

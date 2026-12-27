@@ -50,11 +50,27 @@ test "dialog primary defaults to neutral and respects explicit button variants" 
     assert nodes[1].footer[0].variant == "ghost" && nodes[1].footer[0].color == "blue"
 }
 
+test "danger has contrast and filled buttons retain the selected hue in either theme" {
+    for light in [false,true] {
+        let theme = kit.appearance(light,"mint")
+        let b = kit.ButtonState { label:"Remove",loading:false,disabled:false,on:false }
+        let danger = kit.button_style(theme,kit.button("Remove").variant("danger"),b,true,.Standalone)
+        assert danger.color == .Some(kit.ink(0xffffff)) && danger.bg != danger.hover_bg
+        let filled = kit.button_style(theme,kit.button("Add").color("blue").variant("filled"),b,true,.Grouped)
+        assert filled.bg != .Some(ui.Color.clear()) && filled.bg != filled.hover_bg
+        assert filled.color == .Some(kit.ink(kit.tone(theme,"blue")))
+    }
+}
+
 test "reject unknown button variants and variants on unrelated nodes" {
     let board = toolkit_board()
     for node in [r#"{"button":"Go","variant":"solid","onClick":{"notify":"go"}}"#,
         r#"{"iconButton":"star","variant":"","onClick":{"notify":"go"}}"#,
-        r#"{"text":"Go","variant":"primary"}"#] {
+        r#"{"text":"Go","variant":"primary"}"#,
+        r#"{"text":"Go","error":"No"}"#,
+        r#"{"input":"query","description":"{missing}"}"#,
+        r#"{"input":"query","prefix":"invalid\nunit"}"#,
+        r#"{"select":"order","options":["One"],"suffix":"kg"}"#] {
         let rejected = try {
             let _ = updated(board,"{\"update\":\"orders\",\"detail\":$node}")?
             false

@@ -3,9 +3,9 @@ title: card
 ---
 # card
 
-Put related values on a surface. Adjust spacing and corners with `.pad(12).radius(8)`.
+Put related values on a surface. Adjust spacing and corners with `.pad(12).radius(8)`. For an empty collection, `ui.emptyState(title, description, ...actions)` returns a card with optional centered actions. Try creating a project, then removing it.
 
-<iframe title="Interactive card playground" src="../../assets/live/preview.html?card" loading="lazy" style="display:block;width:100%;height:640px;border:0;border-radius:12px"></iframe>
+<iframe title="Interactive card playground" src="../../assets/live/preview.html?card" loading="lazy" style="display:block;width:100%;height:750px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
 
@@ -19,7 +19,19 @@ Adria loads [card.state.json](/assets/pages/card.state.json) alongside the scrip
 
 ## Modifiers
 
-Type a dot after `ui.card(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.label(…)`, `.gap(…)`, `.pad(…)`, `.radius(…)`.
+Type a dot after `ui.card(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.label(text)` | Visible label. Use {field} to include a state value. |
+| `.gap(points)` | Space between children, from 0 to 40. |
+| `.pad(points)` | Inside spacing, from 0 to 64. |
+| `.radius(points)` | Corner radius, from 0 to 60. |
 
 ## Snapshot schema
 
@@ -29,7 +41,7 @@ Type a dot after `ui.card(…)` in the editor to see suggestions: `.key(…)`, `
 
 ```json
 {
-  "name": "Meridian"
+  "created": 0
 }
 ```
 
@@ -39,20 +51,31 @@ Type a dot after `ui.card(…)` in the editor to see suggestions: `.key(…)`, `
 {
   "card": [
     {
-      "input": "name"
+      "text": "No projects yet",
+      "size": "title",
+      "align": "center"
     },
     {
-      "button": "Save",
-      "variant": "primary",
-      "onClick": {
-        "toast": "Saved"
-      },
-      "required": [
-        "name"
-      ]
+      "text": "Create a project to organize your tasks.",
+      "color": "muted",
+      "align": "center"
+    },
+    {
+      "buttonGroup": [
+        {
+          "button": "Create project",
+          "variant": "primary",
+          "key": "create-project",
+          "onClick": {
+            "script": "onClick:create-project"
+          }
+        }
+      ],
+      "align": "center"
     }
   ],
-  "label": "Workspace"
+  "pad": 24,
+  "gap": 10
 }
 ```
 

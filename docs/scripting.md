@@ -338,11 +338,53 @@ export default function Accounts({ ui, state }) {
 }
 ```
 
+### Field feedback
+
+Use `.label()` to identify a field and `.hint()` for an example that disappears
+when someone types. `.description()` stays visible until `.error()` supplies a
+message. Pass an empty string to restore the description. Both accept `{field}`
+templates. The message is visual feedback; check the value in your save handler.
+
+`capacity.state.json`
+
+```json
+{"seats":5,"saved":0}
+```
+
+```js
+export default function Capacity({ ui, state }) {
+  const error = (count) =>
+    count > 10 ? "Choose up to 10 seats." : ""
+  return ui.column(
+    ui
+      .number("seats")
+      .label("Team size")
+      .min(1)
+      .suffix("seats")
+      .description("Your plan includes 10 seats.")
+      .error(error(state.seats)),
+    ui
+      .button("Save")
+      .variant("primary")
+      .onClick(() => {
+        if (!error(state.seats)) state.saved = state.seats
+      }),
+    ui.text("Saved seats: {saved}"),
+  )
+}
+```
+
+Number fields refresh on Return. The button also checks the current value if
+someone clicks Save first. On `input` and `number`, `.prefix("https://")`
+and `.suffix("kg")` are literal labels outside the stored value. Keep each
+under 49 bytes. On narrow layouts, include essential units in the label too.
+
 ### Reusable layouts
 
 | Helper | Inputs and result |
 | --- | --- |
 | `ui.dashboard(metrics, ...sections)` | A row of metric nodes above the remaining sections. |
+| `ui.emptyState(title, description, ...actions)` | Center a title and description in a card. Pass buttons or dropdowns to offer a next step. |
 | `ui.accordionGroup(...items)` | Group `ui.accordion(content).label("Heading").bind("open")` sections with dividers. Give each a numeric binding: `1` starts open, `0` closed. Accepts an array too. |
 | `ui.resourceList(filters, grid, ...footer)` | Filter nodes in a toolbar, then a table or grid and optional footer nodes. |
 | `ui.resourceDetail(title, properties, related)` | Heading, array of key/value pairs and one related content node. |

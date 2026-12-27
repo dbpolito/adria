@@ -1,4 +1,5 @@
 import {entries} from './catalog.mjs'
+import {modifierHelp} from './modifier-help.js'
 import {components,change,submit,modifiers} from './primitives.js'
 import {gallerySources} from './gallery-sources.mjs'
 import {writeShowcase} from './showcase-page.mjs'
@@ -50,6 +51,7 @@ Each page runs an editable PsychoScript example in Blood WebAssembly. Chain modi
 | --- | --- |
 | Heading, caption or metric | [text](text.md) with \`.size("title")\`, \`.size("small")\` or \`.size("display")\` |
 | Search | [input](input.md) and a table sharing a query field |
+| Units and validation feedback | [number](number.md) with \`.suffix("seats")\`, \`.description(…)\` and \`.error(…)\` |
 | Toolbar | [row](row.md) with optional \`.minWidth(…)\` |
 | Connected actions | [buttonGroup](buttongroup.md) |
 | Form or panel | [card](card.md) with inputs and actions |
@@ -60,7 +62,8 @@ Each page runs an editable PsychoScript example in Blood WebAssembly. Chain modi
 | Searchable choices | [select](select.md) with strings or labeled groups |
 | Schedule an event | [dateTimePicker](datetimepicker.md) for a local date and time |
 | Custom floating content | [popover](popover.md) with child nodes |
-| Warnings, errors or empty states | [callout](callout.md) with a tone and optional label |
+| Empty collection with a next action | [ui.emptyState](card.md) with a title, description and buttons |
+| Warnings or messages | [callout](callout.md) with a tone and optional label |
 `
 const link = key=>`[${key}](${key.toLowerCase()}.md)`
 let gallery = `# Visual gallery
@@ -82,6 +85,13 @@ write('gallery.md',gallery)
 // Page exports are runnable PsychoScript: minification changes their IDs.
 writeFileSync('docmd.config.json',json({title:'Adria',minify:false,navigation:nav,plugins:{search:{}},theme:{appearance:'dark'}})+'\n')
 const names = keys => keys.map(key=>'`'+key+'`').join(', ')
+function modifierTable(key) {
+  const rows=modifiers[key].map(name=>{
+    const [argument,description]=modifierHelp(key,name)
+    return `| \`.${name}(${argument})\` | ${description} |`
+  })
+  return ['| Method | Behavior |','| --- | --- |',...rows].join('\n')
+}
 function eventNotes(key) {
   const notes = []
   if(change.includes(key)) notes.push('Accepts one `onChange` action.')
@@ -138,7 +148,9 @@ ${section==='Native panels'?'\nThe browser accepts text or a filename in place o
 ${hasState?`\nAdria loads [${slug}.state.json](/${sidecar}) alongside the script. Keep both files in the same directory.\n`:''}
 ## Modifiers
 
-Type a dot after \`ui.${key}(…)\` in the editor to see suggestions: ${names(modifiers[key].map(name=>`.${name}(…)`))}.
+Type a dot after \`ui.${key}(…)\` in the editor for suggestions.
+
+${modifierTable(key)}
 
 ## Snapshot schema
 

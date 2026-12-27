@@ -19,7 +19,17 @@ Adria loads [virtuallist.state.json](/assets/pages/virtuallist.state.json) along
 
 ## Modifiers
 
-Type a dot after `ui.virtualList(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.page(…)`, `.limit(…)`.
+Type a dot after `ui.virtualList(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.page(field)` | Bind the current page to a numeric field. |
+| `.limit(rows)` | Show up to 1–24 rows at a time. |
 
 ## Snapshot schema
 

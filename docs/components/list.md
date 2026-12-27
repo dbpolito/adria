@@ -19,7 +19,17 @@ Adria loads [list.state.json](/assets/pages/list.state.json) alongside the scrip
 
 ## Modifiers
 
-Type a dot after `ui.list(…)` in the editor to see suggestions: `.key(…)`, `.show(…)`, `.equals(…)`, `.onHover(…)`, `.color(…)`, `.bind(…)`, `.style(…)`.
+Type a dot after `ui.list(…)` in the editor for suggestions.
+
+| Method | Behavior |
+| --- | --- |
+| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
+| `.equals(value)` | Change the value that makes show pass. |
+| `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
+| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.bind(field)` | Name the state field used by this component. |
+| `.style(style)` | Choose bullets, numbered, logs or chips. Chips require a binding. |
 
 ## Snapshot schema
 

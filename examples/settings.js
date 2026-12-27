@@ -18,7 +18,7 @@ export default function Settings({ ui, state }) {
           [
             "Workspace",
             ui.input("name").label("Display name"),
-            ui.input("owner").label("Contact email"),
+            ui.input("owner").label("Contact email").description("Billing notices go to this address."),
           ],
           [
             "Preferences",
