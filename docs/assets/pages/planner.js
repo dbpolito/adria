@@ -1,35 +1,4 @@
 export default function Planner({ db, ui, state }) {
-// @adria-page migrations/CreatePlanner
-function CreatePlanner({ schema }) {
-  schema.create("lanes", table => {
-    table.bind()
-    table.string("id")
-    table.string("name")
-  })
-  schema.create("tasks", table => {
-    table.bind()
-    table.string("id")
-    table.string("name")
-    table.string("description")
-    table.string("column").references("lanes")
-  })
-}
-// @adria-page seeders/SeedPlanner
-function SeedPlanner() {
-  return {
-    lanes: [
-      {"id": "todo", "name": "To do"},
-      {"id": "doing", "name": "In progress"},
-      {"id": "done", "name": "Done"}
-    ],
-    tasks: [
-      {"id": "task1", "name": "Launch email", "description": "Write the announcement", "column": "todo"},
-      {"id": "task2", "name": "Help center", "description": "Review the FAQ", "column": "todo"},
-      {"id": "task3", "name": "Checkout", "description": "Test the trial flow", "column": "doing"},
-      {"id": "task4", "name": "Pricing", "description": "Publish plans", "column": "done"}
-    ],
-  }
-}
 // @adria-page Board
 function Board({ db, ui, state, go }) {
   const tasks = db.table("tasks")
@@ -85,8 +54,38 @@ function Task({ db, ui, state, back }) {
     back()
   })
 }
+// @adria-page migrations/2026_12_27_000001_create_planner auto
+function CreatePlanner({ schema }) {
+  schema.create("lanes", table => {
+    table.bind()
+    table.string("id")
+    table.string("name")
+  })
+  schema.create("tasks", table => {
+    table.bind()
+    table.string("id")
+    table.string("name")
+    table.string("description")
+    table.string("column").references("lanes")
+  })
+}
+// @adria-page seeders/2026_12_27_000001_create_planner auto
+function SeedPlanner() {
+  return {
+    lanes: [
+      {"id": "todo", "name": "To do"},
+      {"id": "doing", "name": "In progress"},
+      {"id": "done", "name": "Done"}
+    ],
+    tasks: [
+      {"id": "task1", "name": "Launch email", "description": "Write the announcement", "column": "todo"},
+      {"id": "task2", "name": "Help center", "description": "Review the FAQ", "column": "todo"},
+      {"id": "task3", "name": "Checkout", "description": "Test the trial flow", "column": "doing"},
+      {"id": "task4", "name": "Pricing", "description": "Publish plans", "column": "done"}
+    ],
+  }
+}
 // @adria-main
-  db.migrate(CreatePlanner, SeedPlanner)
   const tasks = db.table("tasks")
   const done = tasks.where("column", "done").count()
   const count = tasks.count()

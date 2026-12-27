@@ -1,36 +1,4 @@
 export default function CRM({ db, ui, state }) {
-// @adria-page migrations/CreateCRM
-function CreateCRM({ schema }) {
-  schema.create("companies", table => {
-    table.string("id")
-    table.string("name").unique()
-    table.integer("amount")
-    table.string("stage")
-  })
-  schema.create("contacts", table => {
-    table.string("id")
-    table.string("company").references("companies")
-    table.string("name")
-    table.string("email")
-  })
-}
-// @adria-page seeders/SeedCRM
-function SeedCRM() {
-  return {
-    companies: [
-      {"id": "co1", "name": "Northwind", "amount": 18000, "stage": "Active"},
-      {"id": "co2", "name": "Paper Mill", "amount": 9600, "stage": "Trial"},
-      {"id": "co3", "name": "Linden", "amount": 4800, "stage": "Pending"},
-      {"id": "co4", "name": "Atlas", "amount": 24000, "stage": "Active"},
-      {"id": "co5", "name": "Alpine", "amount": 3600, "stage": "Trial"},
-      {"id": "co6", "name": "Estuary", "amount": 8000, "stage": "Pending"}
-    ],
-    contacts: [
-      {"id": "p1", "company": "co1", "name": "Ari Lee", "email": "ari@example.org"},
-      {"id": "p2", "company": "co2", "name": "Sam Fox", "email": "sam@example.org"}
-    ],
-  }
-}
 // @adria-page Accounts
 function Accounts({ db, ui, state, literal, go }) {
   const companies = db.table("companies")
@@ -135,8 +103,39 @@ function Contact({ db, ui, state, literal, back }) {
     back()
   })
 }
+// @adria-page migrations/2026_12_27_000001_create_crm auto
+function CreateCRM({ schema }) {
+  schema.create("companies", table => {
+    table.string("id")
+    table.string("name").unique()
+    table.integer("amount")
+    table.string("stage")
+  })
+  schema.create("contacts", table => {
+    table.string("id")
+    table.string("company").references("companies")
+    table.string("name")
+    table.string("email")
+  })
+}
+// @adria-page seeders/2026_12_27_000001_create_crm auto
+function SeedCRM() {
+  return {
+    companies: [
+      {"id": "co1", "name": "Northwind", "amount": 18000, "stage": "Active"},
+      {"id": "co2", "name": "Paper Mill", "amount": 9600, "stage": "Trial"},
+      {"id": "co3", "name": "Linden", "amount": 4800, "stage": "Pending"},
+      {"id": "co4", "name": "Atlas", "amount": 24000, "stage": "Active"},
+      {"id": "co5", "name": "Alpine", "amount": 3600, "stage": "Trial"},
+      {"id": "co6", "name": "Estuary", "amount": 8000, "stage": "Pending"}
+    ],
+    contacts: [
+      {"id": "p1", "company": "co1", "name": "Ari Lee", "email": "ari@example.org"},
+      {"id": "p2", "company": "co2", "name": "Sam Fox", "email": "sam@example.org"}
+    ],
+  }
+}
 // @adria-main
-  db.migrate(CreateCRM, SeedCRM)
   const companies = db.table("companies")
   const account = state.account && companies.find(state.account)
   return ui.page().title("Accounts CRM").color("amber").preview(ui.column(

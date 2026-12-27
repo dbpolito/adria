@@ -3,14 +3,31 @@ import {spawn,spawnSync} from 'node:child_process'
 import {once} from 'node:events'
 import {basename,dirname,resolve,join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {existsSync,mkdtempSync,readFileSync,writeFileSync,rmSync,renameSync,watchFile,unwatchFile} from 'node:fs'
+import {existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,writeFileSync,rmSync,renameSync,watchFile,unwatchFile} from 'node:fs'
 import {transformSync} from 'esbuild'
 
 const adria=resolve(process.platform==='win32'?'adria.exe':'adria')
-const usage='npm run studio -- new Page.js | component Card.js | dev Page.js [Card.js ...] | build Output.js Page.js [Card.js ...] | workspace DIR [Page.js ...]'
+const usage='npm run studio -- new Page.js | component Card.js | migration APP_DIR TABLE | dev Page.js [Card.js ...] | build Output.js Page.js [Card.js ...] | workspace DIR [Page.js ...]'
 const sidecars=['.state.json','.schema.json']
 const stem=file=>file.slice(0,-3)
 const create=(file,body)=>writeFileSync(file,body,{flag:'wx',mode:0o600})
+export function migration(app,table) {
+  if(!table || !/^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(table) || table.length>40 || ['rowid','oid'].includes(table))
+    throw Error('Use a lowercase table name such as notes or order_items')
+  if(!lstatSync(app).isDirectory()) throw Error('Expected an application directory')
+  const dir=join(app,'migrations')
+  if(!existsSync(dir)) mkdirSync(dir,{mode:0o700})
+  if(!lstatSync(dir).isDirectory()) throw Error('Expected a migrations directory')
+  const stamp=new Date().toISOString().slice(0,19).replace(/[-T]/g,'_').replaceAll(':','')
+  const path=join(dir,`${stamp}_create_${table}.js`)
+  create(path,`export default function Up({ schema }) {
+  schema.create("${table}", table => {
+    table.id()
+  })
+}
+`)
+  return path
+}
 function check(file) {
   if(!file?.endsWith('.js')) throw Error(usage)
 }
@@ -41,9 +58,14 @@ function source(file) {
   transformSync(text,{sourcefile:file,logLevel:'silent'})
   return text
 }
+function migrationDirs(page) {
+  const roots=basename(page)==='index.js'?[dirname(page)]:[dirname(page),stem(page)]
+  return roots.flatMap(root=>['migrations','seeders'].map(folder=>join(root,folder)))
+}
 export function assemble(page,components) {
   const entry=source(page)
-  const script=entry.startsWith('import ') ? JSON.parse(compile([page])).widgets[0].program : entry
+  const linked=entry.startsWith('import ') || migrationDirs(page).some(existsSync)
+  const script=linked ? JSON.parse(compile([page])).widgets[0].program : entry
   if(!components.length) return script
   const header=script.match(/^export default function\s+\w+\s*\([^)]*\)\s*\{/)
   if(!header) throw Error(`${page}: expected export default function Page({ ui, state }) { ... }`)
@@ -91,7 +113,14 @@ export function watchPage(dir,file,components,notify) {
     ([,name,dir])=>join(dirname(file),dir,name+'.js'))
   const paths=new Set([file,...components,...sidecars.map(ext=>stem(file)+ext)])
   function watchImports() {
-    for(const page of pages()) if(!paths.has(page)) {
+    const files=pages()
+    for(const folder of migrationDirs(file)) {
+      files.push(folder)
+      if(existsSync(folder)) for(const name of readdirSync(folder)) {
+        if(name.endsWith('.js')) files.push(join(folder,name))
+      }
+    }
+    for(const page of files) if(!paths.has(page)) {
       paths.add(page)
       watchFile(page,{interval:200},changed)
     }
@@ -116,6 +145,7 @@ export function watchPage(dir,file,components,notify) {
 async function main([command,file,...args]) {
   if(!file) throw Error(usage)
   if(command==='new' || command==='component') return scaffold(file,command==='component')
+  if(command==='migration' && args.length===1) return console.log(migration(file,args[0]))
   if(command==='workspace') {
     args.forEach(check)
     const result=spawnSync(adria,['--init-workspace',file,...args],{encoding:'utf8',timeout:20000})

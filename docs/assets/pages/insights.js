@@ -1,33 +1,4 @@
 export default function Insights({ db, ui, state }) {
-// @adria-page migrations/CreateInsights
-function CreateInsights({ schema }) {
-  schema.create("sales", table => {
-    table.id()
-    table.integer("region")
-    table.integer("month")
-    table.integer("revenue")
-    table.integer("target")
-  })
-}
-// @adria-page seeders/SeedInsights
-function SeedInsights() {
-  return {
-    sales: [
-      {"id": 1, "region": 1, "month": 0, "revenue": 19, "target": 22},
-      {"id": 2, "region": 2, "month": 0, "revenue": 12, "target": 16},
-      {"id": 3, "region": 1, "month": 1, "revenue": 24, "target": 23},
-      {"id": 4, "region": 2, "month": 1, "revenue": 21, "target": 17},
-      {"id": 5, "region": 1, "month": 2, "revenue": 21, "target": 24},
-      {"id": 6, "region": 2, "month": 2, "revenue": 17, "target": 18},
-      {"id": 7, "region": 1, "month": 3, "revenue": 35, "target": 25},
-      {"id": 8, "region": 2, "month": 3, "revenue": 25, "target": 19},
-      {"id": 9, "region": 1, "month": 4, "revenue": 28, "target": 26},
-      {"id": 10, "region": 2, "month": 4, "revenue": 24, "target": 20},
-      {"id": 11, "region": 1, "month": 5, "revenue": 41, "target": 27},
-      {"id": 12, "region": 2, "month": 5, "revenue": 32, "target": 21}
-    ],
-  }
-}
 // @adria-page Sales
 function Sales({ ui, state, regions, months, rows, revenue, target, trend }) {
   const metric = ui.component(({ title, value, color }) =>
@@ -52,8 +23,36 @@ function Sales({ ui, state, regions, months, rows, revenue, target, trend }) {
     ], { sort: "sort", page: "page", limit: 4 })
   ).gap(16)
 }
+// @adria-page migrations/2026_12_27_000001_create_insights auto
+function CreateInsights({ schema }) {
+  schema.create("sales", table => {
+    table.id()
+    table.integer("region")
+    table.integer("month")
+    table.integer("revenue")
+    table.integer("target")
+  })
+}
+// @adria-page seeders/2026_12_27_000001_create_insights auto
+function SeedInsights() {
+  return {
+    sales: [
+      {"id": 1, "region": 1, "month": 0, "revenue": 19, "target": 22},
+      {"id": 2, "region": 2, "month": 0, "revenue": 12, "target": 16},
+      {"id": 3, "region": 1, "month": 1, "revenue": 24, "target": 23},
+      {"id": 4, "region": 2, "month": 1, "revenue": 21, "target": 17},
+      {"id": 5, "region": 1, "month": 2, "revenue": 21, "target": 24},
+      {"id": 6, "region": 2, "month": 2, "revenue": 17, "target": 18},
+      {"id": 7, "region": 1, "month": 3, "revenue": 35, "target": 25},
+      {"id": 8, "region": 2, "month": 3, "revenue": 25, "target": 19},
+      {"id": 9, "region": 1, "month": 4, "revenue": 28, "target": 26},
+      {"id": 10, "region": 2, "month": 4, "revenue": 24, "target": 20},
+      {"id": 11, "region": 1, "month": 5, "revenue": 41, "target": 27},
+      {"id": 12, "region": 2, "month": 5, "revenue": 32, "target": 21}
+    ],
+  }
+}
 // @adria-main
-  db.migrate(CreateInsights, SeedInsights)
   const regions = ["All regions", "Americas", "Europe"]
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
   const source = db.table("sales")

@@ -80,8 +80,32 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
     let source = context()
     if code.starts_with("export default function") {
         if code.ends_with(";") { code = code[0..code.len() - 1].clone() }
+        // Keep migration functions outside the page scope. Two files may
+        // both export a function named Up without shadowing each other.
+        let files = "["
+        if code.contains(" auto\n") && code.contains("\n// @adria-page ") {
+            let sections = code.split("\n// @adria-main\n")
+            if sections.len() != 2 { return "!Invalid module boundary" }
+            let blocks = sections[0].split("\n// @adria-page ")
+            code = blocks[0].clone()
+            for j in 1..blocks.len() {
+                let block = blocks[j]
+                let end = block.find("\n") ?? return "!Missing module body"
+                let name = block[0..end]
+                let body = block[end+1..block.len()]
+                if name.ends_with(" auto") {
+                    let key = std.json.Writer.new()
+                    key.begin_object()
+                    key.field_str("path",name[0..name.len()-5])
+                    key.end_object()
+                    files.push("[${std.json.Writer.finish(move key)}.path,$body\n],")
+                } else { code.push("\n$body") }
+            }
+            code.push("\n${sections[1]}")
+        }
+        files.push("]")
         source.push(sdk())
-        source.push("\ntry { return JSON.stringify(renderPage((${code[15..code.len()]}\n),{state,initialState,event,widget,update,batch,literal,answers:JSON.parse(inputJSON).answers})) } catch(e) { if(e?.request) return '@'+JSON.stringify(e.request); throw e }")
+        source.push("\ntry { return JSON.stringify(renderPage((${code[15..code.len()]}\n),{state,initialState,event,widget,update,batch,literal,files:$files,answers:JSON.parse(inputJSON).answers})) } catch(e) { if(e?.request) return '@'+JSON.stringify(e.request); throw e }")
     } else {
         source.push("\nconst result=(()=>{\n$code\n})(); return JSON.stringify(result) ?? 'null'")
     }

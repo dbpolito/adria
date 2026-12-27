@@ -1,9 +1,6 @@
-import CreateProjects from "./migrations/CreateProjects.js"
-import SeedProjects from "./seeders/SeedProjects.js"
 import Roadmap from "./pages/Roadmap.js"
 
-export default function Projects({ db, ui, state, literal }) {
-  db.migrate(CreateProjects, SeedProjects)
+export default function Projects({ ui, state, literal }) {
   const { tasks } = state
   const done = tasks.filter((task) => task.column === "done").length
   return ui.page()

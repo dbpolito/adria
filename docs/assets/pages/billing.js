@@ -1,13 +1,4 @@
 export default function Billing(context) {
-// @adria-page migrations/CreateInvoices
-function CreateInvoices({ schema }) {
-  schema.create("invoices", table => {
-    table.string("id")
-    table.string("email")
-    table.integer("cents")
-    table.integer("cycle")
-  })
-}
 // @adria-page Invoice
 function Invoice({ db, ui, state }) {
   return ui.form(
@@ -30,7 +21,15 @@ function Invoice({ db, ui, state }) {
     state.saved = 1
   })
 }
+// @adria-page migrations/2026_12_27_000001_create_invoices auto
+function CreateInvoices({ schema }) {
+  schema.create("invoices", table => {
+    table.string("id")
+    table.string("email")
+    table.integer("cents")
+    table.integer("cycle")
+  })
+}
 // @adria-main
-  context.db.migrate(CreateInvoices)
   return Invoice(context)
 }

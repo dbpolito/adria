@@ -214,8 +214,8 @@ team/
   workspace.json          Canvas layout and app IDs
   apps/crm/index.js       Editable page source
   apps/crm/index.state.json
-  apps/crm/migrations/CreateCRM.js
-  apps/crm/seeders/SeedCRM.js
+  apps/crm/migrations/2026_12_27_000001_create_crm.js
+  apps/crm/seeders/2026_12_27_000001_create_crm.js
   apps/crm/pages/Accounts.js
   apps/crm/pages/Account.js
   apps/crm/pages/Contact.js
@@ -224,11 +224,16 @@ team/
   state.sqlite            UI state and app-specific tables
 ```
 
-`index.state.json` holds UI defaults. The CRM stores records in
+`index.state.json` is optional. It supplies defaults for UI state such as
+filters, routes and unsaved form fields. The CRM stores records in
 `app_crm__companies` and `app_crm__contacts`. Inside a page use the local
 name, for example `db.table("companies").where("stage", "Active").get()`.
-Migrations run when you create or reopen a workspace. Reopen to pick up external
-edits. Commit the manifest and app files to share a starting point. Keep
+On workspace creation or reopen, Adria runs pending `migrations/*.js` files
+in filename order. Each can have a matching file in `seeders/`. SQLite tracks
+completed filenames per app. Keep migration imports and calls out of `index.js`.
+Run `npm run studio -- migration team/apps/crm deals` to create a timestamped
+file. Add the columns before opening the workspace.
+Commit the manifest and app files to share a starting point. Keep
 `state.sqlite` and its sidecars private. SQLite data is unencrypted. To back
 up live data, close Adria and copy the whole folder.
 

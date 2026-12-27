@@ -1,11 +1,8 @@
-import CreateCRM from "./migrations/CreateCRM.js"
-import SeedCRM from "./seeders/SeedCRM.js"
 import Accounts from "./pages/Accounts.js"
 import Account from "./pages/Account.js"
 import Contact from "./pages/Contact.js"
 
 export default function CRM({ db, ui, state }) {
-  db.migrate(CreateCRM, SeedCRM)
   const companies = db.table("companies")
   const account = state.account && companies.find(state.account)
   return ui.page().title("Accounts CRM").color("amber").preview(ui.column(

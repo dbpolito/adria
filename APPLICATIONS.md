@@ -76,7 +76,7 @@ before or after `.onClick(save)`; both register the same handler.
 Save these three files, then run `./adria --init-workspace Team notes.js`
 and `./adria --workspace Team`.
 
-`migrations/CreateNotes.js`
+`notes/migrations/2026_12_27_000001_create_notes.js`
 
 ```js
 export default function CreateNotes({ schema }) {
@@ -88,7 +88,7 @@ export default function CreateNotes({ schema }) {
 }
 ```
 
-`seeders/SeedNotes.js`
+`notes/seeders/2026_12_27_000001_create_notes.js`
 
 ```js
 export default function SeedNotes() {
@@ -99,11 +99,7 @@ export default function SeedNotes() {
 `notes.js`
 
 ```js
-import CreateNotes from "./migrations/CreateNotes.js"
-import SeedNotes from "./seeders/SeedNotes.js"
-
 export default function Notes({ ui, db, literal }) {
-  db.migrate(CreateNotes, SeedNotes)
   const notes = db.table("notes")
   return ui.column(
     ui.button("Add note").onClick(() => notes.insert({ body: "New note" })),
@@ -123,10 +119,26 @@ Columns support `.default(value)`, `.unique()` and `.references("table")`.
 Create the parent first. For integer keys use
 `table.foreignId("company_id").references("companies")`.
 
-`db.migrate` takes an optional seeder. Definitions are checked on reopen,
-and new tables are seeded once. To add a table, call `db.migrate` with
-another migration. Changing or dropping an existing column is not supported.
-Older state-only apps continue to use their saved data.
+In the workspace, put new files in `Team/apps/notes/migrations/` alongside
+`index.js`. Adria scans that folder on creation and reopen, before rendering
+the page. It runs pending `.js` files in filename order. Prefix each name with
+`YYYY_MM_DD_HHMMSS_` so dependencies come first. A matching filename in
+`seeders/` supplies optional starter rows. The function name can differ
+from the filename. Standalone pages can use sibling `migrations/` and
+`seeders/` folders or group them under the page stem as shown above.
+
+Run `npm run studio -- migration Team/apps/notes tags` to generate a
+timestamped `create_tags.js` migration with an integer ID. Add the other
+columns before reopening the workspace.
+
+`adria_migration_runs` records each completed filename per app in SQLite.
+If a migration, seeder or initial render fails, the pending batch rolls back.
+Keep applied filenames stable. Editing a completed file does not rerun it.
+Add another file for a new table. Changing or dropping columns is not
+supported yet. Existing explicit `db.migrate` imports still work.
+
+This example needs no `state` parameter or `index.state.json`. Use them
+when the interface needs defaults for a route, filter or unsaved draft.
 
 Queries support equality filters with `.where(field, value)`, substring
 matching with `.search(["body"], text)`, one sort key, `.offset(n)` and
@@ -148,8 +160,8 @@ Run `./adria --page examples/projects.js`. The project board uses these files:
 | File | Purpose |
 | --- | --- |
 | `projects.state.json` | Initial controls and drafts |
-| `migrations/CreateProjects.js` | Column and task tables |
-| `seeders/SeedProjects.js` | Starting board data |
+| `projects/migrations/2026_12_27_000001_create_projects.js` | Column and task tables |
+| `projects/seeders/2026_12_27_000001_create_projects.js` | Starting board data |
 
 For a state-only board, `ui.kanban("tasks").bind("columns")` can use this minimal state:
 

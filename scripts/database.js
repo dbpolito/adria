@@ -16,10 +16,13 @@ function request(op) {
 }
 
 const db={
-  migrate(up,seed=()=>({})) {
+  migrate(up,seed=()=>({}),file="") {
     const seeds=seed()
     up({schema:{create(name,build) {
-      if(tables.has(name)) return
+      if(tables.has(name)) {
+        if(file) throw Error(file+": table already exists: "+name)
+        return
+      }
       const columns={}
       function add(field,type) {
         if(Object.hasOwn(columns,field)) throw Error("Duplicate column "+field)
@@ -82,6 +85,34 @@ const db={
     }
     return query()
   }
+}
+
+// Native workspaces restore definitions from SQLite without executing old
+// callbacks. Portable previews rebuild the schema around their in-memory rows.
+if(context.files?.length) {
+  const files=new Map(context.files)
+  const done=new Set()
+  if(context.answers) {
+    const catalog=request({op:"catalog"})
+    for(const row of catalog.runs) done.add(row.filename)
+    for(const {name,definition,bound} of catalog.tables) {
+      const columns=JSON.parse(definition)
+      tables.set(name,{columns,bound})
+      if(bound) {
+        const rows=request({op:"create",name,columns,bound:true,rows:[]})
+        state[name]??=rows
+      }
+    }
+  }
+  const pending=[]
+  const names=[...files.keys()].filter(k=>k.startsWith("migrations/")).map(k=>k.slice(11)+".js")
+  for(const filename of names.sort()) {
+    if(done.has(filename)) continue
+    const stem=filename.slice(0,-3)
+    db.migrate(files.get("migrations/"+stem),files.get("seeders/"+stem),filename)
+    pending.push(filename)
+  }
+  if(context.answers && pending.length) request({op:"record",files:pending})
 }
 
 // Portable previews and drag-and-drop bindings use the same operations.

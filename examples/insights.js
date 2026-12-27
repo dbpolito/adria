@@ -1,9 +1,6 @@
-import CreateInsights from "./migrations/CreateInsights.js"
-import SeedInsights from "./seeders/SeedInsights.js"
 import Sales from "./pages/Sales.js"
 
 export default function Insights({ db, ui, state }) {
-  db.migrate(CreateInsights, SeedInsights)
   const regions = ["All regions", "Americas", "Europe"]
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
   const source = db.table("sales")

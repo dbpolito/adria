@@ -18,6 +18,7 @@ priv fn db_text(value:str) -> bsqlite.OwnedVal { .Text(std.bytes.of_str(value)) 
 
 priv fn db_catalog(mut db:bsqlite.Database) needs { std.sys.Fs } fails { bsqlite.Error } {
     let _ = db.exec("CREATE TABLE IF NOT EXISTS adria_migrations(app TEXT NOT NULL,name TEXT NOT NULL,definition TEXT NOT NULL,bound INTEGER NOT NULL,PRIMARY KEY(app,name))")?
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS adria_migration_runs(id INTEGER PRIMARY KEY,app TEXT NOT NULL,filename TEXT NOT NULL,UNIQUE(app,filename))")?
 }
 
 // Kanban gestures mutate ordered arrays directly. Keep only these explicitly
@@ -147,9 +148,29 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
     -> str needs { std.sys.Fs } fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error,std.Malformed } {
     let bytes = std.bytes.of_str(text)
     let q = std.json.Cursor.new(bytes.view_of())
+    let op = q.field("op")?.as_str()?
+    if op == "catalog" {
+        let runs = db.query_params("SELECT filename FROM adria_migration_runs WHERE app=? ORDER BY id",[db_text(app)])?
+        let tables = db.query_params("SELECT name,definition,bound FROM adria_migrations WHERE app=? ORDER BY name",[db_text(app)])?
+        let history = db_result(runs,["filename"])?
+        let schema = db_result(tables,["name","definition","bound"])?
+        return "{\"runs\":$history,\"tables\":$schema}"
+    }
+    if op == "record" {
+        let files = q.field("files")?
+        let count:u64 = 0
+        while files.next_elem()? is .Some(item) {
+            let file = item.as_str()?
+            count += 1
+            if count > 16 || !file.ends_with(".js") || !migration_stem(file[0..file.len()-3]) { fail kit.InvalidBoard {} }
+            let params:Vec<bsqlite.OwnedVal> = [db_text(app),db_text(file)]
+            let _ = db.exec_params("INSERT INTO adria_migration_runs(app,filename) VALUES(?,?)",params.view_of())?
+        }
+        changed = true
+        return "null"
+    }
     let name = q.field("name")?.as_str()?
     let table = db_table(app,name)?
-    let op = q.field("op")?.as_str()?
     let existing = db.query_params("SELECT definition,bound FROM adria_migrations WHERE app=? AND name=?",[db_text(app),db_text(name)])?
     let definition = ""
     let bound = false
@@ -274,7 +295,7 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     let q = std.json.Cursor.new(bytes.view_of())
     if q.field("op")?.as_str()? == "create" {
         if q.field("bound")?.as_bool()? { s.exchange.bindings.push(q.field("name")?.as_str()?) }
-    } else if changed && (s.draft.is_some() || s.request == "mount") { fail kit.InvalidBoard {} }
+    } else if changed && q.field("op")?.as_str()? != "record" && (s.draft.is_some() || s.request == "mount") { fail kit.InvalidBoard {} }
     let _ = db.exec("ROLLBACK")?
     if changed { s.exchange.changes.push(DbChange { app:app.clone(),query:query.clone() }) }
     s.exchange.answers.push("{\"query\":$query,\"value\":$result}")

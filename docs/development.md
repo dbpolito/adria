@@ -92,7 +92,10 @@ npm run studio -- workspace team examples/crm.js examples/planner.js examples/in
 `app/storage.blood` uses Blood's `bsqlite` package. `app_state(id, state)`
 holds UI state and `workspace.revision` detects stale Adria writers.
 `app/database.blood` scopes tables to the current app and tracks their
-definitions in `adria_migrations`. See [application tables](recipes.md#application-tables).
+definitions in `adria_migrations`. The separate `adria_migration_runs`
+table tracks completed filenames per app in execution order. The worker
+restores the catalog before invoking only pending migrations and seeders.
+See [application tables](recipes.md#application-tables).
 Only the native host runs SQL. During a render the worker can request up to
 32 operations. The host previews them in transactions that roll back and
 replays the function with the results. Keep render and migration functions

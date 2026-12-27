@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync,writeFileSync,rmSync,mkdirSync} from 'node:fs'
+import {existsSync,mkdtempSync,readFileSync,writeFileSync,rmSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {DatabaseSync} from 'node:sqlite'
-import {scaffold,bundle,watchPage} from './studio.mjs'
+import {scaffold,bundle,watchPage,migration} from './studio.mjs'
 
 test('studio compiles explicit components and rejects broken edits without replacing sources',t=>{
   const dir=mkdtempSync(join(tmpdir(),'adria-studio-'))
@@ -86,7 +86,9 @@ test('every showcase app opens from editable local files with the current exampl
   assert.equal(widgets.length,29)
   for(const w of widgets) {
     const path=join(root,'apps',w.id)
-    JSON.parse(readFileSync(join(path,'index.state.json')))
+    const defaults=join(path,'index.state.json')
+    if(existsSync(defaults)) JSON.parse(readFileSync(defaults))
+    else assert.deepEqual(w.initialState??{},{})
     if(!w.program) continue
     const source=readFileSync(join(path,'index.js'),'utf8')
     if(w.program.startsWith('export default function')) {
@@ -132,14 +134,68 @@ test('workspace tables isolate apps, seed once, and page through SQL results bey
   assert.equal(crm.preview.column[2].text,'0 contacts')
   assert.equal(planner.state.tasks[0].name,'External edit')
   assert.equal(projects.state.tasks[0].name,'Keyboard navigation')
-  const migration=join(root,'apps/crm/migrations/CreateCRM.js')
-  const initial=readFileSync(migration,'utf8')
-  writeFileSync(migration,initial.replace('table.integer("amount")','table.string("amount")'))
-  assert.notEqual(open().status,0)
-  writeFileSync(migration,initial.replace('schema.create("companies"','schema.create("bad; DROP TABLE app_state"'))
-  assert.notEqual(open().status,0)
-  writeFileSync(migration,initial)
+  const crmDir=join(root,'apps/crm')
+  assert.doesNotMatch(readFileSync(join(crmDir,'index.js'),'utf8'),/migrations|seeders|db\.migrate/)
+  for(const folder of ['migrations','seeders']) {
+    writeFileSync(join(crmDir,folder,'2026_12_27_000001_create_crm.js'),
+      'export default function Old(){ throw Error("already ran") }')
+  }
   assert.equal(open().status,0)
+})
+
+test('automatic migrations use filename order, skip completed files and roll back failed batches',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'adria-migrate-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const root=join(dir,'workspace'),page=join(dir,'Notes.js')
+  const call=(...args)=>spawnSync(process.platform==='win32'?'./adria.exe':'./adria',args,{encoding:'utf8'})
+  const open=()=>call('--compile-workspace',root)
+  const entry='export default function Notes({ui,db}) { return ui.text(String(db.table("notes").count())) }'
+  writeFileSync(page,entry)
+  for(const folder of ['migrations','seeders']) mkdirSync(join(dir,folder))
+  const first='2026_01_01_000001_create_notes.js',second='2026_01_01_000002_create_comments.js'
+  const up=body=>`export default function Up({schema}) { ${body} }`
+  writeFileSync(join(dir,'migrations',second),up('schema.create("comments",t=>{t.id();t.foreignId("note").references("notes")})'))
+  writeFileSync(join(dir,'seeders',second),'export default function Seed(){return {comments:[{id:1,note:1}]}}')
+  writeFileSync(join(dir,'migrations',first),up('schema.create("notes",t=>t.id())'))
+  writeFileSync(join(dir,'seeders',first),'export default function Seed(){return {notes:[{id:1}]}}')
+  const preview=join(dir,'preview')
+  mkdirSync(preview)
+  assert.equal(JSON.parse(bundle(preview,page,[]).scene).widgets[0].detail.text,'1')
+  const init=call('--init-workspace',root,page)
+  assert.equal(init.status,0,init.stderr)
+  const app=join(root,'apps/notes')
+  assert.equal(existsSync(join(app,'index.state.json')),false)
+  const inspect=()=>{
+    const db=new DatabaseSync(join(root,'state.sqlite'))
+    try {
+      return {
+        files:db.prepare('SELECT filename FROM adria_migration_runs WHERE app=? ORDER BY id').all('notes').map(r=>r.filename),
+        tables:db.prepare('SELECT name FROM adria_migrations WHERE app=? ORDER BY name').all('notes').map(r=>r.name)
+      }
+    } finally { db.close() }
+  }
+  const before={files:[first,second],tables:['comments','notes']}
+  assert.deepEqual(inspect(),before)
+  const third='2026_01_02_000001_create_tags.js',last='2026_01_03_000001_finish.js'
+  writeFileSync(join(app,'migrations',third),up('schema.create("tags",t=>t.id())'))
+  writeFileSync(join(app,'migrations',last),up('schema.create("bad; DROP TABLE app_state",t=>t.id())'))
+  assert.notEqual(open().status,0)
+  assert.deepEqual(inspect(),before)
+  writeFileSync(join(app,'migrations',last),up('schema.create("authors",t=>t.id())'))
+  writeFileSync(join(app,'index.js'),'export default function Notes({ui}) { throw Error("render failed") }')
+  assert.notEqual(open().status,0)
+  assert.deepEqual(inspect(),before)
+  writeFileSync(join(app,'index.js'),entry)
+  for(let i=0;i<2;i++) {
+    const result=open()
+    assert.equal(result.status,0,result.stderr)
+    assert.deepEqual(inspect(),{files:[first,second,third,last],tables:['authors','comments','notes','tags']})
+  }
+  assert.throws(()=>migration(app,'../invalid'),/table name/)
+  const generated=migration(app,'categories')
+  assert.match(generated,/\d{4}_\d\d_\d\d_\d{6}_create_categories\.js$/)
+  assert.equal(open().status,0)
+  assert.ok(inspect().tables.includes('categories'))
 })
 
 test('migrate a snapshot, edit source and defaults, and reopen with SQLite live data',t=>{

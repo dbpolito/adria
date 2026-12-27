@@ -34,9 +34,10 @@ const total = active.sum("amount")
 const account = companies.find(state.account)
 ```
 
-`db.migrate(CreateCRM, SeedCRM)` links the definitions in `migrations/`
-and starter records in `seeders/`. Each new table is seeded once. Keep
-applied table definitions unchanged. A new migration can add another table.
+Adria runs `migrations/*.js` in filename order on workspace creation or
+reopen. Use names like `2026_12_27_000001_create_crm.js`. A file with
+the same name in `seeders/` supplies starter records. SQLite tracks each
+completed filename per app. Add a new file to create another table.
 In a callback, call `companies.insert(record)`,
 `companies.where("id", id).update(fields)` or
 `companies.where("id", id).delete()`. Capture the ID when opening an editor.
@@ -91,8 +92,8 @@ Only the active page renders. Pages share `state` and receive `ui`,
 `leave` callback runs when navigating back past that page. The route field
 is a string; choose its initial value in the app's defaults.
 
-Adria accepts up to 16 local default imports from `pages/`, `migrations/`
-and `seeders/` in the exact form above.
+Adria accepts up to 16 local default imports from `pages/` in the exact
+form above. Up to 16 migrations and their seeders are discovered separately.
 Keep them at the top, one per line. Each filename must match its exported
 function name. The desktop host bundles them before running the sandbox.
 Browser previews and downloadable scripts contain the complete bundle.

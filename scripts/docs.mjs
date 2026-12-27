@@ -194,7 +194,7 @@ if(validate){
         writeFileSync(join(dir,`${name}.state.json`),initial)
       }
       const modules=new Set()
-      for(const [,folder,name,source] of guide.matchAll(/^`(migrations|seeders|pages)\/(\w+)\.js`\s+```js\n([\s\S]*?)^```/gm)){
+      for(const [,folder,name,source] of guide.matchAll(/^`((?:\w+\/)?(?:migrations|seeders|pages))\/(\w+)\.js`\s+```js\n([\s\S]*?)^```/gm)){
         mkdirSync(join(dir,folder),{recursive:true})
         writeFileSync(join(dir,folder,`${name}.js`),source)
         modules.add(source)

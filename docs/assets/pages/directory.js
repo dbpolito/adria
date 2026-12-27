@@ -1,23 +1,4 @@
-export default function Directory({ db, ui, state }) {
-// @adria-page migrations/CreateDirectory
-function CreateDirectory({ schema }) {
-  schema.create("people", table => {
-    table.id()
-    table.string("name")
-    table.string("plan")
-    table.string("status")
-  })
-}
-// @adria-page seeders/SeedDirectory
-function SeedDirectory() {
-  return {
-    people: [
-      {"id": 1, "name": "Ada", "plan": "Studio", "status": "Active"},
-      {"id": 2, "name": "Grace", "plan": "Team", "status": "Trial"},
-      {"id": 3, "name": "Lin", "plan": "Studio", "status": "Trial"}
-    ],
-  }
-}
+export default function Directory({ ui, state }) {
 // @adria-page Members
 function Members({ db, ui, state, go }) {
   const members = db.table("people")
@@ -82,8 +63,26 @@ function Member({ db, ui, state, back }) {
     back()
   })
 }
+// @adria-page migrations/2026_12_27_000001_create_directory auto
+function CreateDirectory({ schema }) {
+  schema.create("people", table => {
+    table.id()
+    table.string("name")
+    table.string("plan")
+    table.string("status")
+  })
+}
+// @adria-page seeders/2026_12_27_000001_create_directory auto
+function SeedDirectory() {
+  return {
+    people: [
+      {"id": 1, "name": "Ada", "plan": "Studio", "status": "Active"},
+      {"id": 2, "name": "Grace", "plan": "Team", "status": "Trial"},
+      {"id": 3, "name": "Lin", "plan": "Studio", "status": "Trial"}
+    ],
+  }
+}
 // @adria-main
-  db.migrate(CreateDirectory, SeedDirectory)
   return ui.routes("route", {
     members: { render: Members },
     member: { parent: "members", title: state.row ? "Edit member" : "Add member", render: Member }
