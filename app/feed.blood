@@ -96,6 +96,7 @@ priv fn mount_workspace(mut s: State) -> Option<u8> needs { std.sys.Process,std.
     }
     s.board = std.mem.replace(mut staging.board,Board { title:"",widgets:[] })
     s.pending_db = std.mem.replace(mut staging.pending_db,[])
+    s.read_plan = std.mem.replace(mut staging.read_plan,Map.new())
     s.bound_tables = std.mem.replace(mut staging.bound_tables,[])
     fit(mut s)
     .None

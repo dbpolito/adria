@@ -22,6 +22,9 @@ priv struct State {
     pending_db: Vec<DbChange> = []
     viewer: TableView = TableView {}
     bound_tables: Vec<BoundTable> = []
+    read_plan: Map<str,Vec<str>> = Map.new()
+    typing: str = ""
+    retype: bool = false
     worker: bool = false
     executable: str = ""
     history: Vec<str> = []
@@ -211,7 +214,16 @@ priv fn poll_request(mut s: State, mut pending: Option<std.sys.IoChild>) -> bool
 }
 
 priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
-    if s.busy && s.stage is .Script { return move cmds }
+    if s.busy && s.stage is .Script {
+        // Keep the field responsive. Coalesce overlapping edits to this
+        // same callback, without dispatching unrelated actions mid-render.
+        if !s.typing.is_empty() && msg is .Change(i,key,value,after) &&
+            s.selected == .Some(i) && key == s.typing && after.name == s.request &&
+            kit.edit(mut s.board.widgets[i].state,key,value.clone()) {
+            s.retype = true
+        }
+        return move cmds
+    }
     if !s.popovers.is_empty() && !(msg is .ClosePopover) && !(msg is .Back) {
         let kind = s.popovers[s.popovers.len()-1].node.kind
         let menu_event = kind == "dropdown" && (msg is .HoverPopover || msg is .HoverAction || msg is .LeaveHover || msg is .OpenPopover)
@@ -229,6 +241,10 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             if !s.busy && !s.palette && s.pending_action.is_none() && s.selected == .Some(i) &&
                 kit.edit(mut s.board.widgets[i].state,name,move text,true) {
                 component_action(mut s,i,after,mut cmds)
+                if s.busy && after.kind == "script" && !(std.os.target() is .Wasm) &&
+                    kit.binding(s.board.widgets[i].state,name) is .Some(j) && s.board.widgets[i].state[j].text.is_some() {
+                    s.typing = name.clone()
+                }
             }
         }
         .Input(i, name, text) => {
@@ -620,7 +636,8 @@ pub fn main() -> u8 {
                 scene.invalidate()
             }
             Trackpad.resize_cursor(if corner.is_some() { 1 } else { 0 })
-            let n = window.poll_window(16, mut events, mut scene, ui.OutlineText {})
+            // The worker pipe cannot wake the platform event queue.
+            let n = window.poll_window(if state.busy && state.stage is .Script { 1 } else { 16 }, mut events, mut scene, ui.OutlineText {})
             for i in 0..n {
                 if camera_event(mut state, events[i]) { scene.invalidate() }
                 if !window.route_event_with(events[i], mut scene, mut state, draw, on) {

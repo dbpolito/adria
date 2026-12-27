@@ -1,5 +1,48 @@
 namespace adria
 
+priv fn finish_database_action(mut s:State,mut worker:Option<std.sys.IoChild>) -> u64
+    needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } {
+    let queries = 0u64
+    while s.busy {
+        let _ = poll_script(mut s,mut worker)
+        queries = std.num.max(queries,s.exchange.answers.len())
+        if s.busy { std.time.sleep(std.time.millis(1)) }
+    }
+    queries
+}
+
+test "CRM reuses SQLite reads and keeps the latest text during a search" {
+    provide { std.sys.Host } {
+        if !std.sys.Fs.exists(worker_path())? { return }
+        let s = State { board:Board { title:"Test",widgets:[] } }
+        assert load_demo(mut s).is_none()
+        let i = find_widget(s.board,"crm") ?? fail kit.InvalidBoard {}
+        s.selected = .Some(i)
+        let worker:Option<std.sys.IoChild> = .None
+        defer { if move worker is .Some(child) { std.sys.IoChild.abort(move child) } }
+        for action in ["onClick:open-co1","back:0"] {
+            s.request = action.clone()
+            s.busy = true
+            let size = script_input(s.board,i,action,"",[],s.bound_tables).len()
+            assert size < 24576
+            let queries = finish_database_action(mut s,mut worker)
+            assert s.feedback.is_empty() && queries <= 4
+            if action == "onClick:open-co1" { assert s.board.widgets[i].detail.trail.contains("Northwind") }
+        }
+        let .Some(change) = s.board.widgets[i].detail.kids[2].change.clone() else { fail kit.InvalidBoard {} }
+        for text in ["n","no","nor","north"] {
+            let _ = on(mut s,.Change(i,"query",text.clone(),change.clone()),ui.Cmds.new<Msg>())
+            assert s.busy
+            let j = kit.binding(s.board.widgets[i].state,"query") ?? fail kit.InvalidBoard {}
+            assert s.board.widgets[i].state[j].text == .Some(text.clone())
+            let _ = poll_script(mut s,mut worker)
+        }
+        let _ = finish_database_action(mut s,mut worker)
+        assert s.feedback.is_empty() && s.typing.is_empty()
+        assert s.board.widgets[i].sources[2].contains("open-co1") && !s.board.widgets[i].sources[2].contains("open-co2")
+    }
+}
+
 priv fn database_action(mut s:State,action:str) needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } {
     let worker:Option<std.sys.IoChild> = .None
     defer { if move worker is .Some(child) { std.sys.IoChild.abort(move child) } }
@@ -7,10 +50,7 @@ priv fn database_action(mut s:State,action:str) needs { std.sys.Fs,std.sys.Proce
     s.request = action.clone()
     s.feedback = ""
     s.busy = true
-    while s.busy {
-        let _ = poll_script(mut s,mut worker)
-        if s.busy { std.time.sleep(std.time.millis(2)) }
-    }
+    let _ = finish_database_action(mut s,mut worker)
 }
 
 test "in-memory previews use SQLite and show successful changes in the inspector" {

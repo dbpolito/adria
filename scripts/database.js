@@ -3,13 +3,14 @@ let cursor=0
 const tables=new Map()
 const reads=new Map()
 function request(op) {
-  const write=["insert","update","delete","sync"].includes(op.op)
+  const write=["insert","update","delete","sync","migrate"].includes(op.op)
   const key=JSON.stringify(op)
   if(write) reads.clear()
   else if(reads.has(key)) return reads.get(key)
   const answer=context.answers[cursor++]
   if(!answer) throw {request:op}
   if(key!==JSON.stringify(answer.query)) throw Error("Database requests changed during render")
+  if(answer.reads) for(const read of answer.reads) reads.set(JSON.stringify(read.query),read.value)
   if(!write) reads.set(key,answer.value)
   return answer.value
 }

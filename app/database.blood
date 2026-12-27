@@ -304,6 +304,24 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     let bytes = std.bytes.of_str(query)
     let q = std.json.Cursor.new(bytes.view_of())
     let op = q.field("op")?.as_str()?
+    // Remember query shapes and parameters, never result rows. Re-read them
+    // together in the next catalog transaction to avoid one VM run per cell.
+    let extra = ""
+    if op == "catalog" && s.draft.is_none() {
+        if s.read_plan.lookup(app) is .Some(plan) {
+            let reads:Vec<str> = []
+            let size = 0u64
+            for sql in plan {
+                let value = db_query(mut db,app,sql,mut ignored) ?? continue
+                size += sql.len() + value.len()
+                if size > 24576 { break }
+                reads.push("{\"query\":$sql,\"value\":$value}")
+            }
+            extra = ",\"reads\":[${std.text.join(reads,",")}]"
+        }
+    } else if kit.one_of(op,["get","sum","count"]) && query.len() <= 1024 && q.get_field("search")? is .Some(search) && search.raw()?[0] == 110 {
+        remember_read(mut s,app,query)
+    }
     if op == "bound" { s.exchange.bindings.push(q.field("name")?.as_str()?) }
     else if changed && op != "migrate" && (s.draft.is_some() || s.request == "mount") {
         // A drag updates the widget before its mount callback. Only mirror
@@ -318,5 +336,13 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     }
     let _ = db.exec("ROLLBACK")?
     if changed { s.exchange.changes.push(DbChange { app:app.clone(),query:query.clone() }) }
-    s.exchange.answers.push("{\"query\":$query,\"value\":$result}")
+    s.exchange.answers.push("{\"query\":$query,\"value\":$result$extra}")
+}
+
+priv fn remember_read(mut s:State,app:str,query:str) {
+    let plan = s.read_plan.lookup(app) ?? []
+    if plan.contains(query) { return }
+    if plan.len() >= 16 { let _ = plan.remove(0) ?? "" }
+    plan.push(query.clone())
+    s.read_plan.insert(app.clone(),move plan)
 }

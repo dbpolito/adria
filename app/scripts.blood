@@ -34,15 +34,25 @@ priv fn script_input(board: Board,index: u64,action: str,result_field: str,answe
     input.end_array()
     input.key("widgets")
     input.begin_array()
+    // The VM only consumes the active program and the widgets' bindings.
+    // Layout trees and unrelated programs never need to cross the pipe.
     for w in board.widgets {
-        if w.id == board.widgets[index].id || bound.is_empty() { input.raw(widget_json(w)) ?? (); continue }
-        let other = w.clone()
-        for table in bound {
-            if table.app == w.id && kit.state_index(other.state,table.name) is .Some(k) {
-                let _ = other.state.remove(k) ?? continue
+        input.begin_object()
+        input.field_str("id",w.id)
+        if w.id == board.widgets[index].id {
+            input.field_str("program",w.program)
+            input.field_raw("state",kit.state_json(w.state)) ?? ()
+            if !w.initial_state.is_empty() { input.field_raw("initialState",w.initial_state) ?? () }
+        } else {
+            let fields = w.state.clone()
+            for table in bound {
+                if table.app == w.id && kit.state_index(fields,table.name) is .Some(k) {
+                    let _ = fields.remove(k) ?? continue
+                }
             }
+            input.field_raw("state",kit.state_json(fields)) ?? ()
         }
-        input.raw(widget_json(other)) ?? ()
+        input.end_object()
     }
     input.end_array()
     input.end_object()
@@ -64,7 +74,11 @@ priv fn start_worker(exe:str) -> std.sys.IoChild needs { std.sys.Process } fails
 
 priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
     let changed = exchange_script(mut s,mut worker)
-    if !s.busy { s.protect_draft_state = false }
+    if !s.busy {
+        s.protect_draft_state = false
+        s.typing = ""
+        s.retype = false
+    }
     if !s.busy && s.draft.is_some() {
         s.draft = .None
         if s.palette { s.notice = s.feedback.clone() }
@@ -110,6 +124,10 @@ priv fn script_result(s: State,reply: str) -> Board fails { kit.InvalidBoard,std
 
 priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
     let now = std.perf.now_ns()
+    if s.retype && s.exchange.sent == 0 {
+        s.exchange = Exchange {}
+        s.retype = false
+    }
     if s.exchange.request.is_empty() {
         let bytes = if s.draft is .Some((board,index)) {
                 s.exchange.app = board.widgets[index].id.clone()
@@ -136,14 +154,15 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
     let expired = now - s.exchange.started >= 3_000_000_000
     let failed = expired
     if !expired {
-        let x = s.exchange
-        if x.sent < x.request.len() {
-            let n = child.write_some(x.request[x.sent..x.request.len()]) catch {
+        while s.exchange.sent < s.exchange.request.len() {
+            let n = child.write_some(s.exchange.request[s.exchange.sent..s.exchange.request.len()]) catch {
                 std.sys.IoError { kind:.WouldBlock,.. } => 0
                 std.sys.IoError { .. } => { failed = true; 0 }
             }
+            if n == 0 { break }
             s.exchange.sent += n
-        } else {
+        }
+        if s.exchange.sent == s.exchange.request.len() {
             let n = child.read_stdout_within(mut s.exchange.response,0) catch {
                 std.sys.IoError { kind:.TimedOut,.. } => 1
                 std.sys.IoError { .. } => 0
@@ -165,6 +184,13 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
     if move prev is .Some(other) { std.sys.IoChild.abort(move other) }
     let len = s.exchange.response.len()
     if len == 0 || s.exchange.response.view_of()[len - 1] != 10 { return false }
+    // Drain the complete old reply before reusing the pipe. Discard
+    // speculative writes and results derived from superseded input.
+    if s.retype {
+        s.exchange = Exchange {}
+        s.retype = false
+        return false
+    }
     let reply = s.exchange.response.to_str() ?? ""
     if reply.starts_with("@") {
         s.feedback = ""
