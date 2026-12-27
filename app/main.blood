@@ -26,6 +26,7 @@ priv struct State {
     typing: str = ""
     retype: bool = false
     tool_config: str = ""
+    tool_worker: bool = false
     tool_wait: bool = false
     tool_confirmed: bool = false
     tool_due: Map<str,u64> = Map.new()
@@ -556,6 +557,10 @@ pub fn main() -> u8 {
                 if workspace_command(args,mut state) is .Some(code) { return code }
                 args = []
             } else if args.len() == 1 && kit.one_of(args[0],["--showcase","--compile-demo","--gallery"]) {
+                if args[0] == "--showcase" && state.tool_config.is_empty() &&
+                    (std.sys.Fs.exists(tool_executable(exe)) ?? false) {
+                    state.tool_config = "--learn"
+                }
                 if load_demo(mut state) is .Some(status) { return status }
                 if args[0] == "--compile-demo" { return compile_demo(state) }
                 state.open_gallery = args[0] == "--gallery"

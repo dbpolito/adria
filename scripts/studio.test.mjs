@@ -84,7 +84,7 @@ test('every showcase app opens from editable local files with the current exampl
   const reopened=call('--compile-workspace')
   assert.equal(reopened.status,0,reopened.stderr)
   const {widgets}=JSON.parse(reopened.stdout)
-  assert.equal(widgets.length,29)
+  assert.equal(widgets.length,30)
   for(const w of widgets) {
     const path=join(root,'apps',w.id)
     assert.equal(existsSync(join(path,'index.state.json')),false)

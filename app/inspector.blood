@@ -150,7 +150,7 @@ priv fn sync_source_scroll_at(mut s: State,mut scene: ui.Scene<Msg>,page: ui.Id)
 
 priv fn inspector(s: State,w: kit.Widget,width: f32,mut v: ui.View<Msg>) {
     let entry = if !s.save_path.is_empty() { "index.js" } else { s.source_files.lookup(w.id) ?? "Script" }
-    source_panel(w,s.code,source_id(w,s.code.part),s.source_top,width,false,mut v,entry,!s.tool_config.is_empty())
+    source_panel(w,s.code,source_id(w,s.code.part),s.source_top,width,false,mut v,entry,tools_enabled(s.tool_config,w.id))
     if s.code.part == "Database" { table_view(w,s.viewer,width,mut v) }
 }
 

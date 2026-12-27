@@ -11,7 +11,7 @@ test('the shared canvas opens every example and retains edits across gallery nav
   t.after(()=>w.close())
   const scene=read('workspace.json').toString()
   const {workspace:{widgets}}=JSON.parse(scene)
-  assert.equal(widgets.length,29)
+  assert.equal(widgets.length,30)
   w.scene(scene,false)
   let time=1,frame=w.step(time)
   const find=text=>frame.runs.find(run=>run.text===text)

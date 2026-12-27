@@ -19,7 +19,7 @@ priv fn example_actions(mut s:State,mut board:Board) needs { std.sys.Fs } fails 
 // Desktop and --compile-demo share the same pages and scene fixtures.
 priv fn load_demo(mut s:State) -> Option<u8> needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
     let paths = showcase_paths()
-    for name in ["crm","planner","insights","directory","billing","onboarding","controls","counter","fluent"] {
+    for name in ["crm","planner","insights","learn","directory","billing","onboarding","controls","counter","fluent"] {
         paths.push("examples/$name.js")
     }
     if load_pages(mut s,paths,"Examples",false) is .Some(status) { return .Some(status) }

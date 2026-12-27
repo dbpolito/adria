@@ -44,7 +44,7 @@ Drag empty space to pan. Use the wheel, pinch or dock to zoom. Drag a widget to 
 
 ## Explore the showcase
 
-Desktop and browser open the same 29 widgets. Try Accounts CRM, Project planner or Sales analytics. Press Escape to return to the canvas. Zoom in to see live previews, or open Gallery for the 113 individual components.
+Desktop and browser open the same 30 widgets. Try Accounts CRM, Project planner or Microsoft Learn. Press Escape to return to the canvas. Zoom in to see live previews, or open Gallery for the 113 individual components.
 
 Add a company in Customers. Open Revenue report and check that the company count increased. Change the reporting period. In Product roadmap, move a task into Completed and watch the total. In Settings, edit the workspace preferences. These examples use local data.
 

@@ -77,10 +77,18 @@ priv fn worker_path() -> str {
     if std.os.windows() { ".\\adria.exe" } else { "./adria" }
 }
 
+priv fn tool_executable(exe:str) -> str {
+    let root = std.path.parent(exe) ?? "."
+    if std.os.windows() { "$root/adria-tools.exe" } else { "$root/adria-tools" }
+}
+
+priv fn tools_enabled(config:str,id:str) -> bool {
+    !config.is_empty() && (config != "--learn" || id == "learn")
+}
+
 priv fn start_worker(exe:str,config:str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
     if !config.is_empty() {
-        let root = std.path.parent(exe) ?? "."
-        let cmd = std.sys.command(if std.os.windows() { "$root/adria-tools.exe" } else { "$root/adria-tools" })
+        let cmd = std.sys.command(tool_executable(exe))
         std.sys.arg(mut cmd,config)
         std.sys.arg(mut cmd,if exe.is_empty() { worker_path() } else { exe.clone() })
         return std.sys.spawn_io(cmd,std.sys.SpawnOptions.piped())?
@@ -163,17 +171,22 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         if s.exchange.answers.is_empty() { s.exchange.started = now }
         s.exchange.request = move bytes
     }
+    let connected = tools_enabled(s.tool_config,s.exchange.app)
+    if connected != s.tool_worker {
+        let previous = std.mem.replace(mut worker,.None)
+        if move previous is .Some(stale) { std.sys.IoChild.abort(move stale) }
+        s.tool_worker = connected
+    }
     let old = std.mem.replace(mut worker,.None)
     let child = match move old {
         .Some(c) => move c
-        .None => start_worker(s.executable,s.tool_config) catch { std.sys.IoError { .. } => {
+        .None => start_worker(s.executable,if connected { s.tool_config.clone() } else { "" }) catch { std.sys.IoError { .. } => {
             s.busy = false
             s.exchange = Exchange {}
             s.feedback = "Could not start Adria's PsychoScript worker."
             return true
         } }
     }
-    let connected = !s.tool_config.is_empty()
     let expired = now - s.exchange.started >= (if connected { 60_000_000_000u64 } else { 3_000_000_000u64 })
     let failed = expired
     if !expired {

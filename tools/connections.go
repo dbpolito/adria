@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,6 +42,7 @@ type config struct {
 }
 type host struct {
 	config
+	showcase bool
 	dir, exe string
 	grants   map[string][]tool
 	mu       sync.Mutex
@@ -62,13 +64,23 @@ type tool struct {
 var namePattern = regexp.MustCompile(`^[A-Za-z_][\w-]*$`)
 var variable = regexp.MustCompile(`\{env:([A-Za-z_]\w*)\}`)
 
+// The showcase must never auto-load executable commands from a local file.
+//
+//go:embed learn.json
+var showcaseConfig []byte
+
 func load(file, exe string) (*host, error) {
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return nil, err
+	data := showcaseConfig
+	if file != "--learn" {
+		var err error
+		data, err = os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
 	}
 	h := &host{dir: filepath.Dir(file), exe: exe, grants: map[string][]tool{}, sessions: map[string]*mcp.ClientSession{}, lists: map[string]map[string]*mcp.Tool{}, catalogs: map[string][]tool{}}
-	if err = json.Unmarshal(data, &h.config); err != nil {
+	h.showcase = file == "--learn"
+	if err := json.Unmarshal(data, &h.config); err != nil {
 		return nil, err
 	}
 	for id, p := range h.Apps {

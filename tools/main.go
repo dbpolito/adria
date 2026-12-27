@@ -111,7 +111,9 @@ func (h *host) render(p *page, r request, line string) (string, error) {
 		err = json.Unmarshal([]byte(text), &out)
 		return out, err
 	}
-	discover := r.Action != "mount" || r.Wait
+	// The showcase uses query loaders only. Submitting a search first paints
+	// its loading view, even if the MCP handshake is slow or offline.
+	discover := (r.Action != "mount" && !h.showcase) || r.Wait
 	out, err := evaluate("", p.snapshot, discover)
 	if err == nil && out.Searched && !r.Defer && !discover {
 		out, err = evaluate("", p.snapshot, true)

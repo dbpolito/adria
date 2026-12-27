@@ -151,6 +151,17 @@ values and explicitly bound collections.
 
 ### Connected pages (desktop)
 
+Run `./run.sh --showcase` and open **Microsoft Learn** for a working example.
+With Go 1.25+ installed, the launcher builds `adria-tools` automatically.
+Search or select a suggested topic to send a query to the
+[free Microsoft Learn MCP server](https://learn.microsoft.com/en-us/training/support/mcp).
+No credentials are required. The built-in grant in [tools/learn.json](tools/learn.json)
+allows only `microsoft_docs_search` for this page. Use **Article URL** to copy
+a result's address. Browser previews and installations without the helper use
+three local samples. An explicit `--tools` configuration replaces the showcase
+grant. To enable live search in a workspace that includes the `learn` app, run
+`./adria --tools tools/learn.json --workspace Adria.workspace`.
+
 Build the optional `adria-tools` helper with Go 1.25+ and keep it beside
 `adria`. On Windows use `go -C tools build -o ../adria-tools.exe .`.
 Try the public GitHub example:

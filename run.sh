@@ -17,7 +17,7 @@ else
 fi
 
 for arg in "$@"; do
-    if [ "$arg" = --tools ]; then
+    if [ "$arg" = --tools ] || { [ "$arg" = --showcase ] && command -v go >/dev/null; }; then
         make adria-tools >&2
         break
     fi

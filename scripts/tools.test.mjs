@@ -164,3 +164,44 @@ test('REST grants validate arguments, keep headers private and report failures',
   assert.match(await render(1,{wait:true}),/Invoice/)
   assert.deepEqual(requests,[['/orders?id=1','private-value']])
 })
+
+test('Learn showcase waits for submit and displays copyable article URLs',async t=>{
+  const {widgets:[learn]}=JSON.parse(execFileSync(app,['--compile-page','examples/learn.js']))
+  assert.match(JSON.stringify(learn.preview),/Sample/)
+  const builtIn=worker(t,'--learn')
+  const request={id:'learn',action:'mount',widgets:[learn]}
+  assert.match(await builtIn({...request,defer:true}),/"badge":"MCP"/)
+
+  // Exercise the page against a local fixture so tests never contact Microsoft.
+  const queries=[]
+  const url='https://learn.microsoft.com/dotnet/'
+  const server=createServer((req,res)=>{
+    queries.push(new URL(req.url,'http://localhost').searchParams.get('query'))
+    res.end(JSON.stringify({results:[{title:'.NET guide',contentUrl:url,content:'# Heading\nRead [this guide](https://example.org).'}]}))
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const dir=await mkdtemp(join(tmpdir(),'adria-learn-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const file=join(dir,'tools.json')
+  await writeFile(file,JSON.stringify({
+    api:{learn:{microsoft_docs_search:{url:`http://127.0.0.1:${server.address().port}/search`}}},
+    apps:{learn:{read:['learn.microsoft_docs_search']}}
+  }))
+  const run=worker(t,file)
+  learn.state.search='.NET'
+  await run({...request,wait:true})
+  assert.deepEqual(queries,[])
+  const loading=await run({...request,action:'onClick:search-docs'})
+  assert.match(loading,/^~.*Searching Microsoft Learn/)
+  Object.assign(learn.state,JSON.parse(loading.slice(1)).patches[0].state)
+  const result=JSON.parse(await run({...request,wait:true})).patches[0]
+  const [title,excerpt,button]=result.detail.column.at(-1).column[0].card
+  assert.equal(title.text,'.NET guide')
+  assert.equal(excerpt.text,'Read this guide.')
+  const opened=JSON.parse(await run({...request,action:button.onClick.script})).patches[0]
+  assert.equal(opened.state.source,url)
+  assert.ok(opened.detail.column.some(node=>node.input==='source' && node.copyable))
+  assert.deepEqual(queries,['.NET'])
+})

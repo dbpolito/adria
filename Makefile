@@ -4,7 +4,7 @@
 
 all: adria
 
-adria-tools: $(wildcard tools/*.go tools/*.js tools/go.*)
+adria-tools: $(wildcard tools/*.go tools/*.js tools/*.json tools/go.*)
 	go -C tools build -trimpath -o ../adria-tools .
 
 rebuild: all

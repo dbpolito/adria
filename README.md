@@ -8,7 +8,7 @@ or have OpenCode generate one. Blood validates and renders its output.
 [Live demo](https://adria-demo.dbpolito.dev/) · [Documentation](docs/index.md) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md)
 
 After `make` and `npm ci`, run `npm run demo:build` and serve `site-demo/` over HTTP.
-The browser and desktop demos open the same canvas of 29 examples. Changes
+The browser and desktop demos open the same canvas of 30 examples. Changes
 last until reload. OpenCode generation and local file editing require the desktop app.
 
 For native Blood apps, see the [UI kit](kit/README.md). Try the standalone
@@ -142,7 +142,9 @@ scripts in a separate process. Building requires no `npm install`, and
 running Adria requires no Node.js.
 For [MCP and REST](APPLICATIONS.md#connected-pages-desktop), build the optional
 native helper with `make adria-tools` (Go 1.25+). `./run.sh --tools …` builds it
-automatically. The full test suite also builds the helper. Keep `adria-tools`
+automatically. With Go installed, `./run.sh --showcase` also builds it so you can
+search **Microsoft Learn** via MCP without an API key. The full test suite also
+builds the helper. Keep `adria-tools`
 beside `adria` when copying the binaries to a machine without build tools.
 `make test` checks both modes. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
@@ -165,7 +167,7 @@ See the [Lucide and Feather licenses](docs/assets/live/LUCIDE.txt).
 
 ### Explore the demo
 
-On first launch `./adria` creates `Adria.workspace/` with all 29 examples.
+On first launch `./adria` creates `Adria.workspace/` with all 30 examples.
 Later launches reopen your copy. Use `./adria --showcase` to preview the
 current checkout's examples without saving changes. To get an editable copy
 after an update, run `./adria --init-examples NewExamples` and then
