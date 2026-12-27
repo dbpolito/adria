@@ -81,7 +81,9 @@ function sourceFor(program){
         return invokeTool(server+"."+name,args)
       }
     }
+    let searched=false
     function search(options={}){
+      searched=true
       if(typeof options==="string") options={query:options}
       const {namespace,query="",offset=0,limit=100}=options
       const matches=catalog.filter(t=>(!namespace || t.names[0]===namespace) &&
@@ -110,7 +112,7 @@ function sourceFor(program){
         active=true
         return JSON.stringify({data:await load()})
       }
-      return JSON.stringify({patches,keys:[...loaders.keys()],refresh:[...refresh]})
+      return JSON.stringify({patches,keys:[...loaders.keys()],refresh:[...refresh],searched})
     } catch(e){
       if(e?.request) return JSON.stringify({request:e.request})
       throw e
@@ -136,19 +138,25 @@ export function connectedPages(host,exe){
       page.snapshot=new Map(cache)
     }
     if(request.catalog) return '#'+JSON.stringify((await host.catalog(id)).map(describe))
-    const catalog=host.available && action==='mount' && !request.wait
+    let catalog=host.available && action==='mount' && !request.wait
       ?host.available(id):await host.catalog(id)
     const inputJSON=JSON.stringify({id,event:action,answers,widgets:widgets.map(w=>({
       id:w.id,state:w.state??{},initialState:w.initialState
     }))})
     const mode=action==='mount'?'render':request.confirmed && /^(onClick|onSubmit):/.test(action)?'confirmed':'action'
     async function evaluate(loadKey=''){
-      const dispatch=dispatcher(catalog,loadKey?'load':mode,loadKey?[]:page.calls)
+      const list=loadKey?await host.catalog(id):catalog
+      const dispatch=dispatcher(list,loadKey?'load':mode,loadKey?[]:page.calls)
       const bindings={inputJSON,cacheJSON:JSON.stringify([...page.snapshot]),loadKey,
-        catalog:catalog.map(t=>({...describe(t),names:t.path.split('.')}))}
+        catalog:list.map(t=>({...describe(t),names:t.path.split('.')}))}
       return JSON.parse(await execute(exe,source,bindings,dispatch))
     }
     let result=await evaluate()
+    const discovery=result.searched && catalog.some(t=>t.provisional)
+    if(discovery && !request.defer){
+      catalog=await host.catalog(id)
+      result=await evaluate()
+    }
     if(result.request) return '@'+JSON.stringify(result.request)
     for(const key of result.refresh){
       cache.delete(key)
@@ -177,7 +185,7 @@ export function connectedPages(host,exe){
       result=await evaluate()
       if(result.request) return '@'+JSON.stringify(result.request)
     }
-    const loading=result.keys.some(key=>!page.snapshot.has(key))
+    const loading=(discovery && request.defer) || result.keys.some(key=>!page.snapshot.has(key))
     const reply=await execute(exe,normalize,{inputJSON:JSON.stringify(request),outputJSON:JSON.stringify(result.patches)})
     return (loading?'~':'')+reply
   }

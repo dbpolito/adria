@@ -108,7 +108,7 @@ test('REST grants validate arguments, keep headers private and report failures',
   const file=join(dir,'config.json')
   const url=`http://127.0.0.1:${server.address().port}/orders`
   await writeFile(file,JSON.stringify({
-    api:{store:{get:{url,headers:{Authorization:'private-value'},
+    api:{store:{get:{url,description:'Lookup invoice',headers:{Authorization:'private-value'},
       inputSchema:{type:'object',properties:{id:{type:'integer'}},required:['id']}},
       secret:{url}}},
     apps:{sample:{read:['store.get']}}
@@ -116,6 +116,12 @@ test('REST grants validate arguments, keep headers private and report failures',
   const host=connections(file)
   t.after(()=>host.close())
   const run=connectedPages(host,app)
+  const discover={id:'sample',action:'mount',widgets:[{id:'sample',state:{},
+    program:`export default function Sample({ui,search}) {
+      return ui.text(search("invoice").items[0]?.path??"Loading")
+    }`}]}
+  assert.match(await run({...discover,defer:true}),/^~.*Loading/)
+  assert.match(await run(discover),/tools.store.get/)
   const render=(id,options={})=>run({id:'sample',action:'mount',widgets:[{id:'sample',state:{id},
     program:`export default function Sample({ui,query,tools,state}) {
       const row=query("order-"+state.id,()=>tools.store.get({id:state.id}))

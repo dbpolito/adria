@@ -49,7 +49,9 @@ async function http(endpoint,args,signal){
     if((size+=chunk.length)>262144) throw Error('Response exceeds 256 KiB')
     chunks.push(chunk)
   }
-  return size?JSON.parse(Buffer.concat(chunks).toString()):null
+  if(!size) return null
+  try { return JSON.parse(Buffer.concat(chunks).toString()) }
+  catch { throw Error('Expected a JSON response') }
 }
 
 export function connections(file){
@@ -118,6 +120,7 @@ export function connections(file){
       {name,arguments:args},undefined,{signal,timeout:20000}))}
   }
   const catalogs=new Map()
+  const ready=new Map()
   async function catalog(app){
     if(!grants.has(app)) throw Error(`No tools granted to ${app}`)
     if(!catalogs.has(app)) catalogs.set(app,Promise.all([...grants.get(app)].map(async([path,kind])=>{
@@ -131,19 +134,15 @@ export function connections(file){
         return value
       }}
     })).catch(error=>{catalogs.delete(app);throw error}))
-    return catalogs.get(app)
+    const list=await catalogs.get(app)
+    ready.set(app,list)
+    return list
   }
   // Render against the grant list immediately. Discovery can involve a
   // network handshake, so only loaders, actions and the inspector await it.
-  const ready=new Map()
   function available(app){
     return ready.get(app)??[...grants.get(app)].map(([path,kind])=>({
-      path,kind,description:path,input:{type:'object'},
-      async call(args,signal){
-        const list=await catalog(app)
-        ready.set(app,list)
-        return list.find(tool=>tool.path===path).call(args,signal)
-      }
+      path,kind,description:path,input:{type:'object'},provisional:true
     }))
   }
   return {grants,catalog,available,async close(){
