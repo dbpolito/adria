@@ -37,6 +37,18 @@ for destructive actions. Use `.confirm("Remove this item?")` to request confirma
 
 See [UI kit research](REFERENCES.md) for the design references and follow-up ideas.
 
+`kit.button("Add").icon("plus").size("md")` and
+`kit.badge("Ready").icon("checkmark").color("success")` share the same
+caption formatter. Use `.trailing_icon("arrow.right")` after a label.
+`sm`, `md` and `lg` set standalone control heights to 30, 36 and 42 points.
+`.read_only()`, `.copyable()` and `.clearable()` configure text inputs.
+The host handles `copy` actions by writing `action.name` to the clipboard.
+Forward `.FocusItem(id)` to `cmds.focus(id)` for keyboard menu navigation.
+The Adria host also implements nested panel dismissal and `.confirm_discard()`.
+
+The [recipe guide](../docs/recipes.md) covers form validation, typed resource
+actions and other page-level helpers which run inside the PsychoScript worker.
+
 ## Handle events
 
 Attach `.hover_popover(kit.popover("",[kit.text("Details")]))` to a component for a floating preview, or `.on_hover(kit.increment("visits"))` for an action on pointer entry. The host tracks the trigger and panel bounds while the preview is open.

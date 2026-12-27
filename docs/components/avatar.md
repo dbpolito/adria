@@ -26,6 +26,7 @@ Type a dot after `ui.avatar(…)` in the editor for suggestions.
 | `.equals(value)` | Change the value that makes show pass. |
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
 | `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.presence(status)` | Show an online, away, busy or offline indicator. |
 
 ## Snapshot schema
 

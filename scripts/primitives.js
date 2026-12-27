@@ -20,7 +20,7 @@ export const change = [...keys("explicit_change_keys"), ...reactiveChange]
 export const submit = [...keys("explicit_submit_keys"), ...reactiveSubmit]
 
 export function embedSdk(js) {
-  return js.replaceAll("ADRIA_COMPONENTS", JSON.stringify(components))
+  return js.replace("ADRIA_RECIPES", () => readFileSync(new URL("./recipes.js",import.meta.url),"utf8").replaceAll("\r\n","\n"))
     .replaceAll("ADRIA_CONTAINERS", JSON.stringify(containers))
     .replaceAll("ADRIA_PAGE_MODIFIERS", JSON.stringify(pageModifiers))
     .replaceAll("ADRIA_MODIFIERS", JSON.stringify(modifiers))

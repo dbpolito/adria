@@ -15,12 +15,11 @@ controls in Blood and uses the same page definitions on desktop and the web.
 - **Accessible feedback:** expose descriptions, errors and invalid state through
   the Blood field accessibility API and its browser mirror. Check that a screen
   reader announces a change once, without moving focus.
-- **Button icons:** allow a leading or trailing symbol beside an action label.
-  Measure it in the same place for grouped buttons, menus and dialog footers.
-  Check long translated labels and the loading state at narrow widths.
-- **Repeatable fields:** adapt [Filament’s repeater](https://filamentphp.com/docs/5.x/forms/repeater)
-  to a bounded list of keyed records. Prototype adding, reordering and deleting
-  rows while preserving focus and validation messages by ID.
+- **Button icons:** the shared caption now supports leading and trailing symbols.
+  Extend vector coverage for platforms with limited font support.
+- **Repeatable fields:** `ui.repeater` follows the add, reorder and remove pattern
+  in [Filament’s repeater](https://filamentphp.com/docs/5.x/forms/repeater).
+  Nested editor paths would remove the need for separate scalar bindings.
 
 When adding a modifier, update `scripts/modifiers.js` and `scripts/modifier-help.js`.
 The editor and reference pages consume both. Keep the interactive example in

@@ -1,0 +1,77 @@
+name: Native and web
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-x86_64
+            sha: 22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a
+          - os: macos-15
+            target: macos-arm64
+            sha: f211878a859e2c230a952092a10b07979783afc18d68ab321f4ea927c3e34355
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld libgtk-3-dev libwayland-dev libxkbcommon-dev libxcb1-dev libxcb-randr0-dev libharfbuzz-dev libfreetype-dev libfontconfig-dev libvulkan-dev
+          mkdir -p "$PWD/.linux"
+          echo "TMPDIR=$PWD/.linux" >> "$GITHUB_ENV"
+      - name: Install Blood
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-${{ matrix.target }}.tar.gz -o blood.tar.gz
+          echo '${{ matrix.sha }}  blood.tar.gz' | shasum -a 256 -c -
+          mkdir compiler
+          tar -xzf blood.tar.gz -C compiler
+          dirname "$(find "$RUNNER_TEMP/compiler" -type f -name blood -print -quit)" >> "$GITHUB_PATH"
+      - run: blood toolchain install 0.0.19
+      - run: npm ci
+      - run: make test
+      - if: runner.os == 'Linux'
+        run: |
+          npm run docs:refresh
+          npm run demo:build
+          git diff --exit-code -- docs examples docmd.config.json
+          npx playwright install --with-deps chromium
+          npm run test:visual
+      - if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diffs
+          path: test-results
+      - if: runner.os == 'Linux' && github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ADRIA_DEPLOY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sites
+          path: |
+            site-web
+            site-demo
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ADRIA_DEPLOY == 'true'
+    environment: production
+    concurrency: adria-production
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sites
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: |
+            deploy --name adria --assets ./site-web
+            deploy --name adria-demo --assets ./site-demo

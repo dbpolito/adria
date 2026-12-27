@@ -1,6 +1,31 @@
 namespace kit
 
+pub const CONTROL_RADIUS: f32 = 7.0
+pub const CONTROL_GAP: f32 = 6.0
+
+pub fn control_height(size:str) -> f32 {
+    if size == "sm" { 30.0 } else if size == "lg" { 42.0 } else { 36.0 }
+}
+
+pub fn control_size(size:str) -> bool { one_of(size,["sm","md","lg"]) }
+
+priv fn semantic(name:str) -> str {
+    if name == "success" { "mint" } else if name == "warning" { "amber" }
+    else if name == "danger" { "rose" } else if name == "info" { "blue" }
+    else { name.clone() }
+}
+
 pub fn web_symbol(name:str) -> str {
+    if name == "plus" { return "+" }
+    if name == "minus" { return "−" }
+    if name == "xmark" { return "×" }
+    if name == "arrow.right" { return "→" }
+    if name == "arrow.left" { return "←" }
+    if name == "arrow.up.right" { return "↗" }
+    if name == "arrow.down" { return "↓" }
+    if name == "pencil" { return "✎" }
+    if name == "star" { return "☆" }
+    if name == "ellipsis" { return "…" }
     if name == "chevron.left" { return "‹" }
     if name == "chevron.right" { return "›" }
     if name == "heart.fill" { return "♥" }
@@ -44,7 +69,8 @@ pub fn appearance(light: bool,accent: str) -> Theme {
     Theme { accent:if accent.is_empty() { LILAC } else { tint(accent) } }
 }
 
-pub fn tone(t: Theme,name: str) -> u32 {
+pub fn tone(t: Theme,value: str) -> u32 {
+    let name = semantic(value)
     if name == "lilac" || name == "accent" { return t.accent }
     if name == "ink" { return t.text }
     if name == "muted" { return t.muted }
@@ -54,7 +80,7 @@ pub fn tone(t: Theme,name: str) -> u32 {
         if name == "rose" { return 0xb93256 }
         if name == "amber" { return 0x975712 }
     }
-    tint(name)
+    palette(name)
 }
 
 pub fn hairline(t: Theme) -> ui.Color {
@@ -80,7 +106,9 @@ pub fn control(color: u32,active: bool) -> ui.Style {
 
 pub fn ink(rgb: u32) -> ui.Color { ui.Color.from_rgb(rgb, 1.0) }
 
-pub fn tint(name: str) -> u32 {
+pub fn tint(name: str) -> u32 { palette(semantic(name)) }
+
+priv fn palette(name: str) -> u32 {
     if name.starts_with("#") && name.len() == 7 {
         let bytes = std.text.from_hex(name[1..7]) ?? []
         if bytes.len() == 3 { return bytes[0].to_u32() * 65536 + bytes[1].to_u32() * 256 + bytes[2].to_u32() }

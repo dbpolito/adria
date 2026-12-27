@@ -36,6 +36,8 @@ Type a dot after `ui.dateTimePicker(…)` in the editor for suggestions.
 | `.month(month)` | Month number, from 1 (January) to 12 (December). |
 | `.onChange(action)` | Run after the binding changes. |
 | `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
+| `.disabledDates(dates)` | Up to 100 YYYY-MM-DD dates unavailable as individual days or range endpoints. |
+| `.sundayFirst(boolean)` | Start weeks on Sunday instead of Monday. |
 
 ## Snapshot schema
 

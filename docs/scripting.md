@@ -340,6 +340,14 @@ export default function Accounts({ ui, state }) {
 
 ### Field feedback
 
+Try `./adria --page examples/billing.js` for a complete validated form.
+`ui.form(...children).onSubmit(save)` connects Return and buttons marked
+`.submit()`. Use `.required()`, `.email()`, `.maxLength(120)` and
+`.validate(value => message)` to block submission. Hidden fields are skipped.
+Use `ui.decimal("amount", 2)` with a string binding for signed decimal input.
+`examples/directory.js` demonstrates row and bulk actions in `ui.resourceTable`.
+`examples/onboarding.js` combines a wizard and tag editor.
+
 Use `.label()` to identify a field and `.hint()` for an example that disappears
 when someone types. `.description()` stays visible until `.error()` supplies a
 message. Pass an empty string to restore the description. Both accept `{field}`

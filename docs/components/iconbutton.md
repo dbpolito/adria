@@ -34,6 +34,7 @@ Type a dot after `ui.iconButton(…)` in the editor for suggestions.
 | `.disabled(field)` | Block clicks when this numeric field is positive. |
 | `.loading(field)` | Show Working… and block clicks when this numeric field is positive. |
 | `.onClick(action)` | Run a callback, an action object or a sequence of up to 12 actions. |
+| `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
 
 ## Snapshot schema
 

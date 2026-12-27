@@ -1,5 +1,32 @@
 namespace adria
 
+test "undo consumes a toast once and restores the original record" {
+    let state = State { selected:.Some(0), board:updated(toolkit_board(),"""
+        {"update":"orders","state":{"order":1},"detail":{"button":"Archive",
+          "onClick":[{"set":"order","to":3},{"toast":"Archived","progress":"order","undo":{"set":"order","to":1}}]}}
+        """)? }
+    let action = state.board.widgets[0].detail.action.clone()
+    let _ = on(mut state,.Act(0,move action),ui.Cmds.new<Msg>())
+    assert state.toasts.len() == 1 && kit.number(state.board.widgets[0].state,"order") == 3
+    let _ = on(mut state,.UndoToast(0),ui.Cmds.new<Msg>())
+    assert state.toasts.is_empty() && kit.number(state.board.widgets[0].state,"order") == 1
+}
+
+test "nested panels restore their parent and confirm before discarding changed bindings" {
+    let state = State { board:toolkit_board(),selected:.Some(0) }
+    let before = kit.state_json(state.board.widgets[0].state)
+    let _ = on(mut state,.Layer(kit.Node {kind:"dialog",label:"Parent",confirm_discard:"Discard?"}),ui.Cmds.new<Msg>())
+    let _ = on(mut state,.Layer(kit.Node {kind:"drawer",label:"Child"}),ui.Cmds.new<Msg>())
+    let _ = on(mut state,.Back,ui.Cmds.new<Msg>())
+    assert state.parents.is_empty() && state.overlay.is_some()
+    let _ = on(mut state,.Input(0,"query","edited"),ui.Cmds.new<Msg>())
+    let _ = on(mut state,.CloseLayer,ui.Cmds.new<Msg>())
+    assert state.pending_action.is_some() && state.overlay.is_some()
+    let _ = on(mut state,.Confirm,ui.Cmds.new<Msg>())
+    assert state.overlay.is_none() && state.drafts.is_empty()
+    assert kit.state_json(state.board.widgets[0].state) == before
+}
+
 test "hover card stays open across gaps, text and child controls" {
     let s = State { board:updated(toolkit_board(),"""
         {"update":"orders","detail":{"hoverCard":[{"text":"Details"},{"button":"Save","onClick":{"set":"order","to":4}}],"label":"Review"}}

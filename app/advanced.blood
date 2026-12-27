@@ -1,5 +1,18 @@
 namespace adria
 
+priv fn close_layer(mut s:State,cancel:bool,mut cmds:ui.Cmds<Msg>) {
+    let .Some(node) = s.overlay else { return }
+    if cancel && !node.confirm_discard.is_empty() && !s.drafts.is_empty() && s.selected is .Some(i) {
+        if kit.state_json(s.drafts[s.drafts.len()-1]) != kit.state_json(s.board.widgets[i].state) {
+            s.pending_action = .Some(kit.Action { kind:"discard",confirm:node.confirm_discard.clone() })
+            return
+        }
+    }
+    if node.opener != ui.Id.none() { cmds.focus(node.opener) }
+    if !s.drafts.is_empty() { let _ = s.drafts.pop() ?? [] }
+    s.overlay = if s.parents.is_empty() { .None } else { .Some(s.parents.pop() ?? kit.Node { kind:"dialog" }) }
+}
+
 priv fn edit_document(mut s: State) needs { Trackpad } {
     let request = std.mem.replace(mut s.document,.None)
     let .Some((i,kind,name)) = move request else { return }
@@ -21,7 +34,7 @@ priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
         v.scope("kit",from_kit) { mut view =>
             kit.show_panel(s.board.widgets[i],i,s.overlay,width,height,mut view)
             for depth in 0..s.popovers.len() {
-                kit.show_popover(s.board.widgets[i],s.popovers[depth],i,depth,width,height,mut view)
+                kit.show_popover(s.board.widgets[i],s.popovers[depth],i,depth,width,height,mut view,depth + 1 == s.popovers.len())
             }
         }
     }

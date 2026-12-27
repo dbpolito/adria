@@ -20,7 +20,14 @@ export const colors=HighlightStyle.define([
   {tag:t.punctuation,color:'var(--muted)'}
 ])
 
-const methods={...modifiers,page:pageModifiers,accordionGroup:modifiers.column,emptyState:modifiers.card}
+const methods={...modifiers,page:pageModifiers,accordionGroup:modifiers.column,emptyState:modifiers.card,
+  form:[...modifiers.column,'onSubmit'],decimal:modifiers.number,breadcrumbs:modifiers.row,kbd:modifiers.badge,
+  descriptionList:modifiers.keyValue,avatarGroup:modifiers.row,tree:modifiers.column,panels:modifiers.split,
+  verticalTabs:modifiers.sidebar,notifications:[],wizard:modifiers.column,repeater:modifiers.column,
+  tagsInput:modifiers.column,commandPalette:modifiers.column,resourceTable:[],
+  searchSelect:modifiers.column,notice:modifiers.card,datePresets:modifiers.buttonGroup,
+  dashboard:modifiers.column,resourceList:modifiers.column,resourceDetail:modifiers.column,settings:modifiers.column,
+  masterDetail:modifiers.split,editor:modifiers.column,workspace:modifiers.sidebar}
 const constructors=Object.keys(methods).map(label=>({
   label,type:'function',detail:'ui',apply:snippet(label==='page'?'page()':label+'(${})')
 }))

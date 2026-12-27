@@ -12,6 +12,7 @@ pub enum Msg {
     HoverAction(u64,ui.Id,Action)
     LeaveHover(ui.Id)
     PickItem(u64)
+    FocusItem(ui.Id)
     ClosePopover
     SearchSelect(str)
     Picker(PickerEvent)

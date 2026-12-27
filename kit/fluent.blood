@@ -107,6 +107,11 @@ pub fn set_text(name: str,value: str) -> Action { Action { kind:"set",name:name.
 pub fn flip(name: str) -> Action { Action { kind:"toggle",name:name.clone() } }
 pub fn clear_field(name: str) -> Action { Action { kind:"clear",name:name.clone() } }
 pub fn toast(message: str) -> Action { Action { kind:"toast",name:message.clone() } }
+pub fn Action.with_undo(move a:Action,move undo:Action) -> Action {
+    a.undo = [move undo]
+    move a
+}
+pub fn Action.with_progress(move a:Action,binding:str) -> Action { a.progress = binding.clone(); move a }
 pub fn notify(message: str) -> Action { Action { kind:"notify",name:message.clone() } }
 pub fn ask(prompt: str) -> Action { Action { kind:"ask",name:prompt.clone() } }
 pub fn open_page(id: str) -> Action { Action { kind:"open",name:id.clone() } }
@@ -121,11 +126,16 @@ pub fn icon_button(name: str,move action: Action = Action {}) -> Node {
 }
 pub fn dropdown(label: str,move items: Vec<Node>) -> Node {
     if label.trim().is_empty() { return text("") }
+    let actionable = false
     for item in mut items {
+        if item.kind == "divider" { continue }
+        actionable = true
+        if item.kind == "dropdown" { continue }
         if item.kind != "button" || item.text.trim().is_empty() { return text("") }
         item.action.keep_parent = true
         for step in mut item.action.sequence { step.keep_parent = true }
     }
+    if !actionable { return text("") }
     layout_node("dropdown",move items,label)
 }
 pub fn buttons(move items: Vec<Node>) -> Node {
@@ -140,6 +150,28 @@ pub fn empty_state(title:str,description:str,move actions:Vec<Node> = []) -> Nod
     if !description.is_empty() { content.push(text(description).color("muted").align("center")) }
     if !actions.is_empty() { content.push(buttons(move actions).align("center")) }
     card(move content).pad(24.0).gap(10.0)
+}
+
+pub fn breadcrumbs(move items:Vec<Node>) -> Node {
+    let children: Vec<Node> = []
+    for item in items {
+        if !children.is_empty() { children.push(text("›").color("muted")) }
+        children.push(item.clone())
+    }
+    row(move children).gap(CONTROL_GAP)
+}
+
+pub fn kbd(keys:str) -> Node { badge(keys).size("sm").color("muted") }
+
+pub fn avatar_group(initials:Vec<str>) -> Node {
+    let people: Vec<Node> = []
+    for name in initials { people.push(avatar(name)) }
+    row(move people).gap(4.0)
+}
+
+pub fn notifications(move rows:Vec<Vec<str>>) -> Node {
+    if rows.is_empty() { empty_state("All caught up","No unread notifications.") }
+    else { feed(move rows) }
 }
 
 // Controls take binding names. For choices, numeric bindings store the index;
@@ -309,9 +341,26 @@ pub fn Node.description(move n: Node,value: str) -> Node { n.description = value
 pub fn Node.error(move n: Node,value: str) -> Node { n.error = value.clone(); move n }
 pub fn Node.prefix(move n: Node,value: str) -> Node { n.prefix = value.clone(); move n }
 pub fn Node.suffix(move n: Node,value: str) -> Node { n.suffix = value.clone(); move n }
+pub fn Node.icon(move n:Node,value:str) -> Node { n.icon = value.clone(); move n }
+pub fn Node.icons(move n:Node,move values:Vec<str>) -> Node { n.icons = move values; move n }
+pub fn Node.badges(move n:Node,move values:Vec<str>) -> Node { n.badges = move values; move n }
+pub fn Node.presence(move n:Node,value:str) -> Node { n.presence = value.clone(); move n }
+pub fn Node.trailing_icon(move n:Node,value:str) -> Node { n.trailing_icon = value.clone(); move n }
+pub fn Node.shortcut(move n:Node,value:str) -> Node {
+    if valid_shortcut(value) { n.shortcut = std.text.lower(value) }
+    move n
+}
+pub fn Node.read_only(move n:Node,value:bool = true) -> Node { n.read_only = value; move n }
+pub fn Node.clearable(move n:Node,value:bool = true) -> Node { n.clearable = value; move n }
+pub fn Node.copyable(move n:Node,value:bool = true) -> Node { n.copyable = value; move n }
+pub fn Node.panel_width(move n:Node,value:f32) -> Node { n.panel_width = std.num.clamp(value,200.0,1200.0); move n }
+pub fn Node.confirm_discard(move n:Node,value:str = "Discard changes?") -> Node { n.confirm_discard = value.clone(); move n }
+pub fn Node.descriptions(move n:Node,move values:Vec<str>) -> Node { n.descriptions = move values; move n }
+pub fn Node.disabled_dates(move n:Node,move values:Vec<str>) -> Node { n.disabled_dates = move values; move n }
+pub fn Node.sunday_first(move n:Node,value:bool = true) -> Node { n.sunday_first = value; move n }
 pub fn Node.color(move n: Node,value: str) -> Node { n.color = value.clone(); move n }
 pub fn Node.size(move n: Node,value: str) -> Node {
-    if one_of(value,["small","body","title","display"]) { n.size = value.clone() }
+    if one_of(value,["small","body","title","display"]) || control_size(value) { n.size = value.clone() }
     move n
 }
 pub fn Node.weight(move n: Node,value: str) -> Node {
@@ -469,6 +518,8 @@ priv fn mount_fields(n: Node,mut state: Vec<Binding>) {
 }
 
 priv fn mount_action(a: Action,mut state: Vec<Binding>) {
+    default_field(mut state,a.progress,false)
+    for undo in a.undo { mount_action(undo,mut state) }
     if a.kind == "increment" || a.kind == "toggle" || a.kind == "set" {
         default_field(mut state,a.name,a.text.is_some())
     }

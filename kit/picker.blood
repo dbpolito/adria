@@ -84,6 +84,7 @@ pub fn update_picker(mut p: Popover,i: u64,event: PickerEvent) -> Option<Msg> {
         .Day(d) => {
             if p.node.kind == "monthPicker" || d == 0 || d > month_days(p.node.year,p.node.month) { return .None }
             let date = iso_date(p.node.year,p.node.month,d)
+            if one_of(date,p.node.disabled_dates) { return .None }
             if p.node.kind == "dateTimePicker" { p.draft.date = move date; return .None }
             if p.node.kind == "dateRange" {
                 if !p.draft.choosing_end {
@@ -101,7 +102,8 @@ pub fn update_picker(mut p: Popover,i: u64,event: PickerEvent) -> Option<Msg> {
             return .None
         }
         .Apply => {
-            if p.node.kind != "dateTimePicker" || p.draft.date.is_empty() || !valid_time(p.draft.time) { return .None }
+            if p.node.kind != "dateTimePicker" || p.draft.date.is_empty() || !valid_time(p.draft.time) ||
+                one_of(p.draft.date,p.node.disabled_dates) { return .None }
             result = "${p.draft.date}T${p.draft.time}"
         }
     }
@@ -153,7 +155,7 @@ priv fn picker_body(w: Widget,p: Popover,i: u64,width: f32,mut v: ui.View<Msg>) 
     }
     calendar(n,i,selected,width,"calendar",true,tone(t,n.color),t,mut v,start,end)
     if n.kind == "dateTimePicker" {
-        let ready = !p.draft.date.is_empty() && valid_time(p.draft.time)
+        let ready = !p.draft.date.is_empty() && valid_time(p.draft.time) && !one_of(p.draft.date,n.disabled_dates)
         v.row("footer",ui.Box { align:.Center,gap:8.0 }) { mut v =>
             v.text_box("date",if p.draft.date.is_empty() { "Pick a day" } else { p.draft.date.clone() },.Fill,.Hug,font(mut v,13.0,t.muted,false))
             v.field("time","HH:MM",p.draft.time,ui.FieldSpec { w:.Fixed(76.0),

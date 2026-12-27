@@ -48,8 +48,12 @@ runs once per pointer entry. Keep essential actions available by click or keyboa
 must be `set`, `toggle`, `clear`, `increment` or `toast`. Earlier changes are
 immediately visible to later actions. Use a script `batch` for atomic changes.
 `{"toast":"Saved"}` adds a dismissible message to a stack of three.
+For an undo action, use `{"toast":"Archived","undo":{"set":"archived","to":0}}`.
+The undo object accepts a single `set`, `clear`, `toggle` or `increment` action.
+An optional `progress` field names a numeric binding displayed as a live percentage.
+Navigating away clears the stack.
 
-`input`, `number`, `slider`, `stepper`, `checkbox`, `toggle`, `switch`, `calendar`, `datePicker`, `dateTimePicker`, `dateRange`, `monthPicker`, `rating`, `radio`, `select`, `segmented`, `kanban`, `reorder` accept one `onChange` action. The slider fires it on release.
+`input`, `number`, `table`, `slider`, `stepper`, `checkbox`, `toggle`, `switch`, `calendar`, `datePicker`, `dateTimePicker`, `dateRange`, `monthPicker`, `rating`, `radio`, `select`, `segmented`, `kanban`, `reorder` accept one `onChange` action. The slider fires it on release.
 `input`, `number` accept one `onSubmit` action (Return).
 
 Use `{"script":"save"}` to invoke a [PsychoScript handler](scripting.md). A script receives the updated state.

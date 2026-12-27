@@ -31,6 +31,8 @@ Type a dot after `ui.tabs(…)` in the editor for suggestions.
 | `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
 | `.bind(field)` | Name the state field used by this component. |
 | `.options(items)` | Supply the labels or configuration in display order. |
+| `.icons(names)` | Provide a symbol per tab. Use an empty string to omit a symbol. |
+| `.badges(labels)` | Provide a short badge per tab. Use an empty string to omit a badge. |
 
 ## Snapshot schema
 

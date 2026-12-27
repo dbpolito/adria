@@ -53,6 +53,76 @@ test("every kind chains, preserves payload shape and rejects legacy props", () =
   }
 })
 
+test("form validation gates clicks and Return and skips hidden fields",()=>{
+  const Page=({ui,state})=>ui.form(
+    ui.input("name").required("Name please").show("show"),
+    ui.input("email").required().email().maxLength(30).key("mail"),
+    ui.decimal("amount").required().min(-500).max(1000),
+    ui.button("Save").key("save").submit()
+  ).onSubmit(()=>state.saved=1)
+  const state={email:"bad",show:0,name:"",amount:"-30.123"}
+  const invalid=run(Page,"onClick:save",state).detail.column
+  assert.equal(invalid[0].error,undefined)
+  assert.match(invalid[1].error,/email/)
+  assert.match(invalid[2].error,/decimal/)
+  assert.equal(invalid[2].input,"amount")
+  assert.equal(state.saved,undefined)
+  state.email="hello@example.com"
+  state.amount="-123.45"
+  run(Page,"onSubmit:mail",state)
+  assert.equal(state.saved,1)
+})
+
+test("resource callbacks receive original records for single and bulk selection",()=>{
+  const Page=({ui,state})=>ui.resourceTable(state.rows,[{field:"name"}],{
+    bind:"row",selection:"ids",
+    actions:[{label:"Edit",key:"edit",run:r=>state.picked=r.name}],
+    bulkActions:[{label:"All",key:"all",run:rows=>state.picked=rows.map(r=>r.name).join("")}]
+  })
+  const state={rows:[{name:"A"},{name:"B"}],row:2,ids:"2,1"}
+  assert.equal(run(Page,"mount",state).detail.column[0].onChange.script,"mount")
+  run(Page,"onClick:edit",state)
+  assert.equal(state.picked,"B")
+  run(Page,"onClick:all",state)
+  assert.equal(state.picked,"BA")
+})
+
+test("density respects explicit sizes and removable badges use native actions",()=>{
+  const Page=({ui,state})=>ui.page().density("lg").detail(ui.column(
+    ui.text("Tags"),ui.input("q"),ui.button("Find").size("sm").onClick(()=>{}),
+    ui.badge("Sales").key("sales").onRemove(()=>state.removed=1)
+  ))
+  const {detail:{column},density}=run(Page)
+  assert.equal(density,undefined)
+  assert.deepEqual(column.map(c=>c.size),[undefined,"lg","sm","lg"])
+  assert.equal(column[3].trailingIcon,"xmark")
+  assert.equal(run(Page,column[3].onClick.script).state.removed,1)
+})
+
+test("wizard validation, repeaters, presets and worker-side search compose with existing handlers",()=>{
+  const state={step:0,name:"",rows:["A","B"],date:"",query:"Be",picked:0}
+  const Page=({ui,state})=>ui.column(
+    ui.wizard("step",[["Name",ui.input("name").required()],["Review",ui.text("Review")]],()=>{}),
+    ui.repeater(state.rows,item=>ui.text(item),()=>state.rows.push("C")),
+    ui.datePresets("date",[["Launch","2026-12-01"]]),
+    ui.searchSelect("query","picked",query=>[[5,"Alpha"],[7,"Beta"]].filter(pair=>pair[1].startsWith(query)))
+  )
+  const click=button=>run(Page,button.onClick.script,state).detail.column
+  const [wizard,repeater,dates,search]=run(Page,"mount",state).detail.column
+  const next=wizard.column[2].column[1].buttonGroup[0]
+  click(next)
+  assert.equal(state.step,0)
+  click(search.column[1])
+  assert.equal(state.picked,7)
+  click(dates.buttonGroup[0])
+  assert.equal(state.date,"2026-12-01")
+  click(repeater.column[1].card[1].buttonGroup[0])
+  assert.deepEqual(state.rows,["B","A"])
+  state.name="Ada"
+  click(next)
+  assert.equal(state.step,1)
+})
+
 test("emptyState composes existing controls and retains callback keys",()=>{
   const Page=({ui,state})=>state.added ? ui.text("Created") :
     ui.emptyState("No projects","Create one.",ui.button("Create").key("create").onClick(()=>state.added=1))
@@ -112,7 +182,7 @@ test("SDK defaults only install supported events", () => {
   const nodes = render(({ui}) => components.map(key => ui[key](containers.includes(key)?[]:"value")))
   for (const [index,key] of components.entries()) {
     const node = nodes[index]
-    assert.equal(node.onChange?.script, change.includes(key) && !["input","number"].includes(key) ? "mount" : undefined, key)
+    assert.equal(node.onChange?.script, change.includes(key) && !["input","number","table"].includes(key) ? "mount" : undefined, key)
     assert.equal(node.onSubmit?.script, key === "number" ? "mount" : undefined, key)
   }
   assert.deepEqual(submit, ["input","number"])

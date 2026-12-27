@@ -14,6 +14,8 @@ node_modules/
 /site/
 /site-web/
 /site-demo/
+/test-results/
+/playwright-report/
 /.docmd/
 .docmd/
 /web/build/

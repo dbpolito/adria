@@ -85,7 +85,7 @@ const draftActions = [
   {button:'Duplicate',onClick:{toast:'Draft duplicated'}},
   {button:'Archive',onClick:{toast:'Draft archived'}},
 ]
-add('dropdown',draftActions,'Nonempty array of buttons and a trigger `label`',
+add('dropdown',draftActions,'Buttons, nested dropdowns and optional dividers. Give the trigger a `label`. Use `.shortcut("d")` on a button for a menu shortcut, and `ui.divider(true).label("Tools")` to name a section.',
   'Open the menu and choose an action. Escape dismisses the menu. Use [select](select.md) when the choice should remain visible as a selected value.',{label:'Draft actions'})
 add('buttonGroup',[action,{button:'Preview',variant:'filled',onClick:{toast:'Preview opened'}},{dropdown:draftActions,label:'More'}],
   'Nonempty array of `button`, `iconButton` or `dropdown` children',
@@ -192,7 +192,7 @@ for (const [key,value,description] of [
   ['codeEditor','let total = 42','Edit monospaced text. The editor does not run code.'],
   ['richText','**Project** notes','Edit text with bold and italic Markdown formatting.'],
   ['map','37.7749,-122.4194','Pan Apple Maps and approve the center as latitude,longitude. Apple supplies map tiles.'],
-  ['attachment','','Select a local attachment.'],
+  ['attachment','','Choose a local file or drop it into the browser picker. Small PNG, JPEG and WebP images have a local preview. File contents stay on your device.'],
   ['image','','Preview a local image.'],
   ['gallery','','Preview up to nine images.'],
   ['compare','','Compare two images side by side.'],

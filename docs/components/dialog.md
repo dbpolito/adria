@@ -32,7 +32,11 @@ Type a dot after `ui.dialog(…)` in the editor for suggestions.
 | `.title(text)` | Override the panel heading independently of the trigger label. |
 | `.dismissible(boolean)` | Pass false to ignore backdrop clicks. Escape and the close button still work. |
 | `.variant(style)` | Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color. |
-| `.size(size)` | Use small for a compact trigger or omit for the default size. |
+| `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
+| `.icon(name)` | Leading symbol such as plus, checkmark, star, pencil or arrow.right. |
+| `.trailingIcon(name)` | Symbol after the label, such as arrow.up.right. |
+| `.panelWidth(points)` | Preferred width from 200 to 1200 points, capped by the viewport. |
+| `.confirmDiscard(message)` | Ask before canceling changed edits. Confirming restores the widget state from when the panel opened. |
 | `.primary(button)` | Place a button in the main footer position. Defaults to the primary variant. |
 | `.secondary(buttonOrLabel)` | Pass a button or a label for a simple dismiss action. |
 | `.actionsAlign(position)` | Set footer alignment to right (default), left or split. |

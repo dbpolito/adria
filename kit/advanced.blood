@@ -30,7 +30,8 @@ pub fn show_panel(w: Widget,i: u64,overlay: Option<Node>,width: f32,height: f32,
     let progress = v.spring("drawer-slide",if opening { 1.0 } else { 0.0 },ui.motion.SETTLE)
     let .Some(n) = overlay else { return }
     let drawer = n.kind == "drawer"
-    let size = std.num.min(width - 32.0,if drawer { 390.0 } else if n.kind == "dialog" { 560.0 } else { 360.0 })
+    let size = std.num.min(width - 32.0,if n.panel_width > 0.0 { n.panel_width }
+        else if drawer { 390.0 } else if n.kind == "dialog" { 560.0 } else { 360.0 })
     let reveal = if drawer { std.num.clamp(progress,0.0,1.0) } else { 1.0 }
     let shade = v.style(ui.Style { overlay:true,clip_children:true,bg:.Some(ui.Color.from_rgb(0x030513,0.7 * reveal)) })
     let inset = if drawer { width - size * reveal } else { 0.0 }
@@ -149,7 +150,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                                 hover_bg:.Some(ui.Color.from_rgb(color,0.08)) })
                             v.col("nav$j",ui.Box { style:st,pad:ui.Insets.all(11.0) }) { mut v =>
                                 if live { v.on_click(set_value(i,n.bind,j.to_i64())) }
-                                v.text_box("item",bound(n.options[j],w.state),.Fill,.Hug,font(mut v,14.0,if j == index { color } else { MUTED },true))
+                                v.text_box("item",tab_label(w,n,j),.Fill,.Hug,font(mut v,14.0,if j == index { color } else { MUTED },true))
                             }
                         }
                     }

@@ -1,5 +1,10 @@
 // Shared by the component reference and the editor's completion popup.
 const help = {
+  density: ['size','Default sm, md or lg size for controls on this page. Explicit size wins.'],
+  onRemove: ['callback','Render a compact dismiss action with a trailing ×. Remove the record in your handler.'],
+  presence: ['status','Show an online, away, busy or offline indicator.'],
+  icons: ['names','Provide a symbol per tab. Use an empty string to omit a symbol.'],
+  badges: ['labels','Provide a short badge per tab. Use an empty string to omit a badge.'],
   key: ['id','Stable name for focus and callbacks across renders. Keep it unique among siblings.'],
   show: ['field','Show when the numeric field equals 1, or the value set by equals.'],
   equals: ['value','Change the value that makes show pass.'],
@@ -15,7 +20,21 @@ const help = {
   height: ['points','Set the height in points (48–1000).'],
   breakpoint: ['points','Switch to the narrow layout below this width (200–1800).'],
   bind: ['field','Name the state field used by this component.'],
-  size: ['size','Use small for a compact trigger or omit for the default size.'],
+  size: ['size','Choose sm, md or lg. Use small for a content-sized trigger.'],
+  icon: ['name','Leading symbol such as plus, checkmark, star, pencil or arrow.right.'],
+  trailingIcon: ['name','Symbol after the label, such as arrow.up.right.'],
+  panelWidth: ['points','Preferred width from 200 to 1200 points, capped by the viewport.'],
+  confirmDiscard: ['message','Ask before canceling changed edits. Confirming restores the widget state from when the panel opened.'],
+  readOnly: ['boolean','Display the bound value without an editor.'],
+  clearable: ['boolean','Show a clear button when the input contains text.'],
+  copyable: ['boolean','Show a Copy action for the current value without units.'],
+  descriptions: ['lines','Provide one line per option, in original order.'],
+  validate: ['check','In ui.form, return an error string or an empty string for the bound value.'],
+  email: ['','Check for a simple email address on form submission.'],
+  maxLength: ['count','Reject longer values when the form is submitted.'],
+  submit: ['','Run the enclosing form’s submit handler after validation.'],
+  shortcut: ['letter','Focus an input with Ctrl/Command + Shift + letter. Buttons use the letter alone while the menu is open or the button is focused.'],
+  precision: ['digits','Use a string binding for decimal input. Check 0–6 fractional places on form submission.'],
   weight: ['weight','Choose regular or medium.'],
   format: ['format','Use currency to display a dollar amount with two decimals.'],
   style: ['style','Choose bullets, numbered, logs or chips. Chips require a binding.'],
@@ -44,6 +63,8 @@ const help = {
   reactive: ['boolean','Pass false to skip the automatic page refresh. Explicit handlers still run.'],
   step: ['amount','Amount to change per step.'],
   year: ['year','Calendar year.'],
+  disabledDates: ['dates','Up to 100 YYYY-MM-DD dates unavailable as individual days or range endpoints.'],
+  sundayFirst: ['boolean','Start weeks on Sunday instead of Monday.'],
   month: ['month','Month number, from 1 (January) to 12 (December).'],
   searchable: ['boolean','Pass false to hide the search box. Filtering preserves original indexes.'],
   filter: ['field','Use this text field to filter records.'],
@@ -58,6 +79,8 @@ const help = {
 }
 
 export function modifierHelp(kind, name) {
+  if(kind==="table" && name==="onChange") return ["action","Run after row selection or a bulk checkbox changes."]
+  if(name==='required' && ['input','number'].includes(kind)) return ['message','Require a value in ui.form. Optionally supply a custom error message.']
   if(name==='size' && ['text','code'].includes(kind)) return ['size','Choose small, body, title or display.']
   if(name==='bind' && kind==='link') return ['id','Open the widget with this ID.']
   if(name==='onChange' && kind==='slider') return ['action','Run on release, after the slider updates its binding.']

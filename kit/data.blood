@@ -1,5 +1,10 @@
 namespace kit
 
+priv fn table_selection(i:u64,n:Node,move value:str) -> Msg {
+    if n.change is .Some(after) { .Change(i,n.selection.clone(),move value,after.clone()) }
+    else { .Input(i,n.selection.clone(),move value) }
+}
+
 pub fn string_value(w: Widget,name: str) -> str {
     let .Some(j) = binding(w.state,name) else { return "" }
     w.state[j].text.clone() ?? ""
@@ -148,7 +153,7 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                     let all = !order.is_empty()
                     for id in order { if !one_of("$id",checked) { all = false; break } }
                     v.col("all",ui.Box { w:.Fixed(32.0) }) { mut v =>
-                        if live { v.on_click(.Input(i,n.selection.clone(),toggle_records(checked,order,all))) }
+                        if live { v.on_click(table_selection(i,n,toggle_records(checked,order,all))) }
                         tick_box(all,if all { color } else { MUTED },mut v)
                     }
                 }
@@ -191,11 +196,15 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                     hover_bg:.Some(ui.Color.from_rgb(if selected { color } else { INK },if selected { 0.13 } else { 0.045 }))
                 })
                 v.row_ix(row,ui.Box { style,pad:ui.Insets.xy(0.0,11.0 * scale),align:.Center }) { mut v =>
-                    if live && !n.bind.is_empty() { v.on_click(set_value(i,n.bind,if selected && !n.expanded.is_empty() { 0 } else { row.to_i64() })) }
+                    if live && !n.bind.is_empty() {
+                        let id = if selected && !n.expanded.is_empty() { 0 } else { row.to_i64() }
+                        if n.change is .Some(after) { v.on_click(.Change(i,n.bind.clone(),"$id",after.clone())) }
+                        else { v.on_click(set_value(i,n.bind,id)) }
+                    }
                     if bulk {
                         let tick = one_of("$row",checked)
                         v.col("select",ui.Box { w:.Fixed(32.0) }) { mut v =>
-                            if live { v.on_click(.Input(i,n.selection.clone(),toggle_records(checked,[row],tick))) }
+                            if live { v.on_click(table_selection(i,n,toggle_records(checked,[row],tick))) }
                             tick_box(tick,if tick { color } else { MUTED },mut v)
                         }
                     }

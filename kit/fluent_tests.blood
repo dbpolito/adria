@@ -28,7 +28,22 @@ test "click modifiers preserve validation and scalar updates respect field types
     assert number(w.state,"count") == 100 && bound("{name}",w.state) == "Ada"
 }
 
+test "date picker rejects unavailable days and invalid time commits" {
+    let p = Popover { trigger:ui.Id.none(),node:Node { kind:"dateTimePicker",text:"meeting",
+        year:2026,month:12,disabled_dates:["2026-12-12"] } }
+    assert update_picker(mut p,0,.Day(12)).is_none() && p.draft.date.is_empty()
+    p.draft.date = "2026-12-12"
+    p.draft.time = "10:00"
+    assert update_picker(mut p,0,.Apply).is_none()
+    assert update_picker(mut p,0,.Day(13)).is_none()
+    assert update_picker(mut p,0,.Apply).is_some()
+}
+
 test "empty states compose cards and field modifiers preserve bindings" {
+    assert breadcrumbs([text("Home"),text("Projects")]).kids.len() == 3
+    assert kbd("Ctrl K").size == "sm"
+    assert avatar_group(["AD","BC"]).kids.len() == 2
+    assert notifications([]).kind == "card"
     let empty = empty_state("No items","Add an item.",[button("Add",flip("adding")).variant("filled")])
     assert empty.kind == "card" && empty.kids[2].kind == "buttonGroup"
     assert empty.kids[2].kids[0].variant == "filled"

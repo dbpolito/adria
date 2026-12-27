@@ -3,7 +3,7 @@ title: attachment
 ---
 # attachment
 
-Select a local attachment. Click the native launcher shown here. Only approved filenames enter state.
+Choose a local file or drop it into the browser picker. Small PNG, JPEG and WebP images have a local preview. File contents stay on your device. Click the native launcher shown here. Only approved filenames enter state.
 
 <iframe title="Interactive attachment playground" src="../../assets/live/preview.html?attachment" loading="lazy" style="display:block;width:100%;height:494px;border:0;border-radius:12px"></iframe>
 

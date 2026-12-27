@@ -1,4 +1,5 @@
 import {start} from './host.js'
+import {chooseAttachment} from './attachment.js'
 
 let load,worker,pending=false
 function evaluate(request){
@@ -28,7 +29,8 @@ try {
   await start({
     captureScroll:true,
     ready(scene){ load=scene; load(workspace,false) },
-    update({request,copySource,corner}){
+    update({request,copySource,corner,panel}){
+      if(panel==='attachment') chooseAttachment(name=>load('+'+name,false))
       document.getElementById('surface').style.cursor=corner?'nwse-resize':''
       document.getElementById('loading')?.remove()
       if(copySource) navigator.clipboard.writeText(copySource).catch(()=>window.prompt('Copy source',copySource))

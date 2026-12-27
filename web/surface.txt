@@ -4,6 +4,7 @@ priv struct Preview {
     surface: ui.web.Surface<Msg>
     app: State
     other: Option<State> = .None
+    attachment: Option<(u64,str)> = .None
     last: u64 = 0
     reduced: bool
 }
@@ -30,7 +31,9 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
             }
             if s.overlay.is_none() && !s.feedback.is_empty() { v.text("feedback",s.feedback,kit.font(mut v,14.0,t.text,false)) }
             if !s.toasts.is_empty() {
-                v.text("notice",s.toasts[s.toasts.len()-1],kit.font(mut v,14.0,t.text,false))
+                v.col("notices",ui.Box { gap:4.0 }) { mut v =>
+                    toast_rows(s,i,ui.Box { align:.Center,gap:6.0 },mut v)
+                }
             }
         }
         show_layer(s,v.width(),v.height(),mut v)
@@ -95,6 +98,17 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
 
 @export("load_scene")
 pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
+    if bytes.len > 0 && bytes[0] == 43 {
+        let name = std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
+        let p = std.hot.box_take<Preview>(id)
+        let target = std.mem.replace(mut p.attachment,.None)
+        if target is .Some((i,key)) && p.app.selected == .Some(i) && !p.app.busy {
+            let _ = on(mut p.app,.Input(i,key.clone(),move name),ui.Cmds.new<Msg>())
+            p.surface.win.invalidate()
+        }
+        std.hot.box_put(id,move p)
+        return 1
+    }
     if bytes.len > 0 && bytes[0] == 61 {
         let reply = std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
         let p = std.hot.box_take<Preview>(id)
@@ -109,6 +123,7 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
     let app = preview_state(bytes,light!=0,mut other) catch { _ => return 0 }
     let p = std.hot.box_take<Preview>(id)
     p.other = move other
+    p.attachment = .None
     let hovered = p.app.hover_action
     app.camera = p.app.camera
     p.app = move app
@@ -122,11 +137,40 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
     1
 }
 
+// The browser editor receives its placeholder as the Blood field name.
+// Send the visible label and feedback separately, without changing the value.
+priv fn field_hints(w:kit.Widget,n:kit.Node,mut json:std.json.Writer) {
+    if !n.show.is_empty() && kit.number(w.state,n.show) != n.equals { return }
+    if (n.kind == "input" || n.kind == "number") && !n.read_only {
+        let label = kit.bound(n.label,w.state)
+        let name = if n.hint.is_empty() { label.clone() } else { n.hint.clone() }
+        if name.is_empty() { return }
+        json.begin_object()
+        json.field_str("name",name)
+        json.field_str("label",label)
+        if !n.shortcut.is_empty() { json.field_str("shortcut",n.shortcut) }
+        json.field_str("help",kit.bound(n.description,w.state))
+        json.field_str("error",kit.bound(n.error,w.state))
+        json.end_object()
+    }
+    for child in n.kids { field_hints(w,child,mut json) }
+}
+
 @export("read_state")
 pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
     let p = std.hot.box_take<Preview>(id)
     let json = std.json.Writer.new()
     json.begin_object()
+    let notice = latest_notice(p.app)
+    if !notice.is_empty() { json.field_str("notice",notice) }
+    if p.app.selected is .Some(i) && !p.app.busy {
+        let w = p.app.board.widgets[i]
+        json.key("fields")
+        json.begin_array()
+        if p.app.overlay is .Some(layer) { field_hints(w,layer,mut json) }
+        else { field_hints(w,w.detail,mut json) }
+        json.end_array()
+    }
     if p.app.preview { json.field_raw("state",kit.state_json(p.app.board.widgets[0].state)) ?? () }
     else {
         if (p.app.selected.is_none() || p.app.progress < 1.0) && (!p.reduced || p.app.flight.is_some()) { json.field_bool("moving",true) }
@@ -142,7 +186,8 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
         json.field_str("action",p.app.request)
         json.field_str("resultField",p.app.result_field)
     }
-    if p.app.document is .Some((_,kind,name)) {
+    if p.app.document is .Some((i,kind,name)) {
+        if kind == "attachment" { p.attachment = .Some((i,name.clone())) }
         json.field_str("panel",kind)
         json.field_str("binding",name)
     }

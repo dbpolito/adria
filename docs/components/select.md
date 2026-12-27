@@ -35,6 +35,9 @@ Type a dot after `ui.select(…)` in the editor for suggestions.
 | `.onChange(action)` | Run after the binding changes. |
 | `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 | `.searchable(boolean)` | Pass false to hide the search box. Filtering preserves original indexes. |
+| `.descriptions(lines)` | Provide one line per option, in original order. |
+| `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
+| `.validate(check)` | In ui.form, return an error string or an empty string for the bound value. |
 
 ## Snapshot schema
 

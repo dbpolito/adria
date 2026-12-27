@@ -39,7 +39,7 @@ pub fn reactive_change_keys() -> Vec<str> {
 }
 
 pub fn explicit_change_keys() -> Vec<str> {
-    ["input","number"]
+    ["input","number","table"]
 }
 
 pub fn reactive_submit_keys() -> Vec<str> {

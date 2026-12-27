@@ -16,6 +16,7 @@
     "demos": "node scripts/docs.mjs --validate",
     "docs:refresh": "npm run demos && npm run docs:wasm && npm run docs:build",
     "test": "node --test scripts/*.test.mjs",
+    "test:visual": "playwright test --config web/visual.config.mjs",
     "bench:fluent": "node scripts/benchmark-fluent.mjs",
     "examples": "node scripts/gallery.mjs && node scripts/showcase-page.mjs"
   },
@@ -28,6 +29,7 @@
     "@codemirror/view": "^6.44.5",
     "@docmd/core": "^0.11.0",
     "@lezer/highlight": "^1.2.5",
+    "@playwright/test": "1.66.1",
     "esbuild": "^0.28.2",
     "prettier": "^3.10.3"
   }

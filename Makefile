@@ -28,7 +28,7 @@ counter: $(wildcard examples/counter/*.blood kit/*.blood) workspace.blood packag
 adria: $(wildcard app/*.blood kit/*.blood) workspace.blood package.lock app/pinch.m app/linux.c app/windows.c
 	blood build adria.main -o adria
 
-adria-ps: kit/primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/normalize.js
+adria-ps: kit/primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/recipes.js scripts/normalize.js
 	node scripts/build-worker.mjs
 
 test: all counter

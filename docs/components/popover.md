@@ -32,7 +32,9 @@ Type a dot after `ui.popover(…)` in the editor for suggestions.
 | `.height(points)` | Set the height in points (48–1000). |
 | `.gap(points)` | Space between children, from 0 to 40. |
 | `.variant(style)` | Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color. |
-| `.size(size)` | Use small for a compact trigger or omit for the default size. |
+| `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
+| `.icon(name)` | Leading symbol such as plus, checkmark, star, pencil or arrow.right. |
+| `.trailingIcon(name)` | Symbol after the label, such as arrow.up.right. |
 
 ## Snapshot schema
 

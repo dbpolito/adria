@@ -1,0 +1,152 @@
+// Embedded inside renderPage. These helpers return ordinary Kit nodes.
+const safe = value => literal ? literal(value) : String(value)
+const listOf = items => items.length===1 && Array.isArray(items[0]) ? items[0] : items
+let failedForm
+let formIndex = 0
+
+function fieldError(node,rules) {
+  const value = state[node.input ?? node.number ?? node.select]
+  const text = String(value ?? "").trim()
+  if(node.error) return node.error
+  if(!text && rules.required) return typeof rules.required==="string" ? rules.required : "This field is required."
+  if(rules.maxLength!==undefined && String(value).length>rules.maxLength)
+    return "Use at most "+rules.maxLength+" characters."
+  if(text && rules.email) {
+    const parts = text.split("@")
+    if(parts.length!==2 || !parts[0] || parts[1].split(".").length<2 ||
+        parts[1].split(".").includes("") || text.includes(" ")) return "Enter a valid email address."
+  }
+  if(text && rules.precision!==undefined) {
+    const digits = rules.precision
+    const parts = (text.startsWith("-") ? text.slice(1) : text).split(".")
+    if(!Number.isInteger(digits) || digits<0 || digits>6) throw Error("Precision must be 0–6")
+    if(parts.length>2 || !parts[0] || parts[1]==="" || (parts[1] ?? "").length>digits ||
+        parts.join("").split("").some(c=>!"0123456789".includes(c)))
+      return "Enter a number with up to "+digits+" decimal places."
+    if(Number(text)<node.min || Number(text)>node.max) return "Outside the allowed range."
+  }
+  return rules.validate ? rules.validate(value) : ""
+}
+
+ui.form = (...children) => {
+  const form = ui.column(...children)
+  const index = formIndex++
+  form.onSubmit = save => {
+    const fields = []
+    const targets = []
+    function visit(builder,visible=true) {
+      const node = builder.node
+      if(node.show && state[node.show] !== (node.equals ?? 1)) visible=false
+      if(builder.rules?.submit) targets.push(builder)
+      if(node.input || node.number || node.select) {
+        const error = visible ? fieldError(node,builder.rules ?? {}) : ""
+        fields.push({node,error})
+        if(failedForm===index && error) node.error=error
+      }
+      for(const kind of ["row","column","section","grid","card","scroll","stack","buttonGroup"])
+        if(node[kind]) for(const child of node[kind]) visit(child,visible)
+      for(const kind of ["tabs","sidebar"]) if(node[kind])
+        node[kind].forEach((child,i)=>visit(child,visible && i===state[node.bind]))
+    }
+    visit(form)
+    const submit = () => {
+      if(fields.some(field=>field.error)) failedForm=index
+      else save()
+    }
+    for(const {node} of fields) if(!node.select && !node.readOnly && !node.onSubmit) node.onSubmit=submit
+    for(const button of targets) {
+      if(button.node.onClick) throw Error("Use either submit or onClick")
+      button.onClick(submit)
+    }
+    return form
+  }
+  return form
+}
+
+ui.decimal = (name,digits=2) => ui.number(name).precision(digits)
+ui.datePresets = (binding,items) => ui.buttonGroup(items.map(([title,value])=>
+  ui.button(title).variant("filled").onClick(()=>state[binding]=value)))
+ui.notice = (message,undo,progress) => ui.card(
+  ui.text(message),
+  ...(progress===undefined ? [] : [ui.progress(String(progress))]),
+  ...(undo ? [ui.button("Undo").size("small").onClick(undo)] : [])
+).gap(6).pad(12)
+ui.breadcrumbs = (...items) => ui.row(listOf(items).flatMap((item,i)=>
+  [...(i ? [ui.text("›").color("muted")] : []),isComponent(item) ? item : ui.text(item)])).gap(6)
+ui.kbd = keys => ui.badge(keys).size("sm").color("muted")
+ui.descriptionList = rows => ui.keyValue(Array.isArray(rows) ? rows : Object.entries(rows).map(([k,v])=>[k,safe(v)]))
+ui.avatarGroup = names => ui.row(names.map(name=>ui.avatar(safe(name.trim().split(" ").filter(Boolean).slice(0,2).map(s=>s[0]).join("").toUpperCase())))).gap(4)
+ui.tree = items => ui.column(items.map(item=>item.children?.length ?
+  ui.accordion(ui.tree(item.children)).bind(item.bind).label(item.label) :
+  item.content ?? ui.text(item.label))).gap(4)
+ui.panels = (binding,left,right) => ui.split(left,right).bind(binding)
+ui.verticalTabs = ui.workspace
+ui.notifications = (rows,...actions) => rows.length ?
+  ui.column(ui.feed(rows),...actions) : ui.emptyState("All caught up","No unread notifications.")
+ui.wizard = (binding,steps,finish) => {
+  const at = state[binding]
+  const [title,content] = steps[at]
+  return ui.column(ui.text("Step "+(at+1)+" of "+steps.length).color("muted"),
+    ui.progress(String(Math.round((at+1)*100/steps.length))),
+    ui.form(ui.section(content).label(title),ui.buttonGroup(
+      ...(at ? [ui.button("Back").onClick(()=>state[binding]--)] : []),
+      ui.button(at===steps.length-1 ? "Finish" : "Next").variant("primary").submit()
+    )).onSubmit(()=>{ if(at===steps.length-1) finish(); else state[binding]++ }))
+}
+ui.repeater = (rows,render,add) => ui.column(
+  ...rows.map((row,index)=>ui.card(render(row,index),ui.buttonGroup(
+    ...(index ? [ui.button("Move up").onClick(()=>rows.splice(index-1,0,rows.splice(index,1)[0]))] : []),
+    ui.button("Remove").variant("danger").confirm("Remove this item?").onClick(()=>rows.splice(index,1))
+  ))),ui.button("Add item").icon("plus").onClick(add))
+ui.tagsInput = (name,draft) => {
+  const tags = state[name]
+  const add = () => {
+    const value = state[draft].trim()
+    if(value && !tags.includes(value)) tags.push(value)
+    state[draft]=""
+  }
+  return ui.column(ui.row(ui.input(draft).hint("Add tag").onSubmit(add),ui.button("Add").onClick(add)),
+    ...(tags.length ? [ui.buttonGroup(tags.map((tag,i)=>ui.button(safe(tag)).variant("filled").trailingIcon("xmark")
+      .onClick(()=>tags.splice(i,1))))] : []))
+}
+ui.commandPalette = (query,commands) => {
+  const matches = commands.filter(command=>command[0].toLowerCase().includes(state[query].trim().toLowerCase()))
+  return ui.column(ui.input(query).hint("Find a command…").shortcut("k").clearable(true).onChange(()=>{})
+    .onSubmit(()=>{if(matches.length) matches[0][1]()}),
+    ...(matches.length ? matches.map(([title,action])=>ui.button(title).variant("ghost").onClick(action)) :
+      [ui.text("No matching commands").color("muted")]))
+}
+ui.searchSelect = (query,selection,search) => {
+  const matches=search(state[query]).slice(0,20)
+  return ui.column(ui.input(query).hint("Search options").clearable().onChange(()=>{}),
+    ...(matches.length ? matches.map(([id,label])=>
+      ui.button(safe(label)).variant(state[selection]===id ? "filled" : "ghost")
+        .onClick(()=>state[selection]=id)) : [ui.text("No results").color("muted")])
+  ).gap(4)
+}
+
+// Row and bulk callbacks use source records, even after a native sort or filter.
+ui.resourceTable = (rows,columns,options={}) => {
+  if(!rows.length) return options.empty ?? ui.emptyState("No records","")
+  const table = ui.table([columns.map(c=>c.label ?? c.field),
+    ...rows.map(row=>columns.map(c=>safe(c.value ? c.value(row) : row[c.field] ?? "")))])
+    .options(columns.map(c=>c.format ?? "text"))
+  for(const prop of ["key","bind","selection","filter","sort","limit","page","widths","visible","expanded"])
+    if(options[prop]!==undefined) table[prop](options[prop])
+  if(options.actions || options.bulkActions) table.onChange({script:"mount"})
+  const actions = []
+  function append(specs,record) {
+    for(const spec of specs ?? []) {
+      const btn = ui.button(spec.label).onClick(()=>spec.run(record))
+      for(const key of ["key","icon","variant","confirm"]) if(spec[key]) btn[key](spec[key])
+      actions.push(btn)
+    }
+  }
+  const row = rows[state[options.bind]-1]
+  if(row) append(options.actions,row)
+  if(options.selection && state[options.selection]) {
+    const selected = state[options.selection].split(",").map(id=>rows[Number(id)-1]).filter(Boolean)
+    if(selected.length) append(options.bulkActions,selected)
+  }
+  return actions.length ? ui.column(table,ui.buttonGroup(actions)) : table
+}

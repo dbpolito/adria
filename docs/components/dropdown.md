@@ -28,13 +28,15 @@ Type a dot after `ui.dropdown(…)` in the editor for suggestions.
 | `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
 | `.label(text)` | Visible label. Use {field} to include a state value. |
 | `.variant(style)` | Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color. |
-| `.size(size)` | Use small for a compact trigger or omit for the default size. |
+| `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
+| `.icon(name)` | Leading symbol such as plus, checkmark, star, pencil or arrow.right. |
+| `.trailingIcon(name)` | Symbol after the label, such as arrow.up.right. |
 | `.disabled(field)` | Block clicks when this numeric field is positive. |
 | `.loading(field)` | Show Working… and block clicks when this numeric field is positive. |
 
 ## Snapshot schema
 
-**dropdown** · Nonempty array of buttons and a trigger `label`
+**dropdown** · Buttons, nested dropdowns and optional dividers. Give the trigger a `label`. Use `.shortcut("d")` on a button for a menu shortcut, and `ui.divider(true).label("Tools")` to name a section.
 
 ### Detail
 

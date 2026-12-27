@@ -34,8 +34,18 @@ Type a dot after `ui.input(…)` in the editor for suggestions.
 | `.hint(text)` | Placeholder for an empty value. |
 | `.prefix(text)` | Fixed text before the value, such as https://. Up to 48 bytes. |
 | `.suffix(text)` | Fixed text after the value, such as kg. Up to 48 bytes. |
+| `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
+| `.icon(name)` | Leading symbol such as plus, checkmark, star, pencil or arrow.right. |
+| `.readOnly(boolean)` | Display the bound value without an editor. |
+| `.copyable(boolean)` | Show a Copy action for the current value without units. |
+| `.required(message)` | Require a value in ui.form. Optionally supply a custom error message. |
+| `.validate(check)` | In ui.form, return an error string or an empty string for the bound value. |
 | `.onChange(action)` | Run after the binding changes. |
 | `.onSubmit(action)` | Run on Return with the current field value in state. |
+| `.clearable(boolean)` | Show a clear button when the input contains text. |
+| `.email()` | Check for a simple email address on form submission. |
+| `.maxLength(count)` | Reject longer values when the form is submitted. |
+| `.shortcut(letter)` | Focus an input with Ctrl/Command + Shift + letter. Buttons use the letter alone while the menu is open or the button is focused. |
 
 ## Snapshot schema
 

@@ -8,6 +8,9 @@ Drag a task between columns, then open **State** to see what changed. Edit the p
 
 ## Review the components
 
+Try the [application templates](recipes.md) to validate an invoice, manage
+members or build a setup wizard. The same page files run on desktop.
+
 Explore the [live gallery](gallery.md), browse the [component reference](components/index.md) by family, or search for a component on the local server. Each entry runs the Blood UI component and PsychoScript interpreter in WebAssembly. You can switch appearance, try a narrow layout and download the same source to run in Adria.
 
 | Try | What to look for |

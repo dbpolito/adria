@@ -191,6 +191,8 @@ priv fn clear_motion(mut s: State) {
     s.popovers.clear()
     s.toasts.clear()
     s.overlay = .None
+    s.parents.clear()
+    s.drafts.clear()
     s.feedback = ""
     s.pending_action = .None
     s.inspect = false
@@ -204,11 +206,14 @@ priv fn clear_motion(mut s: State) {
 }
 
 priv fn focus(mut s: State, i: u64) {
+    if s.selected != .Some(i) { s.toasts.clear() }
     s.hover_action = ui.Id.none()
     s.popovers.clear()
     if s.selected.is_some() && s.selected != .Some(i) && s.progress == 1.0 { s.progress = 0.68 }
     s.board.widgets[i].theme = kit.appearance(s.light,s.accent)
     s.overlay = .None
+    s.parents.clear()
+    s.drafts.clear()
     s.selected = .Some(i)
     s.flight = .Some(i)
     s.front = .Some(i)

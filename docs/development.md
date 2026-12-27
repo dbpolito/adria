@@ -44,6 +44,28 @@ make frames
 
 Run `make` after editing the worker template, SDK, context or normalizer. Run `npm run examples` to regenerate the application scenes. Node supports development and the optional HTTP producer. The native app and worker run without it.
 
+## Checks and releases
+
+`make test` runs the native and SDK suites. `npm run bench:fluent` measures
+worker round trips for pages up to 509 nodes and a 100-record table. Use
+`npm run docs:refresh` and `npm run demo:build` to build both browser targets.
+After `npx playwright install chromium`, run `npm run test:visual` on Linux.
+Set `ADRIA_CHROMIUM` to use an installed browser instead. Review diffs in
+`test-results/` before updating baselines with `npm run test:visual -- --update-snapshots`.
+
+GitHub Actions builds Linux, macOS and Windows. To enable publishing on pushes
+to `main`, configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID`
+and a scoped `CLOUDFLARE_API_TOKEN`, and set the repository variable
+`ADRIA_DEPLOY` to `true`. The publishing job uses the tested Linux artifacts
+and deploys the `adria` and `adria-demo` Workers. Windows runs separately.
+
+Keep released constructors and modifier names working. When replacing an API,
+document the replacement, add a compatibility test and retain the old method
+through the next major version. Register modifiers in `scripts/modifiers.js`,
+describe them in `scripts/modifier-help.js` and keep composed page helpers in
+`scripts/recipes.js`. The recipes guide is generated from `scripts/recipes.md`
+and the matching pages under `examples/`.
+
 ## Maintaining the docs
 
 Install both Blood toolchains described in [Run Adria](index.md), Clang with WebAssembly support and a compatible `wasm-ld` (tested with LLVM 22 and LLD 23). Set `BLOOD_CC` and `BLOOD_WASM_LD` to explicit executable paths if needed. The first build fetches the pinned packages and PsychoScript source.

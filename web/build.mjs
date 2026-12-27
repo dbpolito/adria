@@ -130,6 +130,42 @@ for (const name of hostModules) {
     splice('          abi,', '          abi, snapshot,')
   }
   if (name === 'host') {
+    splice('  let announcer = createAnnouncer(null, null)', `  let lastNotice = ''
+  let announcer = createAnnouncer(null, null)`)
+    splice('    const wasPointer = !!(getPointerMode && getPointerMode())', `    if (modalOpen && e.key === 'Tab') {
+      const controls = [...accessOverlay.querySelectorAll('button,input')]
+        .filter(b => !b.disabled && b.tabIndex >= 0 && b.dataset.offscreen !== '1')
+      const first = controls[0], last = controls.at(-1)
+      if (!first || e.target === accessOverlay || e.target === (e.shiftKey ? first : last)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first)?.focus()
+        return
+      }
+    }
+    const wasPointer = !!(getPointerMode && getPointerMode())`)
+    splice('      const noMod = !e.metaKey && !e.ctrlKey && !e.altKey', `      if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && !e.isComposing &&
+          !e.defaultPrevented && (inSurface(e.target) || isRootTarget(e.target)) &&
+          lastFrame?.snapshot.fields?.some(f => f.shortcut === e.key.toLowerCase())) {
+        e.preventDefault()
+        send(ev.key, 3, e.key.toLowerCase().codePointAt(0))
+        return
+      }
+      const noMod = !e.metaKey && !e.ctrlKey && !e.altKey`)
+    splice('      const live = new Set()', `      const live = new Set()
+      const fields = new Map()
+      for (const field of frame.snapshot.fields ?? []) {
+        // Avoid assigning another field's feedback to duplicate placeholders.
+        fields.set(field.name, fields.has(field.name) ? null : field)
+      }`)
+    splice('        if (b.ariaLabel !== c.name) b.ariaLabel = c.name', `        const field = input && fields.get(c.name)
+        const label = field?.label || c.name
+        if (b.ariaLabel !== label) b.ariaLabel = label
+        if (input) {
+          b.placeholder = c.name
+          if (field?.error) b.setAttribute('aria-invalid', 'true')
+          else b.removeAttribute('aria-invalid')
+        }`)
+    splice("const desc = !input && c.value", "const desc = input ? (field?.error || field?.help || '') : c.value")
     // The upstream mirror handles Escape but returns early for other text keys.
     // Give single-line fields the same Return binding as native v.on_key.
     splice("      if (e.target.isComposing?.()) return", `      if (e.target.isComposing?.()) return
@@ -138,10 +174,22 @@ for (const name of hostModules) {
         if (!e.repeat) send(ev.key, 0, 13)
         return
       }`)
+    splice("    if (isTextTarget(e.target)) {\n      if (e.target.isComposing?.()) return", `    if (accessOverlay.contains(e.target) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')
+        && (!isTextTarget(e.target) || e.target.getAttribute('aria-label') === 'Search options')) {
+      e.preventDefault()
+      send(ev.key, 0, e.key === 'ArrowUp' ? 63232 : 63233)
+      return
+    }
+    if (isTextTarget(e.target)) {
+      if (e.target.isComposing?.()) return`)
     splice("if (frame.wakeup.kind === 'now') {", "if (frame.snapshot.moving || frame.wakeup.kind === 'now') {")
     splice('  runtimeReady = true', `  runtimeReady = true
   opts.ready?.((scene,light) => { ui.scene(scene,light); if (width) send() })`)
     splice('      sync(frame, type === ev.down)', `      sync(frame, type === ev.down)
+      const invalid = frame.snapshot.fields?.find(f => f.error)
+      const notice = invalid ? (invalid.label || invalid.name) + ': ' + invalid.error : frame.snapshot.notice || ''
+      if (notice && notice !== lastNotice) announcer.announce(notice, !invalid)
+      lastNotice = notice
       opts.update?.(frame.snapshot)`)
     code = code.split("if (typeof document !== 'undefined' && document.getElementById('surface'))")[0]
   }

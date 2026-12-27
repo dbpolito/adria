@@ -37,6 +37,7 @@ for(const key of components) if(!keys.has(key)) throw Error(`Missing ${key}`)
 for(const key of keys) if(!components.includes(key)) throw Error(`Unknown component ${key}`)
 const nav = [
   {title:'Start here',path:'/'},{title:'PsychoScript',path:'/scripting'},{title:'Visual gallery',path:'/gallery'},
+  {title:'Recipes and templates',path:'/recipes'},
   {title:'State and actions',path:'/actions'},{title:'Snapshot schema',path:'/schema'},
   {title:'Data sources',path:'/data'},{title:'Development',path:'/development'},
   {title:`Components (${keys.size})`,path:'/components'}
@@ -164,6 +165,19 @@ ${code(detail)}
 `)
 }
 write('assets/live/catalog.json',JSON.stringify(catalog)+'\n')
+const recipes={}
+let guide=read('scripts/recipes.md')
+for(const [id,height] of Object.entries({controls:430,billing:560,directory:370,onboarding:360})){
+  const file=`examples/${id}.js`
+  const {widgets}=JSON.parse(execFileSync('./adria',['--compile-page',file]))
+  recipes[id]={height,widgets}
+  for(const ext of ['js','state.json']) write(`assets/pages/${id}.${ext}`,read(`examples/${id}.${ext}`))
+  guide=guide.replace(`<!-- ${id} -->`,()=>`${playground('recipe='+id,id,height,'..')}
+
+[${id}.js](/assets/pages/${id}.js) · [${id}.state.json](/assets/pages/${id}.state.json)`)
+}
+write('assets/live/recipes.json',JSON.stringify(recipes)+'\n')
+write('recipes.md',guide)
 let app=read('APPLICATIONS.md')
 for(const [block,source] of app.matchAll(/^```js\n([\s\S]*?)^```/gm)){
   const {text}=await formatScript(source)

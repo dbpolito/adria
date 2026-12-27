@@ -1,0 +1,123 @@
+# Recipes and templates
+
+Each example is a complete page. Save the script and its matching state file
+in one directory and run `./adria --page path/to/billing.js`, substituting the
+script you chose. Edits in the playground stay local.
+
+## Controls and design tokens
+
+Switch between light and dark. Try **Edit profile**, change the name, then
+open and close the inner dialog. Cancel the outer dialog to test discard confirmation.
+
+<iframe title="Interactive controls playground" src="../assets/live/preview.html?recipe=controls" loading="lazy" style="display:block;width:100%;height:950px;border:0;border-radius:12px"></iframe>
+
+[controls.js](/assets/pages/controls.js) · [controls.state.json](/assets/pages/controls.state.json)
+
+| Token | Use |
+| --- | --- |
+| `sm`, `md`, `lg` | 30, 36 and 42 point standalone controls. `small` retains the content-sized button behavior. Connected buttons share a 32 point row. |
+| `ink`, `muted`, `accent` | Main text, supporting text and the current accent. |
+| `success`, `info`, `warning`, `danger` | Theme-aware aliases for mint, blue, amber and rose. Pair color with a label. |
+| `kit.CONTROL_RADIUS`, `kit.CONTROL_GAP` | 7 point corners and 6 point spacing. |
+| `.icon(name)`, `.trailingIcon(name)` | Text symbols such as `plus`, `checkmark`, `pencil` and `arrow.right`. A literal glyph also works. |
+
+PsychoScript:
+
+```js
+ui.button("Save").icon("checkmark").variant("primary").size("md").onClick(save)
+```
+
+Native Blood:
+
+```blood
+kit.button("Save",kit.set_number("saved",1)).icon("checkmark").primary().size("md")
+```
+
+Use `.panelWidth(440)` for the open panel. `.confirmDiscard()` applies to
+Cancel, ×, Escape and backdrop dismissal. Confirming restores the entire
+widget state captured when the panel opened. Keep unrelated edits out of
+the panel. A successful script replaces the view and closes the panels.
+
+## Forms and decimal input
+
+Submit the empty invoice. After entering an email, try `-12.50` and `12.345`.
+Press Return or use the submit button. Rules run in the page worker.
+
+<iframe title="Interactive billing playground" src="../assets/live/preview.html?recipe=billing" loading="lazy" style="display:block;width:100%;height:1080px;border:0;border-radius:12px"></iframe>
+
+[billing.js](/assets/pages/billing.js) · [billing.state.json](/assets/pages/billing.state.json)
+
+`ui.form(...children).onSubmit(save)` connects `.submit()` buttons and
+editable fields without an explicit Return handler. Use rows, grids, cards,
+sections, stacks, scrolls, columns and button groups inside the form.
+Hidden groups are skipped. An explicit field error blocks submission.
+Use `.validate(value => value === "admin" ? "Name reserved" : "")` for a
+custom rule. Keep checks pure: they can run on each render.
+
+`ui.decimal("amount", 2)` is shorthand for `ui.number("amount").precision(2)`.
+Initialize **a string** to preserve intermediate input such as `-` and `1.`.
+Use `.min()` and `.max()` to constrain signed values on submit. Precision
+checks the number of fractional digits (0–6). It does not round the value.
+Plain `number` keeps its existing integer binding and 0–100 limits.
+
+For dependent fields, put `.show("enabled").equals(1)` on a field or group.
+Use `.readOnly(true)` to display an immutable value. A native equivalent is
+`kit.input("email").read_only().description("Managed by your organization.")`.
+
+## Resource table
+
+Add a member, then select a row to edit, activate or remove that person. Check two
+boxes to activate both. The callbacks receive original records, even when
+the table order changes.
+
+<iframe title="Interactive directory playground" src="../assets/live/preview.html?recipe=directory" loading="lazy" style="display:block;width:100%;height:890px;border:0;border-radius:12px"></iframe>
+
+[directory.js](/assets/pages/directory.js) · [directory.state.json](/assets/pages/directory.state.json)
+
+`ui.resourceTable(rows, columns, options)` accepts up to 100 records and
+eight columns. A column has `field`, optional `label`, `format` (`text`,
+`number`, `usd`, `status`) and optional `value(row)`. Set `bind` for row
+actions and `selection` for bulk actions. Clear both after deleting records:
+the native table identifies rows by one-based source position. `empty`
+accepts a replacement view when there are no records.
+
+## Guided setup
+
+Try going forward without a name. Add teams with Return, remove one by
+clicking its tag, then review your choices.
+
+<iframe title="Interactive onboarding playground" src="../assets/live/preview.html?recipe=onboarding" loading="lazy" style="display:block;width:100%;height:880px;border:0;border-radius:12px"></iframe>
+
+[onboarding.js](/assets/pages/onboarding.js) · [onboarding.state.json](/assets/pages/onboarding.state.json)
+
+## Compositions
+
+These helpers compose existing Kit nodes. They share the renderer, limits
+and state model of the underlying components.
+
+| Helper | Arguments |
+| --- | --- |
+| `ui.wizard("step", steps, finish)` | Zero-based state index, pairs of title and content, and final callback. |
+| `ui.tagsInput("tags", "draft")` | Array of strings and a separate text field. |
+| `ui.repeater(rows, render, add)` | Mutable array, `(row, index) => node` and an add callback. Use stable keys and separate named bindings for editors. |
+| `ui.commandPalette("query", commands)` | Text binding and `[label, callback]` pairs. Ctrl/Command + Shift + K focuses search. Return runs the first match. |
+| `ui.searchSelect("query", "selection", search)` | The worker calls `search(query)` on page refresh. Return `[id, label]` pairs from local data. At most 20 matches are shown. |
+| `ui.datePresets("date", items)` | `[label, value]` pairs for quick dates or ranges. Supply valid ISO strings and exclude unavailable dates. |
+| `ui.notice(message, undo, progress)` | Inline message with optional undo callback and 0–100 progress. Use `.show()` to control visibility. |
+| `ui.breadcrumbs(...items)` | Labels or links. |
+| `ui.tree(items)` | Branches have `bind`, `label` and `children`. Leaves have `label` or `content`. |
+| `ui.panels("split", left, right)` | Draggable percentage binding. |
+| `ui.verticalTabs("tab", pages)` | Object mapping titles to page content. |
+| `ui.notifications(rows, ...actions)` | Feed pairs and optional buttons. |
+| `ui.descriptionList(record)` | Object or array of string pairs. |
+| `ui.avatarGroup(names)` | Array of display names, rendered as initials. |
+| `ui.kbd("Ctrl K")` | Display a shortcut. Register the actual shortcut separately. |
+
+Set `.density("sm")` on `ui.page()` for compact controls. An explicit size
+takes priority. `ui.tabs` and `ui.sidebar` accept `.icons(["star","plus"])`
+and `.badges(["{count}",""])` in option order. Use
+`ui.avatar("AL").presence("online")` to include a text status.
+
+For file selection use `ui.attachment("filename")`. The browser picker accepts
+drag and drop. Approval stores just the name. Page state can be saved and
+sent to OpenCode, so never put credentials or sensitive file contents there.

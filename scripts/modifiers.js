@@ -1,5 +1,5 @@
 // Also consumed by the catalog and editor, without loading the worker.
-export const pageModifiers = ["title", "color", "preview", "compact", "wide", "detail"]
+export const pageModifiers = ["title", "color", "preview", "compact", "wide", "detail", "density"]
 export const containers = [
   "row", "column", "grid", "stack", "scroll", "canvas", "card", "section", "accordion", "tabs",
   "dialog", "drawer", "popover", "contextMenu", "hoverCard", "split", "sidebar", "appShell",
@@ -11,13 +11,16 @@ const layout = [...common, "gap"]
 const color = [...common, "color"]
 const labeled = [...color, "label"]
 const panel = [...labeled, "height", "gap"]
-const dialog = [...panel, "title", "dismissible", "variant", "size", "primary", "secondary", "actionsAlign"]
+const decorated = ["size","icon","trailingIcon"]
+const dialog = [...panel, "title", "dismissible", "variant", ...decorated, "panelWidth", "confirmDiscard", "primary", "secondary", "actionsAlign"]
 const button = [...color, "variant", "required", "confirm", "disabled", "loading", "onClick"]
 const change = ["onChange", "reactive"]
 const field = [...labeled, "description", "error"]
-const entry = [...field, "hint", "prefix", "suffix", "onChange", "onSubmit"]
+const entry = [...field, "hint", "prefix", "suffix", "size", "icon", "readOnly", "copyable", "required", "validate", "onChange", "onSubmit"]
 const choice = [...field, "options", ...change]
-const date = [...field, "hint", "year", "month", ...change]
+const month = [...field, "hint", "year", "month", ...change]
+const days = ["disabledDates","sundayFirst"]
+const date = [...month,...days]
 const range = [...color, "min", "max", "step"]
 const plot = [...color, "height"]
 const series = [...common, "height", "bind", "options"]
@@ -34,27 +37,27 @@ export const modifiers = {
   split: [...layout, "bind", "breakpoint", "height", "color"],
   sticky: [...layout, "height"],
   space: common,
-  divider: color,
+  divider: labeled,
 
   text: [...common, "size", "weight", "color", "align", "format"],
   kpi: [...labeled, "pad", "radius", "format"],
   delta: [...common, "label", "pad", "radius"],
-  badge: color,
+  badge: [...color,...decorated,"onRemove"],
   status: color,
-  avatar: color,
+  avatar: [...color,"presence"],
   swatch: [...common, "label", "pad", "radius"],
   symbol: color,
   code: [...color, "size", "align"],
   markdown: color,
   list: [...color, "bind", "style"],
 
-  button: [...button, "size"],
-  iconButton: button,
-  dropdown: [...labeled, "variant", "size", "disabled", "loading"],
+  button: [...button, ...decorated, "submit", "shortcut"],
+  iconButton: [...button,"size"],
+  dropdown: [...labeled, "variant", ...decorated, "disabled", "loading"],
   buttonGroup: [...common, "align"],
   link: [...color, "bind", "align"],
-  tabs: [...layout, "color", "bind", "options"],
-  sidebar: [...layout, "color", "bind", "options", "breakpoint"],
+  tabs: [...layout, "color", "bind", "options", "icons", "badges"],
+  sidebar: [...layout, "color", "bind", "options", "icons", "badges", "breakpoint"],
   accordion: [...labeled, "gap", "bind"],
   callout: [...labeled, "tone", "align"],
   spinner: color,
@@ -62,21 +65,21 @@ export const modifiers = {
   dialog,
   drawer: dialog,
   contextMenu: panel,
-  popover: [...panel, "variant", "size"],
+  popover: [...panel, "variant", ...decorated],
   hoverCard: panel,
   tooltip: [...labeled, "height"],
 
-  input: entry,
-  number: [...entry, "min", "max", "reactive"],
+  input: [...entry,"clearable","email","maxLength","shortcut"],
+  number: [...entry, "min", "max", "reactive","precision"],
   slider: [...range, ...change],
   stepper: [...range, "label", ...change],
   pagination: range,
   rating: [...color, ...change],
-  calendar: [...color, "year", "month", ...change],
+  calendar: [...color, "year", "month", ...days, ...change],
   checkbox: [...labeled, ...change],
   switch: [...labeled, ...change],
   toggle: [...labeled, "variant", ...change],
-  select: [...choice, "searchable"],
+  select: [...choice, "searchable","descriptions","size","validate"],
   radio: choice,
   segmented: choice,
   combo: [...field, "options", "hint"],
@@ -92,7 +95,7 @@ export const modifiers = {
   codeEditor: labeled,
   richText: labeled,
   dateRange: date,
-  monthPicker: date,
+  monthPicker: month,
   map: labeled,
   attachment: labeled,
   image: labeled,
@@ -103,7 +106,7 @@ export const modifiers = {
   video: labeled,
 
   table: [...color, "options", "filter", "sort", "bind", "page", "limit",
-    "selection", "visible", "widths", "editable", "expanded"],
+    "selection", "visible", "widths", "editable", "expanded", "onChange"],
   keyValue: color,
   timeline: color,
   diff: common,

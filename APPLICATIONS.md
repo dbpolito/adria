@@ -318,6 +318,14 @@ export default function Accounts({ ui, state }) {
 
 ### Field feedback
 
+Try `./adria --page examples/billing.js` for a complete validated form.
+`ui.form(...children).onSubmit(save)` connects Return and buttons marked
+`.submit()`. Use `.required()`, `.email()`, `.maxLength(120)` and
+`.validate(value => message)` to block submission. Hidden fields are skipped.
+Use `ui.decimal("amount", 2)` with a string binding for signed decimal input.
+`examples/directory.js` demonstrates row and bulk actions in `ui.resourceTable`.
+`examples/onboarding.js` combines a wizard and tag editor.
+
 Use `.label()` to identify a field and `.hint()` for an example that disappears
 when someone types. `.description()` stays visible until `.error()` supplies a
 message. Pass an empty string to restore the description. Both accept `{field}`
@@ -447,6 +455,10 @@ runs once per pointer entry. Keep essential actions available by click or keyboa
 must be `set`, `toggle`, `clear`, `increment` or `toast`. Earlier changes are
 immediately visible to later actions. Use a script `batch` for atomic changes.
 `{"toast":"Saved"}` adds a dismissible message to a stack of three.
+For an undo action, use `{"toast":"Archived","undo":{"set":"archived","to":0}}`.
+The undo object accepts a single `set`, `clear`, `toggle` or `increment` action.
+An optional `progress` field names a numeric binding displayed as a live percentage.
+Navigating away clears the stack.
 `input` and `number` accept a single `onSubmit` (Return) or
 `onChange` action. `switch`, `toggle`, `checkbox`, `calendar`, `datePicker`, `dateTimePicker`, `dateRange`, `monthPicker`, `rating`,
 `stepper`, `select`, `radio`, `segmented` and `slider` support

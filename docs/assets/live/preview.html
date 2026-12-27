@@ -14,6 +14,8 @@
   body.light{--string:#137047;--number:#984d07;--call:#155cb1;--property:#086671;--operator:#b02860}
   main{border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;height:100vh}
   main>*{flex-shrink:0}
+  #surface input{color:var(--fg);caret-color:var(--fg)}
+  #surface input::placeholder{color:var(--muted);opacity:1}
   header,footer{display:flex;gap:6px;align-items:center;padding:8px 12px;background:var(--bar)}
   header{border-bottom:1px solid var(--line)}
   footer{border-top:1px solid var(--line);background:var(--paper);box-shadow:inset 0 -1px var(--line)}

@@ -33,6 +33,16 @@ priv fn option_row(key: str,label: str,width: f32,scale: f32,color: u32,active: 
     }
 }
 
+priv fn tab_label(w:Widget,n:Node,j:u64) -> str {
+    let label = bound(n.options[j],w.state)
+    if j < n.icons.len() && !n.icons[j].is_empty() { label = "${web_symbol(n.icons[j])}  $label" }
+    if j < n.badges.len() {
+        let count = bound(n.badges[j],w.state)
+        if !count.is_empty() { label = "$label  ($count)" }
+    }
+    move label
+}
+
 priv fn option_grid(w: Widget, n: Node, i: u64, key: str, name: str, width: f32, live: bool, mut v: ui.View<Msg>) {
     let count = n.options.len()
     let selected = number(w.state,name).to_u64()
@@ -47,10 +57,10 @@ priv fn option_grid(w: Widget, n: Node, i: u64, key: str, name: str, width: f32,
                     if n.kind == "tabs" {
                         v.col("choice-$j",ui.Box { w:.Fixed(cell),gap:8.0,style:v.style(ui.Style { hover_bg:.Some(ui.Color.from_rgb(color,0.05)) }) }) { mut v =>
                             if live { v.on_click(move msg) }
-                            v.text_box("name",bound(n.options[j],w.state),.Fill,.Hug,centered(mut v,13.0,color))
+                            v.text_box("name",tab_label(w,n,j),.Fill,.Hug,centered(mut v,13.0,color))
                             v.rect("line",ui.Box { h:.Fixed(2.0),style:v.style(ui.Style { bg:.Some(ui.Color.from_rgb(color,if selected == j { 1.0 } else { 0.12 })) }) })
                         }
-                    } else { chip("choice-$j",bound(n.options[j],w.state),cell,color,selected == j,live,move msg,mut v) }
+                    } else { chip("choice-$j",tab_label(w,n,j),cell,color,selected == j,live,move msg,mut v) }
                 }
             }
         }
@@ -134,8 +144,8 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
                 let field = v.style(ui.Style {
                     clip_children:true,pressed_border:.Some(ink(MUTED)),..field_surface(w.theme,error)
                 })
-                v.row("selected",ui.Box { w:.Fixed(width),h:.Fixed(34.0),align:.Center,
-                    pad:ui.Insets.xy(10.0,0.0),gap:6.0,style:field }) { mut v =>
+                v.row("selected",ui.Box { w:.Fixed(width),h:.Fixed(if n.size.is_empty() { 34.0 } else { control_height(n.size) }),align:.Center,
+                    pad:ui.Insets.xy(10.0,0.0),gap:CONTROL_GAP,style:field }) { mut v =>
                     if live { v.on_click(popover_msg(i,n,v.scope_id())) }
                     v.text_box("label",choice,.Fill,.Fixed(18.0),font(mut v,13.0,INK,false))
                     v.canvas_static("chevron",ui.Size { w:14.0,h:14.0 }) { mut c =>
@@ -212,6 +222,11 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
             v.col("face",ui.Box { w:.Fixed(size),h:.Fixed(size),justify:.Center,style:v.style(ui.Style { radius:size * 0.5,bg:.Some(ui.Color.from_rgb(color,0.16)) }) }) { mut v =>
                 v.text_box("initials",text,.Fill,.Hug,centered(mut v,16.0 * scale,color))
             }
+            if !n.presence.is_empty() {
+                let status = if n.presence == "online" { "success" } else if n.presence == "away" { "warning" }
+                    else if n.presence == "busy" { "danger" } else { "muted" }
+                v.text_box("presence","● ${n.presence}",.Fill,.Hug,centered(mut v,12.0 * scale,tone(w.theme,status)))
+            }
         }
     } else if k == "callout" {
         let align: ui.TextAlign = if n.align == "center" { .Center } else if n.align == "end" { .Right } else { .Left }
@@ -264,7 +279,7 @@ priv fn month_offset(n: Node) -> u64 {
     let y = n.year - 1
     let offset = y + y / 4 - y / 100 + y / 400
     for m in 1..n.month { offset += month_days(n.year,m) }
-    offset % 7
+    (offset + (if n.sunday_first { 1 } else { 0 })) % 7
 }
 
 priv fn calendar(n: Node,i: u64,value: i64,width: f32,key: str,live: bool,color: u32,t: Theme,mut v: ui.View<Msg>,range_start: u64 = 0,range_end: u64 = 0) {
@@ -286,7 +301,10 @@ priv fn calendar(n: Node,i: u64,value: i64,width: f32,key: str,live: bool,color:
             }
         }
         v.row("week",ui.Box { gap:2.0 }) { mut v =>
-            for d in 0..7u64 { v.text_box("day-$d",labels[d],.Fixed(cell),.Hug,centered(mut v,12.0,t.muted)) }
+            for d in 0..7u64 {
+                let index = if n.sunday_first { (d+6)%7 } else { d }
+                v.text_box("day-$d",labels[index],.Fixed(cell),.Hug,centered(mut v,12.0,t.muted))
+            }
         }
         for row in 0..(offset + days + 6) / 7 {
             v.row_ix(row,ui.Box { gap:2.0 }) { mut v =>
@@ -294,6 +312,12 @@ priv fn calendar(n: Node,i: u64,value: i64,width: f32,key: str,live: bool,color:
                     let j = row * 7 + col
                     if j < offset || j >= days + offset { v.rect("blank-$j",ui.Box { w:.Fixed(cell),h:.Fixed(1.0) }); continue }
                     let day = j + 1 - offset
+                    if !n.disabled_dates.is_empty() && one_of(iso_date(n.year,n.month,day),n.disabled_dates) {
+                        v.text_box("d$day","$day",.Fixed(cell),.Fixed(30.0),v.style(ui.Style {
+                            font:ui.Font.aligned(13.0,0,.Center),color:.Some(ink(t.muted)),opacity:0.6
+                        }))
+                        continue
+                    }
                     let msg = if picker { Msg.Picker(.Day(day)) } else { control_value(i,n,day.to_i64()) }
                     let date = n.year * 10000 + n.month * 100 + day
                     let active = value == day.to_i64() || date == range_end

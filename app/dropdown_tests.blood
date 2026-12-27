@@ -47,7 +47,7 @@ test "popover form over a dialog edits text, opens a select and saves without cl
     let .Some(save) = scene.rect_of(items.child("n2")) else { assert false; return }
     scene.input_with(mut s,.Down { x:save.x+12.0,y:save.y+12.0 },draw,on)
     scene.input_with(mut s,.Up { x:save.x+12.0,y:save.y+12.0 },draw,on)
-    assert s.popovers.is_empty() && s.overlay.is_some() && s.toasts == ["Saved"]
+    assert s.popovers.is_empty() && s.overlay.is_some() && s.toasts.len() == 1 && s.toasts[0].name == "Saved"
 }
 
 priv fn compact_select(s: State,mut v: ui.View<Msg>) {
@@ -91,6 +91,12 @@ test "compact select keeps its chevron clear and exposes checked choices to keyb
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
     assert s.popovers[0].query == "s"
     scene.input_with(mut s,.Key { key:.Tab },compact_select,on)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
+    assert scene.focused() == items.child("choice-0")
+    scene.input_with(mut s,.Key { key:.Down },compact_select,on)
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
+    assert scene.focused() == items.child("choice-1")
+    scene.input_with(mut s,.Key { key:.Up },compact_select,on)
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
     assert scene.focused() == items.child("choice-0")
     scene.input_with(mut s,.Key { key:.Enter },compact_select,on)

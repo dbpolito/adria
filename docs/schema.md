@@ -63,10 +63,21 @@ Each view has one root. A widget can supply up to 512 nodes across the views. Ro
 | `key` | Identifier unique among siblings | Stable identity. For script replacement use a unique key across the target views. |
 | `show`, `equals` | Numeric field name and matching integer, default 1 | Conditional visibility |
 | `label`, `hint` | String template for label; hint ≤200 bytes | Labels, prompts, lane names |
-| `color` | `ink`, `muted`, `accent`, `mint`, `lilac`, `amber`, `blue`, `rose` or hex | Text and accents; defaults to ink |
+| `color` | `ink`, `muted`, `accent`, `mint`, `lilac`, `amber`, `blue`, `rose`, `success`, `warning`, `info`, `danger` or hex | Text and accents; defaults to ink |
 | `size`, `weight` | `small`, `body`, `title`, `display`; `regular` or `medium` | Basic text |
 | `align` | `start`, `center`, `end` | Text and row content |
-| `variant` | `outline` (default), `primary`, `ghost`, `subtle` | Buttons, icon buttons, toggles, dropdown and popover triggers. Dialog primary actions default to `primary`. |
+| `variant` | `outline` (default), `primary`, `filled`, `ghost`, `subtle`, `danger` | Buttons, icon buttons, toggles, dropdown and popover triggers. Dialog primary actions default to `primary`. |
+| `size` | `sm`, `md`, `lg` | Standalone controls and badges |
+| `icon`, `trailingIcon` | Symbol name or glyph, ≤32 bytes each | Button, badge and panel captions. Text and number inputs accept a leading icon. |
+| `shortcut` | One letter A–Z | Button in an open dropdown or focused standalone button. Inputs use Ctrl/Command + Shift + letter. |
+| `icons`, `badges` | One string per option | Tabs and sidebars |
+| `presence` | `online`, `away`, `busy`, `offline` | Avatar |
+| `description`, `error` | String templates | Fields. A nonempty error replaces the description. |
+| `descriptions` | One template per option | Select menu, in original order |
+| `prefix`, `suffix` | Single-line literal, ≤48 bytes | Input and number |
+| `readOnly`, `copyable`, `clearable` | Boolean, default false | Text and number inputs. Only text inputs support clearing. |
+| `panelWidth`, `confirmDiscard` | 200–1200 points and an optional prompt | Dialogs and drawers |
+| `disabledDates`, `sundayFirst` | Up to 100 ISO dates; boolean | Calendar, date and date-time pickers, range endpoints |
 | `gap`, `pad`, `radius` | 0–40, 0–64, 0–60; defaults 12, 16, 10 | Spacing and surfaces |
 | `height`, `breakpoint` | 48–1,000 and 200–1,800; defaults 200 and 540 | Scroll regions, panels, responsive layouts |
 | `minWidth` | 40–1,800; default 88 | Minimum cell width before a row or grid wraps |
@@ -76,5 +87,8 @@ Each view has one root. A widget can supply up to 512 nodes across the views. Ro
 | `options` | 1–20 strings, with component-specific constraints. [Select](components/select.md) also accepts groups of the form `{label, options}` with up to 512 total choices (indices 0–511). | Choices, headings, series and formats |
 | `tone` | `info` (default), `success`, `warning`, `error`, `neutral` | [Callout](components/callout.md) icon and default color |
 | `bind` | Usually a state name; links take a widget ID | Selection, expansion, ordering or navigation |
+
+The [recipe helpers](recipes.md) build ordinary nodes. Form rules, decimal
+precision and page density are evaluated by the SDK before serialization.
 
 Properties only affect components that implement them. Controls take **field names** as payloads. Use **templates** in display strings. Ordinary template strings, labels, options and table cells are limited to 480 bytes each. Code and Markdown have their own limits. See [state and actions](actions.md) for events, validation and atomic patches.

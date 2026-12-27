@@ -34,7 +34,13 @@ function renderPage(Page, context) {
     const proto = kind==="page" ? {} : {toJSON:serializeComponent}
     for(const field of fields) {
       proto[field] = function(value) {
-        this.node[field] = value
+        if(field==="required" && (kind==="input" || kind==="number") ||
+            ["submit","validate","precision","email","maxLength"].includes(field)) {
+          this.rules ??= {}
+          this.rules[field] = value ?? true
+        } else if(field==="confirmDiscard") this.node[field]=value ?? "Discard changes?"
+        else if(["clearable","copyable","readOnly"].includes(field)) this.node[field]=value ?? true
+        else this.node[field] = value
         return this
       }
     }
@@ -71,7 +77,7 @@ function renderPage(Page, context) {
   }
   const invalidProps = kind => {throw Error("ui."+kind+" does not accept props; use fluent modifiers")}
   // The build embeds the same component list used by OpenCode and the docs.
-  for (const kind of ADRIA_COMPONENTS) {
+  for (const kind of Object.keys(modifiers)) {
     let proto
     const create = value => {
       proto ??= prototypeFor(kind,modifiers[kind])
@@ -100,6 +106,24 @@ function renderPage(Page, context) {
     let serial = 0
     for(const builder of pending) {
       const options = builder.node
+      if(page.density && builder.size && options.text===undefined && options.code===undefined)
+        options.size ??= page.density
+      if(options.onRemove) {
+        options.button=options.badge
+        options.onClick=options.onRemove
+        options.variant="filled"
+        options.size ??= "small"
+        options.trailingIcon="xmark"
+        delete options.onRemove
+        delete options.badge
+      }
+      if(builder.rules?.precision!==undefined) {
+        if(typeof state[options.number]!=="string") throw Error("Use a string binding for decimal input")
+        options.input=options.number
+        delete options.number
+        delete options.min
+        delete options.max
+      }
       if(builder.reactive && builder.refresh!==false) {
         if(builder.mountChange && !options.onChange) options.onChange = {script:"mount"}
         if(builder.mountSubmit && !options.onSubmit) options.onSubmit = {script:"mount"}
@@ -113,6 +137,7 @@ function renderPage(Page, context) {
         options[hook] = {script:name}
       }
     }
+    delete page.density
   }
   ui.accordionGroup = (...items) => {
     if(items.length===1 && Array.isArray(items[0])) items = items[0]
@@ -137,13 +162,16 @@ function renderPage(Page, context) {
   ui.masterDetail = (list,body,bind) => ui.split(list,body).bind(bind)
   ui.editor = (actions,document,inspector,bind) => ui.column(ui.row(actions),ui.split(document,inspector).bind(bind))
   ui.workspace = (bind,pages) => ui.sidebar(Object.values(pages)).bind(bind).options(Object.keys(pages)).color("accent")
+  ADRIA_RECIPES
   const render = () => {
+    formIndex = 0
     pending = []
     page = {}
     const initialState = JSON.parse(baseline)
     let tree = Page({ui,state,initialState,widget,share,literal})
     if(tree?.detail===pageProto.detail) {
       page = tree.node
+      if(page.density && !["sm","md","lg"].includes(page.density)) throw Error("Choose sm, md or lg density")
       for(const view of ["preview","compact"]) {
         if(page[view]!==undefined && !isComponent(page[view])) throw Error("Use a UI component for ."+view+"()")
       }

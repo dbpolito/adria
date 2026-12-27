@@ -41,10 +41,13 @@ Type a dot after `ui.table(…)` in the editor for suggestions.
 | `.widths(field)` | Store comma-separated column weights (40–300). |
 | `.editable(boolean)` | Enable inline cell editing. |
 | `.expanded(details)` | Provide one detail string per record and bind the selected row. |
+| `.onChange(action)` | Run after row selection or a bulk checkbox changes. |
 
 ## Snapshot schema
 
 **table** · 1–101 rectangular string rows, header first, 1–8 columns. Optional `options`: one of text, number, usd, status per column.
+
+Accepts one `onChange` action.
 
 ### Widget state
 

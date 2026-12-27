@@ -11,6 +11,7 @@ const read=name=>readFileSync(`docs/assets/live/${name}`)
 const ui=Uint8Array.from(read('surface.wasm'))
 const script=new WebAssembly.Module(read('worker.wasm'))
 const catalog=JSON.parse(read('catalog.json'))
+const recipes=JSON.parse(read('recipes.json'))
 const nativeExamples=JSON.parse(readFileSync('examples/gallery-sources.json'))
 const showcase=readFileSync('examples/showcase.js','utf8')
 const galleryState=JSON.parse(readFileSync('examples/showcase.state.json'))
@@ -91,6 +92,128 @@ test('Wasm scene loading and page mounting agree on persisted state',async t=>{
   assert.deepEqual(mounted.initialState,initialState)
   assert.equal(mounted.detail.column[1].text,'1')
 })
+test('Wasm / templates mount, validate and update records through the shared worker',async t=>{
+  const w=await openWindow(ui,360,600,true)
+  t.after(()=>w.close())
+  let time=0
+  const paint=widget=>{
+    w.scene(JSON.stringify({title:'Recipe',widgets:[widget]}),false)
+    return w.step(++time)
+  }
+  for(const {widgets:[widget]} of Object.values(recipes)){
+    const page=run(widget)
+    assert.deepEqual(page.detail,widget.detail)
+    assert.ok(paint(page).controls.length)
+  }
+  let page=run(recipes.billing.widgets[0],'onClick:save')
+  assert.equal(page.state.saved,0)
+  assert.ok(paint(page).runs.some(r=>r.text==='This field is required.'))
+  page=run({...page,state:{...page.state,email:'ada@example.org',amount:'-3.147'}},'onClick:save')
+  assert.match(page.detail.column[4].error,/decimal/)
+  page=run({...page,state:{...page.state,amount:'-3.14'}},'onClick:save')
+  assert.equal(page.state.saved,1)
+  assert.ok(paint(page).runs.some(r=>r.text.includes('Invoice saved')))
+  page=run(recipes.directory.widgets[0])
+  const click=text=>{
+    const r=paint(page).runs.find(r=>r.text===text)
+    assert.ok(r,text)
+    const step=event=>w.step(++time,event,0,(r.x+r.w/2)*16,(r.y+r.h/2)*16)
+    step(EV.down)
+    const {state,action}=step(EV.up).snapshot
+    assert.ok(action)
+    page=run({...page,state},action)
+  }
+  click('Grace')
+  assert.equal(page.state.row,2)
+  click('Activate')
+  assert.equal(page.state.people[1].status,'Active')
+  click('Edit')
+  assert.equal(page.state.draft,'Grace')
+  page.state.draft='Hopper'
+  click('Save')
+  assert.equal(page.state.people[1].name,'Hopper')
+  page.state.checked='2,3'
+  page=run(page)
+  click('Activate checked')
+  assert.equal(page.state.checked,'')
+  assert.equal(page.state.people[2].status,'Active')
+  page=run(recipes.onboarding.widgets[0])
+  click('Next')
+  assert.equal(page.state.step,0)
+  page.state.name='Studio'
+  click('Next')
+  assert.equal(page.state.step,1)
+  page.state.tag='Research'
+  click('Add')
+  assert.ok(page.state.tags.includes('Research'))
+  click('Next')
+  click('Finish')
+  assert.equal(page.state.ready,1)
+  assert.ok(paint(page).runs.some(r=>r.text==='Studio'))
+})
+
+test('Wasm / composed controls render through the native parser',async t=>{
+  const w=await openWindow(ui,520,580,true)
+  t.after(()=>w.close())
+  const state={open:1,tab:0,split:50,query:'',picked:0,date:'',items:['One','Two']}
+  let time=0
+  for(const body of [
+    `ui.column(ui.breadcrumbs("Home","Team"),ui.avatarGroup(["Ada Lane","Bo"]),
+      ui.avatar("AL").presence("away"),ui.kbd("Ctrl K"),ui.descriptionList({Plan:"Team"}),
+      ui.badge("Trial").onRemove(()=>state.open=0))`,
+    `ui.tree([{bind:"open",label:"Inbox",children:[{label:"News"}]}])`,
+    `ui.notifications([["Today","New member"]])`,
+    `ui.panels("split",ui.text("Left"),ui.text("Right"))`,
+    `ui.verticalTabs("tab",{Home:ui.text("Welcome"),Team:ui.text("Members")})
+      .icons(["star","plus"]).badges(["","2"])`,
+    `ui.column(ui.datePresets("date",[["Launch","2026-12-01"]]),
+      ui.notice("Saved",()=>state.open=0,50),ui.searchSelect("query","picked",()=>[[1,"One"]]))`,
+    `ui.repeater(state.items,row=>ui.text(row),()=>state.items.push("New"))`
+  ]) {
+    const page=run({...catalog.input.widgets[0],state,initialState:state,
+      program:`export default function Sample({ui,state}){return ui.page().density("md").detail(${body})}`})
+    w.scene(JSON.stringify({title:'Sample',widgets:[page]}),false)
+    assert.ok(w.step(++time).runs.length,body)
+  }
+})
+
+test('Wasm / command shortcut focuses search and Return runs the first match',async t=>{
+  const w=await openWindow(ui,420,380,true)
+  t.after(()=>w.close())
+  const widget=run({...catalog.input.widgets[0],state:{query:'se',picked:0},initialState:{query:'se',picked:0},
+    program:`export default function Commands({ui,state}) {
+      return ui.commandPalette("query",[["Open",()=>state.picked=1],["Settings",()=>state.picked=2]])
+    }`})
+  w.scene(JSON.stringify({title:'Commands',widgets:[widget]}),false)
+  const search=w.step(1).controls.find(c=>c.name==='Find a command…')
+  assert.equal(w.step(2,EV.key,3,107,0).focus,search.id)
+  assert.equal(run(widget,w.step(3,EV.key,0,13,0).snapshot.action).state.picked,2)
+})
+
+test('Wasm / nested dropdown shortcuts act on the innermost menu',async t=>{
+  const w=await openWindow(ui,420,380,true)
+  t.after(()=>w.close())
+  const widget=run({...catalog.dropdown.widgets[0],state:{count:0},initialState:{count:0},
+    program:`export default function Menu({ui,state}) {
+      return ui.dropdown(
+        ui.divider(true).label("Tools"),
+        ui.button("Reset").shortcut("r").onClick(()=>state.count=1),
+        ui.dropdown(ui.button("Rename").shortcut("r").onClick(()=>state.count=2)).label("More")
+      ).label("Open")
+    }`})
+  w.scene(JSON.stringify({title:'Menu',widgets:[widget]}),false)
+  let time=1
+  for(const label of ['Open','More']){
+    const r=w.step(time++).runs.find(run=>run.text.startsWith(label))
+    assert.ok(r,label)
+    for(const ev of [EV.down,EV.up]) w.step(time++,ev,0,(r.x+r.w/2)*16,(r.y+r.h/2)*16)
+  }
+  const frame=w.step(time++)
+  assert.ok(frame.runs.some(r=>r.text.startsWith('Rename')))
+  const {action}=w.step(time++,EV.key,0,114,0).snapshot
+  assert.equal(run(widget,action).state.count,2)
+})
+
 test('Wasm / units stay outside the editor and field errors replace help',async t=>{
   const w=await openWindow(ui,380,240,true)
   t.after(()=>w.close())

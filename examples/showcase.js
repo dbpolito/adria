@@ -586,7 +586,7 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "attachment",
-          hint: "Select a local attachment.",
+          hint: "Choose a local file or drop it into the browser picker.",
           view: () => ui.attachment("value"),
         },
         { name: "image", hint: "Preview a local image.", view: () => ui.image("value") },

@@ -45,6 +45,8 @@ pub struct Action {
     confirm: str = ""
     required: Vec<str> = []
     sequence: Vec<Action> = []
+    undo: Vec<Action> = []
+    progress: str = ""
 }
 
 pub struct Node {
@@ -102,6 +104,20 @@ pub struct Node {
     error: str = ""
     prefix: str = ""
     suffix: str = ""
+    icon: str = ""
+    trailing_icon: str = ""
+    shortcut: str = ""
+    presence: str = ""
+    icons: Vec<str> = []
+    badges: Vec<str> = []
+    read_only: bool = false
+    clearable: bool = false
+    copyable: bool = false
+    panel_width: f32 = 0.0
+    disabled_dates: Vec<str> = []
+    sunday_first: bool = false
+    confirm_discard: str = ""
+    opener: ui.Id = ui.Id.none()
     min: i64 = 0
     max: i64 = 100
     step: i64 = 1

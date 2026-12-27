@@ -1,0 +1,56 @@
+export default function Directory({ ui, state }) {
+  function activate(person) {
+    person.status = "Active"
+  }
+  function edit(person) {
+    state.row = person ? state.people.indexOf(person) + 1 : 0
+    state.draft = person ? person.name : ""
+    state.editing = 1
+  }
+  const add = () => edit()
+  function save() {
+    const name = state.draft.trim()
+    if (state.row) state.people[state.row - 1].name = name
+    else state.people.push({ name, plan: "Team", status: "Trial" })
+    state.editing = 0
+    state.query = ""
+  }
+  if (state.editing) return ui.form(
+    ui.text(state.row ? "Edit member" : "Add member").size("title"),
+    ui.input("draft").label("Name").required().maxLength(60),
+    ui.buttonGroup(
+      ui.button("Cancel").onClick(() => state.editing = 0),
+      ui.button("Save").variant("primary").submit()
+    )
+  ).onSubmit(save)
+  return ui.column(
+    ui.text("Members").size("title"),
+    ui.row(
+      ui.input("query").hint("Search members").clearable(true),
+      state.people.length < 100 ? ui.button("Add member").icon("plus").onClick(add) : ui.text("100 members")
+    ),
+    ui.resourceTable(state.people, [
+      { field: "name", label: "Name" },
+      { field: "plan", label: "Plan" },
+      { field: "status", label: "Status", format: "status" }
+    ], {
+      bind: "row", selection: "checked", sort: "sort", filter: "query",
+      actions: [
+        { label: "Edit", run: edit },
+        { label: "Activate", run: activate },
+        { label: "Remove", variant: "danger", confirm: "Remove this member?", run: person => {
+          state.people.splice(state.people.indexOf(person), 1)
+          state.row = 0
+          state.checked = ""
+        } }
+      ],
+      bulkActions: [
+        { label: "Activate checked", variant: "filled", run: people => {
+          people.forEach(activate)
+          state.checked = ""
+        } }
+      ],
+      empty: ui.emptyState("No members", "Add a member to get started.", ui.button("Add").onClick(add))
+    })
+  )
+}

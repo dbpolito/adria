@@ -21,6 +21,8 @@ priv struct State {
     worker_root: str = ""
     history: Vec<str> = []
     overlay: Option<kit.Node> = .None
+    parents: Vec<kit.Node> = []
+    drafts: Vec<Vec<kit.Binding>> = []
     popovers: Vec<kit.Popover> = []
     hover_action: ui.Id = ui.Id.none()
     document: Option<(u64,str,str)> = .None
@@ -28,7 +30,7 @@ priv struct State {
     saved: str = ""
     pending_action: Option<kit.Action> = .None
     feedback: str = ""
-    toasts: Vec<str> = []
+    toasts: Vec<kit.Action> = []
     camera: Camera = Camera {}
     origin: kit.Point = kit.Point {}
     dragged: bool = false
@@ -69,6 +71,7 @@ priv enum Msg {
     Confirm
     Dismiss
     ClearToast(u64)
+    UndoToast(u64)
     Layer(kit.Node)
     CloseLayer
     OpenPopover(u64,ui.Id,kit.Node)
@@ -76,6 +79,7 @@ priv enum Msg {
     HoverAction(u64,ui.Id,kit.Action)
     LeaveHover(ui.Id)
     PickItem(u64)
+    FocusItem(ui.Id)
     ClosePopover
     SearchSelect(str)
     Picker(kit.PickerEvent)
@@ -200,8 +204,8 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
     if s.busy && s.stage is .Script { return move cmds }
     if !s.popovers.is_empty() && !(msg is .ClosePopover) && !(msg is .Back) {
         let kind = s.popovers[s.popovers.len()-1].node.kind
-        let menu_hover = kind == "dropdown" && (msg is .HoverPopover || msg is .HoverAction || msg is .LeaveHover)
-        if kit.one_of(kind,["select","dropdown"]) && !menu_hover && !(msg is .PickItem) && !(msg is .SearchSelect) { return move cmds }
+        let menu_event = kind == "dropdown" && (msg is .HoverPopover || msg is .HoverAction || msg is .LeaveHover || msg is .OpenPopover)
+        if kit.one_of(kind,["select","dropdown"]) && !menu_event && !(msg is .PickItem) && !(msg is .SearchSelect) && !(msg is .FocusItem) { return move cmds }
         if kit.is_date_picker(kind) && !(msg is .Picker) { return move cmds }
         if msg is .CloseLayer { return move cmds }
     }
@@ -232,9 +236,24 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             }
         }
         .Dismiss => { s.feedback = ""; s.pending_action = .None }
-        .ClearToast(index) => { let _ = s.toasts.remove(index) ?? "" }
-        .Layer(node) => { s.popovers.clear(); s.overlay = .Some(move node) }
-        .CloseLayer => { s.overlay = .None }
+        .ClearToast(index) => { let _ = s.toasts.remove(index) ?? kit.Action {} }
+        .UndoToast(index) => {
+            if s.selected is .Some(i) && index < s.toasts.len() && !s.toasts[index].undo.is_empty() {
+                let toast = s.toasts.remove(index) ?? kit.Action {}
+                component_action(mut s,i,toast.undo[0],mut cmds)
+            }
+        }
+        .Layer(node) => {
+            let .Some(i) = s.selected else { return move cmds }
+            s.popovers.clear()
+            let previous = std.mem.replace(mut s.overlay,.None)
+            if move previous is .Some(parent) { s.parents.push(move parent) }
+            let draft: Vec<kit.Binding> = []
+            if !node.confirm_discard.is_empty() { draft = s.board.widgets[i].state.clone() }
+            s.drafts.push(move draft)
+            s.overlay = .Some(move node)
+        }
+        .CloseLayer => close_layer(mut s,true,mut cmds)
         .HoverAction(i,trigger,action) => {
             if s.hover_action != trigger && s.selected == .Some(i) {
                 s.hover_action = trigger
@@ -270,16 +289,21 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             }
         }
         .ClosePopover => close_popover(mut s,mut cmds)
+        .FocusItem(id) => { cmds.focus(id) }
         .PickItem(index) => {
             if !s.popovers.is_empty() && s.popovers[s.popovers.len()-1].transient { close_popover(mut s,mut cmds) }
             if !s.popovers.is_empty() && s.selected is .Some(i) {
                 let n = s.popovers[s.popovers.len()-1].node
                 let next = if n.kind == "select" && index < n.options.len() {
                     from_kit(kit.control_value(i,n,index.to_i64()))
-                } else if n.kind == "dropdown" && index < n.kids.len() {
+                } else if n.kind == "dropdown" && index < n.kids.len() && n.kids[index].kind == "button" &&
+                    !kit.button_state(s.board.widgets[i],n.kids[index]).disabled {
                     Msg.Act(i,n.kids[index].action.clone())
                 } else { return move cmds }
                 close_popover(mut s,mut cmds)
+                while !s.popovers.is_empty() && s.popovers[s.popovers.len()-1].node.kind == "dropdown" {
+                    close_popover(mut s,mut cmds)
+                }
                 return on(mut s,move next,move cmds)
             }
         }
@@ -384,7 +408,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             if s.palette {
                 s.palette = false
             } else if s.inspect { s.inspect = false; s.code = SourceCode {} } else {
-                if s.overlay.is_some() { s.overlay = .None; return move cmds }
+                if s.overlay.is_some() { close_layer(mut s,true,mut cmds); return move cmds }
                 while !s.history.is_empty() {
                     let id = s.history.pop() ?? ""
                     if find_widget(s.board,id) is .Some(index) { focus(mut s,index); return move cmds }
@@ -486,6 +510,7 @@ pub fn main() -> u8 {
         let other: Option<State> = .None
         let scrolls = Map.new<str,f32>()
         let page = ""
+        let announced = ""
         let running = true
         let last = std.perf.now_ns()
         while running {
@@ -541,6 +566,9 @@ pub fn main() -> u8 {
             let frame = scene.step_host_with(state, mut window, draw)
             if !(frame is .Idle) || window.has_pending_submit() {
                 let _ = window.present(mut scene, frame, scene.wants_frame())
+                let notice = latest_notice(state)
+                if !notice.is_empty() && notice != announced { let _ = window.a11y_announce(notice,true) }
+                announced = move notice
             }
             let corner = resize_target(state,scene)
             if state.resize_hover != corner {

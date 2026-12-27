@@ -1,8 +1,10 @@
 import {start} from './host.js'
 import {createEditor} from './code.js'
+import {chooseAttachment} from './attachment.js'
 
 const el=id=>document.getElementById(id)
-const route=location.search.slice(1)
+const recipe=new URLSearchParams(location.search).get('recipe')
+const route=recipe ?? location.search.slice(1)
 let original, related
 let gallery, galleryPage, galleryPart='Script', browsing=route==='browse'
 const surface=el('surface')
@@ -70,7 +72,7 @@ function editValue(panel,binding) {
 }
 
 async function init(){
-  const catalog=await fetch('./catalog.json').then(r=>r.json())
+  const catalog=await fetch(recipe ? './recipes.json' : './catalog.json').then(r=>r.json())
   const initial=el('initial')
   function run(){
     if(browsing) return
@@ -133,14 +135,15 @@ async function init(){
     ready(setScene){ load=setScene; show(original);el('edit').disabled=false },
     update({state,action,resultField,panel,binding,galleryPart:part,copySource}){
       current={...current,state}
+      if(copySource!==undefined) copyText(copySource)
       if(browsing){
         if(part) galleryPart=part
-        if(copySource!==undefined) copyText(copySource)
       }else{
         const json=JSON.stringify(state,null,2)
         if(el('state').textContent!==json) el('state').textContent=json
       }
-      if(panel) editValue(panel,binding)
+      if(panel==='attachment') chooseAttachment(name=>load('+'+name,light))
+      else if(panel) editValue(panel,binding)
       if(action&&!pending) evaluate(current,action,resultField)
     }
   })

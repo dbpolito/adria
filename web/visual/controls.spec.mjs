@@ -1,0 +1,94 @@
+import {test,expect} from '@playwright/test'
+
+// Blood positions accessible controls over a canvas which owns pointer events.
+async function activate(page,name) {
+  const target=page.locator('#surface').getByRole('button',{name})
+  await expect(target).toBeVisible()
+  const position=await target.evaluate(b=>{
+    const r=b.getBoundingClientRect(),s=b.closest('#surface').getBoundingClientRect()
+    return {x:r.x-s.x+r.width/2,y:r.y-s.y+r.height/2}
+  })
+  await page.locator('#surface').click({position})
+}
+
+// Compare the actual Canvas 2D output. Allow small differences in font rasterization.
+for (const [name,width,light] of [['controls',640,false],['billing',360,true],['directory',640,true],['onboarding',360,false]]) {
+  test(`${name} at ${width}px`,async ({page})=>{
+    await page.setViewportSize({width,height:1100})
+    await page.goto(`/assets/live/preview.html?recipe=${name}`)
+    const surface=page.locator('#surface')
+    await expect(surface.locator('#access button').first()).toBeAttached()
+    if(light) await page.getByRole('button',{name:'Light',exact:true}).click()
+    await expect(page.locator('#error')).toBeHidden()
+    await expect(surface).toHaveScreenshot(`${name}.png`,{maxDiffPixelRatio:process.env.CI ? 0.015 : 0})
+  })
+}
+
+test('Return exposes invalid feedback and correction restores the description',async ({page})=>{
+  await page.goto('/assets/live/preview.html?recipe=billing')
+  const email=page.getByRole('textbox',{name:'Send to',exact:true})
+  await expect(email).toHaveAttribute('aria-description',"We'll send the receipt here.")
+  await email.click()
+  await email.press('Enter')
+  await expect(email).toHaveAttribute('aria-invalid','true')
+  await expect(email).toHaveAttribute('aria-description','This field is required.')
+  await expect(page.locator('[aria-live=assertive]')).toContainText('Send to: This field is required.')
+  await email.pressSequentially('ada@example.org')
+  await email.press('Enter')
+  await expect(page.locator('#state')).toContainText('"saved": 1')
+  await expect(email).not.toHaveAttribute('aria-invalid','true')
+  await expect(email).toHaveAttribute('aria-description',"We'll send the receipt here.")
+})
+
+test('attachment approval stores only the filename',async ({page})=>{
+  await page.goto('/assets/live/preview.html?attachment')
+  await activate(page,'Choose attachment')
+  await expect(page.locator('input[type=file]')).toBeVisible()
+  await page.locator('input[type=file]').setInputFiles({
+    name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('private content')
+  })
+  await page.getByRole('button',{name:'Use filename'}).click()
+  await expect(page.locator('#state')).toHaveText(JSON.stringify({value:'sample.txt'},null,2))
+})
+
+test('copy sends the immutable reference to the clipboard',async ({page,context})=>{
+  await context.grantPermissions(['clipboard-read','clipboard-write'])
+  await page.goto('/assets/live/preview.html?recipe=billing')
+  await activate(page,'Copy')
+  await expect.poll(()=>page.evaluate(()=>navigator.clipboard.readText())).toBe('INV-2048')
+})
+
+test('nested dialogs retain focus and discard restores the draft',async ({page})=>{
+  await page.goto('/assets/live/preview.html?recipe=controls')
+  await activate(page,/Edit profile/)
+  const field=page.getByRole('textbox',{name:'Display name'})
+  await expect(field).toBeVisible()
+  await field.click()
+  await field.press('Control+a')
+  await field.pressSequentially('Changed')
+  await expect(page.locator('#state')).toContainText('"draft": "Changed"')
+  await activate(page,'Name guidelines')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#access-overlay :focus')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button',{name:'Name guidelines'})).toBeFocused()
+  await expect(field).toHaveValue('Changed')
+  await activate(page,'Cancel')
+  await activate(page,'Confirm')
+  await expect(page.locator('#state')).toContainText('"draft": "Ada"')
+})
+
+test('keyboard arrows move between filtered choices and Enter selects one', async ({page})=>{
+  await page.goto('/assets/live/preview.html?select')
+  await expect(page.locator('#access button').first()).toBeAttached()
+  await page.locator('#surface').click({position:{x:93,y:33}})
+  const search=page.getByRole('textbox',{name:'Search options'})
+  await expect(search).toBeVisible()
+  await search.click()
+  await search.pressSequentially('e')
+  await search.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#state')).toContainText('"team": 2')
+})

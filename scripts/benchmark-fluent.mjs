@@ -93,6 +93,16 @@ console.log("rows\tnodes\tpage_B\tmount_ms\tclick_ms\tclick_peak_RSS_MiB")
 try {
   // One column plus four nodes per row; leave room for the count state field.
   for(const size of [1,16,64,127]) await benchmark(size)
+  const rows=Array.from({length:100},(_,i)=>({name:`Member ${i}`,amount:i}))
+  const table={id,state:{rows},program:`export default function Members({ui,state}){
+    return ui.resourceTable(state.rows,[{field:"name"},{field:"amount",format:"number"}])
+  }`}
+  const grid=[["name","amount"],...rows.map(r=>[r.name,String(r.amount)])]
+  const oracle={patches:[{update:id,state:{},detail:{table:grid,options:["text","number"]}}]}
+  const times=[]
+  for(let round=-warmups;round<samples;round++)
+    await measure("mount",table,oracle,round<0 ? undefined : times)
+  console.log(`100-record resource table mount: ${median(times)} ms`)
 } finally {
   worker.stdin.end()
 }

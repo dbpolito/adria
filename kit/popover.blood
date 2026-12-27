@@ -13,6 +13,31 @@ pub fn popover_msg(i: u64,n: Node,trigger: ui.Id) -> Msg {
     .OpenPopover(i,trigger,n.clone())
 }
 
+priv fn item_key(n:Node,j:u64) -> str {
+    if n.kind == "select" { return "choice-$j" }
+    if n.kids[j].key.is_empty() { "n$j" } else { "key-${n.kids[j].key}" }
+}
+
+priv fn menu_caption(n:Node,b:ButtonState) -> str {
+    if b.loading { return b.label.clone() }
+    if n.kind == "dropdown" { return "${b.label}    ›" }
+    if !n.shortcut.is_empty() { return "${b.label}    ${std.text.upper(n.shortcut)}" }
+    b.label.clone()
+}
+
+// Scope bindings enter the list. Focus-owned bindings then take precedence.
+priv fn menu_keys(n:Node,items:Vec<u64>,slot:u64,mut v:ui.View<Msg>) {
+    let count = items.len()
+    if count == 0 { return }
+    let root = v.scope_id()
+    if slot == 0 {
+        v.key(.Down,ui.Mods {},.FocusItem(root.child(item_key(n,items[0]))))
+        v.key(.Up,ui.Mods {},.FocusItem(root.child(item_key(n,items[count-1]))))
+    }
+    v.on_key(.Down,ui.Mods {},.FocusItem(root.child(item_key(n,items[(slot+1)%count]))))
+    v.on_key(.Up,ui.Mods {},.FocusItem(root.child(item_key(n,items[(slot+count-1)%count]))))
+}
+
 priv fn select_items(w: Widget,n: Node,query: str,mut v: ui.View<Msg>) {
     let selected = number(w.state,n.text).to_u64()
     let text = w.theme.text
@@ -21,16 +46,18 @@ priv fn select_items(w: Widget,n: Node,query: str,mut v: ui.View<Msg>) {
         color:.Some(ink(w.theme.muted)),pad:ui.Insets.xy(8.0,5.0) })
     let group: u64 = 0
     let pending = false
-    let found = false
+    let items: Vec<u64> = []
     let filter = std.text.lower(query.trim())
     for j in 0..n.options.len() {
-        if group < n.groups.len() && n.groups[group].first == j {
+        if filter.is_empty() || std.text.lower(bound(n.options[j],w.state)).contains(filter) { items.push(j) }
+    }
+    for slot in 0..items.len() {
+        let j = items[slot]
+        while group < n.groups.len() && n.groups[group].first <= j {
             group += 1
             pending = true
         }
         let option = bound(n.options[j],w.state)
-        if !filter.is_empty() && !std.text.lower(option).contains(filter) { continue }
-        found = true
         if pending {
             let g = group - 1
             v.text_box("group-$g",bound(n.groups[g].label,w.state),.Fill,.Fixed(26.0),heading)
@@ -43,10 +70,17 @@ priv fn select_items(w: Widget,n: Node,query: str,mut v: ui.View<Msg>) {
             hover_bg:.Some(ui.Color.mix_srgb(ink(w.theme.surface),ink(text),if active { 0.12 } else { 0.065 })),
             pressed_bg:.Some(ui.Color.mix_srgb(ink(w.theme.surface),ink(text),0.16))
         })
-        v.row("choice-$j",ui.Box { w:.Fill,h:.Fixed(28.0),align:.Center,
+        let detail = if j < n.descriptions.len() { bound(n.descriptions[j],w.state) } else { "" }
+        v.row(item_key(n,j),ui.Box { w:.Fill,h:.Fixed(if detail.is_empty() { 28.0 } else { 46.0 }),align:.Center,
             pad:ui.Insets.xy(8.0,0.0),gap:6.0,style }) { mut v =>
             v.on_click(.PickItem(j))
-            v.text_box("label",option,.Fill,.Fixed(18.0),label)
+            if detail.is_empty() { v.text_box("label",option,.Fill,.Fixed(18.0),label) }
+            else {
+                v.col("copy",ui.Box { w:.Fill }) { mut v =>
+                    v.text_box("label",option,.Fill,.Fixed(18.0),label)
+                    v.text_box("detail",detail,.Fill,.Fixed(17.0),font(mut v,12.0,w.theme.muted,false))
+                }
+            }
             if active {
                 v.canvas_static("check",ui.Size { w:14.0,h:14.0 }) { mut c =>
                     let pen = stroke(text,1.0,1.6)
@@ -55,11 +89,12 @@ priv fn select_items(w: Widget,n: Node,query: str,mut v: ui.View<Msg>) {
                 }
             }
         }
+        menu_keys(n,items,slot,mut v)
     }
-    if !found { v.text_box("empty","No results",.Fill,.Fixed(28.0),heading) }
+    if items.is_empty() { v.text_box("empty","No results",.Fill,.Fixed(28.0),heading) }
 }
 
-pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f32,mut v: ui.View<Msg>) {
+pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f32,mut v: ui.View<Msg>,top:bool = true) {
     let n = p.node
     // Declare the search field during the opening focus probe, before the
     // host supplies the trigger's presented bounds for the first visible frame.
@@ -86,13 +121,14 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
         return
     }
     let visible: Vec<u64> = []
+    let enabled: Vec<u64> = []
     let size = 152.0
     let face = ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
     if n.kind == "select" {
         size = std.num.max(size,anchor.w)
         for group in n.groups { size = std.num.max(size,v.measure_text(bound(group.label,w.state),face) + 32.0) }
         for option in n.options { size = std.num.max(size,v.measure_text(bound(option,w.state),face) + 48.0) }
-        let desired = 12.0 + std.num.min(336.0,26.0 * n.groups.len().to_f32() + 28.0 * n.options.len().to_f32())
+        let desired = 12.0 + std.num.min(336.0,26.0 * n.groups.len().to_f32() + 28.0 * n.options.len().to_f32() + 18.0 * n.descriptions.len().to_f32())
         let search: Option<str> = if n.searchable { .Some(p.query.clone()) } else { .None }
         anchored_panel(key,w.theme,anchor,width,height,std.num.max(anchor.w,std.num.min(size,320.0)),desired,5.0,0.0,search,false,mut v) { mut v,_ =>
             select_items(w,n,p.query,mut v)
@@ -103,26 +139,46 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
         let btn = n.kids[j]
         if !btn.show.is_empty() && number(w.state,btn.show) != btn.equals { continue }
         visible.push(j)
-        size = std.num.max(size,v.measure_text(bound(btn.text,w.state),face) + 40.0)
+        if btn.kind == "divider" { continue }
+        let b = button_state(w,btn)
+        if !b.disabled { enabled.push(j) }
+        size = std.num.max(size,v.measure_text(menu_caption(btn,b),face) + 40.0)
     }
     let desired = 12.0 + 34.0 * std.num.clamp(visible.len(),1u64,8u64).to_f32()
     anchored_panel(key,w.theme,anchor,width,height,std.num.min(size,320.0),desired,5.0,0.0,.None,false,mut v) { mut v,_ =>
         if visible.is_empty() { v.text("empty","No actions",font(mut v,13.0,w.theme.muted,false)) }
+        let slot = 0u64
         for j in visible {
             let btn = n.kids[j]
-            let loading = number(w.state,btn.loading) > 0
-            let disabled = loading || number(w.state,btn.disabled) > 0
-            let color = tone(w.theme,btn.color)
-            let label = if loading { "Working…" } else { bound(btn.text,w.state) }
+            let item = item_key(n,j)
+            if btn.kind == "divider" {
+                if !btn.label.is_empty() {
+                    v.text_box(item,bound(btn.label,w.state),.Fill,.Fixed(26.0),font(mut v,12.0,w.theme.muted,true))
+                } else {
+                    v.col(item,ui.Box { w:.Fill,h:.Fixed(9.0),justify:.Center }) { mut v =>
+                        v.rect("line",ui.Box { w:.Fill,h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(hairline(w.theme)) }) })
+                    }
+                }
+                continue
+            }
+            let b = button_state(w,btn)
+            let disabled = b.disabled
+            let color = tone(w.theme,if btn.variant == "danger" { "danger" } else { btn.color })
+            let label = menu_caption(btn,b)
             let style = v.style(ui.Style {
                 font:face,color:.Some(ink(color)),radius:5.0,pad:ui.Insets.xy(10.0,7.0),
                 opacity:if disabled { 0.52 } else { 1.0 },bg:.Some(ui.Color.clear()),
                 hover_bg:if disabled { .None } else { .Some(ui.Color.from_rgb(color,0.09)) }
             })
-            let item = if btn.key.is_empty() { "n$j" } else { "key-${btn.key}" }
-            if disabled { v.text_box(item,label,.Fill,.Fixed(34.0),style) }
+            if disabled || !top { v.text_box(item,label,.Fill,.Fixed(34.0),style) }
             else {
-                v.button_box(item,label,.Fill,.Fixed(34.0),style,.PickItem(j))
+                let next = if btn.kind == "dropdown" { popover_msg(i,btn,v.scope_id().child(item)) } else { Msg.PickItem(j) }
+                v.button_box(item,label,.Fill,.Fixed(34.0),style,move next)
+                if !btn.shortcut.is_empty() {
+                    v.key(.Char { ch:btn.shortcut.byte(0).to_u32() },ui.Mods {},.PickItem(j))
+                }
+                menu_keys(n,enabled,slot,mut v)
+                slot += 1
                 if has_hover(btn) {
                     hover_input(btn,i,v.scope_id().child(item),mut v)
                 }
