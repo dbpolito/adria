@@ -1,6 +1,6 @@
 export default function Directory({ ui, state }) {
 // @adria-page Members
-function Members({ db, ui, state, go }) {
+function Members({ db, ui, state, route, go }) {
   const members = db.table("people")
   const rows = members.get()
   function activate(person) {
@@ -10,7 +10,7 @@ function Members({ db, ui, state, go }) {
     state.row = person ? rows.indexOf(person) + 1 : 0
     state.member = person ? person.id : 0
     state.draft = person ? person.name : ""
-    go("member")
+    go(route.members.member)
   }
   const add = () => edit()
   return ui.column(
@@ -78,10 +78,11 @@ function CreateDirectory({ schema, db }) {
   ])
 }
 // @adria-main
-  return ui.routes("route", {
-    members: { render: Members },
-    member: { parent: "members", title: state.row ? "Edit member" : "Add member", render: Member }
-  })
+  return ui.routes("route",
+    ui.route("members", Members).child(
+      ui.route("member", Member).title(state.row ? "Edit member" : "Add member")
+    )
+  )
 }
 
 export const defaults = {

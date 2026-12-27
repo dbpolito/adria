@@ -1,4 +1,4 @@
-export default function Board({ db, ui, state, go }) {
+export default function Board({ db, ui, state, route, go }) {
   const tasks = db.table("tasks")
   const lanes = db.table("lanes")
   const done = tasks.where("column", "done").count()
@@ -8,7 +8,7 @@ export default function Board({ db, ui, state, go }) {
     state.name = task ? task.name : ""
     state.notes = task ? task.description : ""
     state.lane = task ? lanes.get().findIndex(l => l.id === task.column) : 0
-    go("task")
+    go(route.board.task)
   }
   return ui.column(
     ui.row(ui.text("Product launch").size("title"), ui.space(true),

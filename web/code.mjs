@@ -24,7 +24,7 @@ const methods={...modifiers,component:[],records:[],page:pageModifiers,accordion
   form:[...modifiers.column,'onSubmit'],decimal:modifiers.number,breadcrumbs:modifiers.row,kbd:modifiers.badge,
   descriptionList:modifiers.keyValue,avatarGroup:modifiers.row,tree:modifiers.column,panels:modifiers.split,
   verticalTabs:modifiers.sidebar,notifications:[],wizard:modifiers.column,repeater:modifiers.column,
-  tagsInput:modifiers.column,commandPalette:modifiers.column,resourceTable:[],pages:[],
+  tagsInput:modifiers.column,commandPalette:modifiers.column,resourceTable:[],pages:[],routes:[],route:['title','onLeave','child'],
   searchSelect:modifiers.column,notice:modifiers.card,datePresets:modifiers.buttonGroup,
   dashboard:modifiers.column,resourceList:modifiers.column,resourceDetail:modifiers.column,settings:modifiers.column,
   masterDetail:modifiers.split,editor:modifiers.column,workspace:modifiers.sidebar}
@@ -51,7 +51,7 @@ export function completeModifier(context) {
     call=member.firstChild
     if(call.name==='VariableName' && state.sliceDoc(call.from,call.to)==='ui'){
       if(!Object.hasOwn(methods,name)) return null
-      const options=methods[name].filter(key=>!used.has(key)).map(label=>({
+      const options=methods[name].filter(key=>!used.has(key) || name==='route' && key==='child').map(label=>({
         label,type:'method',detail:`ui.${name}`,info:modifierHelp(name,label)?.[1],apply:snippet(label+'(${})')
       }))
       return {from:word.from+1,options,validFor:/^\w*$/}

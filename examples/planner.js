@@ -9,13 +9,13 @@ export default function Planner({ db, ui, state }) {
     ui.text("Project planner").size("title"),
     ui.text(done + " of " + count + " tasks complete"),
     ui.progress(String(Math.round(done * 100 / Math.max(1, count)))).color("mint")
-  )).detail(ui.routes("route", {
-    board: { render: Board },
-    task: {
-      parent: "board", render: Task, title: state.editing ? "Edit task" : "New task",
-      leave: () => { state.editing = ""; state.row = 0 }
-    }
-  }))
+  )).detail(ui.routes("route",
+    ui.route("board", Board).child(
+      ui.route("task", Task)
+        .title(state.editing ? "Edit task" : "New task")
+        .onLeave(() => { state.editing = ""; state.row = 0 })
+    )
+  ))
 }
 
 export const defaults = {

@@ -1,4 +1,4 @@
-export default function Accounts({ db, ui, state, literal, go }) {
+export default function Accounts({ db, ui, state, literal, route, go }) {
   const companies = db.table("companies")
   const contacts = db.table("contacts")
   const stages = ["Trial", "Active", "Pending"]
@@ -8,7 +8,7 @@ export default function Accounts({ db, ui, state, literal, go }) {
     state.company = row.name
     state.stage = stages.indexOf(row.stage)
     state.amount = String(row.amount)
-    go("account")
+    go(route.accounts.account)
   }
   return ui.column(
     ui.row(ui.text("Accounts").size("title"), ui.space(true),

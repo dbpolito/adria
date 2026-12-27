@@ -1,11 +1,11 @@
 export default function Onboarding({ ui }) {
 // @adria-page Setup
-function Setup({ ui, state, literal, go }) {
+function Setup({ ui, state, literal, route, go }) {
   return ui.wizard("step", [
     ["Workspace", ui.input("name").label("Name").required()],
     ["Teams", ui.tagsInput("tags", "tag")],
     ["Review", ui.text(literal(state.name + ": " + state.tags.join(", ")))]
-  ], () => go("ready"))
+  ], () => go(route.setup.ready))
 }
 // @adria-page Ready
 function Ready({ ui, state, back }) {
@@ -16,10 +16,9 @@ function Ready({ ui, state, back }) {
   )
 }
 // @adria-main
-  return ui.routes("route", {
-    setup: { render: Setup },
-    ready: { parent: "setup", title: "Ready", render: Ready }
-  })
+  return ui.routes("route",
+    ui.route("setup", Setup).child(ui.route("ready", Ready))
+  )
 }
 
 export const defaults = {

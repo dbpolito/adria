@@ -12,6 +12,47 @@ const run = (Page,event="mount",state={}) => JSON.parse(JSON.stringify(renderPag
 })))
 const render = children => run(({ui}) => ui.column(children({ui}))).detail.column
 
+test("nested route references, strings and breadcrumbs share one path",()=>{
+  const Page=({ui,state})=>{
+    const home=({go,route})=>ui.button("Open").key("open").onClick(()=>go(route.home.team.edit))
+    const edit=({go})=>ui.button("Switch").key("switch").onClick(()=>go("home.user.edit"))
+    const list=()=>{throw Error("inactive page rendered")}
+    return ui.routes("view",ui.route("home",home).child(
+      ui.route("team",list).title(state.team).onLeave(()=>state.log+="T")
+        .child(ui.route("edit",edit).onLeave(()=>state.log+="E")),
+      ui.route("user",list).child(ui.route("edit",edit))
+    ))
+  }
+  const state={view:"home",team:"Support",log:""}
+  const opened=run(Page,"onClick:open",state)
+  assert.equal(opened.state.view,"home.team.edit")
+  assert.deepEqual(opened.detail.trail,["Support","Edit"])
+  const switched=run(Page,"onClick:switch",{...opened.state})
+  assert.deepEqual(switched.detail.trail,["User","Edit"])
+  assert.equal(switched.state.log,"ET")
+  const back=run(Page,"back:0",{...opened.state})
+  assert.equal(back.state.view,"home")
+  assert.equal(back.state.log,"ET")
+  assert.throws(()=>run(Page,"mount",{view:"edit"}),/ambiguous/)
+})
+
+test("routes accept saved flat paths and reject duplicate siblings and cycles",()=>{
+  const child=({ui,back})=>ui.button("Back").key("back").onClick(back)
+  const root=({ui})=>ui.text("Home")
+  const Page=({ui})=>ui.routes("route",ui.route("home",root).child(ui.route("edit",child)))
+  assert.equal(run(Page,"onClick:back",{route:"edit"}).state.route,"home")
+  const old=({ui})=>ui.routes("route",{home:{render:root},edit:{parent:"home",title:"Edit",render:child}})
+  assert.equal(run(old,"onClick:back",{route:"edit"}).state.route,"home")
+  assert.throws(()=>run(({ui})=>{
+    const item=ui.route("item",child)
+    return ui.routes("route",ui.route("home",root).child(item,item))
+  },"mount",{route:"home"}),/Duplicate route/)
+  assert.throws(()=>run(({ui})=>{
+    const item=ui.route("item",child)
+    return ui.routes("route",item.child(item))
+  },"mount",{route:"item"}),/eight child levels/)
+})
+
 test("catalog covers native kinds and the worker SDK fits the source budget", () => {
   const context = readFileSync(new URL("./context.js", import.meta.url), "utf8")
   assert.ok(Buffer.byteLength(context+sdk)<=49152)

@@ -59,40 +59,67 @@ contact form live in `examples/pages/Accounts.js`, `Account.js` and
 Windows) inside the CRM to switch files. In a persistent workspace these
 files live beside `apps/crm/index.js` in its `pages/` directory.
 
-Start with `{"route":"accounts","company":""}` and an entry such as:
+Define the page hierarchy once. Each `.child()` adds a level to the route
+name and the breadcrumb trail.
 
 ```js
 import Accounts from "./pages/Accounts.js"
 import Account from "./pages/Account.js"
+import Contact from "./pages/Contact.js"
 
-export default function CRM({ ui }) {
-  return ui.routes("route", {
-    accounts: { render: Accounts },
-    account: { parent: "accounts", title: "New account", render: Account }
-  })
+export default function CRM({ ui, state }) {
+  return ui.routes("route",
+    ui.route("accounts", Accounts).child(
+      ui.route("account", Account)
+        .title(state.company || "New account")
+        .onLeave(() => state.company = "")
+        .child(ui.route("contact", Contact).title("New contact"))
+    )
+  )
 }
+
+export const defaults = {"route":"accounts","company":""}
 ```
 
 `pages/Accounts.js`:
 
 ```js
-export default function Accounts({ ui, go }) {
-  return ui.button("New account").onClick(() => go("account"))
+export default function Accounts({ ui, go, route }) {
+  return ui.button("New account").onClick(() => go(route.accounts.account))
 }
 ```
 
 `pages/Account.js`:
 
 ```js
-export default function Account({ ui, back }) {
-  return ui.column(ui.input("company").label("Company"), ui.button("Cancel").onClick(back))
+export default function Account({ ui, go, route, back }) {
+  return ui.column(
+    ui.input("company").label("Company"),
+    ui.button("Add contact").onClick(() => go(route.accounts.account.contact)),
+    ui.button("Cancel").onClick(back)
+  )
 }
 ```
 
-Only the active page renders. Pages share `state` and receive `ui`,
-`literal`, `go` and `back`. Each `parent` adds a breadcrumb. The optional
-`leave` callback runs when navigating back past that page. The route field
-is a string; choose its initial value in the app's defaults.
+`pages/Contact.js`:
+
+```js
+export default function Contact({ ui, back }) {
+  return ui.button("Return to account").onClick(back)
+}
+```
+
+`go(route.accounts.account.contact)` and `go("accounts.account.contact")`
+open the same page. The first argument to `ui.routes` names the state field
+that stores this dotted string. Only the active page renders. Each page
+receives `ui`, `db`, `state`, `literal`, `route`, `go` and `back`.
+
+Use `.child(first, second)` for siblings. Names must be unique within a
+parent. Up to eight child levels are supported. `back()` goes up one level.
+Leaving a branch runs `.onLeave()` callbacks from the deepest page up to
+the shared parent, excluding that parent. In this example, returning from
+Contact to Account keeps the company draft. Clicking the Accounts breadcrumb
+clears it. Existing flat route maps and unambiguous short names still work.
 
 Adria accepts up to 16 local default imports from `pages/` in the exact
 form above. Up to 16 migrations are discovered separately.

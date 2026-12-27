@@ -23,21 +23,65 @@ ui.pages = root => {
   })
   return node
 }
-ui.routes = (field,routes) => {
-  const go = name => {
-    if(!Object.hasOwn(routes,name)) throw Error("Unknown page "+name)
-    state[field]=name
+ui.route = (name,render) => {
+  if(typeof name!=="string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ||
+    ["__proto__","constructor","prototype"].includes(name) || typeof render!=="function")
+    throw Error("Use ui.route(name, Page) with an identifier and a page function")
+  const definition={name,render,title:name[0].toUpperCase()+name.slice(1),children:[]}
+  const builder={
+    definition,
+    title(value){definition.title=value;return builder},
+    onLeave(fn){definition.leave=fn;return builder},
+    child(...pages){definition.children.push(...pages);return builder}
+  }
+  return builder
+}
+ui.routes = (field,...roots) => {
+  const route={}
+  const targets=new Map()
+  const aliases=new Map()
+  const nested=roots[0]?.definition?.children!==undefined
+  const routes=nested?{}:roots[0]
+  function add(builder,branch,parent,depth) {
+    if(depth>8) throw Error("Routes support up to eight child levels")
+    if(!builder?.definition) throw Error("Expected a ui.route()")
+    const page=builder.definition
+    const key=page.name
+    const name=parent?parent+"."+key:key
+    if(Object.hasOwn(routes,name)) throw Error("Duplicate route "+name)
+    routes[name]={...page,parent}
+    const ref=branch[key]={}
+    targets.set(ref,name)
+    // Previously saved flat routes can still open a uniquely named child.
+    aliases.set(key,aliases.has(key)?null:name)
+    for(const child of page.children) add(child,ref,name,depth+1)
+  }
+  if(nested) for(const root of roots) add(root,route,"",0)
+  function resolve(target) {
+    const key=typeof target==="string"?target:targets.get(target)
+    if(key && Object.hasOwn(routes,key)) return key
+    if(aliases.get(key)) return aliases.get(key)
+    throw Error("Unknown or ambiguous page route: "+key)
   }
   const path=[]
-  let name=state[field]
+  const go = target => {
+    const name=resolve(target)
+    if(nested) for(let i=path.length-1;i>=0;i--) {
+      const current=path[i].name
+      if(name===current || name.startsWith(current+".")) break
+      routes[current].leave?.()
+    }
+    state[field]=name
+  }
+  let name=resolve(state[field])
   while(true) {
     if(!Object.hasOwn(routes,name) || path.length>8) throw Error("Invalid page route")
     const page=routes[name]
     const back=()=>{
-      if(page.parent) go(page.parent)
+      if(page.parent) state[field]=resolve(page.parent)
       page.leave?.()
     }
-    path.unshift({title:page.title,back,when:true,render:()=>page.render({ui,state,literal,go,back,db})})
+    path.unshift({name,title:page.title,back,when:true,render:()=>page.render({ui,state,literal,route,go,back,db})})
     if(!page.parent) break
     name=page.parent
   }

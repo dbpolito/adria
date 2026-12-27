@@ -1,4 +1,4 @@
-export default function Members({ db, ui, state, go }) {
+export default function Members({ db, ui, state, route, go }) {
   const members = db.table("people")
   const rows = members.get()
   function activate(person) {
@@ -8,7 +8,7 @@ export default function Members({ db, ui, state, go }) {
     state.row = person ? rows.indexOf(person) + 1 : 0
     state.member = person ? person.id : 0
     state.draft = person ? person.name : ""
-    go("member")
+    go(route.members.member)
   }
   const add = () => edit()
   return ui.column(

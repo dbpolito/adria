@@ -25,6 +25,9 @@ test('the editor offers every component and its registered modifiers',()=>{
   }
   assert.ok(constructors.includes('page'))
   assert.ok(names('ui.page().title("Sales").').includes('detail'))
+  assert.ok(constructors.includes('routes'))
+  assert.deepEqual(names('ui.route("accounts", Accounts).'),['title','onLeave','child'])
+  assert.deepEqual(names('ui.route("accounts", Accounts).title("List").child(ui.route("edit", Edit)).'),['onLeave','child'])
 })
 
 test('modifier suggestions follow the receiver and omit used methods',()=>{

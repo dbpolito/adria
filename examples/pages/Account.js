@@ -1,4 +1,4 @@
-export default function Account({ db, ui, state, literal, go, back }) {
+export default function Account({ db, ui, state, literal, route, go, back }) {
   const companies = db.table("companies")
   const contacts = db.table("contacts")
   const stages = ["Trial", "Active", "Pending"]
@@ -31,7 +31,7 @@ export default function Account({ db, ui, state, literal, go, back }) {
         ui.button("New contact").size("small").icon("plus").onClick(() => {
           state.person = ""
           state.email = ""
-          go("contact")
+          go(route.accounts.account.contact)
         })),
       ...people.map(p => ui.row(
         ui.text(literal(p.name)), ui.text(literal(p.email)).color("muted"),

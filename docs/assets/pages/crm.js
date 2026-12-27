@@ -1,6 +1,6 @@
 export default function CRM({ db, ui, state }) {
 // @adria-page Accounts
-function Accounts({ db, ui, state, literal, go }) {
+function Accounts({ db, ui, state, literal, route, go }) {
   const companies = db.table("companies")
   const contacts = db.table("contacts")
   const stages = ["Trial", "Active", "Pending"]
@@ -10,7 +10,7 @@ function Accounts({ db, ui, state, literal, go }) {
     state.company = row.name
     state.stage = stages.indexOf(row.stage)
     state.amount = String(row.amount)
-    go("account")
+    go(route.accounts.account)
   }
   return ui.column(
     ui.row(ui.text("Accounts").size("title"), ui.space(true),
@@ -40,7 +40,7 @@ function Accounts({ db, ui, state, literal, go }) {
   ).gap(16)
 }
 // @adria-page Account
-function Account({ db, ui, state, literal, go, back }) {
+function Account({ db, ui, state, literal, route, go, back }) {
   const companies = db.table("companies")
   const contacts = db.table("contacts")
   const stages = ["Trial", "Active", "Pending"]
@@ -73,7 +73,7 @@ function Account({ db, ui, state, literal, go, back }) {
         ui.button("New contact").size("small").icon("plus").onClick(() => {
           state.person = ""
           state.email = ""
-          go("contact")
+          go(route.accounts.account.contact)
         })),
       ...people.map(p => ui.row(
         ui.text(literal(p.name)), ui.text(literal(p.email)).color("muted"),
@@ -137,14 +137,14 @@ function CreateCRM({ schema, db }) {
     ui.text("Accounts CRM").size("title"),
     ui.text(companies.count() + " companies").size("display"),
     ui.text(db.table("contacts").count() + " contacts").color("amber")
-  )).density("md").detail(ui.routes("route", {
-    accounts: { render: Accounts },
-    account: {
-      parent: "accounts", render: Account, title: account ? account.name : "New account",
-      leave: () => { state.account = ""; state.row = 0 }
-    },
-    contact: { parent: "account", render: Contact, title: "New contact" }
-  }))
+  )).density("md").detail(ui.routes("route",
+    ui.route("accounts", Accounts).child(
+      ui.route("account", Account)
+        .title(account ? account.name : "New account")
+        .onLeave(() => { state.account = ""; state.row = 0 })
+        .child(ui.route("contact", Contact).title("New contact"))
+    )
+  ))
 }
 
 export const defaults = {

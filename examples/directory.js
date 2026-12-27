@@ -2,10 +2,11 @@ import Members from "./pages/Members.js"
 import Member from "./pages/Member.js"
 
 export default function Directory({ ui, state }) {
-  return ui.routes("route", {
-    members: { render: Members },
-    member: { parent: "members", title: state.row ? "Edit member" : "Add member", render: Member }
-  })
+  return ui.routes("route",
+    ui.route("members", Members).child(
+      ui.route("member", Member).title(state.row ? "Edit member" : "Add member")
+    )
+  )
 }
 
 export const defaults = {

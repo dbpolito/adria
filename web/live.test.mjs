@@ -175,7 +175,7 @@ test('Wasm / templates mount, validate and update records through the shared wor
   assert.ok(page.state.tags.includes('Research'))
   click('Next')
   click('Finish')
-  assert.equal(page.state.route,'ready')
+  assert.equal(page.state.route,'setup.ready')
   assert.ok(paint(page).runs.some(r=>r.text==='Studio'))
 })
 
@@ -228,11 +228,18 @@ test('Wasm / related contacts, task edits and regional sales update their views'
     return page
   }
   let page=act(recipes.crm.widgets[0],'onClick:open-co1')
+  assert.equal(page.state.route,'accounts.account')
   const contact=page.detail.column[2].row[2]
   page=act(page,contact.onClick.script)
+  assert.equal(page.state.route,'accounts.account.contact')
   assert.deepEqual(page.detail.trail,['Northwind','New contact'])
-  assert.equal(act(page,'back:0').state.route,'accounts')
-  assert.equal(act(page,'back:1',{company:'Draft'}).state.company,'Draft')
+  const root=act(page,'back:0')
+  assert.equal(root.state.route,'accounts')
+  assert.equal(root.state.account,'')
+  const parent=act(page,'back:1',{company:'Draft'})
+  assert.equal(parent.state.route,'accounts.account')
+  assert.equal(parent.state.company,'Draft')
+  assert.equal(parent.state.account,'co1')
   page=act(page,page.detail.column.at(-1).buttonGroup[1].onClick.script,{person:'Bee',email:'bee@example.org'})
   assert.equal(page.state.contacts.at(-1).company,'co1')
   page=act(page,'onClick:save',{company:'Renamed'})

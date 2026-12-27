@@ -9,14 +9,14 @@ export default function CRM({ db, ui, state }) {
     ui.text("Accounts CRM").size("title"),
     ui.text(companies.count() + " companies").size("display"),
     ui.text(db.table("contacts").count() + " contacts").color("amber")
-  )).density("md").detail(ui.routes("route", {
-    accounts: { render: Accounts },
-    account: {
-      parent: "accounts", render: Account, title: account ? account.name : "New account",
-      leave: () => { state.account = ""; state.row = 0 }
-    },
-    contact: { parent: "account", render: Contact, title: "New contact" }
-  }))
+  )).density("md").detail(ui.routes("route",
+    ui.route("accounts", Accounts).child(
+      ui.route("account", Account)
+        .title(account ? account.name : "New account")
+        .onLeave(() => { state.account = ""; state.row = 0 })
+        .child(ui.route("contact", Contact).title("New contact"))
+    )
+  ))
 }
 
 export const defaults = {
