@@ -24,3 +24,14 @@ export default function Settings({ ui, state }) {
         .color("accent"),
     )
 }
+
+export const defaults = {
+  "tab": 0,
+  "name": "Meridian",
+  "owner": "team@example.org",
+  "week": 0,
+  "compact": 1,
+  "reviews": 1,
+  "mentions": 0,
+  "saved": 0
+}

@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/transfer.js
 ```
 
-Adria loads [transfer.state.json](/assets/pages/transfer.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.transfer(…)` in the editor for suggestions.

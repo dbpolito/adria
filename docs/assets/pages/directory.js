@@ -64,27 +64,32 @@ function Member({ db, ui, state, back }) {
   })
 }
 // @adria-page migrations/2026_12_27_000001_create_directory auto
-function CreateDirectory({ schema }) {
+function CreateDirectory({ schema, db }) {
   schema.create("people", table => {
     table.id()
     table.string("name")
     table.string("plan")
     table.string("status")
   })
-}
-// @adria-page seeders/2026_12_27_000001_create_directory auto
-function SeedDirectory() {
-  return {
-    people: [
-      {"id": 1, "name": "Ada", "plan": "Studio", "status": "Active"},
-      {"id": 2, "name": "Grace", "plan": "Team", "status": "Trial"},
-      {"id": 3, "name": "Lin", "plan": "Studio", "status": "Trial"}
-    ],
-  }
+  db.table("people").insert([
+    {"id": 1, "name": "Ada", "plan": "Studio", "status": "Active"},
+    {"id": 2, "name": "Grace", "plan": "Team", "status": "Trial"},
+    {"id": 3, "name": "Lin", "plan": "Studio", "status": "Trial"}
+  ])
 }
 // @adria-main
   return ui.routes("route", {
     members: { render: Members },
     member: { parent: "members", title: state.row ? "Edit member" : "Add member", render: Member }
   })
+}
+
+export const defaults = {
+  "query": "",
+  "draft": "",
+  "route": "members",
+  "row": 0,
+  "member": 0,
+  "checked": "",
+  "sort": 0
 }

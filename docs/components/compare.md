@@ -17,8 +17,6 @@ The browser accepts text or a filename in place of the macOS panel. Run the page
 ./adria --page docs/assets/pages/compare.js
 ```
 
-Adria loads [compare.state.json](/assets/pages/compare.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.compare(…)` in the editor for suggestions.

@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/list.js
 ```
 
-Adria loads [list.state.json](/assets/pages/list.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.list(…)` in the editor for suggestions.

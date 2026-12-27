@@ -14,3 +14,13 @@ export default function Customers({ db, ui, state, literal, share, widget }) {
     )
     .detail(Companies({ accounts, ui, state, literal, share, widget }))
 }
+
+export const defaults = {
+  "query": "",
+  "sort": 0,
+  "page": 0,
+  "selected": "",
+  "record": 0,
+  "name": "",
+  "value": 12
+}

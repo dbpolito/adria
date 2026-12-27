@@ -11,3 +11,7 @@ export default function Popover({ ui, state }) {
     .label("Report options")
     .height(160)
 }
+
+export const defaults = {
+  "reportName": "December sales"
+}

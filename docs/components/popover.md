@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/popover.js
 ```
 
-Adria loads [popover.state.json](/assets/pages/popover.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.popover(…)` in the editor for suggestions.

@@ -3,3 +3,7 @@ export default function Combo({ ui, state }) {
     .combo("value")
     .options(["Design", "Engineering", "Research"])
 }
+
+export const defaults = {
+  "value": ""
+}

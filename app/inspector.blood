@@ -108,7 +108,7 @@ priv fn inspect_text(w: kit.Widget,part: str) -> str {
         for j in 0..files.names.len() {
             if part == "${files.names[j]}.js" { return files.pages[j].clone() }
         }
-        return files.entry.clone()
+        return page_source(files.entry,w.initial_state)
     }
     let json = if part == "State" { kit.state_json(w.state) }
         else if part == "Initial" { if w.initial_state.is_empty() { kit.state_json(w.state) } else { w.initial_state.clone() } }

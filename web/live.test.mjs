@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
+import {splitPage} from '../scripts/page-source.mjs'
 import {openWindow} from '../docs/assets/live/window.js'
 import {EV,EDIT_OP} from '../docs/assets/live/abi.js'
 import {runPage} from '../docs/assets/live/programs.js'
@@ -13,8 +14,7 @@ const script=new WebAssembly.Module(read('worker.wasm'))
 const catalog=JSON.parse(read('catalog.json'))
 const recipes=JSON.parse(read('recipes.json'))
 const nativeExamples=JSON.parse(readFileSync('examples/gallery-sources.json'))
-const showcase=readFileSync('examples/showcase.js','utf8')
-const galleryState=JSON.parse(readFileSync('examples/showcase.state.json'))
+const {program:showcase,defaults:galleryState}=splitPage(readFileSync('examples/showcase.js','utf8'))
 const run=(widget,action='mount',field='')=>{
   const e=new WebAssembly.Instance(script).exports
   e.__wasm_call_ctors?.()
@@ -345,7 +345,7 @@ test('Wasm / units stay outside the editor and field errors replace help',async 
 
 test('fluent controls render in Blood and dispatch submit, click and reset',async t=>{
   const program=readFileSync('examples/pages/GreetingForm.js','utf8')
-  const state=JSON.parse(readFileSync('examples/fluent.state.json'))
+  const {defaults:state}=splitPage(readFileSync('examples/fluent.js','utf8'))
   assert.deepEqual(state,{name:'',greeting:'Hello!'})
   let page=run({id:'greeting',title:'Greeting',position:[0,0,0],state,preview:{text:'Greeting'},program})
   assert.deepEqual(page.state,state)
@@ -388,13 +388,12 @@ test('every documented program mounts and paints in the shared gallery',async t=
     const initial=galleryState.exampleDefaults[key]
     const slug=key.toLowerCase()
     const {height,widgets:[page,...related]}=catalog[slug]
-    assert.equal(page.program,read(`../pages/${slug}.js`).toString().trim(),slug)
+    const download=splitPage(read(`../pages/${slug}.js`).toString())
+    assert.equal(page.program,download.program,slug)
     try {
       assert.doesNotMatch(page.program,/\?\?=/)
       assert.deepEqual(page.state,initial)
-      const sidecar=`docs/assets/pages/${slug}.state.json`
-      if(Object.keys(initial).length) assert.deepEqual(JSON.parse(readFileSync(sidecar)),initial)
-      else assert.ok(!existsSync(sidecar))
+      assert.deepEqual(download.defaults,initial)
       const widget=run({...page,detail:undefined})
       assert.deepEqual(widget.detail,page.detail,`${key}: compiled snapshot`)
       const gallery=run({

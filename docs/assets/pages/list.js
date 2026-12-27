@@ -4,3 +4,7 @@ export default function List({ ui, state }) {
     .bind("current")
     .style("chips")
 }
+
+export const defaults = {
+  "current": 1
+}

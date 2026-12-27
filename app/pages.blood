@@ -58,22 +58,26 @@ priv fn load_demo(mut s:State) -> Option<u8> needs { std.sys.Fs,std.sys.Stdio,st
 priv fn stage_generated_page(mut s: State,response: str,index: Option<u64>) fails { kit.InvalidBoard,std.json.Bad } {
     check_canvas(response)?
     let blocks = response.trim().replace("\r\n","\n").split("\n```")
-    if blocks.len() != 4 || !(blocks[0].starts_with("```javascript\n") || blocks[0].starts_with("```js\n")) ||
-        !blocks[1].trim().is_empty() || !blocks[2].starts_with("json\n") || !blocks[3].is_empty() {
-        fail kit.InvalidBoard { message:"Expected a javascript code block followed by a json state block from OpenCode." }
+    if blocks.len() != 2 || !(blocks[0].starts_with("```javascript\n") || blocks[0].starts_with("```js\n")) || !blocks[1].is_empty() {
+        fail kit.InvalidBoard { message:"Expected one javascript code block from OpenCode." }
     }
     let start = blocks[0].find("\n") ?? 0
-    let code = blocks[0][start..blocks[0].len()].trim()
-    let initial = page_state(blocks[2][5..blocks[2].len()])?
+    let (code,initial) = split_page(blocks[0][start..blocks[0].len()])?
+    stage_source(mut s,code,initial,index,true)?
+}
+
+priv fn stage_source(mut s:State,code:str,initial:str,index:Option<u64>,merge:bool) fails { kit.InvalidBoard,std.json.Bad } {
     if index is .Some(i) {
         let _ = page_name(code)?
         let draft = s.board.clone()
         let w = draft.widgets[i]
         let previous = if w.initial_state.is_empty() { kit.state_json(w.state) } else { w.initial_state.clone() }
-        let defaults = std.json.Writer.new()
-        revised_defaults(mut defaults,std.json.Value.parse(previous)?,std.json.Value.parse(kit.state_json(initial))?,0)?
         draft.widgets[i].program = code.clone()
-        draft.widgets[i].initial_state = std.json.Writer.finish(move defaults)
+        if merge {
+            let defaults = std.json.Writer.new()
+            revised_defaults(mut defaults,std.json.Value.parse(previous)?,std.json.Value.parse(initial)?,0)?
+            draft.widgets[i].initial_state = std.json.Writer.finish(move defaults)
+        } else { draft.widgets[i].initial_state = initial.clone() }
         // A replacement starts the page again. Use the same hydration and
         // schema checks as loading both snapshots from a saved workspace.
         let bytes = std.text.into_bytes(widget_json(draft.widgets[i]))
@@ -81,7 +85,7 @@ priv fn stage_generated_page(mut s: State,response: str,index: Option<u64>) fail
         check_canvas(board_json(draft))?
         stage_mount(mut s,move draft,i)
     } else {
-        stage_page(mut s,code,index,"{\"state\":${kit.state_json(initial)}}")?
+        stage_page(mut s,code,index,"{\"state\":$initial}")?
     }
     s.protect_draft_state = true
 }
@@ -220,12 +224,16 @@ priv fn load_pages(mut s: State,paths: Vec<str>,title: str,emit: bool) -> Option
     s.external = true
     s.scripts = true
     for path in paths {
-        let source = try { linked_source(path,load_document(path)?)? } catch { _ => {
-            std.sys.Stdio.eprintln("$path: cannot read page. Expected UTF-8 source up to $MAX_PROGRAM bytes.")
+        let (entry,defaults) = try { split_page(load_document(path)?)? } catch { _ => {
+            std.sys.Stdio.eprintln("$path: expected UTF-8 source with an optional export const defaults = { ... } using JSON syntax.")
             return .Some(2)
         } }
-        let inputs = page_inputs(path) catch { _ => {
-            std.sys.Stdio.eprintln("$path: expected valid JSON objects in companion state and schema files.")
+        let source = try { linked_source(path,entry)? } catch { _ => {
+            std.sys.Stdio.eprintln("$path: cannot link page. Check page imports, migrations and the $MAX_PROGRAM byte limit.")
+            return .Some(2)
+        } }
+        let inputs = page_inputs(path,defaults) catch { _ => {
+            std.sys.Stdio.eprintln("$path: expected a valid JSON object in the companion schema file.")
             return .Some(2)
         } }
         stage_page(mut s,source,.None,inputs) catch {
@@ -283,10 +291,17 @@ priv fn edit_page(mut s: State) needs { Trackpad } {
         }
         return
     }
-    let program = edit_module(w.program,if s.inspect { s.code.part.clone() } else { "Script" },code) catch {
+    let part = if s.inspect && s.code.part.ends_with(".js") { s.code.part.clone() } else { "Script" }
+    let (entry,defaults) = try {
+        if part == "Script" { split_page(code)? } else { (code.clone(),w.initial_state.clone()) }
+    } catch {
+        kit.InvalidBoard { message } => { s.feedback = if message.is_empty() { "Invalid defaults." } else { message }; return }
+        std.json.Bad { .. } => { s.feedback = "Expected a JSON object for defaults."; return }
+    }
+    let program = edit_module(w.program,part,entry) catch {
         kit.InvalidBoard { message } => { s.feedback = if message.is_empty() { "Invalid page module." } else { message }; return }
     }
-    stage_page(mut s,program,.Some(i)) catch {
+    stage_source(mut s,program,defaults,.Some(i),false) catch {
         kit.InvalidBoard { message } => { s.feedback = if message.is_empty() { "Invalid page state or layout." } else { message } }
         std.json.Bad { .. } => { s.feedback = "Invalid page data." }
     }

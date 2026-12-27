@@ -7,3 +7,7 @@ export default function DatePicker({ ui, state }) {
     ui.text("Selected: {due}").size("small").color("muted"),
   )
 }
+
+export const defaults = {
+  "due": "2026-12-15"
+}

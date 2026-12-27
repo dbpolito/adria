@@ -17,8 +17,6 @@ The browser accepts text or a filename in place of the macOS panel. Run the page
 ./adria --page docs/assets/pages/richtext.js
 ```
 
-Adria loads [richtext.state.json](/assets/pages/richtext.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.richText(…)` in the editor for suggestions.

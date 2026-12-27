@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/split.js
 ```
 
-Adria loads [split.state.json](/assets/pages/split.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.split(…)` in the editor for suggestions.

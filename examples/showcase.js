@@ -1019,3 +1019,302 @@ export default function Showcase({ ui, initialState, state }) {
         .gap(18),
     )
 }
+
+export const defaults = {
+  "component": "column",
+  "exampleIndex": 0,
+  "exampleDefaults": {
+    "column": {},
+    "row": {},
+    "grid": {},
+    "section": {},
+    "card": {
+      "created": 0
+    },
+    "scroll": {},
+    "stack": {},
+    "appShell": {},
+    "split": {
+      "ratio": 40
+    },
+    "sticky": {},
+    "space": {},
+    "divider": {},
+    "kpi": {},
+    "delta": {},
+    "status": {},
+    "avatar": {},
+    "swatch": {},
+    "badge": {},
+    "text": {},
+    "symbol": {},
+    "code": {},
+    "markdown": {},
+    "list": {
+      "current": 1
+    },
+    "button": {
+      "clicks": 0
+    },
+    "iconButton": {},
+    "dropdown": {},
+    "buttonGroup": {},
+    "link": {},
+    "tabs": {
+      "tab": 0
+    },
+    "sidebar": {
+      "tab": 0
+    },
+    "accordion": {
+      "invites": 1,
+      "roles": 0,
+      "access": 0
+    },
+    "callout": {},
+    "spinner": {},
+    "skeleton": {},
+    "dialog": {},
+    "drawer": {
+      "project": "Meridian",
+      "draft": "Meridian"
+    },
+    "contextMenu": {},
+    "popover": {
+      "reportName": "December sales"
+    },
+    "hoverCard": {},
+    "tooltip": {},
+    "input": {
+      "query": ""
+    },
+    "number": {
+      "value": 5
+    },
+    "slider": {
+      "value": 65
+    },
+    "stepper": {
+      "value": 4
+    },
+    "pagination": {
+      "value": 2
+    },
+    "rating": {
+      "value": 4
+    },
+    "calendar": {
+      "value": 14
+    },
+    "checkbox": {
+      "value": 1
+    },
+    "switch": {
+      "value": 1
+    },
+    "toggle": {
+      "value": 1
+    },
+    "select": {
+      "team": 1
+    },
+    "radio": {
+      "team": 1
+    },
+    "segmented": {
+      "team": 1
+    },
+    "combo": {
+      "value": ""
+    },
+    "command": {
+      "value": "",
+      "index": 0
+    },
+    "multiSelect": {
+      "value": "0,2"
+    },
+    "transfer": {
+      "value": "1"
+    },
+    "reorder": {
+      "value": "1,0,2"
+    },
+    "datePicker": {
+      "due": "2026-12-15"
+    },
+    "dateTimePicker": {
+      "start": "2026-12-15T14:30"
+    },
+    "dateRange": {
+      "value": "2026-12-01/2026-12-20"
+    },
+    "monthPicker": {
+      "value": "2026-12"
+    },
+    "timePicker": {
+      "value": "14:30"
+    },
+    "colorPicker": {
+      "value": "mint"
+    },
+    "textarea": {
+      "value": "Review the proposal"
+    },
+    "codeEditor": {
+      "value": "let total = 42"
+    },
+    "richText": {
+      "value": "**Project** notes"
+    },
+    "map": {
+      "value": "37.7749,-122.4194"
+    },
+    "attachment": {
+      "value": ""
+    },
+    "image": {
+      "value": ""
+    },
+    "gallery": {
+      "value": ""
+    },
+    "compare": {
+      "value": ""
+    },
+    "pdf": {
+      "value": ""
+    },
+    "audio": {
+      "value": ""
+    },
+    "video": {
+      "value": ""
+    },
+    "table": {
+      "row": 1,
+      "sort": 0,
+      "checked": "1",
+      "page": 0
+    },
+    "keyValue": {},
+    "timeline": {},
+    "diff": {},
+    "feed": {},
+    "virtualList": {
+      "offset": "0"
+    },
+    "sheet": {
+      "cells": "Paper|2|15|Ink|1|34"
+    },
+    "kanban": {
+      "columns": [
+        {
+          "id": "todo",
+          "name": "Backlog"
+        },
+        {
+          "id": "doing",
+          "name": "Active"
+        },
+        {
+          "id": "done",
+          "name": "Done"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "keys",
+          "name": "Keyboard navigation",
+          "description": "Add shortcuts",
+          "column": "todo"
+        },
+        {
+          "id": "csv",
+          "name": "Import contacts",
+          "description": "Map CSV fields",
+          "column": "doing"
+        },
+        {
+          "id": "billing",
+          "name": "Billing history",
+          "description": "Download invoices",
+          "column": "done"
+        }
+      ]
+    },
+    "jsonViewer": {
+      "open": 1,
+      "team": "Studio"
+    },
+    "console": {
+      "query": "6 * 7",
+      "result": ""
+    },
+    "chart": {
+      "sample": 0
+    },
+    "sparkline": {},
+    "area": {},
+    "bars": {},
+    "histogram": {},
+    "heatmap": {},
+    "pie": {},
+    "donut": {},
+    "multiLine": {
+      "sample": 0
+    },
+    "stackedBars": {
+      "sample": 0
+    },
+    "radar": {
+      "sample": 0
+    },
+    "scatter": {
+      "sample": 0
+    },
+    "bubble": {
+      "sample": 0
+    },
+    "gantt": {
+      "sample": 0
+    },
+    "candlestick": {
+      "sample": 0
+    },
+    "waterfall": {
+      "sample": 0
+    },
+    "funnel": {
+      "sample": 0
+    },
+    "treemap": {
+      "sample": 0
+    },
+    "network": {
+      "sample": 0
+    },
+    "progress": {
+      "used": 72
+    },
+    "gauge": {
+      "used": 72
+    },
+    "ring": {
+      "used": 72
+    },
+    "rings": {
+      "used": 72
+    },
+    "canvas": {},
+    "line": {},
+    "circle": {},
+    "drawing": {
+      "points": "10,70,25,40,40,62,55,15,70,50,90,25"
+    },
+    "workflow": {
+      "points": "15,40,50,70,85,30",
+      "index": 0
+    }
+  }
+}

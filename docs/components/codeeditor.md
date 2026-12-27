@@ -17,8 +17,6 @@ The browser accepts text or a filename in place of the macOS panel. Run the page
 ./adria --page docs/assets/pages/codeeditor.js
 ```
 
-Adria loads [codeeditor.state.json](/assets/pages/codeeditor.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.codeEditor(…)` in the editor for suggestions.

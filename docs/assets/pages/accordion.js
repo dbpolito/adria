@@ -32,3 +32,9 @@ export default function Accordion({ ui, state }) {
       .bind("access"),
   )
 }
+
+export const defaults = {
+  "invites": 1,
+  "roles": 0,
+  "access": 0
+}

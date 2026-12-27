@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/drawing.js
 ```
 
-Adria loads [drawing.state.json](/assets/pages/drawing.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.drawing(…)` in the editor for suggestions.

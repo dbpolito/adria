@@ -17,8 +17,6 @@ The browser accepts text or a filename in place of the macOS panel. Run the page
 ./adria --page docs/assets/pages/attachment.js
 ```
 
-Adria loads [attachment.state.json](/assets/pages/attachment.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.attachment(…)` in the editor for suggestions.

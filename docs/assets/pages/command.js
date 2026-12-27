@@ -4,3 +4,8 @@ export default function Command({ ui, state }) {
     .options(["Design", "Engineering", "Research"])
     .bind("index")
 }
+
+export const defaults = {
+  "value": "",
+  "index": 0
+}

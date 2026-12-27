@@ -1,9 +1,9 @@
 namespace adria
 
-test "OpenCode stages external state before mount and preserves live edits" {
+test "OpenCode stages inline defaults before mount and preserves live edits" {
     let s = State { board:Board { title:"Canvas",widgets:[] } }
     let code = "export default function Savings({ui,state}) { return ui.text(state.goal) }"
-    let reply = "```javascript\n$code\n```\n\n```json\n{\"goal\":40,\"kept\":8,\"rows\":[{\"label\":\"é ```\"}]}\n```"
+    let reply = "```javascript\n$code\nexport const defaults = {\"goal\":40,\"kept\":8,\"rows\":[{\"label\":\"é ```\"}]}\n```"
     stage_generated_page(mut s,reply.replace("\n","\r\n"),.None)?
     assert s.busy && s.board.widgets.is_empty()
     let .Some((draft,i)) = s.draft else { assert false; return }
@@ -12,7 +12,7 @@ test "OpenCode stages external state before mount and preserves live edits" {
     let mounted = script_result(s,"{\"update\":\"savings\",\"detail\":{\"slider\":\"goal\"}}")?
     let live = updated(mounted,"{\"update\":\"savings\",\"state\":{\"goal\":77}}")?
     let edit = State { board:move live }
-    let change = "```js\n$code\n```\n```json\n{\"goal\":0,\"rows\":[],\"newField\":3}\n```"
+    let change = "```js\n$code\nexport const defaults = {\"goal\":0,\"rows\":[],\"newField\":3}\n```"
     stage_generated_page(mut edit,change,.Some(0))?
     let next = script_result(edit,"{\"update\":\"savings\",\"state\":{\"goal\":77}}")?
     assert kit.number(next.widgets[0].state,"goal") == 77
@@ -31,30 +31,30 @@ test "OpenCode stages external state before mount and preserves live edits" {
     assert kit.number(edit.board.widgets[0].state,"goal") == 77
 }
 
-test "OpenCode requires two labeled blocks and one valid state object" {
+test "OpenCode requires a single JavaScript block and valid optional defaults" {
     let s = State { board:Board { title:"Canvas",widgets:[] } }
     let code = "export default function Page({ui}) { return ui.text('Hello') }"
     let js = "```js\n$code\n```"
-    let pair = "$js\n```json\n{}\n```"
-    for response in [code,js,"extra\n$pair","$pair\nextra","$pair\n$pair",
-        "$js\n```json\n[]\n```","$js\n```json\n{} {}\n```","$js\n```json\n{bad}\n```",
-        "$js\n```json\n{\"a\":1,\"a\":2}\n```","$js\n```json\n{\"bad key\":1}\n```"] {
+    let start = "```js\n$code\nexport const defaults = "
+    for response in [code,"extra\n$js","$js\nextra","$js\n$js",
+        "$start[]\n```","$start{} {}\n```","$start{bad}\n```",
+        "$start{\"a\":1,\"a\":2}\n```","$start{\"bad key\":1}\n```"] {
         let rejected = try {
             stage_generated_page(mut s,response,.None)?
             false
         } catch { kit.InvalidBoard {} | std.json.Bad { .. } => true }
         assert rejected && !s.busy && s.draft.is_none() && s.board.widgets.is_empty()
     }
-    stage_generated_page(mut s,pair,.None)?
+    stage_generated_page(mut s,js,.None)?
     assert s.busy && s.draft.is_some()
     let prompt = component_catalog()
-    assert prompt.contains("```javascript") && prompt.contains("```json") && !prompt.contains("??=")
+    assert prompt.contains("```javascript") && prompt.contains("export const defaults") && !prompt.contains("??=")
     assert prompt.contains("initialState.goal")
 }
 
 test "Generated defaults preserve omitted nested keys and hydrate compatible live data" {
     let s = State { board:Board { title:"Canvas",widgets:[] } }
-    let source = "```js\nexport default function Profile({ui,state}) { return ui.text(state.user.name) }\n```\n```json\n"
+    let source = "```js\nexport default function Profile({ui,state}) { return ui.text(state.user.name) }\nexport const defaults = "
     stage_generated_page(mut s,"$source{\"user\":{\"name\":\"Guest\",\"keep\":true,\"mode\":1}}\n```",.None)?
     let .Some((board,_)) = s.draft else { assert false; return }
     let live = updated(board,r#"{"update":"profile","state":{"user":{"name":"Ada","keep":false,"mode":2}}}"#)?
@@ -91,7 +91,7 @@ test "State editor rejects malformed JSON and schema changes atomically" {
     let .Some((board,_)) = s.draft else { assert false; return }
     let edit = State { board:move board }
     let before = board_json(edit.board)
-    let invalid = "```javascript\n$code\n```\n```json\n{\"name\":123}\n```"
+    let invalid = "```javascript\n$code\nexport const defaults = {\"name\":123}\n```"
     let invalid_defaults = try {
         stage_generated_page(mut edit,invalid,.Some(0))?
         false

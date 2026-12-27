@@ -35,8 +35,8 @@ const account = companies.find(state.account)
 ```
 
 Adria runs `migrations/*.js` in filename order on workspace creation or
-reopen. Use names like `2026_12_27_000001_create_crm.js`. A file with
-the same name in `seeders/` supplies starter records. SQLite tracks each
+reopen. Use names like `2026_12_27_000001_create_crm.js`. Insert starter
+records in the migration with `db.table("companies").insert(rows)`. SQLite tracks each
 completed filename per app. Add a new file to create another table.
 In a callback, call `companies.insert(record)`,
 `companies.where("id", id).update(fields)` or
@@ -93,7 +93,7 @@ Only the active page renders. Pages share `state` and receive `ui`,
 is a string; choose its initial value in the app's defaults.
 
 Adria accepts up to 16 local default imports from `pages/` in the exact
-form above. Up to 16 migrations and their seeders are discovered separately.
+form above. Up to 16 migrations are discovered separately.
 Keep them at the top, one per line. Each filename must match its exported
 function name. The desktop host bundles them before running the sandbox.
 Browser previews and downloadable scripts contain the complete bundle.

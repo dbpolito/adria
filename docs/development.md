@@ -55,8 +55,8 @@ npm run studio -- dev Contacts.js Summary.js
 ```
 
 In `Contacts.js`, add `Summary({ title: "Customers" }),` inside the
-`ui.column(...)` call and save. Studio watches the page, its `.state.json`
-and `.schema.json` files and each named component. Syntax diagnostics include
+`ui.column(...)` call and save. Studio watches the page, migrations, optional `.schema.json` file
+and each named component. Syntax diagnostics include
 the filename and location. Adria compiles and validates the result before
 updating the window. A failed edit leaves the last working scene visible.
 A successful reload reads the initial state again, discarding transient edits.
@@ -74,7 +74,7 @@ factories. Each receives props and `{ ui, state, literal }` and returns a
 normal builder. Use explicit, unique keys on repeated interactive elements.
 No JavaScript imports or filesystem APIs are added to PsychoScript.
 
-To distribute a standalone page and its sidecars, run:
+To distribute a standalone page and its optional schema, run:
 
 ```sh
 npm run studio -- build Combined.js Contacts.js Summary.js
@@ -94,7 +94,7 @@ holds UI state and `workspace.revision` detects stale Adria writers.
 `app/database.blood` scopes tables to the current app and tracks their
 definitions in `adria_migrations`. The separate `adria_migration_runs`
 table tracks completed filenames per app in execution order. The worker
-restores the catalog before invoking only pending migrations and seeders.
+restores the catalog before invoking only pending migrations.
 See [application tables](recipes.md#application-tables).
 Only the native host runs SQL. During a render the worker can request up to
 32 operations. The host previews them in transactions that roll back and
@@ -149,7 +149,7 @@ The development server listens on all IPv4 interfaces (`0.0.0.0`). Use it on a t
 
 `node web/build.mjs` compiles the current Adria sources and `web/surface.txt` with Blood 0.0.25 and `ui.web`. It copies the locked browser host and WGSL shader and adds scene loading and state reporting. WebGPU renders shapes when available, with Canvas 2D fallback. `node scripts/build-worker.mjs --wasm` compiles the same PsychoScript interpreter, SDK and update validator as the desktop app using the workspace toolchain.
 
-The editor runs one page in a dedicated browser worker with a fresh Wasm instance per evaluation, 2,000,000 interpreter steps, a 32 MiB interpreter heap and a five-second worker deadline. Scripts cannot access the DOM, network or filesystem. Each example gets its initial state from the catalog. The generator writes the same values to a `.state.json` file beside each stateful page. Invalid edits leave the last working preview available. The link example includes a read-only destination. Browser previews accept text for native panels, substitute text glyphs for system symbols and do not contact OpenCode.
+The editor runs one page in a dedicated browser worker with a fresh Wasm instance per evaluation, 2,000,000 interpreter steps, a 32 MiB interpreter heap and a five-second worker deadline. Scripts cannot access the DOM, network or filesystem. Each example gets its initial state from the catalog. The generator embeds these values in the JavaScript `defaults` export. Invalid edits leave the last working preview available. The link example includes a read-only destination. Browser previews accept text for native panels, substitute text glyphs for system symbols and do not contact OpenCode.
 
 `npm run docs:wasm` rebuilds both modules, verifies zero host imports, mounts every gallery page at 320, 420 and 660 pixels and checks text bounds, pointer events and worker callbacks. Use `node web/build.mjs --ui` or `node web/build.mjs --worker` to rebuild one module during development. The docs commands use `--if-needed` to skip compilation when the generated files are current.
 
@@ -161,7 +161,7 @@ Edit the entry in `scripts/catalog.mjs`, then run `npm run demos` after `make`. 
 
 The Visual Gallery embeds `gallery_view` from `gallery.blood` on both platforms. `dashboard.blood` hosts it in the native window. `web/surface.txt` hosts it in the docs iframe, using `assets/live/gallery.json` compiled from the same showcase and report pages. Blood renders the grouped picker, navigation, demo and inspector together. The browser handles clipboard access and switches to the standalone editor on **Edit example**. Returning to the gallery restores its selection and live values.
 
-The native gallery uses `examples/showcase.js` for navigation and rendering and `examples/showcase.state.json` for the starting selection and each example’s reset values. `examples/gallery-sources.json` supplies the selected script and the names of the live fields shown in State. Use `./adria --gallery` to check the result. The web tests compare each rendered gallery example with its standalone page and compiled snapshot.
+The native gallery uses `examples/showcase.js` for navigation, rendering, the starting selection and each example’s reset values. `examples/gallery-sources.json` supplies the selected script and the names of the live fields shown in State. Use `./adria --gallery` to check the result. The web tests compare each rendered gallery example with its standalone page and compiled snapshot.
 
 After changing a component, its documentation or the renderer, run:
 

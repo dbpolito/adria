@@ -12,3 +12,7 @@ export default function Number({ ui, state }) {
         : "",
     )
 }
+
+export const defaults = {
+  "value": 5
+}

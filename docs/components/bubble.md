@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/bubble.js
 ```
 
-Adria loads [bubble.state.json](/assets/pages/bubble.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.bubble(…)` in the editor for suggestions.

@@ -17,8 +17,6 @@ The browser accepts text or a filename in place of the macOS panel. Run the page
 ./adria --page docs/assets/pages/map.js
 ```
 
-Adria loads [map.state.json](/assets/pages/map.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.map(…)` in the editor for suggestions.

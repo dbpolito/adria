@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/reorder.js
 ```
 
-Adria loads [reorder.state.json](/assets/pages/reorder.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.reorder(…)` in the editor for suggestions.

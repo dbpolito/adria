@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/slider.js
 ```
 
-Adria loads [slider.state.json](/assets/pages/slider.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.slider(…)` in the editor for suggestions.

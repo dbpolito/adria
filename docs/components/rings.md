@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/rings.js
 ```
 
-Adria loads [rings.state.json](/assets/pages/rings.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.rings(…)` in the editor for suggestions.

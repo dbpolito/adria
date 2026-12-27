@@ -6,3 +6,7 @@ export default function Split({ ui, state }) {
     )
     .bind("ratio")
 }
+
+export const defaults = {
+  "ratio": 40
+}

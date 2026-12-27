@@ -7,3 +7,7 @@ export default function MultiLine({ ui, state }) {
     .bind("sample")
     .options(["Studio", "Pro"])
 }
+
+export const defaults = {
+  "sample": 0
+}

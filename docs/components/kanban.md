@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/kanban.js
 ```
 
-Adria loads [kanban.state.json](/assets/pages/kanban.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.kanban(…)` in the editor for suggestions.

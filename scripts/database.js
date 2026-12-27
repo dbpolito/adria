@@ -1,5 +1,4 @@
-// Only a single parameterized statement can leave a page. The host validates
-// each operation again and supplies the physical table name.
+// The host validates each structured operation and supplies physical table names.
 let cursor=0
 const tables=new Map()
 const reads=new Map()
@@ -15,14 +14,11 @@ function request(op) {
   return answer.value
 }
 
-const db={
-  migrate(up,seed=()=>({}),file="") {
-    const seeds=seed()
-    up({schema:{create(name,build) {
-      if(tables.has(name)) {
-        if(file) throw Error(file+": table already exists: "+name)
-        return
-      }
+function migrate(up,filename,fresh) {
+  const steps=[]
+  up({
+    schema:{create(name,build) {
+      if(tables.has(name)) throw Error(filename+": table already exists: "+name)
       const columns={}
       function add(field,type) {
         if(Object.hasOwn(columns,field)) throw Error("Duplicate column "+field)
@@ -42,14 +38,30 @@ const db={
         bind:()=>bound=true
       })
       if(!Object.hasOwn(columns,"id")) throw Error("Table needs an id: "+name)
-      const rows=seeds[name]??[]
-      if(context.answers) {
-        const data=request({op:"create",name,columns,bound,rows})
-        if(bound) state[name]??=data
-      } else state[name]??=rows
       tables.set(name,{columns,bound})
-    }}})
-  },
+      if(context.answers) steps.push({op:"create",name,columns,bound})
+      else if(state[name]==null) {
+        fresh.add(name)
+        state[name]=[]
+      }
+    }},
+    db:{table(name) {
+      if(!tables.has(name)) throw Error("Unknown table "+name)
+      return {insert(values) {
+        const rows=Array.isArray(values)?values:[values]
+        if(rows.length>100) throw Error("At most 100 records per insert")
+        if(context.answers) steps.push({op:"insert",name,rows})
+        else if(fresh.has(name)) {
+          const {columns}=tables.get(name)
+          for(const fields of rows) localQuery({op:"insert",name,where:{},fields},columns)
+        }
+      }}
+    }}
+  })
+  if(context.answers) request({op:"migrate",filename,steps})
+}
+
+const db={
   table(name) {
     if(!tables.has(name)) throw Error("Unknown table "+name)
     const {columns,bound}=tables.get(name)
@@ -98,21 +110,20 @@ if(context.files?.length) {
     for(const {name,definition,bound} of catalog.tables) {
       const columns=JSON.parse(definition)
       tables.set(name,{columns,bound})
-      if(bound) {
-        const rows=request({op:"create",name,columns,bound:true,rows:[]})
-        state[name]??=rows
-      }
     }
   }
-  const pending=[]
+  const fresh=new Set()
   const names=[...files.keys()].filter(k=>k.startsWith("migrations/")).map(k=>k.slice(11)+".js")
   for(const filename of names.sort()) {
     if(done.has(filename)) continue
     const stem=filename.slice(0,-3)
-    db.migrate(files.get("migrations/"+stem),files.get("seeders/"+stem),filename)
-    pending.push(filename)
+    migrate(files.get("migrations/"+stem),filename,fresh)
   }
-  if(context.answers && pending.length) request({op:"record",files:pending})
+  if(context.answers) for(const [name,table] of tables) {
+    if(!table.bound) continue
+    const rows=request({op:"bound",name})
+    state[name]??=rows
+  }
 }
 
 // Portable previews and drag-and-drop bindings use the same operations.

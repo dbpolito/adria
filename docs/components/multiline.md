@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/multiline.js
 ```
 
-Adria loads [multiline.state.json](/assets/pages/multiline.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.multiLine(…)` in the editor for suggestions.

@@ -66,13 +66,7 @@ Press ⌘L to switch appearance. To set the accent at launch:
 
 Start with a [PsychoScript function](scripting.md). Run `./adria --page examples/counter.js` to try one. Add [state and actions](actions.md) or connect a [data source](data.md). The [snapshot schema](schema.md) describes how Blood stores the rendered result.
 
-All 113 components use fluent builders. Pass a value or binding to the constructor and chain modifiers such as `.options(["Day", "Week"])` or `.onClick(reset)`. Containers take individual children or one array. Save these files together and run `./adria --page capacity.js`.
-
-`capacity.state.json`
-
-```json
-{"used": 64}
-```
+All 113 components use fluent builders. Pass a value or binding to the constructor and chain modifiers such as `.options(["Day", "Week"])` or `.onClick(reset)`. Containers take individual children or one array. Save the page and run `./adria --page capacity.js`.
 
 `capacity.js`
 
@@ -87,6 +81,8 @@ export default function Capacity({ ui, state, initialState }) {
       ui.button("Reset").onClick(() => state.used = initialState.used)
     ).gap(12))
 }
+
+export const defaults = {"used": 64}
 ```
 
 With OpenCode v2 on your PATH, press ⌘K and try:
@@ -106,7 +102,7 @@ project directory. A new directory starts empty. To start with selected apps:
 ./adria --workspace team
 ```
 
-Each app has an `apps/<id>/index.js` and an `index.state.json` with defaults.
+Each app has an `apps/<id>/index.js` with an optional `defaults` export.
 Adria stores the layout in `workspace.json` and live values in `state.sqlite`.
 The database is unencrypted. Close Adria before copying the whole folder for backup.
 To migrate a trusted older workspace, run `./adria --import-workspace new-folder old.json`.

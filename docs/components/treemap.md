@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/treemap.js
 ```
 
-Adria loads [treemap.state.json](/assets/pages/treemap.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.treemap(…)` in the editor for suggestions.

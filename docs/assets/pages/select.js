@@ -13,3 +13,7 @@ export default function Select({ ui, state }) {
       },
     ])
 }
+
+export const defaults = {
+  "team": 1
+}

@@ -5,3 +5,7 @@ export default function Chart({ ui, state }) {
     .height(180)
     .options(["Visitors"])
 }
+
+export const defaults = {
+  "sample": 0
+}

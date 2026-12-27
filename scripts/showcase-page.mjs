@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises"
 import { format } from "prettier"
 import { entries } from "./catalog.mjs"
 import { gallerySources } from "./gallery-sources.mjs"
+import { pageSource } from "./page-source.mjs"
 
 export async function writeShowcase(demos) {
   const groups = Object.entries(Object.groupBy(entries, entry => entry.section))
@@ -61,12 +62,10 @@ export async function writeShowcase(demos) {
     ).gap(18))
 }`
 
-  await writeFile(new URL("../examples/showcase.js", import.meta.url),
-    await format(source, { parser: "babel", semi: false, printWidth: 100 }))
   const component = entries[0].key
   const state = { component, exampleIndex: 0, ...exampleDefaults[component], exampleDefaults }
-  await writeFile(new URL("../examples/showcase.state.json", import.meta.url),
-    JSON.stringify(state, null, 2) + "\n")
+  await writeFile(new URL("../examples/showcase.js", import.meta.url),
+    pageSource(await format(source, { parser: "babel", semi: false, printWidth: 100 }),state))
   await writeFile(new URL("../examples/gallery-sources.json", import.meta.url),
     JSON.stringify(sources, null, 2) + "\n")
 }

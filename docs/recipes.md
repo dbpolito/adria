@@ -20,7 +20,7 @@ keeps the relationship intact. Remove all contacts before deleting an account.
 
 <iframe title="Interactive crm playground" src="../assets/live/preview.html?recipe=crm" loading="lazy" style="display:block;width:100%;height:1150px;border:0;border-radius:12px"></iframe>
 
-[crm.js](/assets/pages/crm.js) · [crm.state.json](/assets/pages/crm.state.json)
+[crm.js](/assets/pages/crm.js)
 
 ### Application tables
 
@@ -37,8 +37,8 @@ const account = companies.find(state.account)
 ```
 
 Adria runs `migrations/*.js` in filename order on workspace creation or
-reopen. Use names like `2026_12_27_000001_create_crm.js`. A file with
-the same name in `seeders/` supplies starter records. SQLite tracks each
+reopen. Use names like `2026_12_27_000001_create_crm.js`. Insert starter
+records in the migration with `db.table("companies").insert(rows)`. SQLite tracks each
 completed filename per app. Add a new file to create another table.
 In a callback, call `companies.insert(record)`,
 `companies.where("id", id).update(fields)` or
@@ -95,7 +95,7 @@ Only the active page renders. Pages share `state` and receive `ui`,
 is a string; choose its initial value in the app's defaults.
 
 Adria accepts up to 16 local default imports from `pages/` in the exact
-form above. Up to 16 migrations and their seeders are discovered separately.
+form above. Up to 16 migrations are discovered separately.
 Keep them at the top, one per line. Each filename must match its exported
 function name. The desktop host bundles them before running the sandbox.
 Browser previews and downloadable scripts contain the complete bundle.
@@ -129,7 +129,7 @@ the keyboard. Both views edit the same records. The board holds 12 tasks.
 
 <iframe title="Interactive planner playground" src="../assets/live/preview.html?recipe=planner" loading="lazy" style="display:block;width:100%;height:1100px;border:0;border-radius:12px"></iframe>
 
-[planner.js](/assets/pages/planner.js) · [planner.state.json](/assets/pages/planner.state.json)
+[planner.js](/assets/pages/planner.js)
 
 ## Sales analytics
 
@@ -138,7 +138,7 @@ metrics, switch the chart type and sort or page through the source records.
 
 <iframe title="Interactive insights playground" src="../assets/live/preview.html?recipe=insights" loading="lazy" style="display:block;width:100%;height:1230px;border:0;border-radius:12px"></iframe>
 
-[insights.js](/assets/pages/insights.js) · [insights.state.json](/assets/pages/insights.state.json)
+[insights.js](/assets/pages/insights.js)
 
 ## Controls and design tokens
 
@@ -147,7 +147,7 @@ open and close the inner dialog. Cancel the outer dialog to test discard confirm
 
 <iframe title="Interactive controls playground" src="../assets/live/preview.html?recipe=controls" loading="lazy" style="display:block;width:100%;height:950px;border:0;border-radius:12px"></iframe>
 
-[controls.js](/assets/pages/controls.js) · [controls.state.json](/assets/pages/controls.state.json)
+[controls.js](/assets/pages/controls.js)
 
 | Token | Use |
 | --- | --- |
@@ -181,7 +181,7 @@ Press Return or use the submit button. Rules run in the page worker.
 
 <iframe title="Interactive billing playground" src="../assets/live/preview.html?recipe=billing" loading="lazy" style="display:block;width:100%;height:1080px;border:0;border-radius:12px"></iframe>
 
-[billing.js](/assets/pages/billing.js) · [billing.state.json](/assets/pages/billing.state.json)
+[billing.js](/assets/pages/billing.js)
 
 `ui.form(...children).onSubmit(save)` connects `.submit()` buttons and
 editable fields without an explicit Return handler. Use rows, grids, cards,
@@ -208,7 +208,7 @@ the table order changes.
 
 <iframe title="Interactive directory playground" src="../assets/live/preview.html?recipe=directory" loading="lazy" style="display:block;width:100%;height:890px;border:0;border-radius:12px"></iframe>
 
-[directory.js](/assets/pages/directory.js) · [directory.state.json](/assets/pages/directory.state.json)
+[directory.js](/assets/pages/directory.js)
 
 `ui.resourceTable(rows, columns, options)` accepts up to 100 records and
 eight columns. A column has `field`, optional `label`, `format` (`text`,
@@ -289,7 +289,7 @@ clicking its tag, then review your choices.
 
 <iframe title="Interactive onboarding playground" src="../assets/live/preview.html?recipe=onboarding" loading="lazy" style="display:block;width:100%;height:880px;border:0;border-radius:12px"></iframe>
 
-[onboarding.js](/assets/pages/onboarding.js) · [onboarding.state.json](/assets/pages/onboarding.state.json)
+[onboarding.js](/assets/pages/onboarding.js)
 
 ## Compositions
 

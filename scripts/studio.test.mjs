@@ -27,14 +27,15 @@ test('studio compiles explicit components and rejects broken edits without repla
 
 test('live reload keeps the last valid scene and recovers from state errors',{timeout:10000},async t=>{
   const dir=mkdtempSync(join(tmpdir(),'adria-reload-'))
-  const page=join(dir,'Counter.js'),state=join(dir,'Counter.state.json')
+  const page=join(dir,'Counter.js')
   scaffold(page)
+  const source=readFileSync(page,'utf8').split('export const defaults = ')[0]
   let resolve
   const live=watchPage(dir,page,[],error=>resolve(error))
   t.after(()=>{live.close();rmSync(dir,{recursive:true,force:true})})
-  const edit=text=>new Promise(done=>{resolve=done;writeFileSync(state,text)})
+  const edit=text=>new Promise(done=>{resolve=done;writeFileSync(page,source+'export const defaults = '+text)})
   const original=readFileSync(live.scene,'utf8')
-  assert.match((await edit('{')).message,/Counter.state.json/)
+  assert.match((await edit('{')).message,/Counter.js/)
   assert.equal(readFileSync(live.scene,'utf8'),original)
   assert.equal(await edit('{"count":42}'),undefined)
   assert.equal(JSON.parse(readFileSync(live.scene)).widgets[0].state.count,42)
@@ -86,9 +87,8 @@ test('every showcase app opens from editable local files with the current exampl
   assert.equal(widgets.length,29)
   for(const w of widgets) {
     const path=join(root,'apps',w.id)
-    const defaults=join(path,'index.state.json')
-    if(existsSync(defaults)) JSON.parse(readFileSync(defaults))
-    else assert.deepEqual(w.initialState??{},{})
+    assert.equal(existsSync(join(path,'index.state.json')),false)
+    assert.equal(existsSync(join(path,'seeders')),false)
     if(!w.program) continue
     const source=readFileSync(join(path,'index.js'),'utf8')
     if(w.program.startsWith('export default function')) {
@@ -136,10 +136,8 @@ test('workspace tables isolate apps, seed once, and page through SQL results bey
   assert.equal(projects.state.tasks[0].name,'Keyboard navigation')
   const crmDir=join(root,'apps/crm')
   assert.doesNotMatch(readFileSync(join(crmDir,'index.js'),'utf8'),/migrations|seeders|db\.migrate/)
-  for(const folder of ['migrations','seeders']) {
-    writeFileSync(join(crmDir,folder,'2026_12_27_000001_create_crm.js'),
-      'export default function Old(){ throw Error("already ran") }')
-  }
+  writeFileSync(join(crmDir,'migrations','2026_12_27_000001_create_crm.js'),
+    'export default function Old(){ throw Error("already ran") }')
   assert.equal(open().status,0)
 })
 
@@ -151,13 +149,11 @@ test('automatic migrations use filename order, skip completed files and roll bac
   const open=()=>call('--compile-workspace',root)
   const entry='export default function Notes({ui,db}) { return ui.text(String(db.table("notes").count())) }'
   writeFileSync(page,entry)
-  for(const folder of ['migrations','seeders']) mkdirSync(join(dir,folder))
+  mkdirSync(join(dir,'migrations'))
   const first='2026_01_01_000001_create_notes.js',second='2026_01_01_000002_create_comments.js'
-  const up=body=>`export default function Up({schema}) { ${body} }`
-  writeFileSync(join(dir,'migrations',second),up('schema.create("comments",t=>{t.id();t.foreignId("note").references("notes")})'))
-  writeFileSync(join(dir,'seeders',second),'export default function Seed(){return {comments:[{id:1,note:1}]}}')
-  writeFileSync(join(dir,'migrations',first),up('schema.create("notes",t=>t.id())'))
-  writeFileSync(join(dir,'seeders',first),'export default function Seed(){return {notes:[{id:1}]}}')
+  const up=body=>`export default function Up({schema,db}) { ${body} }`
+  writeFileSync(join(dir,'migrations',second),up('schema.create("comments",t=>{t.id();t.foreignId("note").references("notes")});db.table("comments").insert({id:1,note:1})'))
+  writeFileSync(join(dir,'migrations',first),up('schema.create("notes",t=>t.id());db.table("notes").insert([{id:1}])'))
   const preview=join(dir,'preview')
   mkdirSync(preview)
   assert.equal(JSON.parse(bundle(preview,page,[]).scene).widgets[0].detail.text,'1')
@@ -196,6 +192,11 @@ test('automatic migrations use filename order, skip completed files and roll bac
   assert.match(generated,/\d{4}_\d\d_\d\d_\d{6}_create_categories\.js$/)
   assert.equal(open().status,0)
   assert.ok(inspect().tables.includes('categories'))
+  const data=join(app,'migrations','2099_01_01_000001_add_notes.js')
+  writeFileSync(data,up('db.table("notes").insert([{id:2},{id:1}])'))
+  assert.notEqual(open().status,0)
+  writeFileSync(data,up('db.table("notes").insert({id:2})'))
+  for(let i=0;i<2;i++) assert.equal(JSON.parse(open().stdout).widgets[0].detail.text,'2')
 })
 
 test('migrate a snapshot, edit source and defaults, and reopen with SQLite live data',t=>{
@@ -212,16 +213,17 @@ test('migrate a snapshot, edit source and defaults, and reopen with SQLite live 
   assert.equal(result.status,0,result.stderr)
   assert.equal(readFileSync(file,'utf8'),original)
   const path=join(root,'apps/counter/index.js')
-  writeFileSync(path,`export default function Counter({ui,state}) { return ui.text(state.label+" "+state.count) }`)
-  writeFileSync(join(root,'apps/counter/index.state.json'),'{"count":2,"label":"Updated"}')
+  writeFileSync(path,`export default function Counter({ui,state}) { return ui.text(state.label+" "+state.count) }
+export const defaults = {"count":2,"label":"Updated"}`)
   const reopen=()=>JSON.parse(call('--compile-workspace',root).stdout).widgets[0]
   assert.equal(reopen().detail.text,'Updated 17')
   const db=new DatabaseSync(join(root,'state.sqlite'))
   try { db.prepare('UPDATE app_state SET state=? WHERE id=?').run('{"count":42}','counter') } finally { db.close() }
   assert.equal(reopen().detail.text,'Updated 42')
+  const edited=readFileSync(path)
   writeFileSync(path,'broken')
   assert.notEqual(call('--compile-workspace',root).status,0)
-  writeFileSync(path,readFileSync('examples/counter.js'))
+  writeFileSync(path,edited)
   rmSync(join(root,'state.sqlite'))
   assert.equal(reopen().state.count,2)
 })

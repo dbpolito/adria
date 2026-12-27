@@ -111,5 +111,6 @@ test "gallery keeps preview and full inspector while copying only the selected e
     assert s.copy_source == .Some("{}")
     let _ = on(mut s,.Inspect,ui.Cmds.new<Msg>())
     let _ = on(mut s,.CopySource,ui.Cmds.new<Msg>())
-    assert s.copy_source == .Some(s.board.widgets[0].program.clone())
+    let widget = s.board.widgets[0]
+    assert s.copy_source == .Some(page_source(widget.program,widget.initial_state))
 }

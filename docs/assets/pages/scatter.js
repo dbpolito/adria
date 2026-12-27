@@ -8,3 +8,7 @@ export default function Scatter({ ui, state }) {
     ])
     .bind("sample")
 }
+
+export const defaults = {
+  "sample": 0
+}

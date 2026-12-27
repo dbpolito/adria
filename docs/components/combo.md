@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/combo.js
 ```
 
-Adria loads [combo.state.json](/assets/pages/combo.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.combo(…)` in the editor for suggestions.

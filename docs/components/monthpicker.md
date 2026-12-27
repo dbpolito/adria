@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/monthpicker.js
 ```
 
-Adria loads [monthpicker.state.json](/assets/pages/monthpicker.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.monthPicker(…)` in the editor for suggestions.

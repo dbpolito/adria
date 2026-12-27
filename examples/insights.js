@@ -16,3 +16,10 @@ export default function Insights({ db, ui, state }) {
     ui.sparkline(trend).color("blue")
   )).detail(Sales({ ui, state, regions, months, rows, revenue, target, trend }))
 }
+
+export const defaults = {
+  "region": 0,
+  "chart": 0,
+  "page": 0,
+  "sort": 0
+}

@@ -17,8 +17,6 @@ Lucide icons use the same vector paths on desktop and web. The browser uses text
 ./adria --page docs/assets/pages/table.js
 ```
 
-Adria loads [table.state.json](/assets/pages/table.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.table(…)` in the editor for suggestions.

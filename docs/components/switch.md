@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/switch.js
 ```
 
-Adria loads [switch.state.json](/assets/pages/switch.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.switch(…)` in the editor for suggestions.

@@ -8,3 +8,7 @@ export default function Funnel({ ui, state }) {
     ])
     .bind("sample")
 }
+
+export const defaults = {
+  "sample": 0
+}

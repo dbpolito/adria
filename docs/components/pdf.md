@@ -17,8 +17,6 @@ The browser accepts text or a filename in place of the macOS panel. Run the page
 ./adria --page docs/assets/pages/pdf.js
 ```
 
-Adria loads [pdf.state.json](/assets/pages/pdf.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.pdf(…)` in the editor for suggestions.

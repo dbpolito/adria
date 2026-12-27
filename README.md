@@ -88,15 +88,9 @@ pinch and media previews are unavailable.
 
 ### Write a page
 
-Save these files together and run `./adria --page counter.js`. Adria
-loads `initialState` from the JSON file. The page reads and updates a
-separate live `state`.
-
-`counter.state.json`
-
-```json
-{"count": 0}
-```
+Save this file and run `./adria --page counter.js`. Adria supplies the
+optional `defaults` export as `initialState`. The page reads and updates
+live values through `state`.
 
 `counter.js`
 
@@ -108,6 +102,8 @@ export default function Counter({ ui, state, initialState }) {
     ui.button("Reset").onClick(() => state.count = initialState.count)
   ).gap(12)
 }
+
+export const defaults = {"count": 0}
 ```
 
 All 113 components use [fluent syntax](APPLICATIONS.md#fluent-syntax).
@@ -134,10 +130,10 @@ Edit each demo once in [the catalog](scripts/catalog.mjs). After `make`,
 run `npm run demos` to regenerate the [native gallery](examples/showcase.js)
 and [interactive documentation](docs/gallery.md) together.
 
-Keep initial control values in `name.state.json` and the optional type
-contract in `name.schema.json`. For persistent records, see
-[application tables](APPLICATIONS.md#application-tables). Stateless pages
-can omit both files.
+Put `export const defaults = ` on its own line after the page function,
+followed by a JSON object with quoted keys. An optional `name.schema.json`
+can enforce types. For persistent records, see
+[application tables](APPLICATIONS.md#application-tables).
 See [separate page inputs](APPLICATIONS.md#separate-page-inputs).
 
 `make` uses Node.js and Git to stage the pinned PsychoScript sources and
@@ -213,9 +209,7 @@ create an app. Adria validates the first render before saving it.
 team/
   workspace.json          Canvas layout and app IDs
   apps/crm/index.js       Editable page source
-  apps/crm/index.state.json
   apps/crm/migrations/2026_12_27_000001_create_crm.js
-  apps/crm/seeders/2026_12_27_000001_create_crm.js
   apps/crm/pages/Accounts.js
   apps/crm/pages/Account.js
   apps/crm/pages/Contact.js
@@ -224,12 +218,13 @@ team/
   state.sqlite            UI state and app-specific tables
 ```
 
-`index.state.json` is optional. It supplies defaults for UI state such as
+The optional `defaults` export in `index.js` initializes UI state such as
 filters, routes and unsaved form fields. The CRM stores records in
 `app_crm__companies` and `app_crm__contacts`. Inside a page use the local
 name, for example `db.table("companies").where("stage", "Active").get()`.
 On workspace creation or reopen, Adria runs pending `migrations/*.js` files
-in filename order. Each can have a matching file in `seeders/`. SQLite tracks
+in filename order. Insert starter rows in the migration with
+`db.table("companies").insert(rows)`. SQLite tracks
 completed filenames per app. Keep migration imports and calls out of `index.js`.
 Run `npm run studio -- migration team/apps/crm deals` to create a timestamped
 file. Add the columns before opening the workspace.

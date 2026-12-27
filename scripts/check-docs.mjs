@@ -2,6 +2,7 @@ import {existsSync,readFileSync,globSync} from 'node:fs'
 import {isDeepStrictEqual} from 'node:util'
 import {dirname,resolve} from 'node:path'
 import {entries} from './catalog.mjs'
+import {splitPage} from './page-source.mjs'
 
 const search = JSON.parse(readFileSync('site-web/_docmd-search/search-index.json'))
 const documents = new Set(Object.values(search.documentIds))
@@ -28,12 +29,11 @@ for (const site of ['site','site-web']) {
   for(const {key} of entries){
     const slug=key.toLowerCase()
     const page=readFileSync(`${site}/components/${slug}/index.html`,'utf8')
-    const stateFile=`${site}/assets/pages/${slug}.state.json`
-    const state=existsSync(stateFile)?JSON.parse(readFileSync(stateFile,'utf8')):{}
+    const {program,defaults:state}=splitPage(readFileSync(`${site}/assets/pages/${slug}.js`,'utf8'))
     if(!isDeepStrictEqual(state,catalog[slug]?.widgets[0].state))
       throw Error(`${site}: initial state differs from the playground for ${key}`)
     if(!page.includes(`src="../../assets/live/preview.html?${slug}"`) ||
-       catalog[slug]?.widgets[0].program!==readFileSync(`${site}/assets/pages/${slug}.js`,'utf8').trim())
+       catalog[slug]?.widgets[0].program!==program)
       throw Error(`${site}: missing or stale playground: ${key}`)
   }
   const pages = globSync(`${site}/**/index.html`)

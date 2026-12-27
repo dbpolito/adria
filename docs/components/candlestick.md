@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/candlestick.js
 ```
 
-Adria loads [candlestick.state.json](/assets/pages/candlestick.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.candlestick(…)` in the editor for suggestions.

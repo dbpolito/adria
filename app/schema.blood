@@ -98,17 +98,16 @@ priv fn validate_model(schema: std.json.Cursor,widget: std.json.Cursor,state: Ve
     }
 }
 
-priv fn page_inputs(path: str) -> str needs { std.sys.Fs } fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed } {
+priv fn page_inputs(path: str,defaults:str) -> str needs { std.sys.Fs } fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed } {
     let base = if path.ends_with(".js") { path[0..path.len() - 3].clone() } else { path.clone() }
     let fields = std.json.Writer.new()
     fields.begin_object()
-    for section in ["state","schema"] {
-        let file = "$base.$section.json"
-        if std.sys.Fs.exists(file)? {
-            let content = std.json.Value.parse(load_document(file)?)?.encode()
-            if !content.starts_with("{") { fail kit.InvalidBoard {} }
-            fields.field_raw(section,content)?
-        }
+    fields.field_raw("state",defaults)?
+    let file = "$base.schema.json"
+    if std.sys.Fs.exists(file)? {
+        let content = std.json.Value.parse(load_document(file)?)?.encode()
+        if !content.starts_with("{") { fail kit.InvalidBoard {} }
+        fields.field_raw("schema",content)?
     }
     fields.end_object()
     std.json.Writer.finish(move fields)

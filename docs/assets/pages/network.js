@@ -7,3 +7,7 @@ export default function Network({ ui, state }) {
     ])
     .bind("sample")
 }
+
+export const defaults = {
+  "sample": 0
+}

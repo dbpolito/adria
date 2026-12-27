@@ -17,3 +17,11 @@ export default function Projects({ ui, state, literal }) {
     )
     .detail(Roadmap({ ui, state, literal }))
 }
+
+export const defaults = {
+  "task": "",
+  "description": "",
+  "column": 0,
+  "manage": 0,
+  "columnName": ""
+}

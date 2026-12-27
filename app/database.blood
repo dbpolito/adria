@@ -120,7 +120,27 @@ priv fn db_create(mut db:bsqlite.Database,app:str,name:str,q:std.json.Cursor)
     let bound:i64 = if q.field("bound")?.as_bool()? { 1 } else { 0 }
     let params:Vec<bsqlite.OwnedVal> = [db_text(app),db_text(name),db_text(raw(columns)?),.Int(bound)]
     let _ = db.exec_params("INSERT INTO adria_migrations VALUES(?,?,?,?)",params.view_of())?
-    db_seed(mut db,table,columns,q.field("rows")?)?
+}
+
+priv fn db_migrate(mut db:bsqlite.Database,app:str,q:std.json.Cursor)
+    needs { std.sys.Fs } fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error } {
+    let file = q.field("filename")?.as_str()?
+    if !file.ends_with(".js") || !migration_stem(file[0..file.len()-3]) { fail kit.InvalidBoard {} }
+    let params:Vec<bsqlite.OwnedVal> = [db_text(app),db_text(file)]
+    let _ = db.exec_params("INSERT INTO adria_migration_runs(app,filename) VALUES(?,?)",params.view_of())?
+    let steps = q.field("steps")?
+    while steps.next_elem()? is .Some(step) {
+        let name = step.field("name")?.as_str()?
+        let op = step.field("op")?.as_str()?
+        if op == "create" {
+            if db.query_params("SELECT name FROM adria_migrations WHERE app=? LIMIT 16",[db_text(app)])?.len() >= 16 { fail kit.InvalidBoard {} }
+            db_create(mut db,app,name,step)?
+        } else if op == "insert" {
+            let rows = db.query_params("SELECT definition FROM adria_migrations WHERE app=? AND name=?",[db_text(app),db_text(name)])?
+            let .Some(.Text(spec)) = rows.cell(0,0) else { fail kit.InvalidBoard { message:"Unknown table: $name" } }
+            db_seed(mut db,db_table(app,name)?,std.json.Cursor.new(spec.view_of()),step.field("rows")?)?
+        } else { fail kit.InvalidBoard {} }
+    }
 }
 
 priv fn db_result(rows:bsqlite.RowSet,names:Vec<str>) -> str fails { kit.InvalidBoard,std.Malformed } {
@@ -156,41 +176,17 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
         let schema = db_result(tables,["name","definition","bound"])?
         return "{\"runs\":$history,\"tables\":$schema}"
     }
-    if op == "record" {
-        let files = q.field("files")?
-        let count:u64 = 0
-        while files.next_elem()? is .Some(item) {
-            let file = item.as_str()?
-            count += 1
-            if count > 16 || !file.ends_with(".js") || !migration_stem(file[0..file.len()-3]) { fail kit.InvalidBoard {} }
-            let params:Vec<bsqlite.OwnedVal> = [db_text(app),db_text(file)]
-            let _ = db.exec_params("INSERT INTO adria_migration_runs(app,filename) VALUES(?,?)",params.view_of())?
-        }
+    if op == "migrate" {
+        db_migrate(mut db,app,q)?
         changed = true
         return "null"
     }
     let name = q.field("name")?.as_str()?
     let table = db_table(app,name)?
     let existing = db.query_params("SELECT definition,bound FROM adria_migrations WHERE app=? AND name=?",[db_text(app),db_text(name)])?
-    let definition = ""
-    let bound = false
-    if existing.cell(0,0) is .Some(.Text(data)) {
-        definition = std.bytes.to_str(data.view_of())?
-        bound = existing.cell(0,1) is .Some(.Int(1))
-        if op == "create" && (definition != raw(q.field("columns")?)? || bound != q.field("bound")?.as_bool()?) {
-            fail kit.InvalidBoard { message:"Migration for $name has already run with a different definition." }
-        }
-    } else {
-        if op != "create" { fail kit.InvalidBoard { message:"Unknown table: $name" } }
-        if db.query_params("SELECT name FROM adria_migrations WHERE app=? LIMIT 16",[db_text(app)])?.len() >= 16 { fail kit.InvalidBoard {} }
-        db_create(mut db,app,name,q)?
-        changed = true
-        definition = raw(q.field("columns")?)?
-        bound = q.field("bound")?.as_bool()?
-    }
-    if op == "create" && !bound { return "null" }
-    if bound && op != "create" { fail kit.InvalidBoard {} }
-    let schema = std.bytes.of_str(definition)
+    let .Some(.Text(schema)) = existing.cell(0,0) else { fail kit.InvalidBoard { message:"Unknown table: $name" } }
+    let bound = existing.cell(0,1) is .Some(.Int(1))
+    if bound != (op == "bound") { fail kit.InvalidBoard {} }
     let columns = std.json.Cursor.new(schema.view_of())
     if op == "insert" {
         db_insert(mut db,table,columns,q.field("fields")?)?
@@ -210,7 +206,7 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
         if edits.is_empty() { fail kit.InvalidBoard {} }
     }
     let filter = ""
-    if op != "create" {
+    if !bound {
         let fields = q.field("where")?
         while fields.next_field()? is .Some(f) {
             let key = f.key_str()?
@@ -245,7 +241,7 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
     let names:Vec<str> = []
     let projection = "COUNT(*)"
     if op == "sum" { projection = "SUM(${db_column(columns,order)?})" }
-    else if op == "get" || op == "create" {
+    else if op == "get" || bound {
         let fields = columns
         let cols:Vec<str> = []
         while fields.next_field()? is .Some(f) {
@@ -259,9 +255,9 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
             if q.opt_bool("desc")? ?? false { filter.push(" DESC") }
             filter.push(",rowid")
         } else { filter.push(" ORDER BY rowid") }
-        let limit = if op == "create" { 101 } else { q.field("limit")?.as_i64()? }
-        let offset = if op == "create" { 0 } else { q.field("offset")?.as_i64()? }
-        if limit < 1 || (limit > 100 && op != "create") || offset < 0 { fail kit.InvalidBoard {} }
+        let limit = if bound { 101 } else { q.field("limit")?.as_i64()? }
+        let offset = if bound { 0 } else { q.field("offset")?.as_i64()? }
+        if limit < 1 || (limit > 100 && !bound) || offset < 0 { fail kit.InvalidBoard {} }
         filter.push(" LIMIT ? OFFSET ?")
         params.push(.Int(limit))
         params.push(.Int(offset))
@@ -293,9 +289,9 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     let result = db_query(mut db,app,query,mut changed)?
     let bytes = std.bytes.of_str(query)
     let q = std.json.Cursor.new(bytes.view_of())
-    if q.field("op")?.as_str()? == "create" {
-        if q.field("bound")?.as_bool()? { s.exchange.bindings.push(q.field("name")?.as_str()?) }
-    } else if changed && q.field("op")?.as_str()? != "record" && (s.draft.is_some() || s.request == "mount") { fail kit.InvalidBoard {} }
+    let op = q.field("op")?.as_str()?
+    if op == "bound" { s.exchange.bindings.push(q.field("name")?.as_str()?) }
+    else if changed && op != "migrate" && (s.draft.is_some() || s.request == "mount") { fail kit.InvalidBoard {} }
     let _ = db.exec("ROLLBACK")?
     if changed { s.exchange.changes.push(DbChange { app:app.clone(),query:query.clone() }) }
     s.exchange.answers.push("{\"query\":$query,\"value\":$result}")

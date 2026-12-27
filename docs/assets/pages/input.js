@@ -13,3 +13,7 @@ export default function Input({ ui, state }) {
       .filter("query"),
   )
 }
+
+export const defaults = {
+  "query": ""
+}

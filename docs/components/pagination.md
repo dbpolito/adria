@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/pagination.js
 ```
 
-Adria loads [pagination.state.json](/assets/pages/pagination.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.pagination(…)` in the editor for suggestions.

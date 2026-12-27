@@ -26,3 +26,8 @@ function Buttons({ ui, state }) {
 // @adria-main
   return Buttons(context)
 }
+
+export const defaults = {
+  "draft": "Ada",
+  "saved": 0
+}

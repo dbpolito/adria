@@ -13,3 +13,10 @@ export default function Table({ ui, state }) {
     .page("page")
     .limit(2)
 }
+
+export const defaults = {
+  "row": 1,
+  "sort": 0,
+  "checked": "1",
+  "page": 0
+}

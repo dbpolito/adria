@@ -1,4 +1,5 @@
 import {entries} from './catalog.mjs'
+import {pageSource,splitPage} from './page-source.mjs'
 import {modifierHelp} from './modifier-help.js'
 import {components,change,submit,modifiers} from './primitives.js'
 import {gallerySources} from './gallery-sources.mjs'
@@ -110,13 +111,9 @@ for(const entry of entries){
   const {source,initialState:initial} = demos[key]
   const slug = key.toLowerCase()
   const page = `assets/pages/${slug}.js`
-  const sidecar = `assets/pages/${slug}.state.json`
-  const hasState = Object.keys(initial).length>0
   const files = ['docs/'+page]
   if(key==='link') files.push('docs/assets/pages/report.js')
-  write(page,source+'\n')
-  if(hasState) write(sidecar,json(initial)+'\n')
-  else rmSync('docs/'+sidecar,{force:true})
+  write(page,pageSource(source,initial))
   // The initial preview and downloadable snapshot come from the actual page,
   // including its handlers and any companion page, before the Wasm worker starts.
   const {widgets}=JSON.parse(execFileSync('./adria',['--compile-page',...files]))
@@ -146,7 +143,7 @@ ${section==='Native panels'?'\nThe browser accepts text or a filename in place o
 \`\`\`sh
 ./adria --page ${files.join(' ')}
 \`\`\`
-${hasState?`\nAdria loads [${slug}.state.json](/${sidecar}) alongside the script. Keep both files in the same directory.\n`:''}
+
 ## Modifiers
 
 Type a dot after \`ui.${key}(…)\` in the editor for suggestions.
@@ -171,18 +168,18 @@ for(const [id,height] of Object.entries({controls:430,billing:560,directory:370,
   const file=`examples/${id}.js`
   const {widgets}=JSON.parse(execFileSync('./adria',['--compile-page',file]))
   recipes[id]={height,widgets}
-  write(`assets/pages/${id}.js`,widgets[0].program+'\n')
-  write(`assets/pages/${id}.state.json`,read(`examples/${id}.state.json`))
+  write(`assets/pages/${id}.js`,pageSource(widgets[0].program,splitPage(read(file)).defaults))
   guide=guide.replace(`<!-- ${id} -->`,()=>`${playground('recipe='+id,id,height,'..')}
 
-[${id}.js](/assets/pages/${id}.js) · [${id}.state.json](/assets/pages/${id}.state.json)`)
+[${id}.js](/assets/pages/${id}.js)`)
 }
 write('assets/live/recipes.json',JSON.stringify(recipes)+'\n')
 write('recipes.md',guide)
 let app=read('APPLICATIONS.md')
 for(const [block,source] of app.matchAll(/^```js\n([\s\S]*?)^```/gm)){
-  const {text}=await formatScript(source)
-  app=app.replace(block,()=>`\`\`\`js\n${text}\n\`\`\``)
+  const {program,defaults}=splitPage(source)
+  const {text}=await formatScript(program)
+  app=app.replace(block,()=>`\`\`\`js\n${pageSource(text,defaults)}\`\`\``)
 }
 const overview=read('README.md')
 // Compile complete guide examples as well as the generated component pages.
@@ -190,11 +187,8 @@ if(validate){
   const dir=mkdtempSync(join(tmpdir(),'adria-guides-'))
   try {
     for(const guide of [overview,app,read('docs/index.md')]){
-      for(const [,name,initial] of guide.matchAll(/^`(\w+)\.state\.json`\s+```json\n([\s\S]*?)^```/gm)){
-        writeFileSync(join(dir,`${name}.state.json`),initial)
-      }
       const modules=new Set()
-      for(const [,folder,name,source] of guide.matchAll(/^`((?:\w+\/)?(?:migrations|seeders|pages))\/(\w+)\.js`\s+```js\n([\s\S]*?)^```/gm)){
+      for(const [,folder,name,source] of guide.matchAll(/^`((?:\w+\/)?(?:migrations|pages))\/(\w+)\.js`\s+```js\n([\s\S]*?)^```/gm)){
         mkdirSync(join(dir,folder),{recursive:true})
         writeFileSync(join(dir,folder,`${name}.js`),source)
         modules.add(source)

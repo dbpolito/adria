@@ -17,8 +17,6 @@ The browser accepts text or a filename in place of the macOS panel. Run the page
 ./adria --page docs/assets/pages/image.js
 ```
 
-Adria loads [image.state.json](/assets/pages/image.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.image(…)` in the editor for suggestions.

@@ -79,8 +79,7 @@ const tasks = [
 
 async function exercise(dir,{name,fluent,state,steps}) {
   const file=join(dir,name+".js")
-  await writeFile(file,fluent)
-  await writeFile(join(dir,name+".state.json"),JSON.stringify(state))
+  await writeFile(file,fluent+'\nexport const defaults = '+JSON.stringify(state))
   const {widgets:[page]} = JSON.parse(execFileSync(app,["--compile-page",file],{
     cwd:fileURLToPath(new URL("..",import.meta.url)),encoding:"utf8",stdio:"pipe",timeout:10000
   }))

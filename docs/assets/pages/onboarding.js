@@ -21,3 +21,14 @@ function Ready({ ui, state, back }) {
     ready: { parent: "setup", title: "Ready", render: Ready }
   })
 }
+
+export const defaults = {
+  "step": 0,
+  "name": "",
+  "tag": "",
+  "tags": [
+    "Product",
+    "Sales"
+  ],
+  "route": "setup"
+}

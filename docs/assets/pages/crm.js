@@ -104,7 +104,7 @@ function Contact({ db, ui, state, literal, back }) {
   })
 }
 // @adria-page migrations/2026_12_27_000001_create_crm auto
-function CreateCRM({ schema }) {
+function CreateCRM({ schema, db }) {
   schema.create("companies", table => {
     table.string("id")
     table.string("name").unique()
@@ -117,23 +117,18 @@ function CreateCRM({ schema }) {
     table.string("name")
     table.string("email")
   })
-}
-// @adria-page seeders/2026_12_27_000001_create_crm auto
-function SeedCRM() {
-  return {
-    companies: [
-      {"id": "co1", "name": "Northwind", "amount": 18000, "stage": "Active"},
-      {"id": "co2", "name": "Paper Mill", "amount": 9600, "stage": "Trial"},
-      {"id": "co3", "name": "Linden", "amount": 4800, "stage": "Pending"},
-      {"id": "co4", "name": "Atlas", "amount": 24000, "stage": "Active"},
-      {"id": "co5", "name": "Alpine", "amount": 3600, "stage": "Trial"},
-      {"id": "co6", "name": "Estuary", "amount": 8000, "stage": "Pending"}
-    ],
-    contacts: [
-      {"id": "p1", "company": "co1", "name": "Ari Lee", "email": "ari@example.org"},
-      {"id": "p2", "company": "co2", "name": "Sam Fox", "email": "sam@example.org"}
-    ],
-  }
+  db.table("companies").insert([
+    {"id": "co1", "name": "Northwind", "amount": 18000, "stage": "Active"},
+    {"id": "co2", "name": "Paper Mill", "amount": 9600, "stage": "Trial"},
+    {"id": "co3", "name": "Linden", "amount": 4800, "stage": "Pending"},
+    {"id": "co4", "name": "Atlas", "amount": 24000, "stage": "Active"},
+    {"id": "co5", "name": "Alpine", "amount": 3600, "stage": "Trial"},
+    {"id": "co6", "name": "Estuary", "amount": 8000, "stage": "Pending"}
+  ])
+  db.table("contacts").insert([
+    {"id": "p1", "company": "co1", "name": "Ari Lee", "email": "ari@example.org"},
+    {"id": "p2", "company": "co2", "name": "Sam Fox", "email": "sam@example.org"}
+  ])
 }
 // @adria-main
   const companies = db.table("companies")
@@ -150,4 +145,21 @@ function SeedCRM() {
     },
     contact: { parent: "account", render: Contact, title: "New contact" }
   }))
+}
+
+export const defaults = {
+  "query": "",
+  "page": 0,
+  "row": 0,
+  "sort": 0,
+  "route": "accounts",
+  "account": "",
+  "company": "",
+  "amount": "0",
+  "stage": 0,
+  "person": "",
+  "email": "",
+  "sequence": {
+    "next": 10
+  }
 }

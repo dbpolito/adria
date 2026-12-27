@@ -17,3 +17,18 @@ export default function Planner({ db, ui, state }) {
     }
   }))
 }
+
+export const defaults = {
+  "route": "board",
+  "view": 0,
+  "lane": 0,
+  "row": 0,
+  "sort": 0,
+  "page": 0,
+  "editing": "",
+  "name": "",
+  "notes": "",
+  "sequence": {
+    "next": 5
+  }
+}

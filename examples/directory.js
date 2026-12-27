@@ -7,3 +7,13 @@ export default function Directory({ ui, state }) {
     member: { parent: "members", title: state.row ? "Edit member" : "Add member", render: Member }
   })
 }
+
+export const defaults = {
+  "query": "",
+  "draft": "",
+  "route": "members",
+  "row": 0,
+  "member": 0,
+  "checked": "",
+  "sort": 0
+}

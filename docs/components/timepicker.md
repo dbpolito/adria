@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/timepicker.js
 ```
 
-Adria loads [timepicker.state.json](/assets/pages/timepicker.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.timePicker(…)` in the editor for suggestions.

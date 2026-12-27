@@ -3,3 +3,7 @@ export default function Segmented({ ui, state }) {
     .segmented("team")
     .options(["Design", "Engineering", "Research"])
 }
+
+export const defaults = {
+  "team": 1
+}

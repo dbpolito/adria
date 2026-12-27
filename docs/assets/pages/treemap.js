@@ -7,3 +7,7 @@ export default function Treemap({ ui, state }) {
     ])
     .bind("sample")
 }
+
+export const defaults = {
+  "sample": 0
+}

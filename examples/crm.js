@@ -18,3 +18,20 @@ export default function CRM({ db, ui, state }) {
     contact: { parent: "account", render: Contact, title: "New contact" }
   }))
 }
+
+export const defaults = {
+  "query": "",
+  "page": 0,
+  "row": 0,
+  "sort": 0,
+  "route": "accounts",
+  "account": "",
+  "company": "",
+  "amount": "0",
+  "stage": 0,
+  "person": "",
+  "email": "",
+  "sequence": {
+    "next": 10
+  }
+}

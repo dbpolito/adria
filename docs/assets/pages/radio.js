@@ -3,3 +3,7 @@ export default function Radio({ ui, state }) {
     .radio("team")
     .options(["Design", "Engineering", "Research"])
 }
+
+export const defaults = {
+  "team": 1
+}

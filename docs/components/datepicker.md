@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/datepicker.js
 ```
 
-Adria loads [datepicker.state.json](/assets/pages/datepicker.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.datePicker(…)` in the editor for suggestions.

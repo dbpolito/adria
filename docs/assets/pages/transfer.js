@@ -3,3 +3,7 @@ export default function Transfer({ ui, state }) {
     .transfer("value")
     .options(["Design", "Engineering", "Research"])
 }
+
+export const defaults = {
+  "value": "1"
+}

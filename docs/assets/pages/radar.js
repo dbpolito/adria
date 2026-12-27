@@ -7,3 +7,7 @@ export default function Radar({ ui, state }) {
     .bind("sample")
     .options(["Studio", "Pro"])
 }
+
+export const defaults = {
+  "sample": 0
+}

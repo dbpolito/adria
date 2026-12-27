@@ -7,3 +7,7 @@ export default function Sidebar({ ui, state }) {
     .bind("tab")
     .options(["Overview", "Updates"])
 }
+
+export const defaults = {
+  "tab": 0
+}

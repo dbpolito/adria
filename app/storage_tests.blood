@@ -25,8 +25,6 @@ test "workspace queries commit with UI state and discard writes on render errors
             export default function Notes({ui,db,state}) {
             // @adria-page migrations/2026_12_27_000001_create_notes auto
             function CreateNotes({schema}) { schema.create("notes",t=>{t.id();t.string("body").unique();t.integer("score").default(2)}) }
-            // @adria-page seeders/2026_12_27_000001_create_notes auto
-            function SeedNotes() { return {notes:[]} }
             // @adria-main
               const notes=db.table("notes")
               return ui.column(
@@ -38,11 +36,10 @@ test "workspace queries commit with UI state and discard writes on render errors
               )
             }
             """
-        stage_generated_page(mut s,"```js\n$code\n```\n```json\n{\"saved\":0}\n```",.None)?
+        stage_generated_page(mut s,"```js\n$code\nexport const defaults = {\"saved\":0}\n```",.None)?
         database_action(mut s,"mount")
         assert s.feedback.is_empty() && save_workspace(mut s) && s.source == "Saved"
         assert workspace_file("$root/apps/notes/migrations/2026_12_27_000001_create_notes.js")?.contains("schema.create")
-        assert workspace_file("$root/apps/notes/seeders/2026_12_27_000001_create_notes.js")?.contains("notes:[]")
         assert !workspace_file("$root/apps/notes/index.js")?.contains("migrate")
         database_action(mut s,"onClick:add")
         assert s.feedback.is_empty() && s.board.widgets[0].sources[2].contains("1:2")
@@ -65,7 +62,7 @@ test "workspace queries commit with UI state and discard writes on render errors
     }
 }
 
-test "agent pages save source, defaults and live state separately and detect conflicting edits" {
+test "agent pages keep defaults in source, live state in SQLite and detect conflicting edits" {
     provide { std.sys.Host } {
         let (pid,nonce) = std.sys.Fs.temp_seed("adria-workspace")
         let root = "adria-workspace-$pid-$nonce"
@@ -73,13 +70,13 @@ test "agent pages save source, defaults and live state separately and detect con
         assert workspace_command(["--init-workspace",root.clone()],mut s) == .Some(0)
         defer { std.sys.Fs.remove_tree(root) ?? () }
         let code = "export default function Savings({ui,state}) { return ui.text(state.goal) }"
-        stage_generated_page(mut s,"```js\n$code\n```\n```json\n{\"goal\":40}\n```",.None)?
+        stage_generated_page(mut s,"```js\n$code\nexport const defaults = {\"goal\":40}\n```",.None)?
         assert !save_workspace(mut s)
         let _ = finish_script(mut s,"{\"update\":\"savings\",\"detail\":{\"text\":\"40\"}}")
         assert save_workspace(mut s) && s.source == "Saved"
         let page = "$root/apps/savings/index.js"
-        assert workspace_file(page)?.trim() == code
-        assert workspace_file("$root/apps/savings/index.state.json")?.trim() == "{\"goal\":40}"
+        assert workspace_file(page)?.trim() == page_source(code,"{\"goal\":40}")
+        assert !std.sys.Fs.exists("$root/apps/savings/index.state.json")?
         assert !workspace_file("$root/workspace.json")?.contains("goal")
         let stale = State { board:s.board.clone(),save_path:root.clone() }
         read_workspace(mut stale)?

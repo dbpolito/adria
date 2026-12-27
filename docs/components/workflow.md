@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/workflow.js
 ```
 
-Adria loads [workflow.state.json](/assets/pages/workflow.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.workflow(…)` in the editor for suggestions.

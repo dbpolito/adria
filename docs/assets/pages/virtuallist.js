@@ -17,3 +17,7 @@ export default function VirtualList({ ui, state }) {
     .page("offset")
     .limit(4)
 }
+
+export const defaults = {
+  "offset": "0"
+}

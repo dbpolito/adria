@@ -5,10 +5,11 @@ import {basename,dirname,resolve,join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,writeFileSync,rmSync,renameSync,watchFile,unwatchFile} from 'node:fs'
 import {transformSync} from 'esbuild'
+import {pageSource,splitPage} from './page-source.mjs'
 
 const adria=resolve(process.platform==='win32'?'adria.exe':'adria')
 const usage='npm run studio -- new Page.js | component Card.js | migration APP_DIR TABLE | dev Page.js [Card.js ...] | build Output.js Page.js [Card.js ...] | workspace DIR [Page.js ...]'
-const sidecars=['.state.json','.schema.json']
+const sidecars=['.schema.json']
 const stem=file=>file.slice(0,-3)
 const create=(file,body)=>writeFileSync(file,body,{flag:'wx',mode:0o600})
 export function migration(app,table) {
@@ -35,12 +36,10 @@ export function scaffold(file,component=false) {
   check(file)
   const name=basename(file,'.js')
   if(!/^[A-Z][a-zA-Z0-9_]{0,39}$/.test(name)) throw Error('Use a name such as Contacts.js')
-  const state=stem(file)+'.state.json'
   if(component) return create(file,`function ${name}({ title }, { ui, literal }) {
   return ui.card(ui.text(literal(title)).size("title")).pad(16)
 }
 `)
-  if(existsSync(state)) throw Error(`${state} already exists`)
   create(file,`export default function ${name}({ ui, state }) {
   return ui.column(
     ui.text("${name}").size("title"),
@@ -48,8 +47,9 @@ export function scaffold(file,component=false) {
     ui.button("Add").icon("plus").key("add").onClick(() => state.count++)
   )
 }
+
+export const defaults = {"count": 0}
 `)
-  create(state,'{\n  "count": 0\n}\n')
 }
 function source(file) {
   check(file)
@@ -60,12 +60,12 @@ function source(file) {
 }
 function migrationDirs(page) {
   const roots=basename(page)==='index.js'?[dirname(page)]:[dirname(page),stem(page)]
-  return roots.flatMap(root=>['migrations','seeders'].map(folder=>join(root,folder)))
+  return roots.map(root=>join(root,'migrations'))
 }
 export function assemble(page,components) {
   const entry=source(page)
   const linked=entry.startsWith('import ') || migrationDirs(page).some(existsSync)
-  const script=linked ? JSON.parse(compile([page])).widgets[0].program : entry
+  const script=linked ? pageSource(JSON.parse(compile([page])).widgets[0].program,splitPage(entry).defaults) : entry
   if(!components.length) return script
   const header=script.match(/^export default function\s+\w+\s*\([^)]*\)\s*\{/)
   if(!header) throw Error(`${page}: expected export default function Page({ ui, state }) { ... }`)
@@ -109,8 +109,8 @@ export function watchPage(dir,file,components,notify) {
     writeFileSync(scene+'.next',bundle(dir,file,components).scene)
     renameSync(scene+'.next',scene)
   }
-  const pages=()=>Array.from(readFileSync(file,'utf8').matchAll(/^import (\w+) from "\.\/(pages|migrations|seeders)\/\1\.js"/gm),
-    ([,name,dir])=>join(dirname(file),dir,name+'.js'))
+  const pages=()=>Array.from(readFileSync(file,'utf8').matchAll(/^import (\w+) from "\.\/pages\/\1\.js"/gm),
+    ([,name])=>join(dirname(file),'pages',name+'.js'))
   const paths=new Set([file,...components,...sidecars.map(ext=>stem(file)+ext)])
   function watchImports() {
     const files=pages()

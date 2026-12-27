@@ -31,15 +31,10 @@ field name or data to the constructor and chain modifiers for configuration
 and callbacks. A second properties object is invalid. Return the last call
 in the chain; no finalizer is needed.
 
-Put starting values in `counter.state.json`. Adria supplies them as
+Put starting values in the optional `defaults` export. Adria supplies them as
 `initialState` and gives the page a separate live `state`. Callbacks update
-`state`. Save both files together:
-
-`counter.state.json`
-
-```json
-{"count": 0}
-```
+`state`. End the file with `export const defaults = ` followed by a static
+JSON object. Use double quotes for keys and strings.
 
 `counter.js`
 
@@ -53,6 +48,8 @@ export default function Counter({ ui, state, initialState }) {
     ui.button("Reset").variant("subtle").onClick(() => state.count = initialState.count)
   ).gap(12)
 }
+
+export const defaults = {"count": 0}
 ```
 
 Containers take children as separate arguments or a single array, so
@@ -73,26 +70,19 @@ before or after `.onClick(save)`; both register the same handler.
 
 ### Application tables
 
-Save these three files, then run `./adria --init-workspace Team notes.js`
+Save these two files, then run `./adria --init-workspace Team notes.js`
 and `./adria --workspace Team`.
 
 `notes/migrations/2026_12_27_000001_create_notes.js`
 
 ```js
-export default function CreateNotes({ schema }) {
+export default function CreateNotes({ schema, db }) {
   schema.create("notes", table => {
     table.id()
     table.string("body")
     table.integer("priority").default(0)
   })
-}
-```
-
-`notes/seeders/2026_12_27_000001_create_notes.js`
-
-```js
-export default function SeedNotes() {
-  return { notes: [{ id: 1, body: "Check the launch plan", priority: 1 }] }
+  db.table("notes").insert([{ body: "Check the launch plan", priority: 1 }])
 }
 ```
 
@@ -122,28 +112,28 @@ Create the parent first. For integer keys use
 In the workspace, put new files in `Team/apps/notes/migrations/` alongside
 `index.js`. Adria scans that folder on creation and reopen, before rendering
 the page. It runs pending `.js` files in filename order. Prefix each name with
-`YYYY_MM_DD_HHMMSS_` so dependencies come first. A matching filename in
-`seeders/` supplies optional starter rows. The function name can differ
-from the filename. Standalone pages can use sibling `migrations/` and
-`seeders/` folders or group them under the page stem as shown above.
+`YYYY_MM_DD_HHMMSS_` so dependencies come first. A migration can call
+`db.table(name).insert(row)` or insert up to 100 rows at once with an array.
+Later migrations can add rows to existing tables. Standalone pages can use
+a sibling `migrations/` folder or group files under the page stem as above.
 
 Run `npm run studio -- migration Team/apps/notes tags` to generate a
 timestamped `create_tags.js` migration with an integer ID. Add the other
 columns before reopening the workspace.
 
 `adria_migration_runs` records each completed filename per app in SQLite.
-If a migration, seeder or initial render fails, the pending batch rolls back.
+If a migration or initial render fails, the pending batch rolls back.
 Keep applied filenames stable. Editing a completed file does not rerun it.
 Add another file for a new table. Changing or dropping columns is not
-supported yet. Existing explicit `db.migrate` imports still work.
+supported yet.
 
-This example needs no `state` parameter or `index.state.json`. Use them
+This example needs no `state` parameter or `defaults` export. Use them
 when the interface needs defaults for a route, filter or unsaved draft.
 
 Queries support equality filters with `.where(field, value)`, substring
 matching with `.search(["body"], text)`, one sort key, `.offset(n)` and
 `.limit(1..100)`. Finish with `.get()`, `.find(id)`, `.count()` or
-`.sum("priority")`. Writes belong in event handlers. Updates and deletes
+`.sum("priority")`. Outside migrations, writes belong in event handlers. Updates and deletes
 require a filter, e.g. `notes.where("id", id).delete()`.
 
 Pass a query directly to `ui.resourceTable` with a `page` binding for SQL
@@ -159,9 +149,8 @@ Run `./adria --page examples/projects.js`. The project board uses these files:
 
 | File | Purpose |
 | --- | --- |
-| `projects.state.json` | Initial controls and drafts |
-| `projects/migrations/2026_12_27_000001_create_projects.js` | Column and task tables |
-| `projects/seeders/2026_12_27_000001_create_projects.js` | Starting board data |
+| `projects.js` | Page, initial controls and drafts |
+| `projects/migrations/2026_12_27_000001_create_projects.js` | Column and task tables with starter rows |
 
 For a state-only board, `ui.kanban("tasks").bind("columns")` can use this minimal state:
 
@@ -201,7 +190,7 @@ to 12 levels. The native board also checks IDs and column references.
 Supply matching initial values before mount. The host checks updates from
 callbacks, cross-page writes and patches before committing. To add a required
 field, change both the initial values and schema, then reopen the page.
-Stateless pages can omit both files. Without a state file the page receives
+Stateless pages can omit defaults and schema. Without defaults the page receives
 an empty object. When a page renders again, it receives the current state.
 
 ### Restoring a workspace
@@ -215,7 +204,7 @@ it with `--workspace`. Only open workspaces you trust.
 ```
 
 On later launches, run just the second command. Edit
-`my-project/apps/counter/index.js` and `index.state.json` for the source
+`my-project/apps/counter/index.js` for the source
 and starting values. On load Adria merges saved fields from `state.sqlite` over those
 values. Objects merge recursively; a saved array replaces its starting array
 in full, including when it is empty. For example, if `initialState` contains
@@ -225,12 +214,6 @@ in full, including when it is empty. For example, if `initialState` contains
 read `initialState.filters.query` as `"All"`.
 
 ### Custom preview
-
-`savings.state.json`
-
-```json
-{"goal": 40}
-```
 
 `savings.js`
 
@@ -249,6 +232,8 @@ export default function Savings({ ui, state, initialState }) {
       ui.button("Reset").onClick(() => state.goal = initialState.goal)
     ))
 }
+
+export const defaults = {"goal": 40}
 ```
 
 Return a component directly for a title-only preview. For a custom page,
@@ -265,8 +250,8 @@ Press ⌘E to edit the script. Applying a page runs its first render on a
 draft and validates the result before replacing the current version.
 From a workspace canvas, ⌘K asks OpenCode for a new function. On a focused page
 it requests a replacement. Generated code runs inside the same confined
-worker. Adria saves the validated code to `apps/<id>/index.js` and
-its defaults to `apps/<id>/index.state.json`. Reopen to load external edits.
+worker. Adria saves the validated code and defaults to `apps/<id>/index.js`.
+Reopen to load external edits.
 
 ### Native action protocol
 
@@ -334,14 +319,8 @@ views before Blood validates the updates.
 ## Page functions
 
 `./adria` opens the shared demo canvas with all the example pages and scenes.
-To try a new page by itself, save both files and run
+To try a new page by itself, save this file and run
 `./adria --page budget.js`.
-
-`budget.state.json`
-
-```json
-{"hours": 8, "rate": 75}
-```
 
 `budget.js`
 
@@ -353,6 +332,8 @@ export default function Budget({ui,state,initialState}) {
     ui.button("Reset").key("reset").onClick(() => Object.assign(state, initialState))
   )
 }
+
+export const defaults = {"hours": 8, "rate": 75}
 ```
 
 The worker rebuilds handlers from the current snapshot, runs a selected
@@ -381,12 +362,6 @@ The SDK includes `ui.accordionGroup`, `ui.dashboard`, `ui.resourceList`, `ui.res
 Use `ui.text` for headings, captions and large values. Use `ui.input` for
 both ordinary fields and searches. A table filters as the query changes:
 
-`accounts.state.json`
-
-```json
-{"query": ""}
-```
-
 `accounts.js`
 
 ```js
@@ -397,6 +372,8 @@ export default function Accounts({ ui, state }) {
     ui.table([["Account", "City"], ["Pine", "Oslo"], ["Halo", "Lima"]]).filter("query")
   )
 }
+
+export const defaults = {"query": ""}
 ```
 
 ### Field feedback
@@ -414,12 +391,6 @@ when someone types. `.description()` stays visible until `.error()` supplies a
 message. Pass an empty string to restore the description. Both accept `{field}`
 templates. The message is visual feedback; check the value in your save handler.
 
-`capacity.state.json`
-
-```json
-{"seats":5,"saved":0}
-```
-
 ```js
 export default function Capacity({ui,state}) {
   const error = count => count > 10 ? "Choose up to 10 seats." : ""
@@ -432,6 +403,8 @@ export default function Capacity({ui,state}) {
     ui.text("Saved seats: {saved}")
   )
 }
+
+export const defaults = {"seats":5,"saved":0}
 ```
 
 Number fields refresh on Return. The button also checks the current value if

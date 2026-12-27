@@ -7,3 +7,7 @@ export default function Candlestick({ ui, state }) {
     ])
     .bind("sample")
 }
+
+export const defaults = {
+  "sample": 0
+}

@@ -1,5 +1,26 @@
 namespace adria
 
+// Defaults are a static, JSON-compatible export. Strip it before linking
+// the executable function so initialization never executes page code.
+priv const DEFAULTS_EXPORT:str = "\nexport const defaults"
+
+priv fn split_page(source:str) -> (str,str) fails { kit.InvalidBoard,std.json.Bad } {
+    let text = source.replace("\r\n","\n").trim()
+    let at = text.find(DEFAULTS_EXPORT) ?? return (move text,"{}")
+    let value = text[at+DEFAULTS_EXPORT.len()..text.len()].trim()
+    if !value.starts_with("=") { fail kit.InvalidBoard { message:"Expected export const defaults = { ... }." } }
+    value = value[1..value.len()].trim()
+    if value.ends_with(";") { value = value[0..value.len()-1].trim() }
+    let defaults = kit.state_json(page_state(value)?)
+    (text[0..at].trim(),move defaults)
+}
+
+priv fn page_source(entry:str,defaults:str) -> str {
+    if defaults.is_empty() || defaults == "{}" { return entry.clone() }
+    let formatted = std.json.format_pretty(defaults) ?? defaults.clone()
+    "$entry\n$DEFAULTS_EXPORT = $formatted"
+}
+
 // Only the host resolves imports. The worker, snapshots and browser receive
 // one self-contained function. Keep the boundaries for inspection and editing.
 priv struct PageFiles {
@@ -20,7 +41,6 @@ priv fn migration_stem(name:str) -> bool {
 
 priv fn module_folder(name:str) -> str {
     if name.starts_with("migrations/") { "migrations" }
-    else if name.starts_with("seeders/") { "seeders" }
     else { "pages" }
 }
 
@@ -50,13 +70,13 @@ priv fn page_files(program:str) -> PageFiles fails { kit.InvalidBoard } {
         if name.ends_with(" auto") {
             name = name[0..name.len()-5].clone()
             let stem = module_function(name)
-            if !migration_stem(stem) || (name != "migrations/$stem" && name != "seeders/$stem") { fail kit.InvalidBoard {} }
+            if !migration_stem(stem) || name != "migrations/$stem" { fail kit.InvalidBoard {} }
             files.automatic.push(name.clone())
         } else {
-            if (name != key && name != "migrations/$key" && name != "seeders/$key") || j - files.automatic.len() > 16 { fail kit.InvalidBoard {} }
+            if name != key || j - files.automatic.len() > 16 { fail kit.InvalidBoard {} }
             entry.push("${page_import(name)}\n")
         }
-        if files.names.contains(name) || files.names.len() >= 48 { fail kit.InvalidBoard {} }
+        if files.names.contains(name) || files.automatic.len() > 16 { fail kit.InvalidBoard {} }
         files.names.push(move name)
         files.pages.push(move source)
     }
@@ -108,9 +128,8 @@ priv fn linked_source(path:str,source:str) -> str needs { std.sys.Fs }
         if !line.starts_with("import ") { break }
         let parts = line.split(" ")
         if parts.len() != 4 || !identifier(parts[1]) { fail kit.InvalidBoard {} }
-        let name = if parts[3].starts_with("\"./migrations/") { "migrations/${parts[1]}" }
-            else if parts[3].starts_with("\"./seeders/") { "seeders/${parts[1]}" } else { parts[1].clone() }
-        if line != page_import(name) || names.contains(name) || names.len() >= 16 { fail kit.InvalidBoard { message:"Use up to 16 unique imports from pages, migrations or seeders." } }
+        let name = parts[1].clone()
+        if line != page_import(name) || names.contains(name) || names.len() >= 16 { fail kit.InvalidBoard { message:"Use up to 16 unique imports from pages." } }
         let dir = "$root/${module_folder(name)}"
         if std.sys.Fs.lstat(dir)?.kind != .Dir { fail kit.InvalidBoard {} }
         let file = "$dir/${parts[1]}.js"
@@ -137,25 +156,21 @@ priv fn linked_source(path:str,source:str) -> str needs { std.sys.Fs }
         for item in std.sys.Fs.list(folder)? {
             if !item.name.ends_with(".js") { continue }
             let stem = item.name[0..item.name.len()-3].clone()
-            if names.contains("migrations/$stem") { continue }
             if !migration_stem(stem) || filenames.len() >= 16 { fail kit.InvalidBoard { message:"Use up to 16 migration files with letters, digits, underscores or hyphens." } }
             filenames.push(item.name.clone())
         }
         filenames.sort_by { a,b => if a < b { .Less } else if a > b { .Greater } else { .Equal } }
         for filename in filenames {
             let stem = filename[0..filename.len()-3]
-            for kind in ["migrations","seeders"] {
-                let name = "$kind/$stem"
-                let file_path = "$dir/$name.js"
-                if kind == "seeders" && !std.sys.Fs.exists(file_path)? { continue }
-                if names.contains(name) || std.sys.Fs.lstat("$dir/$kind")?.kind != .Dir || std.sys.Fs.lstat(file_path)?.kind != .File { fail kit.InvalidBoard {} }
-                let page = load_document(file_path)?
-                size += page.len()
-                if size > MAX_PROGRAM { fail kit.InvalidBoard {} }
-                automatic.push(name.clone())
-                names.push(move name)
-                pages.push(move page)
-            }
+            let name = "migrations/$stem"
+            let file_path = "$folder/$filename"
+            if std.sys.Fs.lstat(file_path)?.kind != .File { fail kit.InvalidBoard {} }
+            let page = load_document(file_path)?
+            size += page.len()
+            if size > MAX_PROGRAM { fail kit.InvalidBoard {} }
+            automatic.push(name.clone())
+            names.push(move name)
+            pages.push(move page)
         }
     }
     assemble_pages(source,names,pages,automatic)?

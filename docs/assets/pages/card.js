@@ -21,3 +21,7 @@ export default function Card({ ui, state }) {
           .onClick(() => (state.created = 1)),
       )
 }
+
+export const defaults = {
+  "created": 0
+}

@@ -4,12 +4,12 @@ import test from "node:test"
 import { entries } from "./catalog.mjs"
 import { gallerySources } from "./gallery-sources.mjs"
 import { run } from "./native.mjs"
+import { splitPage } from "./page-source.mjs"
 
 test("Visual gallery navigates the full catalog and resets the active example", async () => {
   const demos = await gallerySources()
-  const program = await readFile(new URL("../examples/showcase.js", import.meta.url), "utf8")
+  const {program,defaults:initialState} = splitPage(await readFile(new URL("../examples/showcase.js", import.meta.url), "utf8"))
   const sources = JSON.parse(await readFile(new URL("../examples/gallery-sources.json", import.meta.url), "utf8"))
-  const initialState = JSON.parse(await readFile(new URL("../examples/showcase.state.json", import.meta.url), "utf8"))
   const page = { id: "showcase", program, initialState, state: structuredClone(initialState) }
   async function send(action) {
     const { patches } = JSON.parse(await run({ id: page.id, widgets: [page, {id:"report",state:{}}], action }))

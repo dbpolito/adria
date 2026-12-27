@@ -20,3 +20,8 @@ export default function Drawer({ ui, state }) {
         .onClick({ set: "project", to: "{draft}" }),
     )
 }
+
+export const defaults = {
+  "project": "Meridian",
+  "draft": "Meridian"
+}

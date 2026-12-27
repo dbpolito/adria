@@ -15,8 +15,6 @@ Use **Format** to tidy your script. In **State**, edit the initial JSON or watch
 ./adria --page docs/assets/pages/scatter.js
 ```
 
-Adria loads [scatter.state.json](/assets/pages/scatter.state.json) alongside the script. Keep both files in the same directory.
-
 ## Modifiers
 
 Type a dot after `ui.scatter(…)` in the editor for suggestions.

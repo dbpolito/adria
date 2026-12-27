@@ -55,7 +55,7 @@ function Task({ db, ui, state, back }) {
   })
 }
 // @adria-page migrations/2026_12_27_000001_create_planner auto
-function CreatePlanner({ schema }) {
+function CreatePlanner({ schema, db }) {
   schema.create("lanes", table => {
     table.bind()
     table.string("id")
@@ -68,22 +68,17 @@ function CreatePlanner({ schema }) {
     table.string("description")
     table.string("column").references("lanes")
   })
-}
-// @adria-page seeders/2026_12_27_000001_create_planner auto
-function SeedPlanner() {
-  return {
-    lanes: [
-      {"id": "todo", "name": "To do"},
-      {"id": "doing", "name": "In progress"},
-      {"id": "done", "name": "Done"}
-    ],
-    tasks: [
-      {"id": "task1", "name": "Launch email", "description": "Write the announcement", "column": "todo"},
-      {"id": "task2", "name": "Help center", "description": "Review the FAQ", "column": "todo"},
-      {"id": "task3", "name": "Checkout", "description": "Test the trial flow", "column": "doing"},
-      {"id": "task4", "name": "Pricing", "description": "Publish plans", "column": "done"}
-    ],
-  }
+  db.table("lanes").insert([
+    {"id": "todo", "name": "To do"},
+    {"id": "doing", "name": "In progress"},
+    {"id": "done", "name": "Done"}
+  ])
+  db.table("tasks").insert([
+    {"id": "task1", "name": "Launch email", "description": "Write the announcement", "column": "todo"},
+    {"id": "task2", "name": "Help center", "description": "Review the FAQ", "column": "todo"},
+    {"id": "task3", "name": "Checkout", "description": "Test the trial flow", "column": "doing"},
+    {"id": "task4", "name": "Pricing", "description": "Publish plans", "column": "done"}
+  ])
 }
 // @adria-main
   const tasks = db.table("tasks")
@@ -100,4 +95,19 @@ function SeedPlanner() {
       leave: () => { state.editing = ""; state.row = 0 }
     }
   }))
+}
+
+export const defaults = {
+  "route": "board",
+  "view": 0,
+  "lane": 0,
+  "row": 0,
+  "sort": 0,
+  "page": 0,
+  "editing": "",
+  "name": "",
+  "notes": "",
+  "sequence": {
+    "next": 5
+  }
 }
