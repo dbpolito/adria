@@ -1,0 +1,21 @@
+{
+  "api": {
+    "github": {
+      "issues": {
+        "url": "https://api.github.com/repos/dbpolito/adria/issues",
+        "description": "List issues and pull requests in Adria",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "state": {"enum": ["open", "closed", "all"]},
+            "per_page": {"type": "integer", "minimum": 1, "maximum": 20}
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "apps": {
+    "issues": {"read": ["github.issues"]}
+  }
+}

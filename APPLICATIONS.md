@@ -149,6 +149,84 @@ Open the inspector with **⌘I** (**Ctrl+I** on Linux and Windows) and choose
 see its columns and records. The viewer is read-only. **State** shows UI
 values and explicitly bound collections.
 
+### Connected pages (desktop)
+
+Run `npm ci` beside the Adria executable, then try the public GitHub example:
+
+```sh
+./adria --tools examples/connected/tools.json --page examples/connected/issues.js
+```
+
+Add `--tools /path/to/tools.json` before `--workspace` to enable connections
+for a workspace. Only use a trusted configuration and trusted page code:
+local MCP commands run as you, and grants apply by app ID, including after
+source edits. Keep the file outside untrusted workspaces. A page can read
+other widgets' state and send data to authorized tools. No OpenCode session,
+model, or shared OAuth credentials are involved. Browser previews and the
+standalone binary without the accompanying Node scripts have no connections.
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "inventory": {
+        "type": "local",
+        "command": ["node", "inventory-server.mjs"],
+        "environment": {"TOKEN": "{env:INVENTORY_TOKEN}"}
+      },
+      "support": {
+        "type": "remote",
+        "url": "https://support.example.org/mcp",
+        "headers": {"Authorization": "Bearer {env:SUPPORT_TOKEN}"}
+      }
+    }
+  },
+  "apps": {
+    "orders": {"read": ["inventory.list"], "write": ["support.open_ticket"]}
+  }
+}
+```
+
+Local servers use stdio with the configuration directory as their working
+directory. Remote servers use Streamable HTTP. For JSON APIs, configure
+`api.<server>.<name>` as in the example. GET sends query parameters; other
+methods require a write grant and send a JSON body. Use HTTPS or loopback HTTP.
+Only grant `read` for operations safe to repeat. Adria checks arguments against
+input schemas. MCP results prefer `structuredContent`, then JSON or plain text.
+
+```js
+export default function Orders({ui, query, tools}) {
+  const orders = query("orders", async () => {
+    const result = await tools.inventory.list({})
+    return result.orders
+  })
+  return ui.column(
+    ui.button("Refresh").onClick(() => orders.refresh()),
+    ui.resourceTable(orders, [ui.tableColumn("number")]),
+    ui.button("Request review").confirm("Create a support ticket?").onClick(async () => {
+      await tools.support.open_ticket({subject: "Review orders"})
+      orders.refresh()
+    })
+  )
+}
+```
+
+Pass `search` into a page and call `search("list")` or
+`search({namespace: "inventory"})` for granted paths and schemas. The Tools
+inspector and `node scripts/tool-worker.mjs /path/to/tools.json` show the catalog.
+Use bracket notation for names with hyphens. Compose independent calls with
+`await Promise.all([...])`. A query exposes `data`, `loading`, `error` and
+`refresh()`. Include filters in its key. Results and errors are cached in
+memory per app and source until refresh, eviction or worker restart. Keep
+SQLite operations outside loaders. Desktop opens with a deferred render;
+`--compile-page` and `--compile-workspace` wait for the initial queries.
+
+Writes require a confirmed click or submit. Confirmation authorizes the
+handler, which may call several granted tools. SQLite replay reuses tool
+results for that interaction. A remote write cannot roll back if a later
+render fails or the connection drops; check the remote service before retrying.
+Each evaluation allows 24 tool calls, with a 256 KiB limit per tool result.
+
 ### Separate page inputs
 
 Run `./adria --page examples/projects.js`. The project board uses these files:
@@ -449,7 +527,10 @@ return ui.workspace("tab", {
 - Adria launches itself with `--worker` in a separate process.
   [The build](scripts/build-worker.mjs) pins upstream PsychoScript
   and uses its pure Blood core with zero OS capabilities. The interpreter
-  receives the snapshot through a JSON binding. No host functions are registered.
+  receives the snapshot through a JSON binding. The default worker registers
+  no host functions. With `--tools`, granted pages run in separate `--tool-vm`
+  processes with one callback that suspends execution for a host permission
+  check and an asynchronous result.
 - Programs can read **all widget state on this canvas**. Do not put
   secrets in the workspace. Sending a request to OpenCode includes the scene,
   user-entered text, approved filenames, programs and data.
