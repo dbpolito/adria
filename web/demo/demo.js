@@ -29,7 +29,8 @@ try {
   await start({
     captureScroll:true,
     ready(scene){ load=scene; load(workspace,false) },
-    update({request,copySource,corner,panel}){
+    update({request,copySource,corner,panel,light}){
+      document.body.classList.toggle('light',!!light)
       if(panel==='attachment') chooseAttachment(name=>load('+'+name,false))
       document.getElementById('surface').style.cursor=corner?'nwse-resize':''
       document.getElementById('loading')?.remove()

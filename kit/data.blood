@@ -218,7 +218,7 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                         v.col("c$col",ui.Box { w:.Fixed(widths[col]),pad:insets[col] }) { mut v =>
                             if live && !field.is_empty() && binding(w.state,field).is_some() && !numeric(w.state,field) {
                                 v.field("edit",n.rows[0][col],value,ui.FieldSpec { style:v.style(ui.Style {
-                                    bg:.Some(ui.Color.from_rgb(INK,0.045)),radius:6.0,color:.Some(ink(INK)),pad:ui.Insets.xy(5.0,3.0)
+                                    bg:.Some(ui.Color.from_rgb(INK,0.045)),radius:6.0,color:.Some(field_ink(w.theme,value)),pad:ui.Insets.xy(5.0,3.0)
                                 }) },{ move next => .Input(i,field.clone(),move next) })
                             } else if format == "status" {
                                 let status = std.text.lower(value)

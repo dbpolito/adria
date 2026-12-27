@@ -159,7 +159,7 @@ priv fn picker_body(w: Widget,p: Popover,i: u64,width: f32,mut v: ui.View<Msg>) 
         v.row("footer",ui.Box { align:.Center,gap:8.0 }) { mut v =>
             v.text_box("date",if p.draft.date.is_empty() { "Pick a day" } else { p.draft.date.clone() },.Fill,.Hug,font(mut v,13.0,t.muted,false))
             v.field("time","HH:MM",p.draft.time,ui.FieldSpec { w:.Fixed(76.0),
-                style:v.style(ui.Style { pad:ui.Insets.xy(8.0,6.0),color:.Some(ink(t.text)),..surface(t,6.0) }) },
+                style:v.style(ui.Style { pad:ui.Insets.xy(8.0,6.0),color:.Some(field_ink(t,p.draft.time)),..surface(t,6.0) }) },
                 { move time => .Picker(.Time(move time)) })
             if ready { v.on_key(.Enter,ui.Mods {},.Picker(.Apply)) }
             let style = v.style(ui.Style { radius:6.0,bg:.Some(ink(t.text)),color:.Some(ink(t.paper)),

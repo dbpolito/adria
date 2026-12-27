@@ -28,7 +28,7 @@ priv fn records(w: Widget,n: Node,i: u64,current: str,width: f32,live: bool,mut 
                 for index in row * cols..std.num.min(count,(row + 1) * cols) {
                     let value = values[index]
                     if live {
-                        let style = v.style(ui.Style { bg:.Some(ui.Color.from_rgb(INK,0.065)),color:.Some(ink(INK)),pad:ui.Insets.xy(6.0,4.0) })
+                        let style = v.style(ui.Style { bg:.Some(ui.Color.from_rgb(INK,0.065)),color:.Some(field_ink(w.theme,value)),pad:ui.Insets.xy(6.0,4.0) })
                         v.field("cell$index",n.options[index % cols],value,ui.FieldSpec { w:.Fixed(cell),style },
                             { move text =>
                                 let next = values.clone()

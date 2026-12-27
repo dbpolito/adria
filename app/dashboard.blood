@@ -294,7 +294,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 v.space()
                 kit.toolbar_button(mut v, "close", "Esc   ×", false, .Back)
             }
-            let field = v.style(ui.Style { bg: .Some(kit.ink(0x1b1d21)), radius: 8.0, color: .Some(kit.ink(kit.INK)), pad: ui.Insets.xy(14.0, 8.0) })
+            let field = v.style(ui.Style { bg: .Some(kit.ink(0x1b1d21)), radius: 8.0, color: .Some(kit.field_ink(kit.Theme {},s.prompt)), pad: ui.Insets.xy(14.0, 8.0) })
             v.field("prompt", if s.selected.is_some() { "Change this page…" } else { "Build a new page…" }, s.prompt, ui.FieldSpec { style: field, h: .Fixed(46.0) },
                 { move text => .Edit(move text) })
             if !s.busy && s.selected is .Some(index) {

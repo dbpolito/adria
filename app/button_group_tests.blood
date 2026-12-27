@@ -7,6 +7,9 @@ test "semantic colors and control sizes keep text readable on both surfaces" {
     }
     for light in [false,true] {
         let t = kit.appearance(light,"")
+        assert kit.field_ink(t,"").r == kit.ink(t.muted).r
+        assert kit.field_ink(t,"0").r == kit.ink(t.text).r
+        assert kit.field_ink(t,"").r != kit.field_ink(t,"0").r
         for name in ["ink","muted","success","danger","warning","info"] {
             let color = kit.ink(kit.tone(t,name))
             let bg = kit.ink(t.surface)

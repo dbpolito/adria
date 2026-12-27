@@ -195,7 +195,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
             if k == "combo" || k == "command" {
                 if live {
                     v.field("query",n.hint,current,ui.FieldSpec { style:v.style(ui.Style {
-                        color:.Some(ink(INK)),pad:ui.Insets.xy(10.0,5.0),..field_surface(w.theme,error)
+                        color:.Some(field_ink(w.theme,current)),pad:ui.Insets.xy(10.0,5.0),..field_surface(w.theme,error)
                     }) },{ move text => .Input(i,n.text.clone(),move text) })
                 }
                 for j in 0..n.options.len() {
@@ -286,7 +286,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
             v.text("scope","PsychoScript   /   local expression",font(mut v,13.0,MINT,true))
             if live {
                 v.field("code","Enter JavaScript expression",code,ui.FieldSpec { style:v.style(ui.Style {
-                    font:ui.Font.sized(14.0,ui.FACE_MONO),color:.Some(ink(INK)),bg:.Some(ui.Color.from_rgb(INK,0.055))
+                    font:ui.Font.sized(14.0,ui.FACE_MONO),color:.Some(field_ink(w.theme,code)),bg:.Some(ui.Color.from_rgb(INK,0.055))
                 }) },{ move text => .Input(i,n.text.clone(),move text) })
                 let action = Action { kind:"evaluate",name:n.text.clone(),text:.Some(n.bind.clone()) }
                 v.on_key(.Enter,ui.Mods {},.Act(i,action.clone()))
