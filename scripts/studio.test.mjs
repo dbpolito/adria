@@ -4,6 +4,7 @@ import {mkdtempSync,readFileSync,writeFileSync,rmSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
+import {DatabaseSync} from 'node:sqlite'
 import {scaffold,bundle,watchPage} from './studio.mjs'
 
 test('studio compiles explicit components and rejects broken edits without replacing sources',t=>{
@@ -42,12 +43,50 @@ test('live reload keeps the last valid scene and recovers from state errors',{ti
 test('persistent workspace starts with three distinct applications and cannot be overwritten',t=>{
   const dir=mkdtempSync(join(tmpdir(),'adria-canvas-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const file=join(dir,'apps.json')
+  const file=join(dir,'apps')
   const create=()=>spawnSync(process.execPath,['scripts/studio.mjs','workspace',file,
     'examples/crm.js','examples/planner.js','examples/insights.js'],{encoding:'utf8'})
   const result=create()
   assert.equal(result.status,0,result.stderr)
-  const canvas=JSON.parse(readFileSync(file))
+  const canvas=JSON.parse(readFileSync(join(file,'workspace.json')))
   assert.deepEqual(canvas.widgets.map(w=>w.id),['crm','planner','insights'])
+  for(const w of canvas.widgets) {
+    assert.equal(w.source,'page')
+    for(const key of ['program','state','initialState','detail','preview']) assert.ok(!(key in w))
+    assert.equal(readFileSync(join(file,'apps',w.id,'index.js'),'utf8').trim(),readFileSync(`examples/${w.id}.js`,'utf8').trim())
+  }
+  const db=new DatabaseSync(join(file,'state.sqlite'),{readOnly:true})
+  try {
+    assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok')
+    assert.equal(db.prepare('SELECT count(*) AS total FROM app_state').get().total,3)
+  } finally { db.close() }
   assert.equal(create().status,1)
+})
+
+test('migrate a snapshot, edit source and defaults, and reopen with SQLite live data',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'adria-import-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const call=(...args)=>spawnSync(process.platform==='win32'?'./adria.exe':'./adria',args,{encoding:'utf8'})
+  const file=join(dir,'old.json'),root=join(dir,'new')
+  const scene=JSON.parse(call('--compile-page','examples/counter.js').stdout)
+  scene.widgets[0].initialState={count:0}
+  scene.widgets[0].state.count=17
+  const original=JSON.stringify(scene)
+  writeFileSync(file,original)
+  const result=call('--import-workspace',root,file)
+  assert.equal(result.status,0,result.stderr)
+  assert.equal(readFileSync(file,'utf8'),original)
+  const path=join(root,'apps/counter/index.js')
+  writeFileSync(path,`export default function Counter({ui,state}) { return ui.text(state.label+" "+state.count) }`)
+  writeFileSync(join(root,'apps/counter/index.state.json'),'{"count":2,"label":"Updated"}')
+  const reopen=()=>JSON.parse(call('--compile-workspace',root).stdout).widgets[0]
+  assert.equal(reopen().detail.text,'Updated 17')
+  const db=new DatabaseSync(join(root,'state.sqlite'))
+  try { db.prepare('UPDATE app_state SET state=? WHERE id=?').run('{"count":42}','counter') } finally { db.close() }
+  assert.equal(reopen().detail.text,'Updated 42')
+  writeFileSync(path,'broken')
+  assert.notEqual(call('--compile-workspace',root).status,0)
+  writeFileSync(path,scene.widgets[0].program)
+  rmSync(join(root,'state.sqlite'))
+  assert.equal(reopen().state.count,2)
 })

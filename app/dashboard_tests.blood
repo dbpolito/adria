@@ -214,7 +214,7 @@ test "activity values survive inspecting and cancelling a remix" {
 }
 
 test "native controls update the same panel, preview and reviewed follow-up" {
-    let state = State { board: parse_board(board_json(demo_board()))?,scripts:true }
+    let state = State { board: parse_board(board_json(demo_board()))?,scripts:true,save_path:"Test.workspace" }
     focus(mut state, 1)
     state.progress = 1.0
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
@@ -400,7 +400,7 @@ test "manual camera survives resize notifications until Fit" {
     assert s.camera.pan.x == 10.0 && s.camera.pan.y == 20.0
 }
 
-test "palette accepts a request and Return starts generation" {
+test "palette requires a workspace before Return starts generation" {
     let state = State { board: demo_board(),scripts:true }
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
     let shell = ui.FakeShell {}
@@ -408,6 +408,10 @@ test "palette accepts a request and Return starts generation" {
     ui.dispatch_with(mut scene, mut state, .Palette, draw, on)
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
     scene.input_with(mut state, .Key { key: .Char { ch: 'a' } }, draw, on)
+    let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
+    scene.input_with(mut state, .Key { key: .Enter }, draw, on)
+    assert !state.busy && state.notice.contains("--workspace")
+    state.save_path = "Test.workspace"
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
     scene.input_with(mut state, .Key { key: .Enter }, draw, on)
     assert state.busy

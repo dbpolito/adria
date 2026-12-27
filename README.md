@@ -148,7 +148,9 @@ to export Metal captures under `examples/frames/` for visual review.
 
 ### Explore the demo
 
-Run `./adria` to open all 29 examples together. Click **Accounts CRM**,
+On first launch `./adria` creates `Adria.workspace/` with all 29 examples.
+Later launches reopen your copy. Use `./adria --showcase` to preview the
+current checkout's examples without saving changes. Click **Accounts CRM**,
 **Project planner** or **Sales analytics** to open a full page. Press Escape
 to return to the canvas. Zoom in for live previews, or choose **Fit** for
 the overview. **Gallery** opens all 113 components.
@@ -164,8 +166,7 @@ or launch with `./adria --light --accent '#6149bc' --showcase`.
 Run `./adria --apps` for the six application examples, `./adria --kit` for
 the component kit or `./adria --playground` for the playground. The playground includes Start here, Beta rollout, Studio checklist,
 Focus trends, Activity goals and Layout studio. The top bar switches between
-the current canvas and the component kit. Changes survive gallery switches in
-memory and disappear on quit unless you start with `--workspace FILE`.
+the current canvas and the component kit. Gallery and preview sessions are temporary.
 
 Drag widgets to move them, drag the lower-right corner to resize, and press
 ⌘G to toggle a 20-point snap grid. Drag empty space or scroll with two fingers to pan.
@@ -179,13 +180,34 @@ Start a persistent workspace with the [CRM](examples/crm.js),
 [project planner](examples/planner.js) and [sales dashboard](examples/insights.js):
 
 ```sh
-npm run studio -- workspace team.json examples/crm.js examples/planner.js examples/insights.js
-./adria --scripts --workspace team.json
+./adria --init-workspace team examples/crm.js examples/planner.js examples/insights.js
+./adria --workspace team
 ```
 
-Run the first command once. Reopen `team.json` with the second command
-to resume editing. The file contains the scripts and live data in plain
-text. Keep it private and only enable scripts for trusted files.
+Run the first command once. The second opens a trusted folder and runs
+its pages. For a blank workspace, use `./adria --workspace my-project`
+with a new directory name. Press **⌘K** (Ctrl+K on Windows and Linux) to
+create an app. Adria validates the first render before saving it.
+
+```text
+team/
+  workspace.json          Canvas layout and app IDs
+  apps/crm/index.js       Editable page source
+  apps/crm/index.state.json
+  apps/planner/…
+  apps/insights/…
+  state.sqlite            Live state, one JSON document per app
+```
+
+`index.state.json` holds defaults. Reopen the workspace to pick up external
+edits. Commit the manifest and app files to share a starting point. Keep
+`state.sqlite` and its sidecars private. SQLite data is unencrypted. To back
+up live data, close Adria and copy the whole folder.
+
+To migrate a trusted JSON workspace, run `./adria --import-workspace team old.json`
+with a **new** directory name. Adria leaves `old.json` untouched. Use
+`./adria --compile-workspace team` for a portable snapshot containing
+both source and live values.
 
 For a new page, run `npm run studio -- new Contacts.js` followed by
 `npm run studio -- dev Contacts.js`. Saving a valid edit reloads the
@@ -225,9 +247,9 @@ component instructions sent to OpenCode.
 **⌘I** opens the page script with syntax highlighting and line numbers.
 Initial, State and Schema show the starting values, live values and type contract.
 **Copy** copies the selected section without line numbers or visual wrapping.
-**⌘E** edits the page function in memory. On the **State** tab, it edits
-the live JSON instead. Apply runs the page with the updated values.
-The original file is untouched. **Remix** prepares a page-specific
+**⌘E** edits the workspace's `index.js`. On the **State** tab, it edits
+live values in SQLite. Apply runs the page with the updated values.
+In `--page` previews, edits stay in memory. **Remix** prepares a page-specific
 request. **⌘K** creates a page from the canvas or replaces the focused page.
 Generation sends your request and
 the active canvas, including field values, to the OpenCode session in the

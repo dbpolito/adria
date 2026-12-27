@@ -1,0 +1,255 @@
+namespace adria
+
+// Only the native host resolves paths. A workspace never supplies arbitrary
+// filenames, and page programs never receive a database handle.
+priv fn app_directory(root:str,id:str) -> str fails { kit.InvalidBoard } {
+    if !identifier(id) { fail kit.InvalidBoard {} }
+    "$root/apps/$id"
+}
+
+priv fn require_directory(path:str) needs { std.sys.Fs } fails { std.sys.IoError,kit.InvalidBoard } {
+    if std.sys.Fs.lstat(path)?.kind != .Dir { fail kit.InvalidBoard { message:"Expected a real directory: $path" } }
+}
+
+priv fn workspace_file(path:str) -> str needs { std.sys.Fs } fails { std.sys.IoError,std.Malformed,kit.InvalidBoard } {
+    if std.sys.Fs.lstat(path)?.kind != .File { fail kit.InvalidBoard { message:"Expected a regular file: $path" } }
+    load_document(path)?
+}
+
+priv fn write_document(path:str,text:str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let bytes = std.bytes.of_str(text)
+    std.sys.Fs.write_atomic(path,bytes.view_of())?
+}
+
+priv fn database_revision(mut db:bsqlite.Database) -> i64 needs { std.sys.Fs } fails { bsqlite.Error,kit.InvalidBoard } {
+    let rows = db.query("SELECT revision FROM workspace")?
+    let .Some(.Int(version)) = rows.cell(0,0) else { fail kit.InvalidBoard {} }
+    if rows.len() != 1 || version < 1 { fail kit.InvalidBoard {} }
+    version
+}
+
+priv fn read_live(path:str,mut revision:i64) -> Map<str,str> needs { std.sys.Fs }
+    fails { std.sys.IoError,bsqlite.Error,std.Malformed,kit.InvalidBoard } {
+    let data = Map.new<str,str>()
+    if !std.sys.Fs.exists(path)? { return move data }
+    if std.sys.Fs.lstat(path)?.kind != .File { fail kit.InvalidBoard {} }
+    let db = bsqlite.Database.open(path)?
+    defer bsqlite.Database.close(move db)
+    let _ = db.exec("BEGIN")?
+    revision = database_revision(mut db)?
+    let rows = db.query("SELECT id,state FROM app_state LIMIT ${MAX_WIDGETS + 1}")?
+    if rows.len() > MAX_WIDGETS { fail kit.InvalidBoard {} }
+    let size:u64 = 0
+    for i in 0..rows.len() {
+        let .Some(.Text(key)) = rows.cell(i,0) else { fail kit.InvalidBoard {} }
+        let .Some(.Text(value)) = rows.cell(i,1) else { fail kit.InvalidBoard {} }
+        size += value.len()
+        let id = std.bytes.to_str(key.view_of())?
+        if !identifier(id) || size > MAX_JSON { fail kit.InvalidBoard {} }
+        data.insert(move id,std.bytes.to_str(value.view_of())?)
+    }
+    move data
+}
+
+priv fn read_workspace(mut s:State) needs { std.sys.Fs }
+    fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
+    let root = s.save_path.clone()
+    require_directory(root)?
+    require_directory("$root/apps")?
+    s.manifest = workspace_file("$root/workspace.json")?
+    let bytes = std.bytes.of_str(s.manifest)
+    let docs = std.json.Cursor.new(bytes.view_of())
+    let .Some(doc) = docs.next_doc()? else { fail kit.InvalidBoard {} }
+    keys(doc,["title","widgets"])?
+    let title = doc.field("title")?.as_str()?
+    if title.trim().is_empty() || title.len() > 64 { fail kit.InvalidBoard {} }
+    let board = Board { title:move title,widgets:[] }
+    let data = read_live("$root/state.sqlite",mut s.revision)?
+    let items = doc.field("widgets")?
+    while items.next_elem()? is .Some(item) {
+        keys(item,["id","title","position","dimensions","wide","color","schema","drop","source","compact","preview","detail"])?
+        let id = item.field("id")?.as_str()?
+        let dir = app_directory(root,id)?
+        require_directory(dir)?
+        if board.widgets.len() >= MAX_WIDGETS || find_widget(board,id).is_some() { fail kit.InvalidBoard {} }
+        let out = std.json.Writer.new()
+        out.begin_object()
+        let fields = item
+        while fields.next_field()? is .Some(f) {
+            let name = f.key_str()?
+            if name != "source" { out.field_raw(name,raw(f.value)?)? }
+        }
+        let source = item.str_or("source","")?
+        if !source.is_empty() {
+            let code = workspace_file("$dir/index.js")?.trim()
+            if !kit.one_of(source,["script","page"]) || code.is_empty() || named_page_program(code) != (source == "page") {
+                fail kit.InvalidBoard { message:"Check $dir/index.js and its exported page function." }
+            }
+            out.field_str("program",code)
+        }
+        let defaults = workspace_file("$dir/index.state.json")?
+        let _ = page_state(defaults)?
+        if source == "page" {
+            out.field_raw("initialState",defaults)?
+            // Discarded after the worker renders the file with hydrated state.
+            for name in ["preview","detail"] {
+                if item.get_field(name)?.is_some() { fail kit.InvalidBoard {} }
+                out.field_raw(name,"{\"text\":\"Loading\"}")?
+            }
+        }
+        let live = data.remove(id) ?? defaults.clone()
+        out.field_raw("state",live)?
+        out.end_object()
+        let widget = std.text.into_bytes(std.json.Writer.finish(move out))
+        board.widgets.push(read_widget(std.json.Cursor.new(widget.view_of()))?)
+    }
+    if docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
+    check_canvas(board_json(board))?
+    s.board = move board
+}
+
+priv fn persist_workspace(mut s:State,move snapshot:str) needs { std.sys.Fs }
+    fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
+    check_canvas(snapshot)?
+    let root = s.save_path.clone()
+    require_directory(root)?
+    require_directory("$root/apps")?
+    let layout = board_json(s.board,true)
+    let previous = if s.saved.is_empty() {
+        Board { title:"",widgets:[] }
+    } else { parse_board(s.saved,true)? }
+    let changed = s.manifest.is_empty() || layout != board_json(previous,true)
+    if changed && !s.manifest.is_empty() && workspace_file("$root/workspace.json")? != s.manifest {
+        fail kit.InvalidBoard { message:"Workspace layout changed on disk." }
+    }
+    let path = "$root/state.sqlite"
+    if s.revision > 0 && !std.sys.Fs.exists(path)? { fail kit.InvalidBoard { message:"State database was moved. Reopen this workspace." } }
+    if std.sys.Fs.exists(path)? && std.sys.Fs.lstat(path)?.kind != .File { fail kit.InvalidBoard {} }
+    let db = bsqlite.Database.open_rw(path)?
+    defer bsqlite.Database.close(move db)
+    let _ = db.exec("BEGIN IMMEDIATE")?
+    if s.revision == 0 {
+        let _ = db.exec("CREATE TABLE workspace(revision INTEGER NOT NULL); INSERT INTO workspace VALUES(1); CREATE TABLE app_state(id TEXT PRIMARY KEY, state TEXT NOT NULL)")?
+    } else {
+        if database_revision(mut db)? != s.revision { fail kit.InvalidBoard { message:"Another window saved this workspace. Reopen it." } }
+        let _ = db.exec("UPDATE workspace SET revision = revision + 1")?
+    }
+    for w in s.board.widgets {
+        let dir = app_directory(root,w.id)?
+        let live = kit.state_json(w.state)
+        let old = find_widget(previous,w.id)
+        let code_changed = true
+        let defaults_changed = true
+        if old is .Some(j) {
+            let before = previous.widgets[j]
+            code_changed = before.program != w.program
+            defaults_changed = before.initial_state != w.initial_state
+            if s.revision > 0 && !code_changed && !defaults_changed && live == kit.state_json(before.state) { continue }
+            if code_changed || defaults_changed {
+                require_directory(dir)?
+                if code_changed && !before.program.is_empty() && workspace_file("$dir/index.js")?.trim() != before.program.trim() {
+                    fail kit.InvalidBoard { message:"$dir/index.js changed on disk." }
+                }
+                if defaults_changed && !before.initial_state.is_empty() &&
+                    kit.state_json(page_state(workspace_file("$dir/index.state.json")?)?) != before.initial_state {
+                    fail kit.InvalidBoard { message:"$dir/index.state.json changed on disk." }
+                }
+            }
+        } else {
+            std.sys.Fs.create_dir_mode(dir,448u32)?
+        }
+        if code_changed && !w.program.is_empty() { write_document("$dir/index.js","${w.program}\n")? }
+        if defaults_changed {
+            let defaults = if w.initial_state.is_empty() { live.clone() } else { w.initial_state.clone() }
+            write_document("$dir/index.state.json","$defaults\n")?
+        }
+        let params:Vec<bsqlite.OwnedVal> = [.Text(std.bytes.of_str(w.id)),.Text(std.bytes.of_str(live))]
+        let _ = db.exec_params("INSERT OR REPLACE INTO app_state(id,state) VALUES(?,?)",params.view_of())?
+    }
+    for w in previous.widgets {
+        if find_widget(s.board,w.id).is_none() {
+            let params:Vec<bsqlite.OwnedVal> = [.Text(std.bytes.of_str(w.id))]
+            let _ = db.exec_params("DELETE FROM app_state WHERE id=?",params.view_of())?
+        }
+    }
+    let _ = db.exec("COMMIT")?
+    s.revision += 1
+    if changed {
+        write_document("$root/workspace.json",layout)?
+        s.manifest = move layout
+    }
+    s.saved = move snapshot
+}
+
+priv fn save_workspace(mut s:State) -> bool needs { std.sys.Fs,std.sys.Stdio } {
+    if s.toolkit || s.held.is_some() || s.busy { return false }
+    let snapshot = board_json(s.board)
+    if snapshot == s.saved { return false }
+    persist_workspace(mut s,move snapshot) catch {
+        kit.InvalidBoard { message } => { s.source = if message.is_empty() { "Invalid workspace" } else { message }; s.feedback = s.source.clone(); return true }
+        _ => {
+            std.sys.Stdio.eprintln("Cannot save ${s.save_path}. Check file permissions and SQLite locks.")
+            s.source = "Workspace save failed"
+            s.feedback = s.source.clone()
+            return true
+        }
+    }
+    s.source = "Saved"
+    true
+}
+
+priv fn workspace_command(args:Vec<str>,mut s:State) -> Option<u8>
+    needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } {
+    let mode = args[0]
+    let root = args[1].clone()
+    let init = mode == "--init-workspace"
+    let importing = mode == "--import-workspace"
+    let emit = mode == "--compile-workspace"
+    if root.is_empty() || (importing && args.len() != 3) || (!init && !importing && args.len() != 2) { return .Some(2) }
+    s.save_path = root.clone()
+    s.external = true
+    s.scripts = true
+    let exists = std.sys.Fs.exists(root) catch { std.sys.IoError { .. } => return .Some(2) }
+    if (init || importing) && exists {
+        std.sys.Stdio.eprintln("$root already exists. Choose a new workspace directory.")
+        return .Some(2)
+    }
+    if exists || emit {
+        read_workspace(mut s) catch {
+            kit.InvalidBoard { message } => { std.sys.Stdio.eprintln("$root: invalid workspace. $message"); return .Some(2) }
+            _ => { std.sys.Stdio.eprintln("Cannot read $root. For a legacy JSON file use --import-workspace NEW_DIR FILE.json."); return .Some(2) }
+        }
+        if mount_workspace(mut s) is .Some(status) { return .Some(status) }
+        s.saved = board_json(s.board)
+        if emit {
+            std.sys.Stdio.write_out("${board_json(s.board)}\n") catch { std.sys.IoError { .. } => return .Some(1) }
+            return .Some(0)
+        }
+        if s.revision == 0 {
+            let snapshot = s.saved.clone()
+            persist_workspace(mut s,move snapshot) catch { _ => { std.sys.Stdio.eprintln("Cannot initialize $root/state.sqlite."); return .Some(2) } }
+        }
+    } else {
+        if importing {
+            s.board = try { parse_board(load_document(args[2])?)? } catch { _ => {
+                std.sys.Stdio.eprintln("Cannot import ${args[2]}.")
+                return .Some(2)
+            } }
+            if mount_workspace(mut s) is .Some(status) { return .Some(status) }
+        } else if init && args.len() > 2 {
+            if load_pages(mut s,args.slice(2,args.len()),"Adria",false) is .Some(status) { return .Some(status) }
+        } else if !init && root == "Adria.workspace" {
+            if load_demo(mut s) is .Some(status) { return .Some(status) }
+        } else { s.board = Board { title:"Adria",widgets:[] } }
+        try {
+            std.sys.Fs.create_dir_mode(root,448u32)?
+            std.sys.Fs.create_dir_mode("$root/apps",448u32)?
+            let snapshot = board_json(s.board)
+            persist_workspace(mut s,move snapshot)?
+        } catch { _ => { std.sys.Stdio.eprintln("Cannot create $root."); return .Some(2) } }
+        if init || importing { return .Some(0) }
+    }
+    s.source = "Workspace"
+    fit(mut s)
+    .None
+}

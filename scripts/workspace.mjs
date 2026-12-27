@@ -12,6 +12,12 @@ export function stageWorkspace(dir, {desktop = false} = {}) {
     unlinkSync(join(dir,file))
   }
   for (const file of sources) {
+    if (!desktop && file === 'app/storage.blood') continue
+    if (!desktop && file === 'app/main.blood') {
+      // Filesystem and SQLite are confined to the native entry point.
+      writeFileSync(join(dir,file),readFileSync(join(root,file),'utf8').split('pub fn main()',1)[0])
+      continue
+    }
     if (file === 'workspace.blood' && !desktop) {
       // Omit the standalone desktop example from the staged targets.
       const workspace = readFileSync(join(root,file),'utf8')

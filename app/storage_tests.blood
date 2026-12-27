@@ -1,0 +1,35 @@
+namespace adria
+
+test "agent pages save source, defaults and live state separately and detect conflicting edits" {
+    provide { std.sys.Host } {
+        let (pid,nonce) = std.sys.Fs.temp_seed("adria-workspace")
+        let root = "adria-workspace-$pid-$nonce"
+        let s = State { board:Board { title:"Test",widgets:[] } }
+        assert workspace_command(["--init-workspace",root.clone()],mut s) == .Some(0)
+        defer { std.sys.Fs.remove_tree(root) ?? () }
+        let code = "export default function Savings({ui,state}) { return ui.text(state.goal) }"
+        stage_generated_page(mut s,"```js\n$code\n```\n```json\n{\"goal\":40}\n```",.None)?
+        assert !save_workspace(mut s)
+        let _ = finish_script(mut s,"{\"update\":\"savings\",\"detail\":{\"text\":\"40\"}}")
+        assert save_workspace(mut s) && s.source == "Saved"
+        let page = "$root/apps/savings/index.js"
+        assert workspace_file(page)?.trim() == code
+        assert workspace_file("$root/apps/savings/index.state.json")?.trim() == "{\"goal\":40}"
+        assert !workspace_file("$root/workspace.json")?.contains("goal")
+        let stale = State { board:s.board.clone(),save_path:root.clone() }
+        read_workspace(mut stale)?
+        stale.saved = board_json(stale.board)
+        s.board = updated(s.board,"{\"update\":\"savings\",\"state\":{\"goal\":71}}")?
+        assert save_workspace(mut s) && s.source == "Saved"
+        stale.board = updated(stale.board,"{\"update\":\"savings\",\"state\":{\"goal\":10}}")?
+        assert save_workspace(mut stale) && stale.source.contains("Another window")
+        let opened = State { board:s.board.clone(),save_path:root.clone() }
+        read_workspace(mut opened)?
+        assert kit.number(opened.board.widgets[0].state,"goal") == 71
+        assert kit.number(page_state(opened.board.widgets[0].initial_state)?,"goal") == 40
+        write_document(page,"$code\n// external edit")?
+        s.board.widgets[0].program = "$code\n// conflicting edit"
+        assert save_workspace(mut s) && s.source.contains("changed on disk")
+        assert workspace_file(page)?.ends_with("external edit")
+    }
+}

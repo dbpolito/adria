@@ -7,7 +7,7 @@ import {existsSync,mkdtempSync,readFileSync,writeFileSync,rmSync,renameSync,watc
 import {transformSync} from 'esbuild'
 
 const adria=resolve(process.platform==='win32'?'adria.exe':'adria')
-const usage='npm run studio -- new Page.js | component Card.js | dev Page.js [Card.js ...] | build Output.js Page.js [Card.js ...] | workspace Canvas.json Page.js ...'
+const usage='npm run studio -- new Page.js | component Card.js | dev Page.js [Card.js ...] | build Output.js Page.js [Card.js ...] | workspace DIR [Page.js ...]'
 const sidecars=['.state.json','.schema.json']
 const stem=file=>file.slice(0,-3)
 const create=(file,body)=>writeFileSync(file,body,{flag:'wx',mode:0o600})
@@ -107,8 +107,11 @@ async function main([command,file,...args]) {
   if(!file) throw Error(usage)
   if(command==='new' || command==='component') return scaffold(file,command==='component')
   if(command==='workspace') {
-    if(!file.endsWith('.json')) throw Error(usage)
-    return create(file,compile(args))
+    args.forEach(check)
+    const result=spawnSync(adria,['--init-workspace',file,...args],{encoding:'utf8',timeout:20000})
+    if(result.error) throw result.error
+    if(result.status!==0) throw Error(result.stderr.trim() || 'Could not initialize workspace')
+    return
   }
   if(!['build','dev'].includes(command)) throw Error(usage)
   const dir=mkdtempSync(join(tmpdir(),'adria-studio-'))

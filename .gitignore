@@ -16,6 +16,9 @@ node_modules/
 /site-web/
 /site-demo/
 /team.json
+/Adria.workspace/
+state.sqlite
+state.sqlite-*
 *.adria
 /test-results/
 /playwright-report/

@@ -95,13 +95,19 @@ With OpenCode v2 on your PATH, press ⌘K and try:
 
 Use ⌘I to read the full page script with syntax highlighting and line numbers. State shows live controls and records. Schema shows their declared types. **Copy** copies the selected section without line numbers or visual wrapping. See [separate page inputs](scripting.md) for the file layout.
 
-⌘E opens the page source for local editing. Apply runs the new function with the current state. Edits stay in memory and leave the original file alone. Remix prepares a request about that widget. Review prompts before submitting: OpenCode receives the current scene, including field values. Keep credentials and private records out of examples.
+⌘E opens the page source for local editing. Apply runs the new function with the current state. Remix prepares a request about that widget. Review prompts before submitting: OpenCode receives the current scene, including field values. Keep credentials and private records out of examples.
 
-Edits normally last until quit. To save changes to a separate file:
+The desktop app creates `Adria.workspace/` with the examples on first launch.
+Use `--showcase` for a temporary demo or `--workspace DIR` for a trusted
+project directory. A new directory starts empty. To start with selected apps:
 
 ```sh
-./adria --compile-page examples/counter.js examples/projects.js examples/settings.js > workspace.json
-./adria --scripts --workspace workspace.json
+./adria --init-workspace team examples/counter.js examples/projects.js examples/settings.js
+./adria --workspace team
 ```
 
-Adria replaces this file after edits. Formatting, camera position, navigation history, open dialogs and pending prompts are not preserved.
+Each app has an `apps/<id>/index.js` and an `index.state.json` with defaults.
+Adria stores the layout in `workspace.json` and live values in `state.sqlite`.
+The database is unencrypted. Close Adria before copying the whole folder for backup.
+To migrate a trusted older workspace, run `./adria --import-workspace new-folder old.json`.
+The original file stays intact.

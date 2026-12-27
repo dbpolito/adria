@@ -30,6 +30,8 @@ priv struct State {
     document: Option<(u64,str,str)> = .None
     save_path: str = ""
     saved: str = ""
+    manifest: str = ""
+    revision: i64 = 0
     pending_action: Option<kit.Action> = .None
     feedback: str = ""
     toasts: Vec<kit.Action> = []
@@ -436,8 +438,8 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .Edit(text) => { s.prompt = move text }
         .Generate => {
             if s.busy { return move cmds }
-            if !s.scripts {
-                s.notice = "Generating a page requires PsychoScript. Open this snapshot with --scripts."
+            if s.save_path.is_empty() || s.toolkit {
+                s.notice = "Open a workspace to generate and save apps (adria --workspace DIR)."
                 return move cmds
             }
             s.generation_target = s.selected
@@ -491,13 +493,16 @@ pub fn main() -> u8 {
             offset += 1
         }
         if offset > 0 { args = args.slice(offset,args.len()) }
-        if args.is_empty() { args = ["--showcase"] }
+        if args.is_empty() { args = ["--workspace","Adria.workspace"] }
         if !args.is_empty() {
             if args[0] == "--scripts" {
                 state.scripts = true
                 let _ = args.remove(0) ?? ""
             }
-            if args.len() == 1 && kit.one_of(args[0],["--showcase","--compile-demo","--gallery"]) {
+            if args.len() >= 2 && kit.one_of(args[0],["--workspace","--init-workspace","--import-workspace","--compile-workspace"]) {
+                if workspace_command(args,mut state) is .Some(code) { return code }
+                args = []
+            } else if args.len() == 1 && kit.one_of(args[0],["--showcase","--compile-demo","--gallery"]) {
                 if load_demo(mut state) is .Some(status) { return status }
                 if args[0] == "--compile-demo" { return compile_demo(state) }
                 state.open_gallery = args[0] == "--gallery"
@@ -516,7 +521,6 @@ pub fn main() -> u8 {
             }
             let result: Option<u8> = if args.is_empty() { .None } else { configure(args,mut state,mut feed) }
             if result is .Some(code) { return code }
-            if mount_workspace(mut state) is .Some(code) { return code }
         }
         let window = ui.Window.open(1080.0, 790.0, "Adria", .Dark, .Standard { unified_toolbar:true, min_w_pt: 470.0, min_h_pt: 480.0 })
         if !window.is_open() { return 2 }

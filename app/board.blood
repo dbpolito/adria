@@ -666,7 +666,7 @@ priv fn read_widget(c: std.json.Cursor,hydrate: bool = true) -> kit.Widget fails
     }
 }
 
-priv fn widget_json(w: kit.Widget) -> str {
+priv fn widget_json(w: kit.Widget,layout:bool = false) -> str {
     let out = std.json.Writer.new()
     out.begin_object()
     out.field_str("id", w.id)
@@ -676,31 +676,36 @@ priv fn widget_json(w: kit.Widget) -> str {
     if w.wide { out.field_bool("wide", true) }
     if !w.dimensions.is_empty() { out.field("dimensions",w.dimensions) }
     if w.color != "lilac" { out.field_str("color", w.color) }
-    if !w.state.is_empty() || !w.initial_state.is_empty() {
+    if !layout && (!w.state.is_empty() || !w.initial_state.is_empty()) {
         let live = kit.state_json(w.state)
         if !w.state.is_empty() { out.field_raw("state",live) ?? () }
         if !w.initial_state.is_empty() && w.initial_state != live {
             out.field_raw("initialState",w.initial_state) ?? ()
         }
     }
-    if !w.program.is_empty() { out.field_str("program",w.program) }
+    if !w.program.is_empty() {
+        if layout { out.field_str("source",if named_page_program(w.program) { "page" } else { "script" }) }
+        else { out.field_str("program",w.program) }
+    }
     if !w.drop.is_empty() { out.field_str("drop",w.drop) }
     if !w.schema.is_empty() { out.field_raw("schema",w.schema) ?? () }
     let names = ["compact","preview","detail"]
-    for i in 0..3u64 {
-        if !w.sources[i].is_empty() { out.field_raw(names[i], w.sources[i]) ?? () }
+    if !layout || !named_page_program(w.program) {
+        for i in 0..3u64 {
+            if !w.sources[i].is_empty() { out.field_raw(names[i], w.sources[i]) ?? () }
+        }
     }
     out.end_object()
     std.json.Writer.finish(move out)
 }
 
-priv fn board_json(board: Board) -> str {
+priv fn board_json(board: Board,layout:bool = false) -> str {
     let out = std.json.Writer.new()
     out.begin_object()
     out.field_str("title", board.title)
     out.key("widgets")
     out.begin_array()
-    for w in board.widgets { out.raw(widget_json(w)) ?? () }
+    for w in board.widgets { out.raw(widget_json(w,layout)) ?? () }
     out.end_array()
     out.end_object()
     std.json.Writer.finish(move out)
@@ -711,7 +716,7 @@ priv fn find_widget(board: Board, id: str) -> Option<u64> {
     .None
 }
 
-priv fn parse_board(text: str) -> Board fails { kit.InvalidBoard, std.json.Bad } {
+priv fn parse_board(text: str,allow_empty:bool = false) -> Board fails { kit.InvalidBoard, std.json.Bad } {
     check_canvas(text)?
     let bytes = std.bytes.of_str(text)
     let docs = std.json.Cursor.new(bytes.view_of())
@@ -725,6 +730,6 @@ priv fn parse_board(text: str) -> Board fails { kit.InvalidBoard, std.json.Bad }
         if board.widgets.len() >= MAX_WIDGETS || find_widget(board, w.id).is_some() { fail kit.InvalidBoard {} }
         board.widgets.push(move w)
     }
-    if board.widgets.is_empty() || docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
+    if (!allow_empty && board.widgets.is_empty()) || docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
     move board
 }

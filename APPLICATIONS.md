@@ -5,13 +5,12 @@ This loads [apps.json](examples/apps.json) and enables custom actions. To work
 on a copy with automatic saving:
 
 ```sh
-cp examples/apps.json my-app.json
-./adria --scripts --workspace my-app.json
+./adria --import-workspace my-app examples/apps.json
+./adria --workspace my-app
 ```
 
-`--workspace` atomically replaces the named file with the serialized canvas
-after edits. Start with a copy: formatting is discarded. Only the active
-workspace is saved. Camera position, dialogs, history and drafts are transient.
+`--workspace` opens a trusted directory and runs its scripts. The import
+leaves the original snapshot untouched. Camera position, dialogs, history and drafts are transient.
 Use `--scene FILE` for a read-only source or `--watch FILE` for input from a
 producer. Put `--scripts` first to enable scripts with either mode.
 
@@ -106,8 +105,8 @@ column. The example keeps `done` for tracking progress, even if you rename it.
 
 Use ⌘I to open the inspector. **Initial** shows starting values, **State**
 shows live values and **Schema** shows declared types. Copy acts on the
-selected section. On **State**, press ⌘E to edit live JSON in memory.
-The original files stay untouched.
+selected section. On **State**, press ⌘E to edit live JSON. Workspaces
+persist the result in SQLite. Standalone previews keep edits in memory.
 
 Adria uses a compact type notation. Every specified object has exactly the
 declared keys. Omit the schema file for a page without a type contract.
@@ -125,16 +124,17 @@ an empty object. When a page renders again, it receives the current state.
 
 ### Restoring a workspace
 
-To save changes across launches, compile the page once and open the resulting
-workspace. Only enable scripts for files you trust.
+To save changes across launches, initialize a directory once and reopen
+it with `--workspace`. Only open workspaces you trust.
 
 ```sh
-./adria --compile-page examples/counter.js > counter-workspace.json
-./adria --scripts --workspace counter-workspace.json
+./adria --init-workspace my-project examples/counter.js
+./adria --workspace my-project
 ```
 
-On later launches, run just the second command. The workspace holds its own
-copy of the starting values. On load Adria merges saved fields over those
+On later launches, run just the second command. Edit
+`my-project/apps/counter/index.js` and `index.state.json` for the source
+and starting values. On load Adria merges saved fields from `state.sqlite` over those
 values. Objects merge recursively; a saved array replaces its starting array
 in full, including when it is empty. For example, if `initialState` contains
 `{"filters":{"query":"All","page":1},"items":["A"]}` and saved `state` is
@@ -179,11 +179,12 @@ state fields and 512 nodes across compact, preview and detail. The complete
 canvas, including JSON-escaped source, state and views, must fit in 512 KiB.
 For large galleries, render only the selected category on each event.
 
-Press ⌘E to edit in memory. Applying a page runs its first render on a
+Press ⌘E to edit the script. Applying a page runs its first render on a
 draft and validates the result before replacing the current version.
-From the canvas, ⌘K asks OpenCode for a new function. On a focused page
+From a workspace canvas, ⌘K asks OpenCode for a new function. On a focused page
 it requests a replacement. Generated code runs inside the same confined
-worker. Use ⌘I and Copy to take the script back to a source file.
+worker. Adria saves the validated code to `apps/<id>/index.js` and
+its defaults to `apps/<id>/index.state.json`. Reopen to load external edits.
 
 ### Native action protocol
 

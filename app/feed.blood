@@ -26,8 +26,8 @@ priv fn configure(args: Vec<str>,mut s: State,mut feed: Feed) -> Option<u8> need
         std.sys.Stdio.write_out(json) catch { std.sys.IoError { .. } => return .Some(1) }
         return .Some(0)
     }
-    if args.len() != 2 || !kit.one_of(mode,["--scene","--watch","--workspace","--validate"]) {
-        std.sys.Stdio.eprintln("Usage: adria [--light] [--accent COLOR] [--page FILE.js ... | --compile-page FILE.js ... | --showcase | --gallery | --playground | --apps | --kit | --catalog | --dump-demo | --dump-kit | --scene FILE | [--scripts] --workspace FILE | --watch FILE | --validate FILE]")
+    if args.len() != 2 || !kit.one_of(mode,["--scene","--watch","--validate"]) {
+        std.sys.Stdio.eprintln("Usage: adria [--light] [--accent COLOR] [--page FILE.js ... | --compile-page FILE.js ... | --showcase | --gallery | --playground | --apps | --kit | --catalog | --dump-demo | --dump-kit | --scene FILE | --workspace DIR | --init-workspace DIR [FILE.js ...] | --import-workspace DIR FILE.json | --compile-workspace DIR | --watch FILE | --validate FILE]")
         return .Some(if mode == "--help" { 0 } else { 2 })
     }
     let path = args[1]
@@ -57,16 +57,12 @@ priv fn configure(args: Vec<str>,mut s: State,mut feed: Feed) -> Option<u8> need
         feed.last = move json
     }
     s.external = true
-    if mode == "--workspace" {
-        s.save_path = path.clone()
-        s.saved = board_json(board)
-    }
     install(mut s,move board,if mode == "--watch" { "Watching file" } else { "Local file" })
     fit(mut s)
     .None
 }
 
-// Only --workspace sets save_path. Never run this from the watch refresh path.
+// Never run this from the watch refresh path.
 priv fn mount_workspace(mut s: State) -> Option<u8> needs { std.sys.Process,std.sys.Clock,std.sys.Stdio } {
     if !s.scripts || s.save_path.is_empty() { return .None }
     // Keep all renders private until the last page succeeds.
@@ -101,24 +97,6 @@ priv fn mount_workspace(mut s: State) -> Option<u8> needs { std.sys.Process,std.
     s.board = std.mem.replace(mut staging.board,Board { title:"",widgets:[] })
     fit(mut s)
     .None
-}
-
-priv fn save_workspace(mut s: State) -> bool needs { std.sys.Fs } {
-    if s.toolkit || s.held.is_some() || s.busy { return false }
-    let json = board_json(s.board)
-    if json == s.saved { return false }
-    if json.len() > MAX_JSON { s.source = "Too large to save"; return false }
-    let bytes = std.bytes.of_str(json)
-    std.sys.Fs.write_atomic(s.save_path,bytes.view_of()) catch {
-        std.sys.IoError { .. } => {
-            s.source = "Save failed"
-            s.save_path = ""
-            return true
-        }
-    }
-    s.saved = move json
-    s.source = "Saved"
-    true
 }
 
 // A file can only be selected on the command line. Components cannot read

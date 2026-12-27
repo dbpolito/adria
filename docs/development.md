@@ -81,13 +81,19 @@ npm run studio -- build Combined.js Contacts.js Summary.js
 ./adria --page Combined.js
 ```
 
-To persist records, create a workspace once and reopen it with the two
-flags shown below. Studio refuses to overwrite existing outputs.
+To persist records, create a workspace directory once and reopen it.
+Studio calls the native `--init-workspace` command, which refuses to overwrite existing outputs.
 
 ```sh
-npm run studio -- workspace team.json examples/crm.js examples/planner.js examples/insights.js
-./adria --scripts --workspace team.json
+npm run studio -- workspace team examples/crm.js examples/planner.js examples/insights.js
+./adria --workspace team
 ```
+
+`app/storage.blood` uses Blood's `bsqlite` package. `app_state(id, state)`
+holds one JSON document per app, and `workspace.revision` detects stale
+Adria writers. SQL runs in the native host. The browser demo still compiles
+from source without opening a native workspace. Database transactions cover
+live data; each source, defaults and layout file is replaced separately.
 
 ## Checks and releases
 
