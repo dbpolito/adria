@@ -1,0 +1,91 @@
+namespace adria
+
+// Only the host resolves imports. The worker, snapshots and browser receive
+// one self-contained function. Keep the boundaries for inspection and editing.
+priv struct PageFiles {
+    entry:str
+    names:Vec<str> = []
+    pages:Vec<str> = []
+}
+
+priv fn page_import(name:str) -> str { "import $name from \"./pages/$name.js\"" }
+
+priv fn page_files(program:str) -> PageFiles fails { kit.InvalidBoard } {
+    let files = PageFiles { entry:program.clone() }
+    if !program.contains("\n// @adria-page ") { return move files }
+    let sections = program.split("\n// @adria-main\n")
+    if sections.len() != 2 { fail kit.InvalidBoard { message:"Missing page boundary." } }
+    let blocks = sections[0].split("\n// @adria-page ")
+    let entry = ""
+    for j in 1..blocks.len() {
+        let block = blocks[j]
+        let end = block.find("\n") ?? fail kit.InvalidBoard {}
+        let name = block[0..end].clone()
+        let source = "export default ${block[end+1..block.len()]}"
+        if page_name(source)? != name || files.names.contains(name) || files.names.len() >= 8 { fail kit.InvalidBoard {} }
+        entry.push("${page_import(name)}\n")
+        files.names.push(move name)
+        files.pages.push(move source)
+    }
+    entry.push("\n${blocks[0]}\n${sections[1]}")
+    files.entry = move entry
+    move files
+}
+
+priv fn assemble_pages(entry:str,names:Vec<str>,pages:Vec<str>) -> str fails { kit.InvalidBoard } {
+    let body = entry.replace("\r\n","\n").trim()
+    if names.is_empty() { return move body }
+    for name in names {
+        let line = "${page_import(name)}\n"
+        if !body.starts_with(line) { fail kit.InvalidBoard { message:"Keep page imports in order when editing in Adria." } }
+        body = body[line.len()..body.len()].trim()
+    }
+    let first = body.find("\n") ?? fail kit.InvalidBoard {}
+    let code = body[0..first].clone()
+    if !code.ends_with("{") { fail kit.InvalidBoard { message:"Start the page function body on a new line." } }
+    for j in 0..names.len() {
+        let page = pages[j].trim()
+        if page_name(page)? != names[j] { fail kit.InvalidBoard { message:"Expected export default function ${names[j]} in pages/${names[j]}.js" } }
+        code.push("\n// @adria-page ${names[j]}\n${page[15..page.len()]}")
+    }
+    code.push("\n// @adria-main${body[first..body.len()]}")
+    check_program(code)?
+    move code
+}
+
+priv fn linked_source(path:str,source:str) -> str needs { std.sys.Fs }
+    fails { kit.InvalidBoard,std.sys.IoError,std.Malformed } {
+    if !source.trim().starts_with("import ") { return source.clone() }
+    let names:Vec<str> = []
+    let pages:Vec<str> = []
+    let root = std.path.parent(path) ?? "."
+    let dir = "$root/pages"
+    if std.sys.Fs.lstat(dir)?.kind != .Dir { fail kit.InvalidBoard {} }
+    let size = source.len()
+    for raw_line in source.trim().split("\n") {
+        let line = raw_line.trim()
+        if !line.starts_with("import ") { break }
+        let parts = line.split(" ")
+        if parts.len() != 4 || !identifier(parts[1]) || line != page_import(parts[1]) ||
+            names.contains(parts[1]) || names.len() >= 8 { fail kit.InvalidBoard { message:"Use up to eight unique imports from ./pages/Name.js." } }
+        let file = "$dir/${parts[1]}.js"
+        if std.sys.Fs.lstat(file)?.kind != .File { fail kit.InvalidBoard {} }
+        let page = load_document(file)?
+        size += page.len()
+        if size > MAX_PROGRAM { fail kit.InvalidBoard {} }
+        names.push(parts[1].clone())
+        pages.push(move page)
+    }
+    assemble_pages(source,names,pages)?
+}
+
+priv fn edit_module(program:str,part:str,source:str) -> str fails { kit.InvalidBoard } {
+    let files = page_files(program)?
+    if files.names.is_empty() { return source.clone() }
+    if part.ends_with(".js") {
+        for j in 0..files.names.len() {
+            if part == "${files.names[j]}.js" { files.pages[j] = source.clone() }
+        }
+    } else { files.entry = source.clone() }
+    assemble_pages(files.entry,files.names,files.pages)?
+}

@@ -150,7 +150,7 @@ test('Wasm / templates mount, validate and update records through the shared wor
   assert.ok(page.state.tags.includes('Research'))
   click('Next')
   click('Finish')
-  assert.equal(page.state.ready,1)
+  assert.equal(page.state.route,'ready')
   assert.ok(paint(page).runs.some(r=>r.text==='Studio'))
 })
 
@@ -206,7 +206,7 @@ test('Wasm / related contacts, task edits and regional sales update their views'
   const contact=page.detail.column[2].row[2]
   page=act(page,contact.onClick.script)
   assert.deepEqual(page.detail.trail,['Northwind','New contact'])
-  assert.equal(act(page,'back:0').state.mode,0)
+  assert.equal(act(page,'back:0').state.route,'accounts')
   assert.equal(act(page,'back:1',{company:'Draft'}).state.company,'Draft')
   page=act(page,page.detail.column.at(-1).buttonGroup[1].onClick.script,{person:'Bee',email:'bee@example.org'})
   assert.equal(page.state.contacts.at(-1).company,'co1')
@@ -319,7 +319,7 @@ test('Wasm / units stay outside the editor and field errors replace help',async 
 })
 
 test('fluent controls render in Blood and dispatch submit, click and reset',async t=>{
-  const program=readFileSync('examples/fluent.js','utf8')
+  const program=readFileSync('examples/pages/GreetingForm.js','utf8')
   const state=JSON.parse(readFileSync('examples/fluent.state.json'))
   assert.deepEqual(state,{name:'',greeting:'Hello!'})
   let page=run({id:'greeting',title:'Greeting',position:[0,0,0],state,preview:{text:'Greeting'},program})

@@ -1,5 +1,5 @@
 {
-  "view":0, "lane":0, "row":0, "sort":0, "page":0,
+  "route":"board", "view":0, "lane":0, "row":0, "sort":0, "page":0,
   "editing":"", "name":"", "notes":"", "sequence":{"next":5},
   "lanes":[{"id":"todo","name":"To do"},{"id":"doing","name":"In progress"},{"id":"done","name":"Done"}],
   "tasks":[

@@ -1,4 +1,6 @@
-export default function Controls({ ui, state }) {
+export default function Controls(context) {
+// @adria-page Buttons
+function Buttons({ ui, state }) {
   const save = () => state.saved = 1
   return ui.column(
     ui.text("Button variants").size("title"),
@@ -20,4 +22,7 @@ export default function Controls({ ui, state }) {
       .confirmDiscard().secondary("Cancel").primary(ui.button("Save").onClick(save)),
     ui.text("Action completed").color("success").show("saved")
   )
+}
+// @adria-main
+  return Buttons(context)
 }

@@ -1,29 +1,16 @@
 export default function Directory({ ui, state }) {
+// @adria-page Members
+function Members({ ui, state, go }) {
   function activate(person) {
     person.status = "Active"
   }
   function edit(person) {
     state.row = person ? state.people.indexOf(person) + 1 : 0
     state.draft = person ? person.name : ""
-    state.editing = 1
+    go("member")
   }
   const add = () => edit()
-  function save() {
-    const name = state.draft.trim()
-    if (state.row) state.people[state.row - 1].name = name
-    else state.people.push({ name, plan: "Team", status: "Trial" })
-    state.editing = 0
-    state.query = ""
-  }
-  const close = () => state.editing = 0
-  const editor = () => ui.form(
-    ui.input("draft").label("Name").required().maxLength(60),
-    ui.buttonGroup(
-      ui.button("Cancel").onClick(close),
-      ui.button("Save").variant("primary").submit()
-    )
-  ).onSubmit(save)
-  const list = () => ui.column(
+  return ui.column(
     ui.text("Members").size("title"),
     ui.row(
       ui.input("query").hint("Search members").clearable(true),
@@ -55,8 +42,26 @@ export default function Directory({ ui, state }) {
       empty: ui.emptyState("No members", "Add a member to get started.", ui.button("Add").onClick(add))
     })
   )
-  return ui.pages({
-    render: list,
-    children: [{ when: state.editing, title: state.row ? "Edit member" : "Add member", render: editor, back: close }]
+}
+// @adria-page Member
+function Member({ ui, state, back }) {
+  return ui.form(
+    ui.input("draft").label("Name").required().maxLength(60),
+    ui.buttonGroup(
+      ui.button("Cancel").onClick(back),
+      ui.button("Save").variant("primary").submit()
+    )
+  ).onSubmit(() => {
+    const name = state.draft.trim()
+    if (state.row) state.people[state.row - 1].name = name
+    else state.people.push({ name, plan: "Team", status: "Trial" })
+    state.query = ""
+    back()
+  })
+}
+// @adria-main
+  return ui.routes("route", {
+    members: { render: Members },
+    member: { parent: "members", title: state.row ? "Edit member" : "Add member", render: Member }
   })
 }

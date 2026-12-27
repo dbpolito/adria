@@ -27,7 +27,55 @@ or `.remove(id)` in an event handler. The page controls relationship rules
 such as preventing deletion of a company with contacts. Table selection is
 positional, so capture the ID before opening an editor.
 
-### Child pages
+### Linked page files
+
+The native CRM starts in `examples/crm.js`. Its list, account editor and
+contact form live in `examples/pages/Accounts.js`, `Account.js` and
+`Contact.js`. Run `./adria --showcase` and press ⌘I (Ctrl+I on Linux and
+Windows) inside the CRM to switch files. In a persistent workspace these
+files live beside `apps/crm/index.js` in its `pages/` directory.
+
+Start with `{"route":"accounts","company":""}` and an entry such as:
+
+```js
+import Accounts from "./pages/Accounts.js"
+import Account from "./pages/Account.js"
+
+export default function CRM({ ui }) {
+  return ui.routes("route", {
+    accounts: { render: Accounts },
+    account: { parent: "accounts", title: "New account", render: Account }
+  })
+}
+```
+
+`pages/Accounts.js`:
+
+```js
+export default function Accounts({ ui, go }) {
+  return ui.button("New account").onClick(() => go("account"))
+}
+```
+
+`pages/Account.js`:
+
+```js
+export default function Account({ ui, back }) {
+  return ui.column(ui.input("company").label("Company"), ui.button("Cancel").onClick(back))
+}
+```
+
+Only the active page renders. Pages share `state` and receive `ui`,
+`literal`, `go` and `back`. Each `parent` adds a breadcrumb. The optional
+`leave` callback runs when navigating back past that page. The route field
+is a string; choose its initial value in the app's defaults.
+
+Adria accepts up to eight local default imports in the exact form above.
+Keep them at the top, one per line. Each filename must match its exported
+function name. The desktop host bundles them before running the sandbox.
+Browser previews and downloadable scripts contain the complete bundle.
+
+### Inline child pages
 
 Use `ui.pages` as the page detail. Each level picks one child whose `when`
 is true. Only the active page calls `render`, so hidden forms do not run

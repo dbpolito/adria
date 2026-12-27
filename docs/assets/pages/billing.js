@@ -1,4 +1,6 @@
-export default function Billing({ ui, state }) {
+export default function Billing(context) {
+// @adria-page Invoice
+function Invoice({ ui, state }) {
   return ui.form(
     ui.breadcrumbs("Workspace", "Billing"),
     ui.text("Invoice details").size("title"),
@@ -11,4 +13,7 @@ export default function Billing({ ui, state }) {
     ui.button("Save invoice").icon("checkmark").size("md").variant("primary").key("save").submit(),
     ui.badge("Invoice saved").icon("checkmark").color("success").show("saved")
   ).onSubmit(() => state.saved = 1)
+}
+// @adria-main
+  return Invoice(context)
 }

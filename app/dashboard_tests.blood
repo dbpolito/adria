@@ -1,5 +1,27 @@
 namespace adria
 
+test "linked pages inspect, copy and edit one source file at a time" {
+    let s = State { board:toolkit_board(),save_path:"Test.workspace" }
+    let entry = "import List from \"./pages/List.js\"\n\nexport default function App({ui}) {\n  return List({ui})\n}"
+    let page = "export default function List({ui}) { return ui.text('Items') }"
+    let code = assemble_pages(entry,["List"],[page.clone()])?
+    s.board.widgets[0].program = code.clone()
+    focus(mut s,0)
+    s.progress = 1.0
+    let scene = ui.Scene.open<Msg>(256,470.0,790.0)
+    let shell = ui.FakeShell {}
+    let _ = on(mut s,.Inspect,ui.Cmds.new<Msg>())
+    assert inspect_text(s.board.widgets[0],"Script") == entry
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let body = ui.key("root").child("detail").child("page")
+    scene.input_with(mut s,.Activate { id:body.child("files0").child("List.js") },draw,on)
+    let _ = on(mut s,.CopySource,ui.Cmds.new<Msg>())
+    assert s.copy_source == .Some(page.clone())
+    let edited = edit_module(code,s.code.part,page.replace("Items","Orders"))?
+    let files = page_files(edited)?
+    assert files.entry == entry && files.pages[0].contains("Orders")
+}
+
 test "inspector renders decoded JavaScript and copies the active source without changing it" {
     let s = State { board:toolkit_board() }
     let program = "export default function Page() {\n\n  // Review\n  return ui.text(\"Hello, 世界\")\n}"

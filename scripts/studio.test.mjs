@@ -55,12 +55,47 @@ test('persistent workspace starts with three distinct applications and cannot be
     for(const key of ['program','state','initialState','detail','preview']) assert.ok(!(key in w))
     assert.equal(readFileSync(join(file,'apps',w.id,'index.js'),'utf8').trim(),readFileSync(`examples/${w.id}.js`,'utf8').trim())
   }
+  const account=join(file,'apps/crm/pages/Account.js')
+  assert.equal(readFileSync(account,'utf8').trim(),readFileSync('examples/pages/Account.js','utf8').trim())
+  writeFileSync(account,readFileSync(account,'utf8').replace('Save account','Save changes'))
+  const run=()=>spawnSync(process.platform==='win32'?'./adria.exe':'./adria',['--compile-workspace',file],{encoding:'utf8'})
+  const reopened=run()
+  assert.equal(reopened.status,0,reopened.stderr)
+  assert.match(JSON.parse(reopened.stdout).widgets[0].program,/Save changes/)
+  writeFileSync(account,'export default function Wrong() {}')
+  assert.notEqual(run().status,0)
   const db=new DatabaseSync(join(file,'state.sqlite'),{readOnly:true})
   try {
     assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok')
     assert.equal(db.prepare('SELECT count(*) AS total FROM app_state').get().total,3)
   } finally { db.close() }
   assert.equal(create().status,1)
+})
+
+test('every showcase app opens from editable local files with the current example layout',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'adria-examples-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const root=join(dir,'Examples')
+  const call=mode=>spawnSync(process.platform==='win32'?'./adria.exe':'./adria',[mode,root],{encoding:'utf8'})
+  const created=call('--init-examples')
+  assert.equal(created.status,0,created.stderr)
+  assert.notEqual(call('--init-examples').status,0)
+  const reopened=call('--compile-workspace')
+  assert.equal(reopened.status,0,reopened.stderr)
+  const {widgets}=JSON.parse(reopened.stdout)
+  assert.equal(widgets.length,29)
+  for(const w of widgets) {
+    const path=join(root,'apps',w.id)
+    JSON.parse(readFileSync(join(path,'index.state.json')))
+    if(!w.program) continue
+    const source=readFileSync(join(path,'index.js'),'utf8')
+    if(w.program.startsWith('export default function')) {
+      assert.match(source,/^import /,w.id)
+      assert.doesNotMatch(source,/@adria-page/)
+      for(const [,name] of source.matchAll(/^import (\w+) from/gm))
+        assert.match(readFileSync(join(path,'pages',name+'.js'),'utf8'),/^export default function /)
+    } else assert.equal(source.trim(),w.program.trim())
+  }
 })
 
 test('migrate a snapshot, edit source and defaults, and reopen with SQLite live data',t=>{
@@ -86,7 +121,7 @@ test('migrate a snapshot, edit source and defaults, and reopen with SQLite live 
   assert.equal(reopen().detail.text,'Updated 42')
   writeFileSync(path,'broken')
   assert.notEqual(call('--compile-workspace',root).status,0)
-  writeFileSync(path,scene.widgets[0].program)
+  writeFileSync(path,readFileSync('examples/counter.js'))
   rmSync(join(root,'state.sqlite'))
   assert.equal(reopen().state.count,2)
 })

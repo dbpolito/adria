@@ -1,14 +1,5 @@
-export default function Billing({ ui, state }) {
-  return ui.form(
-    ui.breadcrumbs("Workspace", "Billing"),
-    ui.text("Invoice details").size("title"),
-    ui.input("reference").label("Reference").readOnly().copyable(),
-    ui.input("email").label("Send to").hint("billing@example.com")
-      .description("We'll send the receipt here.").required().email().maxLength(120).clearable(true),
-    ui.decimal("amount").label("Amount").prefix("$").min(-1000).max(5000).required(),
-    ui.select("cycle").label("Frequency").options(["Monthly", "Yearly"])
-      .descriptions(["Every month", "Once a year"]),
-    ui.button("Save invoice").icon("checkmark").size("md").variant("primary").key("save").submit(),
-    ui.badge("Invoice saved").icon("checkmark").color("success").show("saved")
-  ).onSubmit(() => state.saved = 1)
+import Invoice from "./pages/Invoice.js"
+
+export default function Billing(context) {
+  return Invoice(context)
 }

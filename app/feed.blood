@@ -27,7 +27,7 @@ priv fn configure(args: Vec<str>,mut s: State,mut feed: Feed) -> Option<u8> need
         return .Some(0)
     }
     if args.len() != 2 || !kit.one_of(mode,["--scene","--watch","--validate"]) {
-        std.sys.Stdio.eprintln("Usage: adria [--light] [--accent COLOR] [--page FILE.js ... | --compile-page FILE.js ... | --showcase | --gallery | --playground | --apps | --kit | --catalog | --dump-demo | --dump-kit | --scene FILE | --workspace DIR | --init-workspace DIR [FILE.js ...] | --import-workspace DIR FILE.json | --compile-workspace DIR | --watch FILE | --validate FILE]")
+        std.sys.Stdio.eprintln("Usage: adria [--light] [--accent COLOR] [--page FILE.js ... | --compile-page FILE.js ... | --showcase | --gallery | --playground | --apps | --kit | --catalog | --dump-demo | --dump-kit | --scene FILE | --workspace DIR | --init-examples DIR | --init-workspace DIR [FILE.js ...] | --import-workspace DIR FILE.json | --compile-workspace DIR | --watch FILE | --validate FILE]")
         return .Some(if mode == "--help" { 0 } else { 2 })
     }
     let path = args[1]

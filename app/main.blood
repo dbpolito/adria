@@ -29,6 +29,7 @@ priv struct State {
     hover_action: ui.Id = ui.Id.none()
     document: Option<(u64,str,str)> = .None
     save_path: str = ""
+    source_files: Map<str,str> = Map.new()
     saved: str = ""
     manifest: str = ""
     revision: i64 = 0
@@ -499,7 +500,7 @@ pub fn main() -> u8 {
                 state.scripts = true
                 let _ = args.remove(0) ?? ""
             }
-            if args.len() >= 2 && kit.one_of(args[0],["--workspace","--init-workspace","--import-workspace","--compile-workspace"]) {
+            if args.len() >= 2 && kit.one_of(args[0],["--workspace","--init-workspace","--init-examples","--import-workspace","--compile-workspace"]) {
                 if workspace_command(args,mut state) is .Some(code) { return code }
                 args = []
             } else if args.len() == 1 && kit.one_of(args[0],["--showcase","--compile-demo","--gallery"]) {
@@ -515,12 +516,21 @@ pub fn main() -> u8 {
                 args = []
             }
             if args.len() == 1 && args[0] == "--kit" { state.scripts = true }
-            if args.len() == 1 && args[0] == "--apps" {
+            let apps = args.len() == 1 && args[0] == "--apps"
+            if apps {
                 args = ["--scene","examples/apps.json"]
                 state.scripts = true
             }
             let result: Option<u8> = if args.is_empty() { .None } else { configure(args,mut state,mut feed) }
             if result is .Some(code) { return code }
+            if apps {
+                let board = std.mem.replace(mut state.board,Board { title:"",widgets:[] })
+                example_actions(mut state,mut board) catch { _ => {
+                    std.sys.Stdio.eprintln("Check the example scripts in examples/actions/.")
+                    return 2
+                } }
+                state.board = move board
+            }
         }
         let window = ui.Window.open(1080.0, 790.0, "Adria", .Dark, .Standard { unified_toolbar:true, min_w_pt: 470.0, min_h_pt: 480.0 })
         if !window.is_open() { return 2 }

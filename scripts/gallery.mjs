@@ -1,5 +1,6 @@
-import {writeFile} from "node:fs/promises"
+import {readFile,writeFile} from "node:fs/promises"
 
+const program = async id => (await readFile(new URL(`../examples/actions/${id}.js`,import.meta.url),"utf8")).trim()
 const text = text => ({text})
 const caption = text => ({text,size:"small",color:"muted"})
 const column = (...column) => ({column})
@@ -25,13 +26,7 @@ app("pipeline","Sales pipeline","mint",{
     row(action("Publish forecast","publish"),{link:"View revenue",bind:"revenue",color:"blue"}),
     {key:"summary",callout:"Current forecast: $3,200 closed.",color:"mint"}
   ),{
-    program:`const amounts=state.columns.map(stage=>state.deals.reduce((sum,d)=>sum+(d.column===stage.id?d.amount:0),0))
-const won=state.deals.filter(d=>d.column==="Won").length
-const revenue="$"+amounts[2].toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g,",")
-return batch(update({state:{revenue,won}}),
-  replace("summary",{key:"summary",callout:won+" won · "+revenue+" closed.",color:"mint"}),
-  update({state:{revenue,won,amounts}},"revenue"),
-  replace("deals",{key:"deals",bars:amounts,color:"mint"},"revenue"))`
+    program:await program("pipeline")
   })
 
 const series = [[22,39,44,35,54,65,61,80],[12,25,20,40,30,49,42,55]]
@@ -95,23 +90,14 @@ app("budget","Budget sheet","amber",{cells:"Design|12|95|Engineering|28|120|Rese
     {key:"result",column:[{kpi:"{total}",label:"Projected cost",color:"amber"},{bars:[1140,3360,640],color:"amber"}]},
     {accordion:[{gantt:[[0,4],[2,9],[5,11]],options:["Design","Engineering","Research"],bind:"phase"}],bind:"timeline",label:"Delivery timeline"}
   ),{
-    program:`const items=state.cells.split("|")
-const costs=[0,3,6].map(i=>Number(items[i+1])*Number(items[i+2]))
-if(!costs.every(x=>Number.isSafeInteger(x)&&x>=0))return replace("result",{key:"result",callout:"Use nonnegative whole dollar costs.",tone:"error"})
-const total="$"+costs.reduce((a,b)=>a+b,0).toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g,",")
-return batch(update({state:{total,costs}}),replace("result",{key:"result",column:[
- {kpi:total,label:"Projected cost",color:"amber"},{bars:costs,color:"amber"},
- repeat(costs,(cost,j)=>({text:literal(items[j*3])+"     $"+cost}))]}))`})
+    program:await program("budget")})
 
 app("messages","Team thread","rose",{draft:"",count:2,messages:[["Ana","Can we ship the new report?"],["Ivy","Checking the forecast."]]},
   column({size:"small",text:"TEAM THREAD",color:"rose"},{size:"title",text:"{count} messages"},{text:"Release review"}),
   column({key:"thread",column:[{callout:"Can we ship the new report?",tone:"neutral",label:"Ana"},{callout:"Checking the forecast.",tone:"neutral",label:"Ivy",color:"blue"}]},
     {input:"draft",hint:"Write a message…",onSubmit:{script:"post"}}, {...action("Post locally","post","rose"),required:["draft"]},
     caption("Local thread. No messages leave this canvas.")),
-  {program:`if(!state.draft.trim()) throw Error("Write a message first")
-const messages=[...state.messages,["You",state.draft.slice(0,150)]].slice(-12)
-return batch(update({state:{messages,count:messages.length,draft:""}}),
- replace("thread",{key:"thread",...repeat(messages,([label,message])=>({callout:literal(message),tone:"neutral",label,color:label==="You"?"rose":"blue"}))}))`})
+  {program:await program("messages")})
 
 app("custom","Custom components","blue",{seed:5,arms:7,mode:0,drawing:"",points:"12,40,42,20,65,75,88,50",node:1,offset:"0",inspect:0,source:"pipeline",expr:"widget(state.source).state",out:""},
   column({size:"title",text:"PsychoScript"},{size:"small",text:"Drop source: {source}",color:"blue"},{sparkline:[2,8,1,6,3,7,2]}),
@@ -124,9 +110,7 @@ app("custom","Custom components","blue",{seed:5,arms:7,mode:0,drawing:"",points:
     column(caption("Scroll to inspect the event log."),{virtualList:Array.from({length:250},(_,i)=>`Event ${i+1}   ·   ${["Document loaded","Rendered","Updated"][i%3]}`),page:"offset",limit:9}),
     column(caption("Drop another widget on this one to change the source. Current source: {source}"),{console:"expr",bind:"out"},{jsonViewer:"state",bind:"inspect"})
   ],options:["PsychoScript","Sketch","Workflow","Event log","Console"],bind:"mode",color:"blue"},
-  {drop:"source",program:`const point=j=>[50+34*Math.cos(j*2*Math.PI/state.arms),50+44*Math.sin(j*2*Math.PI/state.arms)]
-const canvas=Array.from({length:state.arms},(_,j)=>({line:[...point(j),...point(j+state.seed)],color:["mint","blue","rose","lilac"][j%4]}))
-return replace("art",{key:"art",canvas})`})
+  {drop:"source",program:await program("custom")})
 
 await writeFile(new URL("../examples/apps.json",import.meta.url),JSON.stringify({title:"Application studio",widgets:apps},null,1)+"\n")
 
@@ -142,33 +126,6 @@ const planner = {
       {input:"title",hint:"Event title"},{timePicker:"time",label:"Start time"},{...action("Add event","add"),required:["title"]})),
     caption("Select a day to see its events. Events are local to this workspace.")
   ),
-  program:`let {month,year,day}=state
-if (event==="prev"||event==="next") {
- month += event==="prev" ? -1 : 1
- if(month===0){month=12;year=String(Number(year)-1)}
- if(month===13){month=1;year=String(Number(year)+1)}
- day=1
-}
-const same = item => item.month===month && item.year===year && item.day===day
-if(event==="add"){
- if(!state.title.trim())throw Error("Enter a title")
- if(state.events.length>=60)throw Error("Schedule full")
- state.events.push({month,year,day,time:state.time,title:state.title.trim().slice(0,100)})
-}
-if (event.startsWith("remove:")) {
- const ix=Number(event.slice(7))
- if(!state.events[ix] || !same(state.events[ix])) throw Error("Refresh the selected day first")
- state.events.splice(ix,1)
-}
-const items=state.events.map((item,ix)=>({...item,ix})).filter(same).sort((a,b)=>a.time<b.time?-1:a.time>b.time?1:0)
-if(items.length>16)throw Error("Choose another day")
-return batch(
- update({state:{day,month,year,count:items.length,title:event==="add"?"":state.title,events:state.events}}),
- replace("month",{key:"month",calendar:"day",year:Number(year),month,color:"mint",onChange:{script:"list"}}),
- replace("events",{key:"events",show:"day",equals:day,...repeat(items,item=>({row:[
-   {text:item.time+" · "+literal(item.title)},
-   {button:"Remove",confirm:"Remove this local event?",size:"small",color:"rose",onClick:{script:"remove:"+item.ix}}
- ]}))})
-)`
+  program:await program("calendar")
 }
 await writeFile(new URL("../examples/schedule.json",import.meta.url),JSON.stringify({title:"Schedule",widgets:[planner]},null,2)+"\n")

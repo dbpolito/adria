@@ -171,7 +171,8 @@ for(const [id,height] of Object.entries({controls:430,billing:560,directory:370,
   const file=`examples/${id}.js`
   const {widgets}=JSON.parse(execFileSync('./adria',['--compile-page',file]))
   recipes[id]={height,widgets}
-  for(const ext of ['js','state.json']) write(`assets/pages/${id}.${ext}`,read(`examples/${id}.${ext}`))
+  write(`assets/pages/${id}.js`,widgets[0].program+'\n')
+  write(`assets/pages/${id}.state.json`,read(`examples/${id}.state.json`))
   guide=guide.replace(`<!-- ${id} -->`,()=>`${playground('recipe='+id,id,height,'..')}
 
 [${id}.js](/assets/pages/${id}.js) · [${id}.state.json](/assets/pages/${id}.state.json)`)

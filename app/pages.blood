@@ -4,6 +4,18 @@ priv fn showcase_paths() -> Vec<str> {
     ["examples/customers.js","examples/analytics.js","examples/projects.js","examples/settings.js"]
 }
 
+// Snapshot examples keep their declarative layouts. Read action code from
+// the same source files used by the portable fixture generator.
+priv fn example_actions(mut s:State,mut board:Board) needs { std.sys.Fs } fails { std.sys.IoError,std.Malformed,kit.InvalidBoard } {
+    for w in mut board.widgets {
+        if w.program.is_empty() { continue }
+        let file = "${w.id}.js"
+        w.program = load_document("examples/actions/$file")?.trim()
+        check_program(w.program)?
+        s.source_files.insert(w.id.clone(),move file)
+    }
+}
+
 // Desktop and --compile-demo share the same pages and scene fixtures.
 priv fn load_demo(mut s:State) -> Option<u8> needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
     let paths = showcase_paths()
@@ -20,6 +32,10 @@ priv fn load_demo(mut s:State) -> Option<u8> needs { std.sys.Fs,std.sys.Stdio,st
         }
         let scene = parse_board(text) catch { _ => {
             std.sys.Stdio.eprintln("Invalid demo scene: $name")
+            return .Some(2)
+        } }
+        example_actions(mut s,mut scene) catch { _ => {
+            std.sys.Stdio.eprintln("Check the example scripts in examples/actions/.")
             return .Some(2)
         } }
         for widget in scene.widgets {
@@ -204,7 +220,7 @@ priv fn load_pages(mut s: State,paths: Vec<str>,title: str,emit: bool) -> Option
     s.external = true
     s.scripts = true
     for path in paths {
-        let source = load_document(path) catch { _ => {
+        let source = try { linked_source(path,load_document(path)?)? } catch { _ => {
             std.sys.Stdio.eprintln("$path: cannot read page. Expected UTF-8 source up to $MAX_PROGRAM bytes.")
             return .Some(2)
         } }
@@ -231,6 +247,8 @@ priv fn load_pages(mut s: State,paths: Vec<str>,title: str,emit: bool) -> Option
             std.sys.Stdio.eprintln("$path: ${s.feedback}")
             return .Some(2)
         }
+        let name = path.replace("\\","/").split("/")
+        s.source_files.insert(s.board.widgets[s.board.widgets.len()-1].id.clone(),name[name.len()-1].clone())
     }
     if emit {
         std.sys.Stdio.write_out("${board_json(s.board)}\n") catch { std.sys.IoError { .. } => return .Some(1) }
@@ -248,7 +266,7 @@ priv fn edit_page(mut s: State) needs { Trackpad } {
     let w = s.board.widgets[i]
     let state_edit = s.inspect && s.code.part == "State" && w.program.trim().starts_with("export default function")
     let text = if state_edit { inspect_text(w,"State") }
-        else if w.program.trim().starts_with("export default function") { w.program.clone() }
+        else if w.program.trim().starts_with("export default function") { inspect_text(w,if s.inspect && s.code.part.ends_with(".js") { s.code.part.clone() } else { "Script" }) }
         else { "export default function Page({ ui, state }) {\n  return ui.text(\"Hello\").size(\"title\")\n}" }
     let input = std.bytes.of_str(text)
     let kind = std.bytes.of_str(if state_edit { "stateEditor" } else { "codeEditor" })
@@ -265,7 +283,10 @@ priv fn edit_page(mut s: State) needs { Trackpad } {
         }
         return
     }
-    stage_page(mut s,code,.Some(i)) catch {
+    let program = edit_module(w.program,if s.inspect { s.code.part.clone() } else { "Script" },code) catch {
+        kit.InvalidBoard { message } => { s.feedback = if message.is_empty() { "Invalid page module." } else { message }; return }
+    }
+    stage_page(mut s,program,.Some(i)) catch {
         kit.InvalidBoard { message } => { s.feedback = if message.is_empty() { "Invalid page state or layout." } else { message } }
         std.json.Bad { .. } => { s.feedback = "Invalid page data." }
     }

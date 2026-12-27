@@ -103,7 +103,13 @@ priv struct SourceCode {
 }
 
 priv fn inspect_text(w: kit.Widget,part: str) -> str {
-    if part == "Script" { return w.program.clone() }
+    if part == "Script" || part.ends_with(".js") {
+        let files = page_files(w.program) ?? return w.program.clone()
+        for j in 0..files.names.len() {
+            if part == "${files.names[j]}.js" { return files.pages[j].clone() }
+        }
+        return files.entry.clone()
+    }
     let json = if part == "State" { kit.state_json(w.state) }
         else if part == "Initial" { if w.initial_state.is_empty() { kit.state_json(w.state) } else { w.initial_state.clone() } }
         else { w.schema.clone() }
@@ -143,30 +149,60 @@ priv fn sync_source_scroll_at(mut s: State,mut scene: ui.Scene<Msg>,page: ui.Id)
 }
 
 priv fn inspector(s: State,w: kit.Widget,width: f32,mut v: ui.View<Msg>) {
-    source_panel(w,s.code,source_id(w,s.code.part),s.source_top,width,false,mut v)
+    let entry = if !s.save_path.is_empty() { "index.js" } else { s.source_files.lookup(w.id) ?? "Script" }
+    source_panel(w,s.code,source_id(w,s.code.part),s.source_top,width,false,mut v,entry)
 }
 
-priv fn source_panel(w: kit.Widget,code: SourceCode,id: str,scroll_top: u64,width: f32,compact: bool,mut v: ui.View<Msg>) {
+priv fn source_tab(t:kit.Theme,active:bool,part:str,label:str,mut v:ui.View<Msg>) {
+    let style = v.style(ui.Style { bg:.Some(if active { kit.ink(t.elevated) } else { ui.Color.clear() }),
+        hover_bg:.Some(kit.ink(t.elevated)),radius:6.0,pad:ui.Insets.xy(9.0,5.0),
+        color:.Some(kit.ink(if active { t.text } else { t.muted })),font:ui.Font.sized(13.0,if active { ui.FACE_SEMIBOLD } else { 0 }) })
+    v.button_styled(part,label,style,.InspectPart(part.clone()))
+}
+
+priv fn source_panel(w: kit.Widget,code: SourceCode,id: str,scroll_top: u64,width: f32,compact: bool,mut v: ui.View<Msg>,entry:str = "Script") {
     let t = w.theme
     let lines = code.lines
     let rows = source_rows(lines,std.num.max(12.0,(width - 98.0) / 8.6).to_u64())
+    let parts:Vec<str> = ["Script"]
+    if !compact {
+        let files = page_files(w.program) ?? PageFiles { entry:"" }
+        for name in files.names { parts.push("$name.js") }
+    }
+    let linked = parts.len() > 1
     let show_title = !compact && width >= 630.0
     let pad = if compact { ui.Insets { top:20.0,bottom:10.0 } } else { ui.Insets { bottom:16.0 } }
     v.row("tools",ui.Box { align:.Center,gap:6.0,pad }) { mut v =>
         if show_title { v.text_box("name",w.title,.Fill,.Hug,kit.font(mut v,20.0,t.text,true)) }
         let page = w.program.trim().starts_with("export default function")
         for part in ["Script","Initial","State","Schema"] {
+            if linked && part == "Script" { continue }
             if (part == "Initial" && !compact && !page) ||
                 (part == "State" && w.state.is_empty() && !page) ||
                 (part == "Schema" && (compact || w.schema.is_empty())) { continue }
-            let active = code.part == part
-            let style = v.style(ui.Style { bg:.Some(if active { kit.ink(t.elevated) } else { ui.Color.clear() }),
-                hover_bg:.Some(kit.ink(t.elevated)),radius:6.0,pad:ui.Insets.xy(9.0,5.0),
-                color:.Some(kit.ink(if active { t.text } else { t.muted })),font:ui.Font.sized(13.0,if active { ui.FACE_SEMIBOLD } else { 0 }) })
-            v.button_styled(part,part,style,.InspectPart(part.clone()))
+            source_tab(t,code.part == part,part,if part == "Script" { entry.clone() } else { part.clone() },mut v)
         }
         if !show_title { v.space() }
         kit.nav_action(mut v,t,"copy","Copy",.CopySource)
+    }
+    if linked {
+        let start:u64 = 0
+        while start < parts.len() {
+            let end = start
+            let span = 0.0
+            while end < parts.len() {
+                let font = ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
+                span += (if end == 0 { v.measure_text(entry,font) } else { v.measure_text(parts[end],font) }) + 26.0
+                if end > start && span > width { break }
+                end += 1
+            }
+            v.row("files$start",ui.Box { gap:6.0,pad:ui.Insets { bottom:8.0 } }) { mut v =>
+                for j in start..end {
+                    source_tab(t,code.part == parts[j],parts[j],if j == 0 { entry.clone() } else { parts[j].clone() },mut v)
+                }
+            }
+            start = end
+        }
     }
     // One native scroll surface. Keep the full document height while only
     // building text nodes for the viewport and a small margin on either side.

@@ -23,6 +23,27 @@ ui.pages = root => {
   })
   return node
 }
+ui.routes = (field,routes) => {
+  const go = name => {
+    if(!Object.hasOwn(routes,name)) throw Error("Unknown page "+name)
+    state[field]=name
+  }
+  const path=[]
+  let name=state[field]
+  while(true) {
+    if(!Object.hasOwn(routes,name) || path.length>8) throw Error("Invalid page route")
+    const page=routes[name]
+    const back=()=>{
+      if(page.parent) go(page.parent)
+      page.leave?.()
+    }
+    path.unshift({title:page.title,back,when:true,render:()=>page.render({ui,state,literal,go,back})})
+    if(!page.parent) break
+    name=page.parent
+  }
+  for(let i=1;i<path.length;i++) path[i-1].children=[path[i]]
+  return ui.pages(path[0])
+}
 ui.component = render => (props={}) => {
   const node=render(props,{ui,state,literal})
   if(!isComponent(node)) throw Error("Custom components must return a UI node")

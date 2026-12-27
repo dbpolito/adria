@@ -78,6 +78,7 @@ priv fn page_prompt(request: str,board: Board,target: Option<u64>) -> str {
         if target == .Some(i) {
             if !w.initial_state.is_empty() { prompt.push("\nInitial state: ${w.initial_state}") }
             prompt.push("\nSource:\n${w.program}")
+            if w.program.contains("// @adria-page ") { prompt.push("\nPreserve every // @adria-page Name and // @adria-main boundary exactly. Each section is a separate file.") }
         }
     }
     prompt.push("\n\nUser request:\n$request")

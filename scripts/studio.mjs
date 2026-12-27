@@ -1,7 +1,7 @@
 // Keep compilation and execution in Adria. The launcher only assembles source.
 import {spawn,spawnSync} from 'node:child_process'
 import {once} from 'node:events'
-import {basename,resolve,join} from 'node:path'
+import {basename,dirname,resolve,join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {existsSync,mkdtempSync,readFileSync,writeFileSync,rmSync,renameSync,watchFile,unwatchFile} from 'node:fs'
 import {transformSync} from 'esbuild'
@@ -42,7 +42,8 @@ function source(file) {
   return text
 }
 export function assemble(page,components) {
-  const script=source(page)
+  const entry=source(page)
+  const script=entry.startsWith('import ') ? JSON.parse(compile([page])).widgets[0].program : entry
   if(!components.length) return script
   const header=script.match(/^export default function\s+\w+\s*\([^)]*\)\s*\{/)
   if(!header) throw Error(`${page}: expected export default function Page({ ui, state }) { ... }`)
@@ -86,17 +87,26 @@ export function watchPage(dir,file,components,notify) {
     writeFileSync(scene+'.next',bundle(dir,file,components).scene)
     renameSync(scene+'.next',scene)
   }
-  const paths=[file,...components,...sidecars.map(ext=>stem(file)+ext)]
+  const pages=()=>Array.from(readFileSync(file,'utf8').matchAll(/^import (\w+) from "\.\/pages\/\1\.js"/gm),
+    ([,name])=>join(dirname(file),'pages',name+'.js'))
+  const paths=new Set([file,...components,...sidecars.map(ext=>stem(file)+ext)])
+  function watchImports() {
+    for(const page of pages()) if(!paths.has(page)) {
+      paths.add(page)
+      watchFile(page,{interval:200},changed)
+    }
+  }
   let timer
   function changed() {
     clearTimeout(timer)
     timer=setTimeout(()=>{
-      try { refresh() } catch(error) { notify(error); return }
+      try { watchImports(); refresh() } catch(error) { notify(error); return }
       notify()
     },100)
   }
   refresh()
   for(const path of paths) watchFile(path,{interval:200},changed)
+  watchImports()
   return {scene,close(){
     clearTimeout(timer)
     for(const path of paths) unwatchFile(path,changed)

@@ -150,7 +150,10 @@ to export Metal captures under `examples/frames/` for visual review.
 
 On first launch `./adria` creates `Adria.workspace/` with all 29 examples.
 Later launches reopen your copy. Use `./adria --showcase` to preview the
-current checkout's examples without saving changes. Click **Accounts CRM**,
+current checkout's examples without saving changes. To get an editable copy
+after an update, run `./adria --init-examples NewExamples` and then
+`./adria --workspace NewExamples`. Existing folders are never overwritten.
+Click **Accounts CRM**,
 **Project planner** or **Sales analytics** to open a full page. Press Escape
 to return to the canvas. Zoom in for live previews, or choose **Fit** for
 the overview. **Gallery** opens all 113 components.
@@ -194,6 +197,9 @@ team/
   workspace.json          Canvas layout and app IDs
   apps/crm/index.js       Editable page source
   apps/crm/index.state.json
+  apps/crm/pages/Accounts.js
+  apps/crm/pages/Account.js
+  apps/crm/pages/Contact.js
   apps/planner/…
   apps/insights/…
   state.sqlite            Live state, one JSON document per app
@@ -247,7 +253,9 @@ component instructions sent to OpenCode.
 **⌘I** opens the page script with syntax highlighting and line numbers.
 Initial, State and Schema show the starting values, live values and type contract.
 **Copy** copies the selected section without line numbers or visual wrapping.
-**⌘E** edits the workspace's `index.js`. On the **State** tab, it edits
+Select a file in the inspector to copy or edit only that file. See
+[linked page files](docs/recipes.md#linked-page-files) for routing and local imports.
+**⌘E** edits the selected file. On the **State** tab, it edits
 live values in SQLite. Apply runs the page with the updated values.
 In `--page` previews, edits stay in memory. **Remix** prepares a page-specific
 request. **⌘K** creates a page from the canvas or replaces the focused page.

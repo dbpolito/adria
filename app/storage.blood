@@ -81,7 +81,8 @@ priv fn read_workspace(mut s:State) needs { std.sys.Fs }
         }
         let source = item.str_or("source","")?
         if !source.is_empty() {
-            let code = workspace_file("$dir/index.js")?.trim()
+            let path = "$dir/index.js"
+            let code = linked_source(path,workspace_file(path)?)?.trim()
             if !kit.one_of(source,["script","page"]) || code.is_empty() || named_page_program(code) != (source == "page") {
                 fail kit.InvalidBoard { message:"Check $dir/index.js and its exported page function." }
             }
@@ -147,7 +148,7 @@ priv fn persist_workspace(mut s:State,move snapshot:str) needs { std.sys.Fs }
             if s.revision > 0 && !code_changed && !defaults_changed && live == kit.state_json(before.state) { continue }
             if code_changed || defaults_changed {
                 require_directory(dir)?
-                if code_changed && !before.program.is_empty() && workspace_file("$dir/index.js")?.trim() != before.program.trim() {
+                if code_changed && !before.program.is_empty() && linked_source("$dir/index.js",workspace_file("$dir/index.js")?)?.trim() != before.program.trim() {
                     fail kit.InvalidBoard { message:"$dir/index.js changed on disk." }
                 }
                 if defaults_changed && !before.initial_state.is_empty() &&
@@ -158,7 +159,25 @@ priv fn persist_workspace(mut s:State,move snapshot:str) needs { std.sys.Fs }
         } else {
             std.sys.Fs.create_dir_mode(dir,448u32)?
         }
-        if code_changed && !w.program.is_empty() { write_document("$dir/index.js","${w.program}\n")? }
+        if code_changed && !w.program.is_empty() {
+            let files = page_files(w.program)?
+            let before = if old is .Some(j) { page_files(previous.widgets[j].program)? } else { PageFiles { entry:"" } }
+            if !files.names.is_empty() {
+                if before.names.is_empty() { std.sys.Fs.create_dir_mode("$dir/pages",448u32)? }
+                else { require_directory("$dir/pages")? }
+                for j in 0..files.names.len() {
+                    let name = files.names[j]
+                    let file = "$dir/pages/$name.js"
+                    if !before.names.contains(name) && std.sys.Fs.exists(file)? { fail kit.InvalidBoard { message:"$file already exists." } }
+                    let same = false
+                    for k in 0..before.names.len() {
+                        if before.names[k] == name && before.pages[k] == files.pages[j] { same = true }
+                    }
+                    if !same { write_document(file,"${files.pages[j]}\n")? }
+                }
+            }
+            if before.entry != files.entry { write_document("$dir/index.js","${files.entry}\n")? }
+        }
         if defaults_changed {
             let defaults = if w.initial_state.is_empty() { live.clone() } else { w.initial_state.clone() }
             write_document("$dir/index.state.json","$defaults\n")?
@@ -202,10 +221,11 @@ priv fn workspace_command(args:Vec<str>,mut s:State) -> Option<u8>
     needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } {
     let mode = args[0]
     let root = args[1].clone()
-    let init = mode == "--init-workspace"
+    let examples = mode == "--init-examples"
+    let init = mode == "--init-workspace" || examples
     let importing = mode == "--import-workspace"
     let emit = mode == "--compile-workspace"
-    if root.is_empty() || (importing && args.len() != 3) || (!init && !importing && args.len() != 2) { return .Some(2) }
+    if root.is_empty() || (importing && args.len() != 3) || ((!init || examples) && !importing && args.len() != 2) { return .Some(2) }
     s.save_path = root.clone()
     s.external = true
     s.scripts = true
@@ -238,7 +258,7 @@ priv fn workspace_command(args:Vec<str>,mut s:State) -> Option<u8>
             if mount_workspace(mut s) is .Some(status) { return .Some(status) }
         } else if init && args.len() > 2 {
             if load_pages(mut s,args.slice(2,args.len()),"Adria",false) is .Some(status) { return .Some(status) }
-        } else if !init && root == "Adria.workspace" {
+        } else if examples || (!init && root == "Adria.workspace") {
             if load_demo(mut s) is .Some(status) { return .Some(status) }
         } else { s.board = Board { title:"Adria",widgets:[] } }
         try {
