@@ -1,0 +1,185 @@
+namespace adria
+
+@derive(std.Json)
+priv struct McpServer {
+    name:str
+    kind:str
+    target:str
+    disabled:bool
+    oauth:bool
+    signed:bool
+}
+
+@derive(std.Json)
+priv struct McpReport {
+    config:str = ""
+    message:str = ""
+    rows:Vec<McpServer> = []
+    tools:Vec<str> = []
+    active:Vec<str> = []
+    grants:Vec<str> = []
+    ok:bool = false
+}
+
+@derive(std.Json)
+priv struct McpRequest {
+    op:str = ""
+    name:str = ""
+    kind:str = "remote"
+    address:str = ""
+    client:str = ""
+    app:str = ""
+    tool:str = ""
+    access:str = ""
+}
+
+priv struct McpPanel {
+    scope:str = ""
+    open:bool = false
+    view:str = "list"
+    search:str = ""
+    notice:str = ""
+    error:bool = false
+    form:McpRequest = McpRequest {}
+    report:McpReport = McpReport {}
+}
+
+priv fn mcp_job(s:State) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command(tool_executable(s.executable))
+    std.sys.arg(mut cmd,"--manage")
+    std.sys.arg(mut cmd,s.mcp.scope)
+    std.sys.arg(mut cmd,std.json.encode(s.mcp.form))
+    std.sys.timeout(mut cmd,if s.mcp.form.op == "init" { 3_000_000_000u64 } else { 190_000_000_000u64 })
+    std.sys.spawn_io(cmd,std.sys.SpawnOptions { stdin:.Null,..std.sys.SpawnOptions.piped() })?
+}
+
+// Resolve the private profile before the first page mount. The init operation
+// only reads configuration: no credentials, network or local server startup.
+priv fn init_mcp(mut s:State,scope:str) needs { std.sys.Process,std.sys.Fs } {
+    s.mcp.scope = scope.clone()
+    if !(std.sys.Fs.exists(tool_executable(s.executable)) ?? false) { return }
+    s.mcp.form.op = "init"
+    let child = mcp_job(s) catch { std.sys.IoError { .. } => { s.mcp.form.op = ""; return } }
+    s.mcp.form.op = ""
+    let output = std.sys.IoChild.close(move child) ?? return
+    let report = std.json.decode<McpReport>(output.stdout) ?? return
+    if report.ok {
+        s.tool_config = report.config.clone()
+        s.mcp.report = move report
+    }
+}
+
+priv fn mcp_action(mut s:State,op:str,value:str) {
+    if s.busy { return }
+    if op == "open" {
+        if s.palette || s.toolkit || s.flight.is_some() || s.mcp.scope.is_empty() { return }
+        s.mcp.open = true
+        s.mcp.view = "list"
+        s.mcp.form = McpRequest { op:"list" }
+        s.mcp.notice = ""
+        return
+    }
+    if !s.mcp.open { return }
+    if op == "close" || op == "back" {
+        s.mcp.notice = ""
+        if !s.mcp.form.op.is_empty() && op == "back" { s.mcp.form.op = ""; return }
+        s.mcp.form.op = ""
+        if op == "close" || s.mcp.view == "list" { s.mcp.open = false }
+        else if kit.one_of(s.mcp.view,["apps","remove"]) { s.mcp.view = "detail" }
+        else { s.mcp.view = "list" }
+        return
+    }
+    if !s.mcp.form.op.is_empty() { return }
+    if op == "name" { s.mcp.form.name = value.clone(); return }
+    if op == "address" { s.mcp.form.address = value.clone(); return }
+    if op == "client" { s.mcp.form.client = value.clone(); return }
+    if op == "filter" { s.mcp.search = value.clone(); return }
+    s.mcp.notice = ""
+    s.mcp.error = false
+    if op == "new" {
+        s.mcp.view = "new"
+        s.mcp.form = McpRequest {}
+    } else if op == "kind" {
+        s.mcp.form.kind = value.clone()
+        s.mcp.form.address = ""
+        s.mcp.form.client = ""
+    } else if op == "detail" {
+        s.mcp.view = "detail"
+        s.mcp.report.tools.clear()
+        // Existing permissions can still be revoked while a server is offline.
+        for grant in s.mcp.report.grants {
+            let fields = grant.split(":")
+            if fields.len() == 3 && fields[2].starts_with("$value.") {
+                let tool = fields[2][value.len()+1..fields[2].len()]
+                if !s.mcp.report.tools.contains(tool) { s.mcp.report.tools.push(tool.clone()) }
+            }
+        }
+        s.mcp.search = ""
+        s.mcp.form = McpRequest { name:value.clone() }
+    } else if op == "apps" || op == "remove" {
+        s.mcp.view = op.clone()
+    } else if op == "app" {
+        s.mcp.form.app = value.clone()
+        s.mcp.view = "detail"
+    } else if kit.one_of(op,["read","write","off"]) {
+        s.mcp.form.tool = value.clone()
+        s.mcp.form.access = op.clone()
+        s.mcp.form.op = "grant"
+    } else {
+        s.mcp.form.op = if op == "delete" { "remove" } else { op.clone() }
+    }
+}
+
+priv fn mcp_failure(mut s:State,message:str) -> bool {
+    s.mcp.form.op = ""
+    s.mcp.error = true
+    s.mcp.notice = message.clone()
+    true
+}
+
+priv fn poll_mcp(mut s:State,mut job:Option<std.sys.IoChild>,mut pending:Option<std.sys.IoChild>) -> bool needs { std.sys.Process } {
+    if s.mcp.form.op.is_empty() {
+        if job.is_some() {
+            let old = std.mem.replace(mut job,.None)
+            if move old is .Some(child) { std.sys.IoChild.abort(move child) }
+        }
+        return false
+    }
+    let old = std.mem.replace(mut job,.None)
+    let .Some(child) = move old else {
+        // Discard cached grants and tokens before any management operation.
+        let worker = std.mem.replace(mut pending,.None)
+        if move worker is .Some(w) { std.sys.IoChild.abort(move w) }
+        s.worker = false
+        let started = mcp_job(s) ?? return mcp_failure(mut s,"Build adria-tools and place it beside Adria.")
+        let prev = std.mem.replace(mut job,.Some(move started))
+        if move prev is .Some(other) { std.sys.IoChild.abort(move other) }
+        return true
+    }
+    let done = child.wait_within(1_000_000) catch { std.sys.IoError { .. } => {
+        std.sys.IoChild.abort(move child)
+        return mcp_failure(mut s,"Server request failed or timed out.")
+    } }
+    if done.is_none() {
+        let prev = std.mem.replace(mut job,.Some(move child))
+        if move prev is .Some(other) { std.sys.IoChild.abort(move other) }
+        return false
+    }
+    let output = std.sys.IoChild.close(move child) ?? return mcp_failure(mut s,"Could not read server settings.")
+    let report = std.json.decode<McpReport>(output.stdout) ?? return mcp_failure(mut s,"Update adria-tools to manage MCP servers.")
+    if !report.ok { return mcp_failure(mut s,report.message) }
+    let op = s.mcp.form.op.clone()
+    if op == "grant" { report.tools = std.mem.replace(mut s.mcp.report.tools,[]) }
+    if op == "remove" { s.mcp.view = "list" }
+    if op == "add" { s.mcp.view = "detail"; s.mcp.search = "" }
+    if op != "list" && op != "connect" {
+        for id in s.mcp.report.active { s.tool_due.insert(id.clone(),0) }
+        for id in report.active { s.tool_due.insert(id.clone(),0) }
+    }
+    s.mcp.form.op = ""
+    s.mcp.notice = report.message.clone()
+    s.mcp.error = false
+    s.tool_config = report.config.clone()
+    s.mcp.report = move report
+    true
+}

@@ -179,6 +179,7 @@ priv fn drop_widget(mut s: State,source: u64,x: f32,y: f32) -> bool {
 }
 
 priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
+    if s.mcp.open && ev.kind != ui.engine.EV_RESIZE { return false }
     let a = ev.a.to_f32() / 16.0
     let b = ev.b.to_f32() / 16.0
     if ev.kind == ui.engine.EV_RESIZE {

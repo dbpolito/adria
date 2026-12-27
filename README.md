@@ -141,11 +141,11 @@ build one `adria` executable. Adria launches itself with `--worker` to run
 scripts in a separate process. Building requires no `npm install`, and
 running Adria requires no Node.js.
 For [MCP and REST](APPLICATIONS.md#connected-pages-desktop), build the optional
-native helper with `make adria-tools` (Go 1.25+). `./run.sh --tools …` builds it
-automatically. With Go installed, `./run.sh --showcase` also builds it so you can
-search **Microsoft Learn** via MCP without an API key. The full test suite also
-builds the helper. Keep `adria-tools`
-beside `adria` when copying the binaries to a machine without build tools.
+native helper with `make adria-tools` (Go 1.25+). With Go installed, `./run.sh`
+builds it automatically. Open **MCP** in the canvas toolbar to add servers,
+sign in and grant tools to apps. Try `./run.sh --showcase` to search
+**Microsoft Learn** without an API key. Keep `adria-tools` beside `adria` when
+copying the binaries. The full test suite requires Go to build the helper.
 `make test` checks both modes. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
 

@@ -16,11 +16,8 @@ else
     make all >&2
 fi
 
-for arg in "$@"; do
-    if [ "$arg" = --tools ] || { [ "$arg" = --showcase ] && command -v go >/dev/null; }; then
-        make adria-tools >&2
-        break
-    fi
-done
+if command -v go >/dev/null; then
+    make adria-tools >&2
+fi
 
 exec ./adria "$@"

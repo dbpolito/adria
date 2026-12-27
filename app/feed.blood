@@ -67,7 +67,7 @@ priv fn mount_workspace(mut s: State) -> Option<u8> needs { std.sys.Process,std.
     if !s.scripts || s.save_path.is_empty() { return .None }
     // Keep all renders private until the last page succeeds.
     let staging = State { board:s.board.clone(),executable:s.executable.clone(),scripts:true,save_path:s.save_path.clone(),revision:s.revision,
-        tool_config:s.tool_config.clone(),tool_wait:s.tool_wait }
+        tool_config:s.tool_config.clone(),tool_wait:s.tool_wait,mcp:s.mcp.clone() }
     let worker: Option<std.sys.IoChild> = .None
     defer {
         if move worker is .Some(child) { std.sys.IoChild.abort(move child) }

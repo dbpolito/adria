@@ -26,6 +26,7 @@ priv struct State {
     typing: str = ""
     retype: bool = false
     tool_config: str = ""
+    mcp: McpPanel = McpPanel {}
     tool_worker: bool = false
     tool_wait: bool = false
     tool_confirmed: bool = false
@@ -82,6 +83,7 @@ priv struct State {
 }
 
 priv enum Msg {
+    Mcp(str,str)
     Act(u64, kit.Action)
     Input(u64, str, str)
     Change(u64,str,str,kit.Action)
@@ -220,6 +222,10 @@ priv fn poll_request(mut s: State, mut pending: Option<std.sys.IoChild>) -> bool
 }
 
 priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    if s.mcp.open && !(msg is .Mcp(_,_)) {
+        if msg is .Back { mcp_action(mut s,"back","") }
+        return move cmds
+    }
     if s.busy && s.stage is .Script {
         // Keep the field responsive. Coalesce overlapping edits to this
         // same callback, without dispatching unrelated actions mid-render.
@@ -242,6 +248,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         if msg is .Back { return move cmds }
     }
     match move msg {
+        .Mcp(op,value) => mcp_action(mut s,op,value)
         .Act(i, action) => component_action(mut s, i, action, mut cmds)
         .Change(i,name,text,after) => {
             if !s.busy && !s.palette && s.pending_action.is_none() && s.selected == .Some(i) &&
@@ -523,6 +530,10 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, Trackpad } {
         let args = std.os.args()
+        if args.len() == 2 && args[0] == "--auth-store" {
+            auth_store(args[1]) ?? return 1
+            return 0
+        }
         if args.len() == 1 && kit.one_of(args[0],["--worker","--tool-vm"]) {
             return worker.serve(args[0] == "--tool-vm") catch { std.sys.IoError { .. } => 1 }
         }
@@ -547,6 +558,15 @@ pub fn main() -> u8 {
         }
         if offset > 0 { args = args.slice(offset,args.len()) }
         if args.is_empty() { args = ["--workspace","Adria.workspace"] }
+        if state.tool_config.is_empty() && args[0] == "--showcase" &&
+            (std.sys.Fs.exists(tool_executable(exe)) ?? false) { state.tool_config = "--learn" }
+        if kit.one_of(args[0],["--showcase","--workspace","--init-workspace","--init-examples","--import-workspace","--page","--playground","--compile-workspace","--compile-page"]) {
+            let scope = if !state.tool_config.is_empty() && state.tool_config != "--learn" { state.tool_config.clone() }
+                else if args[0] == "--showcase" { "@showcase" }
+                else if args.len()>1 { "@${std.sys.Fs.resolve(args[1]) ?? args[1].clone()}" }
+                else { "@playground" }
+            init_mcp(mut state,scope)
+        }
         state.tool_wait = kit.one_of(args[0],["--compile-page","--compile-workspace"])
         if !args.is_empty() {
             if args[0] == "--scripts" {
@@ -557,10 +577,6 @@ pub fn main() -> u8 {
                 if workspace_command(args,mut state) is .Some(code) { return code }
                 args = []
             } else if args.len() == 1 && kit.one_of(args[0],["--showcase","--compile-demo","--gallery"]) {
-                if args[0] == "--showcase" && state.tool_config.is_empty() &&
-                    (std.sys.Fs.exists(tool_executable(exe)) ?? false) {
-                    state.tool_config = "--learn"
-                }
                 if load_demo(mut state) is .Some(status) { return status }
                 if args[0] == "--compile-demo" { return compile_demo(state) }
                 state.open_gallery = args[0] == "--gallery"
@@ -595,6 +611,7 @@ pub fn main() -> u8 {
         let scene = ui.Scene.new<Msg>(1080.0, 790.0)
         let events = [ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 }; 32]
         let pending: Option<std.sys.IoChild> = .None
+        let manager: Option<std.sys.IoChild> = .None
         let other: Option<State> = .None
         let scrolls = Map.new<str,f32>()
         let page = ""
@@ -674,17 +691,18 @@ pub fn main() -> u8 {
                 scene.invalidate()
             }
             if state.edit_page { edit_page(mut state); scene.invalidate() }
+            if poll_mcp(mut state,mut manager,mut pending) { scene.invalidate() }
             if state.document.is_some() {
                 edit_document(mut state)
                 scene.invalidate()
             }
             let factor = Trackpad.pinch()
-            if factor != 1.0 && state.flight.is_none() && !state.palette {
+            if factor != 1.0 && state.flight.is_none() && !state.palette && !state.mcp.open {
                 let anchor = state.camera.pointer
                 magnify(mut state.camera, factor, anchor)
                 scene.invalidate()
             }
-            if !state.busy && !state.inspect && !state.palette && state.pending_action.is_none() &&
+            if !state.busy && !state.mcp.open && !state.inspect && !state.palette && state.pending_action.is_none() &&
                 state.overlay.is_none() && state.popovers.is_empty() && state.selected is .Some(i) &&
                 state.tool_due.lookup(state.board.widgets[i].id) is .Some(due) && now >= due {
                 let _ = state.tool_due.remove(state.board.widgets[i].id)
@@ -698,6 +716,7 @@ pub fn main() -> u8 {
             if !state.save_path.is_empty() && (n > 0 || changed || !running) && save_workspace(mut state) { scene.invalidate() }
             if refresh_table(mut state) { scene.invalidate() }
         }
+        if move manager is .Some(job) { std.sys.IoChild.abort(move job) }
         match move pending {
             .Some(child) => std.sys.IoChild.abort(move child)
             .None => ()

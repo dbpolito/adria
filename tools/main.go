@@ -223,6 +223,17 @@ func (h *host) serve() error {
 	return lines.Err()
 }
 func run(args []string, w io.Writer) error {
+	if len(args) == 3 && args[0] == "--manage" {
+		var req operation
+		if err := json.Unmarshal([]byte(args[2]), &req); err != nil {
+			return err
+		}
+		report, err := manage(args[1], req)
+		if err != nil {
+			report.Message = err.Error()
+		}
+		return json.NewEncoder(w).Encode(report)
+	}
 	if len(args) < 1 || len(args) > 2 {
 		return errors.New("usage: adria-tools CONFIG [ADRIA]")
 	}

@@ -1,0 +1,138 @@
+namespace adria
+
+priv fn mcp_label(mut v:ui.View<Msg>,key:str,text:str) {
+    v.text_box(key,text,.Fill,.Hug,kit.font(mut v,13.0,kit.MUTED,false))
+}
+
+priv fn mcp_field(mut v:ui.View<Msg>,id:str,hint:str,value:str) {
+    let field = v.style(ui.Style { bg:.Some(kit.ink(0x1b1d21)),radius:8.0,
+        color:.Some(kit.field_ink(kit.Theme {},value)),pad:ui.Insets.xy(12.0,8.0) })
+    let name = id.clone()
+    v.field(id,hint,value,ui.FieldSpec { style:field,h:.Fixed(40.0) },{ move text => .Mcp(name.clone(),move text) })
+}
+
+priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
+    let p = s.mcp
+    let shade = v.style(ui.Style { overlay:true,bg:.Some(ui.Color.from_rgb(0x040713,0.68)) })
+    v.col("mcp-overlay",ui.Box { style:shade,h:.Fill,justify:.Center,align:.Center }) { mut v =>
+        v.key(.Escape,ui.Mods {},.Back)
+        let panel = v.style(ui.Style { fade_enter:true,enter_dy:8.0,pad:ui.Insets.all(20.0),..kit.surface(kit.Theme {},14.0) })
+        v.col("servers",ui.Box { w:.Fixed(std.num.min(670.0,width-32.0)),h:.Fixed(std.num.min(height-48.0,570.0)),gap:14.0,style:panel }) { mut v =>
+            v.row("heading",ui.Box { align:.Center,gap:10.0 }) { mut v =>
+                if p.view != "list" { kit.toolbar_button(mut v,"back","←",false,.Back) }
+                let title = if p.view == "list" { "MCP servers" } else if p.view == "new" { "Add MCP server" }
+                    else if p.view == "apps" { "Choose an app" } else { p.form.name.clone() }
+                v.text_box("title",title,.Fill,.Hug,kit.font(mut v,20.0,kit.INK,true))
+                if p.view == "list" && p.form.op.is_empty() { kit.toolbar_button(mut v,"add","+  Add server",true,.Mcp("new","")) }
+                kit.toolbar_button(mut v,"close","×",false,.Mcp("close",""))
+            }
+            if !p.notice.is_empty() {
+                v.text_box("notice",p.notice,.Fill,.Hug,kit.font(mut v,13.0,if p.error { kit.AMBER } else { kit.MINT },true))
+            }
+            if !p.form.op.is_empty() {
+                v.space()
+                let busy = if p.form.op == "login" { "Complete sign-in in your browser, then return to Adria." }
+                    else if p.form.op == "connect" { "Connecting and discovering tools…" } else { "Updating servers…" }
+                mcp_label(mut v,"busy",busy)
+                kit.toolbar_button(mut v,"cancel","Cancel",false,.Back)
+                v.space()
+            } else if p.view == "list" {
+                mcp_label(mut v,"scope",if s.save_path.is_empty() { "Connections for this canvas" } else { "Connections for ${s.save_path}" })
+                v.scroll("list",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
+                    if p.report.rows.is_empty() {
+                        v.text("empty","No servers configured",kit.font(mut v,16.0,kit.INK,true))
+                        mcp_label(mut v,"intro","Add a remote MCP URL or a local command, then choose which tools an app can use.")
+                    }
+                    for server in p.report.rows {
+                        let box = v.style(ui.Style { bg:.Some(kit.ink(0x1b1d21)),radius:10.0,pad:ui.Insets.all(12.0) })
+                        v.row("server-${server.name}",ui.Box { align:.Center,gap:10.0,style:box }) { mut v =>
+                            v.col("info",ui.Box { w:.Fill,gap:4.0 }) { mut v =>
+                                v.text_box("name",server.name,.Fill,.Hug,kit.font(mut v,15.0,kit.INK,true))
+                                mcp_label(mut v,"target","${server.kind} · ${server.target}")
+                            }
+                            let status = if server.disabled { "Disabled" } else if server.signed { "Signed in" } else { "Enabled" }
+                            v.text("status",status,kit.font(mut v,12.0,if server.disabled { kit.MUTED } else { kit.MINT },true))
+                            kit.toolbar_button(mut v,"manage","Manage  →",false,.Mcp("detail",server.name.clone()))
+                        }
+                    }
+                }
+                mcp_label(mut v,"policy","App access is off by default. Sign-ins are saved locally in ~/.adria/auth.sqlite.")
+            } else if p.view == "new" {
+                let remote = p.form.kind == "remote"
+                v.scroll("new",ui.Box { h:.Fill,gap:12.0 }) { mut v =>
+                    v.row("type",ui.Box { gap:8.0 }) { mut v =>
+                        kit.toolbar_button(mut v,"remote","Remote HTTP",remote,.Mcp("kind","remote"))
+                        kit.toolbar_button(mut v,"local","Local stdio",!remote,.Mcp("kind","local"))
+                    }
+                    mcp_label(mut v,"alias","Server name · used in tools.<name>")
+                    mcp_field(mut v,"name","e.g. linear",p.form.name)
+                    if remote {
+                        mcp_label(mut v,"url","Streamable HTTP endpoint")
+                        mcp_field(mut v,"address","https://mcp.linear.app/mcp",p.form.address)
+                        mcp_label(mut v,"oauth","OAuth client ID · optional for automatic registration")
+                        mcp_field(mut v,"client","Leave blank for automatic registration",p.form.client)
+                    } else {
+                        mcp_label(mut v,"command","Command and arguments · use a JSON array for paths with spaces")
+                        mcp_field(mut v,"address","github-mcp-server stdio",p.form.address)
+                        mcp_label(mut v,"trust","Only run commands you trust. Local servers run with your account’s permissions.")
+                    }
+                    mcp_label(mut v,"secrets","Do not paste tokens or passwords here. These settings are stored as plain text.")
+                }
+                kit.toolbar_button(mut v,"save","Add server",true,.Mcp("add",""))
+            } else if p.view == "apps" {
+                v.scroll("apps",ui.Box { h:.Fill,gap:8.0 }) { mut v =>
+                    for w in s.board.widgets {
+                        if named_page_program(w.program) {
+                            kit.toolbar_button(mut v,"app-${w.id}","${w.title}  ·  ${w.id}",p.form.app == w.id,.Mcp("app",w.id.clone()))
+                        }
+                    }
+                }
+            } else if p.view == "remove" {
+                mcp_label(mut v,"confirm","Remove this server, its local sign-in and all app permissions?")
+                kit.toolbar_button(mut v,"remove","Remove server",true,.Mcp("delete",""))
+                kit.toolbar_button(mut v,"cancel","Cancel",false,.Back)
+            } else {
+                for server in p.report.rows {
+                    if server.name == p.form.name { mcp_detail(p,server,mut v) }
+                }
+            }
+        }
+    }
+}
+
+priv fn mcp_detail(p:McpPanel,server:McpServer,mut v:ui.View<Msg>) {
+    mcp_label(mut v,"endpoint","${server.kind} · ${server.target}")
+    v.row("actions",ui.Box { gap:8.0,align:.Center }) { mut v =>
+        if !server.disabled {
+            kit.toolbar_button(mut v,"connect","Connect",true,.Mcp("connect",""))
+            if server.oauth && !server.signed { kit.toolbar_button(mut v,"login","Sign in",false,.Mcp("login","")) }
+        }
+        if server.signed { kit.toolbar_button(mut v,"logout","Sign out",false,.Mcp("logout","")) }
+        v.space()
+        if server.disabled { kit.toolbar_button(mut v,"enable","Enable",false,.Mcp("enable","")) }
+        else { kit.toolbar_button(mut v,"disable","Disable",false,.Mcp("disable","")) }
+        kit.toolbar_button(mut v,"remove","Remove",false,.Mcp("remove",""))
+    }
+    if server.disabled { mcp_label(mut v,"disabled","Disabled. App permissions are retained until you remove the server."); return }
+    if p.report.tools.is_empty() { mcp_label(mut v,"intro","Connect to discover available tools and manage app permissions."); return }
+    v.row("application",ui.Box { align:.Center,gap:10.0 }) { mut v =>
+        kit.toolbar_button(mut v,"pick",if p.form.app.is_empty() { "Choose app" } else { "App: ${p.form.app}" },false,.Mcp("apps",""))
+        mcp_field(mut v,"filter","Filter tools…",p.search)
+    }
+    mcp_label(mut v,"help","Connect for the full tool list. Read allows automatic queries. Write requires a confirmed click or submit.")
+    v.scroll("tools",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
+        for tool in p.report.tools {
+            if !std.text.lower(tool).contains(std.text.lower(p.search)) { continue }
+            v.row("tool-$tool",ui.Box { align:.Center,gap:6.0 }) { mut v =>
+                v.text_box("name",tool,.Fill,.Hug,kit.font(mut v,13.0,kit.INK,true))
+                if !p.form.app.is_empty() {
+                    let read = p.report.grants.contains("${p.form.app}:read:${server.name}.$tool")
+                    let write = p.report.grants.contains("${p.form.app}:write:${server.name}.$tool")
+                    kit.toolbar_button(mut v,"off","Off",!read && !write,.Mcp("off",tool.clone()))
+                    kit.toolbar_button(mut v,"read","Read",read,.Mcp("read",tool.clone()))
+                    kit.toolbar_button(mut v,"write","Write",write,.Mcp("write",tool.clone()))
+                }
+            }
+        }
+    }
+}

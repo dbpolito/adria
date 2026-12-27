@@ -39,7 +39,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
     let root = v.style(ui.Style { bg: .Some(kit.ink(0x060911)), clip_children: true })
     let cam = flight_camera(s, width, height)
     v.stack("root", ui.Box { h: .Fill, style: root }) { mut v =>
-        if !s.palette && s.pending_action.is_none() {
+        if !s.mcp.open && !s.palette && s.pending_action.is_none() {
             if !(std.os.target() is .Wasm) { v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette) }
             if s.flight.is_none() { v.key(.Char { ch:'g' },ui.Mods { cmd:true },.Grid) }
             v.key(.Escape, ui.Mods {}, .Back)
@@ -83,6 +83,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             }
         }
         if s.palette { composer(s, width, mut v) }
+        if s.mcp.open { mcp_panel(s,width,height,mut v) }
         if s.pending_action is .Some(a) && s.selected is .Some(i) {
             let shade = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0x040713, 0.75)) })
             v.col("confirm", ui.Box { h: .Fill, style: shade, justify: .Center, align: .Center }) { mut v =>
@@ -197,6 +198,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                     else if compact { "Kit" } else { "Component kit  →" }
                 kit.toolbar_button(mut v,"toolkit",kit_label,false,.Toolkit)
                 kit.toolbar_button(mut v,"gallery","Gallery",false,.Gallery)
+                if !s.toolkit && !s.mcp.scope.is_empty() { kit.toolbar_button(mut v,"mcp","MCP",false,.Mcp("open","")) }
             }
             kit.toolbar_button(mut v, "fit", "Fit", false, .Fit)
         }

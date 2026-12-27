@@ -82,8 +82,9 @@ priv fn tool_executable(exe:str) -> str {
     if std.os.windows() { "$root/adria-tools.exe" } else { "$root/adria-tools" }
 }
 
-priv fn tools_enabled(config:str,id:str) -> bool {
-    !config.is_empty() && (config != "--learn" || id == "learn")
+priv fn tools_enabled(s:State,id:str) -> bool {
+    if s.mcp.report.ok { return s.mcp.report.active.contains(id) }
+    !s.tool_config.is_empty() && (s.tool_config != "--learn" || id == "learn")
 }
 
 priv fn start_worker(exe:str,config:str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
@@ -171,7 +172,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         if s.exchange.answers.is_empty() { s.exchange.started = now }
         s.exchange.request = move bytes
     }
-    let connected = tools_enabled(s.tool_config,s.exchange.app)
+    let connected = tools_enabled(s,s.exchange.app)
     if connected != s.tool_worker {
         let previous = std.mem.replace(mut worker,.None)
         if move previous is .Some(stale) { std.sys.IoChild.abort(move stale) }

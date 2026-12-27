@@ -1,0 +1,32 @@
+namespace adria
+
+// The tools helper uses the same SQLite implementation as the desktop.
+// This endpoint has no connection to the page worker or its SQL protocol.
+@derive(std.Json)
+priv struct AuthRequest { op:str, account:str, value:str }
+
+priv fn auth_store(path:str) needs { std.sys.Fs,std.sys.Stdio }
+    fails { std.sys.IoError,bsqlite.Error,std.json.Bad,std.Malformed,kit.InvalidBoard } {
+    let input = std.bytes.Bytes.new()
+    loop {
+        let chunk = std.bytes.Bytes.new()
+        if std.sys.Stdio.read_in(mut chunk)? == 0 { break }
+        if input.len() + chunk.len() > 524288 { fail kit.InvalidBoard {} }
+        for b in chunk.view_of() { input.push_byte(b) }
+    }
+    let req = std.json.decode<AuthRequest>(input.to_str()?)?
+    if req.account.len() != 64 || std.sys.Fs.lstat(path)?.kind != .File { fail kit.InvalidBoard {} }
+    let db = bsqlite.Database.open_rw(path)?
+    defer bsqlite.Database.close(move db)
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS mcp_oauth(account TEXT PRIMARY KEY, session TEXT NOT NULL)")?
+    if req.op == "put" {
+        let _ = db.exec_params("INSERT OR REPLACE INTO mcp_oauth VALUES (?,?)",[db_text(req.account),db_text(req.value)])?
+    } else if req.op == "delete" {
+        let _ = db.exec_params("DELETE FROM mcp_oauth WHERE account=?",[db_text(req.account)])?
+    } else if req.op == "get" {
+        let rows = db.query_params("SELECT session FROM mcp_oauth WHERE account=?",[db_text(req.account)])?
+        if rows.len() > 0 && rows.cell(0,0) is .Some(.Text(value)) {
+            std.sys.Stdio.write_out(std.bytes.to_str(value.view_of())?)?
+        }
+    } else { fail kit.InvalidBoard {} }
+}

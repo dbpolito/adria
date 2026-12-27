@@ -34,6 +34,7 @@ type server struct {
 	Command              []string
 	Headers, Environment map[string]string
 	Disabled             bool
+	OAuth                json.RawMessage
 }
 type config struct {
 	MCP  struct{ Servers map[string]server }
@@ -42,13 +43,16 @@ type config struct {
 }
 type host struct {
 	config
-	showcase bool
-	dir, exe string
-	grants   map[string][]tool
-	mu       sync.Mutex
-	sessions map[string]*mcp.ClientSession
-	lists    map[string]map[string]*mcp.Tool
-	catalogs map[string][]tool
+	showcase    bool
+	scope       string
+	signIn      bool
+	openBrowser func(string) error
+	dir, exe    string
+	grants      map[string][]tool
+	mu          sync.Mutex
+	sessions    map[string]*mcp.ClientSession
+	lists       map[string]map[string]*mcp.Tool
+	catalogs    map[string][]tool
 }
 type tool struct {
 	Names       []string        `json:"names"`
@@ -78,14 +82,18 @@ func load(file, exe string) (*host, error) {
 			return nil, err
 		}
 	}
+	return parseHost(file, exe, data)
+}
+
+func parseHost(file, exe string, data []byte) (*host, error) {
 	h := &host{dir: filepath.Dir(file), exe: exe, grants: map[string][]tool{}, sessions: map[string]*mcp.ClientSession{}, lists: map[string]map[string]*mcp.Tool{}, catalogs: map[string][]tool{}}
+	h.scope = file
 	h.showcase = file == "--learn"
 	if err := json.Unmarshal(data, &h.config); err != nil {
 		return nil, err
 	}
 	for id, p := range h.Apps {
 		seen := map[string]bool{}
-		h.grants[id] = []tool{}
 		for _, group := range []struct {
 			kind  string
 			paths []string
@@ -96,9 +104,12 @@ func load(file, exe string) (*host, error) {
 					return nil, fmt.Errorf("invalid or duplicate grant %q", key)
 				}
 				seen[key] = true
+				if h.MCP.Servers[names[0]].Disabled {
+					continue
+				}
 				path := "tools"
 				for _, n := range names {
-					if !namePattern.MatchString(n) || n == "constructor" || n == "prototype" || n == "__proto__" || n == "then" {
+					if !validName(n) {
 						return nil, fmt.Errorf("invalid tool name %q", n)
 					}
 					if strings.Contains(n, "-") {
@@ -232,13 +243,28 @@ func (h *host) connect(ctx context.Context, name string) error {
 		if err != nil {
 			return err
 		}
-		transport = &mcp.StreamableClientTransport{Endpoint: s.URL, HTTPClient: c, MaxRetries: -1}
+		remote := &mcp.StreamableClientTransport{Endpoint: s.URL, HTTPClient: c, MaxRetries: -1}
+		if string(s.OAuth) != "false" && len(s.Headers) == 0 && h.scope != "--learn" {
+			handler, closeAuth, err := h.authorization(name, s)
+			if err != nil {
+				return err
+			}
+			defer closeAuth()
+			remote.OAuthHandler = handler
+		}
+		transport = remote
 	default:
 		return fmt.Errorf("missing or invalid server %s", name)
 	}
 	client := mcp.NewClient(&mcp.Implementation{Name: "adria", Version: "1.0"}, nil)
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
+		if errors.Is(err, errSignIn) {
+			return errSignIn
+		}
+		if h.signIn {
+			return errors.New("Sign-in failed. Check OAuth support, client ID, browser authorization and access to ~/.adria/auth.sqlite.")
+		}
 		return fmt.Errorf("cannot connect to MCP server %s", name)
 	}
 	list := map[string]*mcp.Tool{}

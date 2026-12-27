@@ -151,6 +151,35 @@ values and explicitly bound collections.
 
 ### Connected pages (desktop)
 
+#### Manage MCP servers
+
+Open **MCP** in the canvas toolbar. Choose **Add server**, give it a name
+such as `linear`, and enter a Streamable HTTP URL or a local stdio command.
+Use a JSON array for commands with spaces in an argument. Local commands run
+as your user, without a shell. Only add servers you trust.
+
+1. Choose **Manage → Connect** to check the connection and list tools.
+2. If prompted, choose **Sign in** and finish authorization in your browser.
+   Adria uses OAuth discovery, PKCE and a loopback callback. It tries dynamic
+   client registration unless you supplied a public client ID. For a fixed
+   callback, set `"oauth": {"client_id":"…","callback_port":19876}` in the
+   server entry and register `http://127.0.0.1:19876/callback`. Servers with
+   custom headers or `"oauth":false` skip browser sign-in.
+3. **Choose app**, then set each tool to **Off**, **Read** for safe automatic
+   queries, or **Write** for confirmed actions. Connecting alone grants no
+   tools. Permissions apply to the app ID, including future source edits.
+4. **Disable** suspends access without losing grants. **Sign out** deletes
+   the local session. **Remove** also deletes the server and its grants.
+
+Server settings are stored by workspace path under `~/.adria/mcp/`. The
+showcase has a separate profile. With `--tools FILE`, the manager edits that
+file directly. Keep passwords and tokens out of URLs and commands.
+OAuth sessions refresh automatically and live in `~/.adria/auth.sqlite`,
+outside the workspace and its backups. This database is **unencrypted**.
+Keep it private. Sign-out does not revoke access at the provider.
+
+#### Examples and configuration
+
 Run `./run.sh --showcase` and open **Microsoft Learn** for a working example.
 With Go 1.25+ installed, the launcher builds `adria-tools` automatically.
 Search or select a suggested topic to send a query to the

@@ -1,0 +1,34 @@
+namespace adria
+
+test "MCP panel opens from the canvas, switches transports and selects app permissions" {
+    let s = State { board:toolkit_board(),mcp:McpPanel { scope:"@test" } }
+    s.board.widgets[0].program = "export default function Example({ui}) { return ui.text('Hi') }"
+    let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let root = ui.key("root")
+    scene.input_with(mut s,.Activate { id:root.child("hud").child("head").child("mcp") },draw,on)
+    assert s.mcp.open && s.mcp.form.op == "list"
+    s.mcp.form.op = ""
+    scene.invalidate()
+    let panel = root.child("mcp-overlay").child("servers")
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Activate { id:panel.child("heading").child("add") },draw,on)
+    assert s.mcp.view == "new"
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(panel.child("new").child("client")).is_some()
+    scene.input_with(mut s,.Activate { id:panel.child("new").child("type").child("local") },draw,on)
+    assert s.mcp.form.kind == "local"
+    let _ = on(mut s,.Back,ui.Cmds.new<Msg>())
+    s.mcp.report.rows.push(McpServer { name:"docs",kind:"remote",target:"example.org",disabled:false,oauth:true,signed:false })
+    mcp_action(mut s,"detail","docs")
+    s.mcp.report.tools = ["search"]
+    mcp_action(mut s,"app",s.board.widgets[0].id.clone())
+    scene.invalidate()
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(panel.child("actions").child("login")).is_some()
+    scene.input_with(mut s,.Activate { id:panel.child("tools").child("tool-search").child("read") },draw,on)
+    assert s.mcp.form.op == "grant" && s.mcp.form.access == "read" && s.mcp.form.tool == "search"
+    let _ = on(mut s,.Back,ui.Cmds.new<Msg>())
+    assert s.mcp.form.op.is_empty()
+}

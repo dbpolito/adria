@@ -56,6 +56,7 @@ adria: FORCE
 	$(call build_if_changed,$(worker_sources),node scripts/build-worker.mjs,-f)
 
 test: all counter adria-tools
+	go -C tools test -count=1 ./...
 	blood test
 	blood check
 	blood lint
