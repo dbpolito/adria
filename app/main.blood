@@ -168,7 +168,7 @@ priv enum Msg {
     Gallery
     Drag(Option<u64>, ui.DragEvent)
     Cards(u64,kit.Node,ui.DragEvent)
-    PanCards(u64,str,kit.Point)
+    PanCards(u64,str,f32)
     Zoom(f32)
     Fit
     Grid

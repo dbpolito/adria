@@ -754,7 +754,8 @@ Navigating away clears the stack.
   96 displayed cells, 1,024 bytes total. Calculations use explicit actions.
 - **Kanban:** `ui.kanban("tasks").bind("columns")` binds an array of tasks
   and one or more columns. The board renders a window of cards and columns.
-  Scroll or use the arrows to navigate. There is no Kanban-specific count
+  Scroll each column independently. On wide boards, scroll sideways, use
+  Shift + wheel or drag the bottom scrollbar. There is no Kanban-specific count
   limit; the full data still has to fit in the 512 KiB update budget.
   Each record needs a name and a nonblank string ID unique within its array.
   External IDs can include spaces, punctuation and Unicode. Tasks reference

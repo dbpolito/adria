@@ -1,5 +1,35 @@
 namespace adria
 
+test "kanban scrolls by pixels under the pointer and leaves other lanes and headers fixed" {
+    let tasks:Vec<str>=[]
+    for col in ["a","b"] {
+        for j in 0..10 { tasks.push("{\"id\":\"$col$j\",\"name\":\"Task $j\",\"column\":\"$col\"}") }
+    }
+    let cards=std.text.join(tasks,",")
+    let s=State { board:updated(toolkit_board(),"""
+        {"update":"orders","state":{"columns":[{"id":"a","name":"A"},{"id":"b","name":"B"}],"tasks":[$cards]},
+        "detail":{"kanban":"tasks","bind":"columns"}}
+        """)? }
+    focus(mut s,0)
+    s.progress=1.0
+    let scene=ui.Scene.open<Msg>(256,800.0,900.0)
+    let shell=ui.FakeShell {}
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let strip=page_id().child("lanes").child("strip")
+    let a=strip.child("lane0").child("viewport").child("cards").child("task0")
+    let b=strip.child("lane1").child("viewport").child("cards").child("task10")
+    let head=strip.child("lane0").child("head")
+    let .Some(before)=scene.rect_of(a) else { assert false; return }
+    let .Some(header)=scene.rect_of(head) else { assert false; return }
+    scene.input_with(mut s,.Wheel { x:before.x+20.0,y:before.y+40.0,dx:0.0,dy:17.0 },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let .Some(after)=scene.rect_of(a) else { assert false; return }
+    let .Some(other)=scene.rect_of(b) else { assert false; return }
+    let .Some(fixed)=scene.rect_of(head) else { assert false; return }
+    assert fixed.y==header.y && other.y==before.y
+    assert std.f32.abs(after.y-before.y+17.0)<0.1
+}
+
 test "large kanban windows navigate and drag using absolute task indices" {
     let cols:Vec<str>=[]
     let tasks:Vec<str>=[]
@@ -17,14 +47,18 @@ test "large kanban windows navigate and drag using absolute task indices" {
     let shell=ui.FakeShell {}
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let board=page_id().child("lanes")
-    let queue=board.child("lane38").child("cards")
-    assert scene.rect_of(board.child("lane38")).is_none()
+    let strip=board.child("strip")
+    let queue=strip.child("lane38").child("viewport").child("cards")
+    assert scene.rect_of(strip.child("lane38")).is_none()
     let .Some(rect)=scene.rect_of(board) else { assert false; return }
-    scene.input_with(mut s,.Wheel { x:rect.x+40.0,y:rect.y+80.0,dx:80000.0,dy:80000.0 },draw,on)
+    scene.input_with(mut s,.Wheel { x:rect.x+40.0,y:rect.y+80.0,dx:80000.0,dy:0.0 },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let .Some(lane)=scene.rect_of(strip.child("lane38")) else { assert false; return }
+    scene.input_with(mut s,.Wheel { x:lane.x+40.0,y:lane.y+80.0,dx:0.0,dy:800000.0 },draw,on)
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     assert scene.rect_of(queue.child("task994")).is_none()
     let .Some(last)=scene.rect_of(queue.child("task999")) else { assert false; return }
-    let .Some(dest)=scene.rect_of(board.child("lane39")) else { assert false; return }
+    let .Some(dest)=scene.rect_of(strip.child("lane39")) else { assert false; return }
     s.scripts=true
     scene.input_with(mut s,.Down { x:last.x+15.0,y:last.y+15.0 },draw,on)
     scene.input_with(mut s,.Up { x:last.x+15.0,y:last.y+15.0 },draw,on)
@@ -89,8 +123,8 @@ test "kanban follows the pointer, previews insertion and commits only on release
         let scene = ui.Scene.open<Msg>(256,width,790.0)
         let shell = ui.FakeShell {}
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
-        let board = page_id().child("lanes")
-        let queue = board.child("lane0").child("cards")
+        let board = page_id().child("lanes").child("strip")
+        let queue = board.child("lane0").child("viewport").child("cards")
         let .Some(a) = scene.rect_of(queue.child("task0")) else { assert false; return }
         let .Some(b) = scene.rect_of(queue.child("task1")) else { assert false; return }
         let .Some(done) = scene.rect_of(board.child("lane2")) else { assert false; return }
@@ -110,12 +144,12 @@ test "kanban follows the pointer, previews insertion and commits only on release
         scene.input_with(mut s,.Down { x,y },draw,on)
         scene.input_with(mut s,.Move { x:done.x + 15.0,y },draw,on)
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
-        assert scene.rect_of(board.child("lane2").child("cards").child("gap")).is_some()
+        assert scene.rect_of(board.child("lane2").child("viewport").child("cards").child("gap")).is_some()
         scene.input_with(mut s,.Up { x:done.x + 15.0,y },draw,on)
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
         assert kit.state_json(s.board.widgets[0].state).contains("\"description\":\"Review\",\"column\":\"d\",\"amount\":230")
         assert kit.number(s.board.widgets[0].state,"moves") == 2
-        assert scene.rect_of(board.child("lane2").child("cards").child("task2")).is_some()
+        assert scene.rect_of(board.child("lane2").child("viewport").child("cards").child("task2")).is_some()
         scene.input_with(mut s,.Down { x,y },draw,on)
         scene.input_with(mut s,.Move { x:done.x + 10.0,y },draw,on)
         scene.input_with(mut s,.Up { x:done.x + 10.0,y:done.y - 12.0 },draw,on)

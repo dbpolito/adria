@@ -13,7 +13,7 @@ pub struct Binding {
 pub struct Widget {
     theme: Theme = Theme {}
     card_drag: Option<CardDrag> = .None
-    card_offsets:Map<str,Point> = Map.new()
+    card_offsets:Map<str,f32> = Map.new()
     id: str
     title: str
     group: str = ""

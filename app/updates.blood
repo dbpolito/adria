@@ -81,6 +81,9 @@ priv fn updated(current: Board, text: str) -> Board fails { kit.InvalidBoard, st
 priv fn install(mut s: State, move board: Board, source: str) {
     let selected: Option<u64> = .None
     if s.selected is .Some(i) { selected = find_widget(board, s.board.widgets[i].id) }
+    if s.connected && s.selected is .Some(old) && selected is .Some(next) {
+        board.widgets[next].card_offsets=s.board.widgets[old].card_offsets.clone()
+    }
     let front: Option<u64> = .None
     if s.front is .Some(i) { front = find_widget(board, s.board.widgets[i].id) }
     let refit = s.board.widgets.len() != board.widgets.len()

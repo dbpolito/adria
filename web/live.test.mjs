@@ -54,6 +54,27 @@ test('Lucide paths render on controls and the icon button has an accessible acti
   step(2,EV.down)
   assert.equal(run(widget,step(3,EV.up).snapshot.action).state.query,'saved')
 })
+test('Kanban wheel scroll stays in one column and clicks follow the scrolled cards',async t=>{
+  const w=await openWindow(ui,640,720,true)
+  t.after(()=>w.close())
+  const columns=['Left','Right'].map(name=>({id:name,name}))
+  const tasks=columns.flatMap(({id})=>Array.from({length:12},(_,j)=>({
+    id:id+j,name:id+j,column:id
+  })))
+  const state={columns,tasks}
+  const program=`export default function Tickets({ui}){
+    return ui.kanban("tasks").bind("columns").key("board").onCardClick(()=>{})
+  }`
+  const widget=run({...catalog.kanban.widgets[0],program,state,initialState:state})
+  w.scene(JSON.stringify({title:'Tickets',widgets:[widget]}),false)
+  w.step(1)
+  w.step(2,EV.move,0,80*16,85*16)
+  const frame=w.step(3,EV.scroll,0,0,-2*92*16)
+  const labels=frame.runs.map(r=>r.text)
+  assert.ok(labels.includes('Left2') && labels.includes('Right0') && !labels.includes('Left0'),JSON.stringify(labels))
+  w.step(4,EV.down,0,80*16,85*16)
+  assert.equal(w.step(5,EV.up,0,80*16,85*16).snapshot.action,'onCardClick:board:2')
+})
 test('a Kanban click opens the chosen card in a temporary dialog',async t=>{
   const w=await openWindow(ui,640,480,true)
   t.after(()=>w.close())

@@ -182,6 +182,9 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
     p.other = move other
     p.attachment = .None
     let hovered = p.app.hover_action
+    if app.preview && p.app.preview && app.board.widgets[0].id==p.app.board.widgets[0].id {
+        app.board.widgets[0].card_offsets=p.app.board.widgets[0].card_offsets.clone()
+    }
     app.camera = p.app.camera
     p.app = move app
     if p.app.preview {

@@ -100,22 +100,20 @@ priv fn drag_card(mut s: State,i: u64,n: kit.Node,ev: ui.DragEvent,mut cmds: ui.
     let b=kit.board_window(w,n,ev.rect.w)
     let cw = kit.card_width(ev.rect.w,b.count)
     let ch = kit.card_height(cw)
-    let pitch = cw + 2.0 * kit.CARD_GAP + kit.LANE_GAP
     let x = ev.x - ev.rect.x
     let y = ev.y - ev.rect.y
     let inside = x >= 0.0 && x < ev.rect.w && y >= 0.0 && y < ev.rect.h
-    let local = std.num.min(b.count - 1,(std.num.max(0.0,x + kit.LANE_GAP * 0.5) / pitch).to_u64())
-    let col=b.offset.x.to_u64()+local
-    let start=kit.first_card(lanes[col].len(),b)
+    let col=kit.lane_at(n,b,x)
+    let scroll=kit.lane_scroll(w,n,b,col)
     if ev.kind is .Start {
-        let left = local.to_f32() * pitch + kit.CARD_GAP
+        let left = col.to_f32()*b.pitch-b.x+kit.CARD_GAP
         if !inside || x < left || x >= left + cw || y < kit.LANE_HEAD { return }
-        let row = ((y - kit.LANE_HEAD) / (ch + kit.CARD_GAP)).to_u64()
-        let top = kit.LANE_HEAD + row.to_f32() * (ch + kit.CARD_GAP)
-        if start+row >= lanes[col].len() || y >= top + ch { return }
-        let item = lanes[col][start+row]
+        let row = ((y-kit.LANE_HEAD+scroll.y)/b.stride).to_u64()
+        let top = kit.LANE_HEAD + row.to_f32()*b.stride-scroll.y
+        if row >= lanes[col].len() || y >= top + ch { return }
+        let item = lanes[col][row]
         s.board.widgets[i].card_drag = .Some(kit.CardDrag { field:n.text.clone(),title:n.options[item].clone(),description:n.descriptions[item].clone(),item,
-            source:col,row:start+row,width:cw,height:ch,start:kit.Point { x:ev.rect.x + left,y:ev.rect.y + top } })
+            source:col,row,width:cw,height:ch,start:kit.Point { x:ev.rect.x + left,y:ev.rect.y + top } })
         return
     }
     let .Some(d) = move prior else { return }
@@ -137,18 +135,16 @@ priv fn drag_card(mut s: State,i: u64,n: kit.Node,ev: ui.DragEvent,mut cmds: ui.
     d.y = d.start.y + ev.dy
     d.moving = true
     d.target = if inside { .Some(col) } else { .None }
-    let requested = ((std.num.max(0.0,y - kit.LANE_HEAD) + ch * 0.5) / (ch + kit.CARD_GAP)).to_u64()
-    let slot=std.num.min(lanes[col].len(),start+requested)
+    let requested = ((std.num.max(0.0,y-kit.LANE_HEAD)+scroll.y+ch*0.5)/b.stride).to_u64()
+    let slot=std.num.min(lanes[col].len(),requested)
     if d.source==col && d.row<slot { slot-=1 }
     d.slot = slot
     if ev.kind is .Move {
         if inside {
-            let p=b.offset
-            if x<12.0 { p.x=std.num.max(0.0,p.x-1.0) }
-            else if x>ev.rect.w-12.0 { p.x=std.num.min(b.max_x,p.x+1.0) }
-            if y<12.0 { p.y=std.num.max(0.0,p.y-1.0) }
-            else if y>ev.rect.h-12.0 { p.y=std.num.min(b.max_y,p.y+1.0) }
-            s.board.widgets[i].card_offsets.insert(n.text.clone(),p)
+            let dx:f32=if x<12.0 { -12.0 } else if x>ev.rect.w-12.0 { 12.0 } else { 0.0 }
+            let dy:f32=if y<kit.LANE_HEAD+12.0 { -12.0 } else if y>ev.rect.h-12.0 { 12.0 } else { 0.0 }
+            if dx!=0.0 { s.board.widgets[i].card_offsets.insert(n.text.clone(),std.num.clamp(b.x+dx,0.0,b.max_x)) }
+            if dy!=0.0 { s.board.widgets[i].card_offsets.insert(scroll.key.clone(),std.num.clamp(scroll.y+dy,0.0,scroll.limit)) }
         }
         s.board.widgets[i].card_drag = .Some(move d)
         return
