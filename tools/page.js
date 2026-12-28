@@ -10,6 +10,7 @@ for(const item of catalog){
 }
 let searched=false
 function search(options={}){
+  if(loadKey && !discover) throw {discover:true}
   searched=true
   if(typeof options==="string") options={query:options}
   const {namespace,query="",offset=0,limit=100}=options
@@ -42,6 +43,7 @@ try {
   }
   return JSON.stringify({patches,keys:[...loaders.keys()],refresh:[...refresh],searched})
 } catch(e){
+  if(e?.discover) return JSON.stringify({discover:true})
   if(e?.request) return JSON.stringify({request:e.request})
   throw e
 }

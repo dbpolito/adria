@@ -132,7 +132,8 @@ test('desktop compiles a page through a real stdio MCP transport',async t=>{
       const {id,method,params}=JSON.parse(line)
       if(id==null) continue
       const result=method==='initialize'?{protocolVersion:params.protocolVersion,capabilities:{tools:{}},serverInfo:{name:'test',version:'1'}}:
-        method==='tools/list'?{tools:[{name:'list',inputSchema:{type:'object'}}]}:
+        method==='tools/list'?{tools:[{name:'list',annotations:{readOnlyHint:true},inputSchema:{type:'object'}},
+          {name:'send',inputSchema:{type:'object'}}]}:
         {content:[{type:'text',text:'[{"name":"Ada"}]'}]}
       console.log(JSON.stringify({jsonrpc:'2.0',id,result}))
     }`)
@@ -145,6 +146,36 @@ test('desktop compiles a page through a real stdio MCP transport',async t=>{
   }`)
   const board=execFileSync(app,['--tools','config.json','--compile-page','sample.js'],{cwd:dir,env:{...process.env,PATH:''},encoding:'utf8',timeout:10000})
   assert.equal(JSON.parse(board).widgets[0].detail.table[1][0],'Ada')
+  const manage=(op,options={})=>JSON.parse(execFileSync(app,['--manage','config.json',
+    JSON.stringify({name:'demo',op,...options})],{cwd:dir,timeout:10000}))
+  const legacy=manage('connect')
+  assert.equal(legacy.rows[0].access,'custom')
+  assert.deepEqual(legacy.active,['sample'])
+  assert.ok(manage('remove').ok)
+  assert.ok(manage('add',{kind:'local',address:JSON.stringify([process.execPath,'server.mjs'])}).ok)
+  const connected=manage('connect')
+  assert.ok(connected.active.includes('*'),JSON.stringify(connected))
+  assert.deepEqual(connected.rows[0].read,['list'])
+  assert.deepEqual(connected.rows[0].write,['send'])
+  const available=()=>JSON.parse(execFileSync(app,['--tools','config.json','--compile-page','future.js'],
+    {cwd:dir,timeout:10000})).widgets[0].detail.text
+  await writeFile(join(dir,'future.js'),`export default function Future({ui,tools}) {
+    return ui.text(tools?.demo?.list?"allowed":"blocked")
+  }`)
+  assert.equal(available(),'allowed')
+  assert.ok(manage('scope',{access:'selected',selected:['sample']}).ok)
+  assert.equal(available(),'blocked')
+  assert.equal(manage('grant',{app:'future',access:'read',tool:'list'}).ok,false)
+  assert.deepEqual(manage('scope',{access:'selected',selected:[]}).active,[])
+  assert.ok(manage('scope',{access:'all'}).ok)
+  assert.equal(available(),'allowed')
+  assert.ok(manage('grant',{app:'future',access:'off',tool:'list'}).ok)
+  assert.equal(available(),'blocked')
+  assert.ok(manage('remove').ok)
+  assert.ok(manage('add',{kind:'local',address:JSON.stringify([process.execPath,'server.mjs']),access:'selected'}).ok)
+  assert.deepEqual(manage('connect').active,[])
+  assert.deepEqual(manage('scope',{access:'selected',selected:['sample','future']}).active,['future','sample'])
+  assert.equal(available(),'allowed')
 })
 
 test('REST grants validate arguments, keep headers private and report failures',async t=>{

@@ -142,7 +142,8 @@ scripts in a separate process. Building requires no `npm install`, and
 running Adria requires no Node.js.
 [MCP and REST](APPLICATIONS.md#connected-pages-desktop) are built into the
 desktop executable. Open **MCP** in the canvas toolbar to add servers, sign
-in and grant tools to apps. Try `./run.sh --showcase` to search **Microsoft
+in and manage access. New servers default to **All apps**. Choose **Selected
+apps** to restrict a server. Try `./run.sh --showcase` to search **Microsoft
 Learn** without an API key. Node is used at build time only.
 `make test` checks both modes. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.

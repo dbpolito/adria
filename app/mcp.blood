@@ -8,6 +8,10 @@ priv struct McpServer {
     disabled:bool
     oauth:bool
     signed:bool
+    access:str = "custom"
+    selected:Vec<str> = []
+    read:Vec<str> = []
+    write:Vec<str> = []
 }
 
 @derive(std.Json)
@@ -17,6 +21,7 @@ priv struct McpReport {
     rows:Vec<McpServer> = []
     tools:Vec<str> = []
     active:Vec<str> = []
+    inactive:Vec<str> = []
     grants:Vec<str> = []
     ok:bool = false
 }
@@ -32,6 +37,7 @@ priv struct McpRequest {
     app:str = ""
     tool:str = ""
     access:str = ""
+    selected:Vec<str> = []
 }
 
 priv struct McpPanel {
@@ -101,7 +107,7 @@ priv fn mcp_action(mut s:State,op:str,value:str) {
         if !s.mcp.form.op.is_empty() && op == "back" { s.mcp.form.op = ""; return }
         s.mcp.form.op = ""
         if op == "close" || s.mcp.view == "list" { s.mcp.open = false }
-        else if kit.one_of(s.mcp.view,["apps","remove"]) { s.mcp.view = "detail" }
+        else if kit.one_of(s.mcp.view,["apps","remove","restrict"]) { s.mcp.view = "detail" }
         else { s.mcp.view = "list" }
         return
     }
@@ -114,7 +120,24 @@ priv fn mcp_action(mut s:State,op:str,value:str) {
     s.mcp.error = false
     if op == "new" {
         s.mcp.view = "new"
-        s.mcp.form = McpRequest {}
+        s.mcp.form = McpRequest { access:"all" }
+    } else if op == "access" {
+        s.mcp.form.access = value.clone()
+        if s.mcp.view == "new" { return }
+        if value == "selected" {
+            for server in s.mcp.report.rows {
+                if server.name == s.mcp.form.name { s.mcp.form.selected = server.selected.clone() }
+            }
+            s.mcp.view = "restrict"
+        } else { s.mcp.form.op = "scope" }
+    } else if op == "toggle" {
+        for i in 0..s.mcp.form.selected.len() {
+            if s.mcp.form.selected[i] == value {
+                let _ = s.mcp.form.selected.remove(i) ?? ""
+                return
+            }
+        }
+        s.mcp.form.selected.push(value.clone())
     } else if op == "kind" {
         s.mcp.form.kind = value.clone()
         s.mcp.form.address = ""
@@ -122,6 +145,12 @@ priv fn mcp_action(mut s:State,op:str,value:str) {
     } else if op == "detail" {
         s.mcp.view = "detail"
         s.mcp.report.tools.clear()
+        for server in s.mcp.report.rows {
+            if server.name == value {
+                for tool in server.read { s.mcp.report.tools.push(tool.clone()) }
+                for tool in server.write { s.mcp.report.tools.push(tool.clone()) }
+            }
+        }
         // Existing permissions can still be revoked while a server is offline.
         for grant in s.mcp.report.grants {
             let fields = grant.split(":")
@@ -185,12 +214,22 @@ priv fn poll_mcp(mut s:State,mut job:Option<std.sys.IoChild>,mut pending:Option<
     let report = std.json.decode<McpReport>(output.stdout) ?? return mcp_failure(mut s,"Could not read the MCP worker response.")
     if !report.ok { return mcp_failure(mut s,report.message) }
     let op = s.mcp.form.op.clone()
-    if op == "grant" { report.tools = std.mem.replace(mut s.mcp.report.tools,[]) }
+    if kit.one_of(op,["grant","scope"]) { report.tools = std.mem.replace(mut s.mcp.report.tools,[]) }
+    if op == "scope" { s.mcp.form.app = ""; s.mcp.view = "detail" }
     if op == "remove" { s.mcp.view = "list" }
-    if op == "add" { s.mcp.view = "detail"; s.mcp.search = "" }
-    if op != "list" && op != "connect" {
-        for id in s.mcp.report.active { s.tool_due.insert(id.clone(),0) }
-        for id in report.active { s.tool_due.insert(id.clone(),0) }
+    if op == "add" {
+        s.mcp.view = if s.mcp.form.access == "selected" { "restrict" } else { "detail" }
+        s.mcp.search = ""
+    }
+    if op != "list" {
+        if report.active.contains("*") || s.mcp.report.active.contains("*") {
+            for w in s.board.widgets {
+                if named_page_program(w.program) { s.tool_due.insert(w.id.clone(),0) }
+            }
+        } else {
+            for id in s.mcp.report.active { s.tool_due.insert(id.clone(),0) }
+            for id in report.active { s.tool_due.insert(id.clone(),0) }
+        }
     }
     s.mcp.form.op = ""
     s.mcp.notice = report.message.clone()

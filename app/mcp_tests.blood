@@ -14,7 +14,7 @@ test "MCP panel opens from the canvas, switches transports and selects app permi
     let panel = root.child("mcp-overlay").child("servers")
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     scene.input_with(mut s,.Activate { id:panel.child("heading").child("add") },draw,on)
-    assert s.mcp.view == "new"
+    assert s.mcp.view == "new" && s.mcp.form.access == "all"
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     assert scene.rect_of(panel.child("new").child("client")).is_some()
     scene.input_with(mut s,.Activate { id:panel.child("new").child("type").child("local") },draw,on)
@@ -31,4 +31,15 @@ test "MCP panel opens from the canvas, switches transports and selects app permi
     assert s.mcp.form.op == "grant" && s.mcp.form.access == "read" && s.mcp.form.tool == "search"
     let _ = on(mut s,.Back,ui.Cmds.new<Msg>())
     assert s.mcp.form.op.is_empty()
+    mcp_action(mut s,"access","selected")
+    assert s.mcp.view == "restrict" && s.mcp.form.selected.is_empty()
+    scene.invalidate()
+    let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let id = s.board.widgets[0].id.clone()
+    scene.input_with(mut s,.Activate { id:panel.child("selection").child("toggle-$id") },draw,on)
+    assert s.mcp.form.selected.contains(id)
+    mcp_action(mut s,"toggle",id)
+    assert s.mcp.form.selected.is_empty()
+    mcp_action(mut s,"scope","")
+    assert s.mcp.form.op == "scope" && s.mcp.form.access == "selected"
 }

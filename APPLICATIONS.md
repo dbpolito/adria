@@ -165,9 +165,14 @@ as your user, without a shell. Only add servers you trust.
    callback, set `"oauth": {"client_id":"…","callback_port":19876}` in the
    server entry and register `http://127.0.0.1:19876/callback`. Servers with
    custom headers or `"oauth":false` skip browser sign-in.
-3. **Choose app**, then set each tool to **Off**, **Read** for safe automatic
-   queries, or **Write** for confirmed actions. Connecting alone grants no
-   tools. Permissions apply to the app ID, including future source edits.
+3. New servers default to **All apps**, including future apps in this workspace.
+   To restrict a server, choose **Selected apps**, check the apps you trust and
+   **Save selection**. An empty selection blocks every app. You can set this
+   before connecting. Existing custom grants stay in place.
+   After discovery, only tools marked read-only default to **Read** for automatic
+   queries. Other tools default to **Write** and require a confirmed action.
+   Use **Customize per app** to override a tool or turn it **Off**. Permissions
+   follow the app ID across source edits.
 4. **Disable** suspends access without losing grants. **Sign out** deletes
    the local session. **Remove** also deletes the server and its grants.
 

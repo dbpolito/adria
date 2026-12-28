@@ -35,7 +35,9 @@ test('built-in manager preserves unrelated REST grants and hides private setting
   const added=await run('add',{kind:'local',address:'["demo","private argument"]'})
   assert.equal(added.ok,true,added.message)
   if(process.platform!=='win32') assert.equal((await stat(file)).mode&0o077,0)
-  assert.doesNotMatch(JSON.stringify(added),/private/)
+  // macOS resolves the temporary directory under /private/var.
+  assert.doesNotMatch(JSON.stringify({...added,config:undefined}),/private/)
+  assert.equal(added.rows[0].access,'all')
   assert.deepEqual(added.grants,['sample:read:existing.list'])
   assert.equal((await run('grant',{app:'sample',tool:'list',access:'read'})).grants.length,2)
   assert.equal((await run('disable')).rows[0].disabled,true)

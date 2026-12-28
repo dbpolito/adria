@@ -102,11 +102,7 @@ async function connect(name,login=false){
   return session
 }
 
-const catalogs=new Map()
-async function catalog(id){
-  if(catalogs.has(id)) return catalogs.get(id)
-  const list=grants(id)
-  for(const item of list){
+async function resolveTool(item){
     const [ns,name]=item.names
     const e=api[ns]?.[name]
     const info=e??(await connect(ns)).tools[name]
@@ -117,7 +113,13 @@ async function catalog(id){
     item.description=info.description??""
     item.input=info.inputSchema??{type:"object"}
     item.signature=item.path+"("+JSON.stringify(item.input)+")"
-  }
+    return item
+}
+const catalogs=new Map()
+async function catalog(id){
+  if(catalogs.has(id)) return catalogs.get(id)
+  const list=grants(id)
+  for(const item of list) await resolveTool(item)
   catalogs.set(id,list)
   return list
 }

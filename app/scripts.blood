@@ -78,7 +78,9 @@ priv fn worker_path() -> str {
 }
 
 priv fn tools_enabled(s:State,id:str) -> bool {
-    if s.mcp.report.ok { return s.mcp.report.active.contains(id) }
+    if s.mcp.report.ok {
+        return s.mcp.report.active.contains(id) || (s.mcp.report.active.contains("*") && !s.mcp.report.inactive.contains(id))
+    }
     !s.tool_config.is_empty() && (s.tool_config != "--learn" || id == "learn")
 }
 
@@ -162,7 +164,9 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         if s.exchange.answers.is_empty() { s.exchange.started = now }
         s.exchange.request = move bytes
     }
-    let connected = s.result_field.is_empty() && tools_enabled(s,s.exchange.app)
+    let page = if s.draft is .Some((draft,i)) { named_page_program(draft.widgets[i].program) }
+        else if s.selected is .Some(i) { named_page_program(s.board.widgets[i].program) } else { false }
+    let connected = page && s.result_field.is_empty() && tools_enabled(s,s.exchange.app)
     if connected != s.tool_worker {
         let previous = std.mem.replace(mut worker,.None)
         if move previous is .Some(stale) { std.sys.IoChild.abort(move stale) }
