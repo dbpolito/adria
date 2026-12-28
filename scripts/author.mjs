@@ -1,6 +1,7 @@
 // Build-time only. Ship the schemas, skill and reference material in the
 // executable so a client never needs checkout access or a JavaScript runtime.
 import {globSync} from "node:fs"
+import {buildGuide} from "./guide.mjs"
 
 const string={type:"string"}, object={type:"object"}
 const id={...string,description:"App or widget ID from get_canvas"}
@@ -35,16 +36,13 @@ tool("validate_app","Test a proposed create or update in memory. Omit id for a n
 tool("render_app","Mount a saved app and inspect its component tree and state. External queries are deferred.",{id},["id"])
 tool("list_connections","List configured connection names, status and effective tool grants for an app; omit id for a new app.",{id})
 tool("describe_tool","Discover the schema of one granted tool, e.g. linear.list_issues. Contacts its server without calling the tool.",{id,path:string},["path"])
-tool("get_guide","Read the authoring skill or a section of the embedded developer reference.",{topic:string})
+tool("get_guide","Omit topic for the authoring skill and topic index. Use a topic ID (database, integrations, traps), list, or ui.NAME for a builder reference.",{topic:string})
 tool("search_components","Find gallery components by name. Omit query to list all.",{query:string})
-tool("describe_component","Read a gallery component's working JavaScript and bindings.",{name:string},["name"])
+tool("describe_component","Get a builder signature, supported modifiers, behavior, schema, working JavaScript and bindings.",{name:string},["name"])
 tool("list_examples","List bundled JavaScript apps.")
 tool("get_example","Read a complete example including linked files and migrations.",{name:string},["name"])
 
 export function authorData(root,read){
-  const skill=read(".agents/skills/adria/SKILL.md")
-  const docs=read("APPLICATIONS.md").split(/^### /m).slice(1)
-  const topics=Object.fromEntries(docs.map(section=>[section.split("\n")[0],section.trim()]))
   const examples={}
   for(const file of globSync("examples/*.js",{cwd:root}).map(p=>p.replaceAll("\\","/")).sort()){
     const name=file.slice(9,-3)
@@ -56,8 +54,7 @@ export function authorData(root,read){
       linked.push({path:"migrations/"+path.split(/[\\/]/).pop(),content:read(path)})
     examples[name]={source,files:linked}
   }
-  const data={tools,guide:{skill,topics:Object.keys(topics)},topics,examples,
-    components:JSON.parse(read("examples/gallery-sources.json"))}
+  const data={tools,...buildGuide(read),examples}
   return Object.entries(data).map(([key,value])=>
     `\npub fn author_${key}() -> str { ${JSON.stringify(JSON.stringify(value)).replaceAll("$",()=>"$$")} }\n`).join("")
 }

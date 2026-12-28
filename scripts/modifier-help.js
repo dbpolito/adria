@@ -1,5 +1,9 @@
 // Shared by the component reference and the editor's completion popup.
 const help = {
+  preview: ['node','Set the tile shown on the canvas.'],
+  compact: ['node','Set the smaller canvas view.'],
+  detail: ['node','Set the focused page content.'],
+  wide: ['boolean','Request a wide canvas tile.'],
   density: ['size','Default sm, md or lg size for controls on this page. Explicit size wins.'],
   onRemove: ['callback','Render a compact dismiss action with a trailing ×. Remove the record in your handler.'],
   presence: ['status','Show an online, away, busy or offline indicator.'],

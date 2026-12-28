@@ -33,6 +33,7 @@ app_sources := $(wildcard app/*.blood kit/*.blood) workspace.blood package.lock 
 worker_sources := workspace.blood kit/primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/recipes.js scripts/database.js scripts/normalize.js
 
 worker_sources += package-lock.json $(wildcard tools/*.js tools/*.json) scripts/author.mjs APPLICATIONS.md .agents/skills/adria/SKILL.md examples/gallery-sources.json $(wildcard examples/*.js examples/pages/*.js examples/*/migrations/*.js)
+worker_sources += scripts/guide.mjs scripts/catalog.mjs scripts/modifier-help.js scripts/page-source.mjs scripts/recipes.md
 
 node_modules/@cfworker/json-schema/package.json:
 	npm ci

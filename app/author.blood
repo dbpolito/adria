@@ -21,6 +21,88 @@ priv struct AuthorHost {
     agent:bool = false
 }
 
+// The standalone CLI and get_guide resolve the same embedded catalog. Neither
+// path needs a workspace, agent process or access to the source checkout.
+priv fn guide_lookup(topic:str) -> str fails { std.json.Bad,kit.InvalidBoard } {
+    let key=std.text.lower(topic.trim())
+    if key=="list" {
+        let bytes=std.bytes.of_str(worker.author_guide())
+        let index=std.json.Cursor.new(bytes.view_of()).field("index")?
+        return "{\"topics\":${raw(index)?}}"
+    }
+    if key.starts_with("ui.") && key!="ui.page" {
+        let bytes=std.bytes.of_str(worker.author_components())
+        let entries=std.json.Cursor.new(bytes.view_of())
+        while entries.next_field()? is .Some(item) {
+            let name=item.key_str()?
+            if std.text.lower("ui.$name")==key { return raw(item.value)? }
+        }
+        fail kit.InvalidBoard { message:"Unknown component: $topic. See adria guide components." }
+    }
+    let bytes=std.bytes.of_str(worker.author_topics())
+    let entries=std.json.Cursor.new(bytes.view_of())
+    while entries.next_field()? is .Some(item) {
+        if item.key_str()?==key || std.text.lower(item.value.field("title")?.as_str()?)==key {
+            return raw(item.value)?
+        }
+    }
+    fail kit.InvalidBoard { message:"Unknown topic: $topic. Use adria guide list or get_guide({topic:\"list\"})." }
+}
+
+priv fn guide_text(json:str) -> str fails { std.json.Bad } {
+    let bytes=std.bytes.of_str(json)
+    let data=std.json.Cursor.new(bytes.view_of())
+    if data.opt_str("text")? is .Some(text) { return text.clone() }
+    let lines:Vec<str>=[]
+    if data.opt_field("topics")? is .Some(list) {
+        lines.push("Adria guide · adria guide <topic> [--json]")
+        let topics=list
+        while topics.next_elem()? is .Some(row) {
+            let id=row.field("id")?.as_str()?
+            let summary=row.field("summary")?.as_str()?
+            lines.push("  $id\t$summary")
+        }
+    } else {
+        lines.push(data.field("signature")?.as_str()?)
+        lines.push(data.field("behavior")?.as_str()?)
+        lines.push(data.field("schema")?.as_str()?)
+        lines.push("\nModifiers")
+        let methods=data.field("modifiers")?
+        while methods.next_elem()? is .Some(row) {
+            let method=row.field("signature")?.as_str()?
+            let description=row.field("description")?.as_str()?
+            lines.push("  $method  $description")
+        }
+        lines.push("\nExample")
+        lines.push(data.field("source")?.as_str()?)
+        lines.push("Bindings: ${raw(data.field("fields")?)?}")
+    }
+    std.text.join(lines,"\n")
+}
+
+priv fn guide_main(args:Vec<str>) -> u8 needs { std.sys.Stdio } {
+    let topic=""
+    let json=false
+    for i in 1..args.len() {
+        if args[i]=="--json" { json=true }
+        else if args[i]=="--help" || args[i]=="-h" { topic="list" }
+        else if topic.is_empty() && !args[i].starts_with("-") { topic=args[i].clone() }
+        else { std.sys.Stdio.eprintln("Usage: adria guide [topic|list|ui.NAME] [--json]"); return 2 }
+    }
+    try {
+        let result=guide_lookup(if topic.is_empty() { "overview" } else { topic.clone() })?
+        let output=if json { result.clone() } else { guide_text(result)? }
+        std.sys.Stdio.write_out("$output\n")?
+        0u8
+    } catch {
+        kit.InvalidBoard { message } => {
+            std.sys.Stdio.eprintln(if json { "{\"error\":${std.json.encode(message)}}" } else { message.clone() })
+            2u8
+        }
+        std.json.Bad { .. } | std.sys.IoError { .. } => { std.sys.Stdio.eprintln("Could not read or print the embedded guide."); 1u8 }
+    }
+}
+
 priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
     let root = "Adria.workspace"
     let config = ""
@@ -117,9 +199,7 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
     if op == "get_guide" {
         let topic = args.str_or("topic","")?
         if topic.is_empty() { return worker.author_guide() }
-        let data = std.bytes.of_str(worker.author_topics())
-        let section = std.json.Cursor.new(data.view_of()).get_field(topic)? ?? fail kit.InvalidBoard { message:"Use a topic from get_guide." }
-        return "{\"text\":${raw(section)?}}"
+        return guide_lookup(topic)?
     }
     if kit.one_of(op,["list_examples","get_example","search_components","describe_component"]) {
         let examples = kit.one_of(op,["list_examples","get_example"])

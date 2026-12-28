@@ -6,6 +6,9 @@ import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {app} from './native.mjs'
+import {components,modifiers,pageModifiers} from './primitives.js'
+import {buildGuide} from './guide.mjs'
+import {readFileSync} from 'node:fs'
 
 async function workspace(t){
   const dir=await mkdtemp(join(tmpdir(),'adria-author-'))
@@ -96,6 +99,50 @@ export const defaults = {"n":4}`
   const added=await call('add_widget',{widget,revision:removed.revision})
   await call('update_widget',{revision:added.revision,id:'tile',patch:{title:'World'}})
   assert.equal((await call('get_canvas')).canvas.widgets.at(-1).title,'World')
+})
+
+test('guide covers every native builder and uses the SDK modifier lists',()=>{
+  const guide=buildGuide(path=>readFileSync(new URL('../'+path,import.meta.url),'utf8'))
+  assert.deepEqual(Object.keys(guide.components).sort(),[...components].sort())
+  for(const [key,card] of Object.entries({...guide.components,page:guide.topics['ui.page']})){
+    assert.ok(card.signature.startsWith(`ui.${key}(`))
+    assert.deepEqual(card.modifiers.map(m=>m.name),key==='page'?pageModifiers:modifiers[key])
+    assert.ok(card.modifiers.every(m=>m.description && m.signature.startsWith(`.${m.name}(`)))
+  }
+  assert.ok(!guide.topics.actions.text.includes('function Budget'))
+  assert.match(guide.topics.state.text,/function Budget/)
+  assert.match(guide.topics.pages.text,/ui\.routes/)
+})
+
+test('standalone guide and MCP return the same topics, skill and component APIs',{timeout:30000},async t=>{
+  const root=await workspace(t)
+  const {call}=await client(t,root,'--read-only')
+  const cli=(...args)=>execFileSync(app,['guide',...args],{
+    cwd:root,env:{...process.env,PATH:''},encoding:'utf8',timeout:5000
+  })
+  const catalog=JSON.parse(cli('list','--json'))
+  const guide=await call('get_guide')
+  assert.deepEqual(guide.index,catalog.topics)
+  assert.deepEqual(await call('get_guide',{topic:'list'}),catalog)
+  assert.equal(cli('skill').trim(),guide.skill.trim())
+  assert.equal(cli().trim(),JSON.parse(cli('--json')).text)
+  const source=cli().match(/```js\n([\s\S]*?)```/)[1]
+  await call('validate_app',{source})
+  for(const {id,title,summary} of catalog.topics){
+    assert.ok(title && summary)
+    const topic=await call('get_guide',{topic:id})
+    assert.equal(topic.title,title)
+    assert.ok(topic.text.length>50)
+  }
+  assert.deepEqual(JSON.parse(cli('--json','database')),await call('get_guide',{topic:'Application tables'}))
+  assert.match(cli('traps'),/revision|modifier/i)
+  const button=await call('describe_component',{name:'button'})
+  assert.deepEqual(JSON.parse(cli('ui.button','--json')),button)
+  assert.deepEqual(await call('get_guide',{topic:'ui.button'}),button)
+  assert.match(cli('ui.button'),/\.onClick\(action\)/)
+  await call('validate_app',{source:button.source})
+  assert.throws(()=>cli('missing','--json'),e=>e.status===2 && JSON.parse(e.stderr).error.includes('guide list'))
+  await assert.rejects(call('get_guide',{topic:'missing'}),/Unknown topic/)
 })
 
 test('native authoring MCP: guide, components, migrations, read-only mode and scoped discovery',{timeout:30000},async t=>{

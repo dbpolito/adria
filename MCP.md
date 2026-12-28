@@ -45,6 +45,29 @@ The [skill](.agents/skills/adria/SKILL.md) ships as the MCP resource
 `adria://authoring/skill` and via `get_guide`. For automatic discovery
 in another project, copy that file to `.agents/skills/adria/SKILL.md` there.
 
+## Embedded reference
+
+`get_guide({})` returns the skill, the original `topics` title list and
+an `index` with a stable `id`, `title` and `summary` for each entry.
+Use `get_guide({topic:"list"})` for the index alone. Existing calls with
+headings such as `Application tables` still work.
+
+| Look up | MCP | Terminal |
+| --- | --- | --- |
+| First page | `get_guide({topic:"overview"})` | `adria guide` |
+| Events and live bindings | `get_guide({topic:"state"})` | `adria guide state` |
+| Linked files | `get_guide({topic:"pages"})` | `adria guide pages` |
+| Tables and migrations | `get_guide({topic:"database"})` | `adria guide database` |
+| MCP and REST queries | `get_guide({topic:"integrations"})` | `adria guide integrations` |
+| Sandbox limits | `get_guide({topic:"psychoscript"})` | `adria guide psychoscript` |
+| Button API and example | `describe_component({name:"button"})` | `adria guide ui.button` |
+
+Append `--json` to a CLI lookup to get the same structured result as MCP.
+`get_guide({topic:"ui.button"})` also returns the component reference.
+Modifier signatures use argument names; read the description for accepted
+values. The example `source` includes required defaults. The link demo also
+needs a destination widget. Use `adria guide ui.page` for the page builder.
+
 ## Ask AI
 
 Adria Desktop uses the [Agent Client Protocol (ACP)](https://agentclientprotocol.com/protocol/session-setup)

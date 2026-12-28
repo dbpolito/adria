@@ -149,6 +149,22 @@ Learn** without an API key. Node is used at build time only.
 `make test` checks both modes. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
 
+### Explore the built-in guide
+
+The executable includes a guide you can read offline, even outside a workspace:
+
+```sh
+./adria guide                     # First page and workflow
+./adria guide list                # Topic IDs and summaries
+./adria guide components          # Constructors grouped by purpose
+./adria guide ui.button           # Modifiers and a runnable example
+./adria guide database --json     # Structured topic for scripts
+./adria guide traps               # Common errors and fixes
+```
+
+Use `./adria guide skill` to see the instructions available to agents.
+The [MCP guide tools](MCP.md#embedded-reference) use the same catalog.
+
 ### Let an agent edit the canvas
 
 Run `./adria --mcp --workspace /absolute/path/to/team` as a local stdio
