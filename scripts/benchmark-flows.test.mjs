@@ -15,6 +15,32 @@ async function replay(dir,name,program){
 }
 
 // Exercise replay in CI without ACP, credentials, model calls or existing apps.
+test("recovery replay handles missing grants, HTTP errors, retry and refresh",async t=>{
+  const dir=await mkdtemp(join(tmpdir(),"adria-flow-"))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const source=`export default function Recovery({ui,tools,query}){
+    const result=tools?.shipping?.list ? query("packages",async()=>(await tools.shipping.list({})).packages) : null
+    return ui.column(result && ui.toolbar("Deliveries",ui.button("Refresh").onClick(()=>result.refresh())),
+      ui.queryView(result,items=>ui.text(items[0].name)))
+  }`
+  const result=await replay(dir,"recovery",source)
+  assert.equal(result.passed,true,JSON.stringify(result))
+  assert.equal(result.checks.recovered,true)
+})
+
+test("draft replay starts with existing live state instead of the exported defaults",async t=>{
+  const dir=await mkdtemp(join(tmpdir(),"adria-flow-"))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const source=`export default function Draft({ui,state}){
+    return ui.column(ui.input("text"),ui.button("Save").onClick(()=>state.saved=state.text),
+      ui.button("Uppercase").onClick(()=>state.text=state.text.toUpperCase()))
+  }
+export const defaults = {"text":"","saved":"","untouched":0}`
+  const result=await replay(dir,"draft",source)
+  assert.equal(result.passed,true,JSON.stringify(result))
+  assert.equal(result.checks.preserved,true)
+})
+
 test("flow replay recreates a granted approval app and detects false success",async t=>{
   const dir=await mkdtemp(join(tmpdir(),"adria-flow-"))
   t.after(()=>rm(dir,{recursive:true,force:true}))

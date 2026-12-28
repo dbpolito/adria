@@ -162,12 +162,13 @@ search, details, card moves and column order. These checks expect the
 fixture titles in the rendered cards and the first input to search them.
 Use the tool trace and saved sources to investigate failures.
 
-Run four additional workflows, then replay their saved source in fresh
+Run additional workflows, then replay their saved source in fresh
 workspaces without model calls:
 
 ```sh
-ADRIA_MODEL=provider/model ADRIA_BENCH_OUT=./results node scripts/benchmark-agents.mjs stock invoice inbox approval
-ADRIA_BENCH_REPLAY=./results ADRIA_BENCH_OUT=./review node scripts/benchmark-agents.mjs stock invoice inbox approval
+cases="stock invoice inbox approval contacts directory report draft recovery monitor"
+ADRIA_MODEL=provider/model ADRIA_BENCH_OUT=./results node scripts/benchmark-agents.mjs $cases
+ADRIA_BENCH_REPLAY=./results ADRIA_BENCH_OUT=./review node scripts/benchmark-agents.mjs $cases
 ```
 
 The evaluator drives the local workspace server using rendered controls:
@@ -178,6 +179,17 @@ The evaluator drives the local workspace server using rendered controls:
 | invoice | Fractional hours, half-cent tax, invalid inputs, clearing |
 | inbox | 240 tickets, case-insensitive search, drawer identity, empty results, changed data on refresh |
 | approval | Confirmation, zero unconfirmed writes, business failure, retry payload, restart |
+| contacts | Linked editor, SQLite creation, edit, restart, confirmed deletion |
+| directory | Master-detail selection, switching records and reopening |
+| report | Read-only shared data in two apps; change owner rows and reopen |
+| draft | Edit an existing app, preserve unsaved text and other state, exercise old and new actions |
+| recovery | Missing connection, HTTP 503, retry after service recovery, manual refresh |
+| monitor | Background schedule, changed response and server notification via SSE after a ten-second interval |
+
+Select individual cases by name. The monitor waits up to 18 seconds for
+a server event without issuing a page action. It does not test desktop OS
+notification delivery. Replay of draft applies the saved code to a fresh
+copy of the starting draft; only live generation checks the original edit.
 
 Reports include individual checks, timings and layout warnings at 420 and
 1080 pixels. Review PNGs separately. Screenshots disable external tools.

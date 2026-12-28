@@ -19,6 +19,10 @@ const seed=`export default function Counter({ui,state}) {
   return ui.column(ui.text("Items: "+state.count),ui.button("Add").onClick(()=>state.count++))
 }
 export const defaults = {"count":0}`
+const draft=`export default function Draft({ui,state}) {
+  return ui.column(ui.input("text").label("Draft"),ui.button("Save").key("save").onClick(()=>state.saved=state.text),ui.text(state.saved))
+}
+export const defaults = {"text":"","saved":"","untouched":0}`
 const board="Build a Linear issue board (id board) using the granted linear.issues read tool. Its response is {issues:[{id,title,status,assignee,priority}]}. Show all issues on opening, searchable, grouped by status, with details on click, continuous scrolling, draggable cards and draggable column headers. Keep moves local. "
 const tasks={
   ...flows,
@@ -31,6 +35,7 @@ const tasks={
   repair:"Diagnose the existing Counter. It fails to render. Fix the invalid modifier in place while keeping the count, Items label and Add action."
 }
 const selected=process.argv.slice(2)
+const passed=checks=>Object.keys(checks).length>0 && Object.values(checks).every(Boolean)
 if(!model || !selected.length || selected.some(k=>!Object.hasOwn(tasks,k) || replay && !["kanban","custom"].includes(k) && !Object.hasOwn(flows,k))) {
   console.error("ADRIA_MODEL=provider/model node scripts/benchmark-agents.mjs "+Object.keys(tasks).join(" "))
   process.exit(2)
@@ -171,7 +176,7 @@ async function checkBoard(w,config,issues,stats) {
 
 async function benchmark(name) {
   const cwd=await mkdtemp(join(tmpdir(),"adria-bench-"))
-  const root=join(cwd,"team"), config=join(cwd,"tools.json"), counter=join(cwd,"counter.js")
+  const root=join(cwd,"team"), config=join(cwd,"tools.json"), initial=join(cwd,"initial.js")
   const stats={name,model,calls:0,failures:0,failedCalls:[],fixtureCalls:[],passed:false,trace:[]}
   const isBoard=name==="kanban" || name==="custom"
   const flow=Object.hasOwn(flows,name)?fixture(name):null
@@ -186,26 +191,26 @@ async function benchmark(name) {
     await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve))
     const api={linear:{issues:{url:`http://127.0.0.1:${server.address().port}/issues`,inputSchema:{type:"object",properties:{}}}}}
     await writeFile(config,JSON.stringify(flow?.config(`http://127.0.0.1:${server.address().port}`)??(name==="issues"||isBoard?{api,apps:{"*":{read:["linear.issues"]},[isBoard?"board":"issues"]:{read:["linear.issues"]}}}:{apps:{}})))
-    if(replay && flow) {
-      await run(app,["--init-workspace",root],{cwd})
-      await checkFlow({name,flow,root,config,replay,out,stats})
-      stats.passed=Object.values(stats.checks).every(Boolean)
-      return stats
-    }
-    if(replay) {
+    if(replay && isBoard) {
       const [widget]=JSON.parse(await readFile(join(replay,name+".json"),"utf8")).widgets
       await checkBoard(widget,config,issues,stats)
-      stats.passed=Object.values(stats.checks).every(Boolean)
+      stats.passed=passed(stats.checks)
       return stats
     }
-    const existing=name==="edit" || name==="repair"
-    await writeFile(counter,seed)
-    await run(app,["--init-workspace",root,...(existing?[counter]:[])],{cwd})
+    const existing=["edit","repair","draft"].includes(name)
+    if(existing) await writeFile(initial,name==="draft"?draft:seed)
+    await run(app,["--init-workspace",root,...(existing?[initial]:[])],{cwd})
     if(existing) {
       const db=new DatabaseSync(join(root,"state.sqlite"))
-      db.prepare("UPDATE app_state SET state=? WHERE id='counter'").run('{"count":37}')
-      db.close()
+      const state=name==="draft"?{text:"Résumé in progress",saved:"Previous",untouched:37}:{count:37}
+      try{db.prepare("UPDATE app_state SET state=? WHERE id=?").run(JSON.stringify(state),name==="draft"?"draft":"counter")}
+      finally{db.close()}
       if(name==="repair") await writeFile(join(root,"apps/counter/index.js"),seed.replace("state.count),","state.count).missingModifier(true),"))
+    }
+    if(replay) {
+      await checkFlow({name,flow,root,config,replay,out,stats})
+      stats.passed=passed(stats.checks)
+      return stats
     }
     await turn(cwd,root,config,tasks[name],stats)
     if(process.env.ADRIA_BENCH_OUT) {
@@ -231,7 +236,7 @@ async function benchmark(name) {
       if(flow) await checkFlow({name,flow,root,config,out,stats})
       else if(isBoard) await checkBoard(w,config,issues,stats)
       else stats.checks=checks[name]()
-      stats.passed=Object.values(stats.checks).every(Boolean)
+      stats.passed=passed(stats.checks)
     } finally {db.close()}
   } catch(e) {stats.error=e.message.slice(0,240)}
   finally {
