@@ -246,11 +246,25 @@ stacking. The label audit returned no suggestions on the final views.
 Review the Operations grid and the phone layouts first. In the screenshots,
 the finance summary pushes the transaction list below the first phone
 viewport, while the review queue and operations dashboard devote several
-rows to filters. The assertions cover shared workflows. Calendar recurrence,
-CSV imports, inventory arithmetic and the other app-specific operations
-still need separate interaction checks. Runs under concurrent load also
+rows to filters. The assertions cover shared workflows. Runs under concurrent load also
 hit intermittent VM timeouts; passing replay alone does not establish
 responsiveness under load.
+
+Run the additional domain probes against the saved final snapshots:
+
+```sh
+node scripts/benchmark-domains.mjs ./studio
+node scripts/benchmark-domains.mjs ./studio studio-clients studio-agenda
+```
+
+These probes use the December baseline's callback keys and bindings. Check
+`render_app` before interpreting a missing callback in a different generation.
+Each app opens in a fresh workspace without external grants. The probes check
+card moves, marking PRs reviewed, CSV imports and invalid precision, linked
+contacts and invalid email, milestone dependency enforcement, replies and
+resolution, receipts and overselling, recurring dates, version saving and the
+restore confirmation, and incident acknowledgment. They verify state and
+revision after rollback. Confirmation itself stays with the user.
 
 `journey` sends six consecutive prompts in one ACP session. Each turn
 checks a CRM against an unsaved draft, an extra database row, an unrelated
