@@ -1,0 +1,72 @@
+namespace adria
+
+priv fn tool_line(line:ChatLine) -> bool {
+    line.role=="Tool" || line.role=="Tool failed"
+}
+
+priv fn tool_summary(ai:Assistant,start:u64,end:u64) -> str {
+    let parts:Vec<str>=[]
+    for kind in ["read","edit","check","command","tool"] {
+        let count=0u64
+        for i in start..end {
+            let category=ai.messages[i].category
+            if category==kind || (kind=="tool" && category.is_empty()) { count+=1 }
+        }
+        if count==0 { continue }
+        let noun=if kind=="command" { "command" } else if kind=="tool" { "tool call" } else { kind.clone() }
+        let plural=if count==1 { "" } else { "s" }
+        parts.push("$count $noun$plural")
+    }
+    std.text.join(parts," · ")
+}
+
+priv fn tool_tree(ai:Assistant,start:u64,mut v:ui.View<Msg>) {
+    let end=start
+    let failures=0u64
+    let active=0u64
+    while end<ai.messages.len() && tool_line(ai.messages[end]) {
+        if ai.messages[end].role=="Tool failed" { failures+=1 }
+        if kit.one_of(ai.messages[end].status,["pending","in_progress"]) { active+=1 }
+        end+=1
+    }
+    let group="group-${ai.messages[start].serial}"
+    let open=ai.disclosures.lookup(group).is_some()
+    let hover=v.style(ui.Style { radius:6.0,hover_bg:.Some(kit.ink(0x292a31)),pad:ui.Insets.xy(4.0,6.0) })
+    v.row(group,ui.Box { w:.Fill,align:.Center,gap:8.0,style:hover }) { mut v =>
+        v.text_box("summary",tool_summary(ai,start,end),.Fill,.Hug,kit.font(mut v,13.0,kit.MUTED,false))
+        if active>0 { v.text("active","$active running",kit.font(mut v,12.0,kit.LILAC,false)) }
+        if failures>0 { v.text("failed","$failures failed",kit.font(mut v,12.0,0xffa5af,true)) }
+        v.text("arrow",if open { "▾" } else { "▸" },kit.font(mut v,13.0,kit.MUTED,false))
+    }
+    v.on_click(.Disclosure(group.clone()))
+    if !open { return }
+    v.row("tree-$group",ui.Box { w:.Fill,gap:10.0,pad:ui.Insets { left:5.0 } }) { mut v =>
+        v.rect("rule",ui.Box { w:.Fixed(2.0),h:.Fill,style:v.style(ui.Style { bg:.Some(kit.ink(0x373741)) }) })
+        v.col("calls",ui.Box { w:.Fill,gap:4.0 }) { mut v =>
+            for j in start..end {
+                let line=ai.messages[j]
+                let key="call-${line.serial}"
+                let expanded=ai.disclosures.lookup(key).is_some()
+                let failed=line.role=="Tool failed"
+                let name=if line.title.is_empty() { "Tool" } else { line.title.clone() }
+                let short=if name.starts_with("adria_") { name[6..name.len()].clone().replace("_"," ") } else { name.clone() }
+                let status=if failed { "Failed" } else if line.status=="completed" { "Completed" }
+                    else if line.status=="interrupted" { "Interrupted" } else if line.status=="finished" { "Finished" } else { "Running" }
+                let color=if failed { 0xffa5af } else if status=="Running" { kit.LILAC } else { kit.MUTED }
+                v.row(key,ui.Box { w:.Fill,align:.Center,gap:6.0,style:hover }) { mut v =>
+                    v.text_box("name",short,.Fill,.Hug,kit.font(mut v,13.0,kit.INK,false))
+                    v.text("status",status,kit.font(mut v,12.0,color,false))
+                    v.text("arrow",if expanded { "▾" } else { "▸" },kit.font(mut v,13.0,kit.MUTED,false))
+                }
+                v.on_click(.Disclosure(key.clone()))
+                if expanded {
+                    let box=v.style(ui.Style { radius:8.0,bg:.Some(kit.ink(0x202127)),border_w:1.0,border:.Some(kit.ink(0x353640)),pad:ui.Insets.all(10.0) })
+                    v.col("detail-$key",ui.Box { w:.Fill,gap:8.0,style:box }) { mut v =>
+                        v.text_box("body",line.text,.Fill,.Hug,kit.font(mut v,13.0,if failed { 0xffa5af } else { kit.INK },false))
+                        if failed { kit.toolbar_button(mut v,"error","View error  ›",false,.ShowError(j)) }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -142,6 +142,12 @@ function controls(){
     dialog .user-message {margin-left:12%;background:#353051;padding:10px 14px;border-radius:12px}
     dialog details {background:#39242c;padding:10px;border-radius:8px;margin:8px 0}
     dialog summary {color:#ffa5af;cursor:pointer}
+    dialog .activity,dialog .call {background:transparent;padding:0;margin:12px 0}
+    dialog .activity>summary {color:#b8b7c1;font-size:13px}
+    dialog .activity .failed {color:#ffa5af}
+    dialog .calls {border-left:2px solid #373741;padding-left:12px;margin-left:5px}
+    dialog .call>summary {color:#ececfa;overflow-wrap:anywhere;font-size:13px}
+    dialog .call p {background:#202127;border:1px solid #353640;border-radius:8px;padding:10px;font:13px/1.5 monospace}
     dialog select {max-width:100%}
     dialog button:hover,#server:hover {background:#373451}
     #error {z-index:10;pointer-events:none}`
@@ -162,6 +168,54 @@ function controls(){
     list.append(el)
     return el
   }
+  function disclosure(parent,key,label,expanded,style=''){
+    const detail=document.createElement('details')
+    detail.dataset.key=key
+    detail.open=expanded.has(key)
+    detail.className=style
+    const summary=document.createElement('summary')
+    summary.textContent=label
+    detail.append(summary)
+    parent.append(detail)
+    return detail
+  }
+  function callBody(detail,text,failed){
+    const body=document.createElement('p')
+    body.textContent=text
+    detail.append(body)
+    if(failed) button(detail,'Copy error',async()=>{
+      await navigator.clipboard.writeText(text)
+      status.textContent='Error copied'
+    })
+  }
+  function activity(calls,start,expanded){
+    const parts=[]
+    for(const kind of ['read','edit','check','command','tool']){
+      const count=calls.filter(call=>(call.category||'tool')===kind).length
+      if(count) parts.push(`${count} ${kind==='tool'?'tool call':kind}${count===1?'':'s'}`)
+    }
+    const running=calls.filter(call=>['pending','in_progress'].includes(call.status)).length
+    if(running) parts.push(`${running} running`)
+    const group=disclosure(list,`group-${calls[0].serial??start}`,parts.join(' · '),expanded,'activity')
+    const failures=calls.filter(call=>call.role==='Tool failed').length
+    if(failures){
+      const badge=document.createElement('span')
+      badge.className='failed'
+      badge.textContent=` · ${failures} failed`
+      group.firstChild.append(badge)
+    }
+    const tree=document.createElement('div')
+    tree.className='calls'
+    group.append(tree)
+    calls.forEach((call,index)=>{
+      const failed=call.role==='Tool failed'
+      const name=(call.title||'Tool').replace(/^adria_/,'').replaceAll('_',' ')
+      const state=failed?'Failed':({pending:'Pending',in_progress:'Running',completed:'Completed',interrupted:'Interrupted'})[call.status]||'Finished'
+      const row=disclosure(tree,`call-${call.serial??start+index}`,`${name} · ${state}`,expanded,'call')
+      if(failed) row.firstChild.className='failed'
+      callBody(row,call.text,failed)
+    })
+  }
   let tab,timeout,model,follow=true
   async function show(name){
     clearTimeout(timeout)
@@ -170,7 +224,7 @@ function controls(){
     if(tab!==name || !dialog.open) return
     const top=list.scrollTop
     const pinned=follow || list.scrollHeight-list.clientHeight-top<8
-    const expanded=new Set([...list.querySelectorAll('details[open] p')].map(el=>el.textContent))
+    const expanded=new Set([...list.querySelectorAll('details[open]')].map(el=>el.dataset.key))
     options.replaceChildren()
     list.replaceChildren()
     status.textContent=name==='session' && data.messages.length ? '' : data.status||data.notice||''
@@ -209,20 +263,16 @@ function controls(){
         button(options,'New chat',()=>reset({}))
         if(data.undo===current.revision) button(options,'Undo',()=>send('session/undo',{revision:data.undo}))
       }
-      for(const {role,text} of data.messages){
-        if(role==='Error'||role==='Tool failed'||role==='App error'){
-          const detail=document.createElement('details')
-          const summary=document.createElement('summary')
-          summary.textContent=`${role} · View error`
-          const body=document.createElement('p')
-          body.textContent=text
-          detail.open=expanded.has(text)
-          detail.append(summary,body)
-          button(detail,'Copy error',async()=>{
-            await navigator.clipboard.writeText(text)
-            status.textContent='Error copied'
-          })
-          list.append(detail)
+      const isTool=message=>message?.role==='Tool'||message?.role==='Tool failed'
+      for(let i=0;i<data.messages.length;i++){
+        const {role,text,serial}=data.messages[i]
+        if(isTool(data.messages[i])){
+          const start=i
+          while(isTool(data.messages[i+1])) i++
+          activity(data.messages.slice(start,i+1),start,expanded)
+        }else if(role==='Error'||role==='App error'){
+          const detail=disclosure(list,`error-${serial??i}`,`${role} · View error`,expanded)
+          callBody(detail,text,true)
         }else if(role==='You') line(text).className='user-message'
         else line(role==='Assistant'?text:`${role}: ${text}`)
       }

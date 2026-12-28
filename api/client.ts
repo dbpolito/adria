@@ -20,7 +20,7 @@ export function adria(origin: string, token: string) {
     pause: (body: { paused: boolean }) => request<Record<string, unknown>>('jobs', body),
     connections: () => request<{ pending?: boolean; paused?: boolean; notice?: string; report?: Record<string, unknown> }>('connections'),
     manage: (body: { op: "list" | "login" | "logout" | "connect" | "grant" | "scope" | "add" | "remove" | "enable" | "disable"; name?: string; kind?: string; address?: string; client?: string; app?: string; tool?: string; access?: string; selected?: Array<string> }) => request<Record<string, unknown>>('connections', body),
-    session: () => request<{ busy?: boolean; agent?: string; agents?: Array<string>; readonly?: boolean; model?: string; models?: Array<string>; undo?: number; changes?: string; permission?: string; messages?: Array<{ role?: string; text?: string }>; status?: string }>('session'),
+    session: () => request<{ busy?: boolean; agent?: string; agents?: Array<string>; readonly?: boolean; model?: string; models?: Array<string>; undo?: number; changes?: string; permission?: string; messages?: Array<{ role?: string; text?: string; serial?: number; title?: string; category?: string; status?: string }>; status?: string }>('session'),
     newChat: (body: { revision: number; agent?: string; readonly?: boolean }) => request<Record<string, unknown>>('session/new', body),
     prompt: (body: { revision: number; agent?: string; readonly?: boolean; id?: string; prompt: string; model?: string }) => request<Record<string, unknown>>('session/prompt', body),
     cancel: (body: Record<string, unknown>) => request<Record<string, unknown>>('session/cancel', body),

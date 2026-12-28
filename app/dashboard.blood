@@ -379,12 +379,13 @@ priv fn sync_chat(mut ai:Assistant,mut scene:ui.Scene<Msg>,mut bottom:Option<f32
     let .Some(end)=scene.rect_of(id.child("end")) else { return }
     let y=scene.scroll_of(id)
     let target=std.num.max(0.0,y+end.y+end.h-view.y-view.h)
-    if (ai.follow_chat || y+3.0>=(bottom ?? 0.0)) && target>y+0.5 {
+    if !ai.keep_position && (ai.follow_chat || y+3.0>=(bottom ?? 0.0)) && target>y+0.5 {
         let _=scene.eph.scroll_by(id,target-y,target,now)
         scene.invalidate()
     }
     bottom=.Some(target)
     ai.follow_chat=false
+    ai.keep_position=false
 }
 
 priv fn matching_models(ai:Assistant) -> Vec<u64> {
@@ -478,7 +479,10 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
             v.scroll("thread",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
                 for j in 0..s.ai.messages.len() {
                     let line=s.ai.messages[j]
-                    if line.role=="Tool" && !s.ai.expanded { continue }
+                    if tool_line(line) {
+                        if j==0 || !tool_line(s.ai.messages[j-1]) { tool_tree(s.ai,j,mut v) }
+                        continue
+                    }
                     if chat_error(line.role) {
                         let style=v.style(ui.Style { bg:.Some(kit.ink(0x39242c)),hover_bg:.Some(kit.ink(0x482b34)),radius:8.0,pad:ui.Insets.all(10.0) })
                         v.row("error-$j",ui.Box { w:.Fill,align:.Center,gap:8.0,style }) { mut v =>
@@ -508,7 +512,9 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
             }
             if !s.ai.messages.is_empty() {
                 v.row("history",ui.Box { gap:6.0 }) { mut v =>
-                    kit.toolbar_button(mut v,"details",if s.ai.expanded { "Hide details" } else { "Tools & changes" },false,.ToggleChanges)
+                    if !s.ai.changes.is_empty() {
+                        kit.toolbar_button(mut v,"details",if s.ai.expanded { "Hide changes" } else { "Changes" },false,.ToggleChanges)
+                    }
                     if s.busy { kit.toolbar_button(mut v,"stop","Stop",false,.Back) }
                     else {
                         kit.toolbar_button(mut v,"retry","Retry",false,.RetryTurn)

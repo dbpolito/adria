@@ -132,9 +132,10 @@ switching agents and closing the window end the local session. Adria does
 not reload a previous chat on startup.
 
 Use **Select element** to add a component path from the current page to
-the prompt. The sidebar shows recent messages newest first. **Hide** keeps
-the agent running; **Tools & changes** expands tool activity and the latest
-diff. **Retry** puts the last request back in the editor. Switching between
+the prompt. Consecutive tool calls appear under a summary between replies.
+Expand the summary, then a call to see its status and details. Failed calls
+are counted even while collapsed. **Hide** keeps the agent running;
+**Changes** opens the latest diff. **Retry** puts the last request back in the editor. Switching between
 **Allow edits** and **Read only** starts a new session and changes the
 Adria MCP tool catalog for every harness. The harness's own tools remain
 subject to its own policy.

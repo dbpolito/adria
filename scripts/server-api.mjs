@@ -32,7 +32,7 @@ add('post','connections','manage',object(),object({
   op:{enum:['list','login','logout','connect','grant','scope','add','remove','enable','disable']},
   name:string,kind:string,address:string,client:string,app:string,tool:string,access:string,selected:array(string)
 },['op']),202)
-add('get','session','session',object({busy:boolean,agent:string,agents:array(string),readonly:boolean,model:string,models:array(string),undo:integer,changes:string,permission:string,messages:array(object({role:string,text:string})),status:string}))
+add('get','session','session',object({busy:boolean,agent:string,agents:array(string),readonly:boolean,model:string,models:array(string),undo:integer,changes:string,permission:string,messages:array(object({role:string,text:string,serial:integer,title:string,category:string,status:string})),status:string}))
 add('post','session/new','newChat',object(),object(session,['revision']))
 add('post','session/prompt','prompt',object(),object({...session,id:string,prompt:string,model:string},['revision','prompt']),202)
 add('post','session/cancel','cancel',object(),object())

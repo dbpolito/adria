@@ -192,15 +192,19 @@ test('embedded web client opens a paired workspace', {skip:!process.env.ADRIA_CH
   await page.getByText('Resume',{exact:true}).waitFor()
   await page.route('**/api/v1/session',route=>route.fulfill({json:{
     agents:['Fixture'],agent:'Fixture',models:['one','provider/Two'],model:'one',
-    messages:[{role:'You',text:'Hello'},{role:'Assistant',text:'Checking'},{role:'Tool failed',text:'Invalid binding'}]
+    messages:[{role:'You',text:'Hello'},{role:'Assistant',text:'Checking'},
+      {role:'Tool',serial:3,category:'read',title:'adria_get_app',status:'completed',text:'Fixture · adria_get_app'},
+      {role:'Tool failed',serial:4,category:'check',title:'adria_validate_app',status:'failed',text:'Invalid binding'}]
   }}))
   await page.locator('dialog nav').getByText('Ask AI',{exact:true}).click()
   await page.getByPlaceholder('Search models…').fill('TWO')
   assert.equal(await page.locator('dialog select[aria-label=Model]').inputValue(),'provider/Two')
   assert.deepEqual(await page.locator('dialog article > p').allTextContents(),['Hello','Checking'])
-  await page.locator('dialog summary').click()
-  await page.locator('dialog details p').waitFor()
-  assert.equal(await page.locator('dialog details p').textContent(),'Invalid binding')
+  const group=page.locator('dialog .activity > summary')
+  assert.equal(await group.textContent(),'1 read · 1 check · 1 failed')
+  await group.click()
+  await page.locator('dialog .call > summary.failed').click()
+  assert.equal(await page.locator('dialog .call[open] p').textContent(),'Invalid binding')
   await page.context().grantPermissions(['clipboard-read','clipboard-write'])
   await page.getByText('Copy error',{exact:true}).click()
   await page.getByText('Error copied',{exact:true}).waitFor()

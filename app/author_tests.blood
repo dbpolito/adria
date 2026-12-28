@@ -1,5 +1,40 @@
 namespace adria
 
+test "tool trees expand independently and update in place across replies" {
+    let s=State { board:demo_board(),session:"abc",busy:true }
+    let run=AgentRun { method:"session/prompt" }
+    for event in [
+        r#"{"sessionUpdate":"tool_call","toolCallId":"a","title":"adria_get_app","rawInput":{"id":"orders","source":"secret"}}"#,
+        r#"{"sessionUpdate":"tool_call","toolCallId":"b","title":"adria_edit_file","status":"completed"}"#,
+        r#"{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Checking."}}"#,
+        r#"{"sessionUpdate":"tool_call_update","toolCallId":"a","status":"completed"}"#,
+        r#"{"sessionUpdate":"tool_call","toolCallId":"c","title":"adria_validate_app"}"#
+    ] {
+        let bytes=std.bytes.of_str(event)
+        acp_update(mut s,mut run,std.json.Cursor.new(bytes.view_of()))?
+    }
+    assert s.ai.messages.len()==4 && s.ai.messages[0].status=="completed"
+    assert s.ai.messages[0].text=="OpenCode · adria_get_app · orders"
+    assert tool_summary(s.ai,0,2)=="1 read · 1 edit"
+    let scene=ui.Scene.open<Msg>(512,850.0,780.0)
+    let shell=ui.FakeShell {}
+    let thread=ui.key("root").child("shade").child("palette").child("thread")
+    let calls=thread.child("tree-group-1").child("calls")
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(calls).is_none() && scene.rect_of(thread.child("group-4")).is_some()
+    for id in [thread.child("group-1"),calls.child("call-1")] {
+        let .Some(rect)=scene.rect_of(id) else { assert false; return }
+        let x=rect.x+12.0
+        let y=rect.y+rect.h*0.5
+        scene.input_with(mut s,.Down { x,y },draw,on)
+        scene.input_with(mut s,.Up { x,y },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    }
+    assert scene.rect_of(calls.child("detail-call-1")).is_some()
+    assert scene.rect_of(calls.child("detail-call-2")).is_none()
+    assert scene.rect_of(thread.child("tree-group-4")).is_none()
+}
+
 test "Ask AI follows replies, respects scrollback and copies errors during a turn" {
     let s=State { board:demo_board(),palette:true }
     chat(mut s.ai,"You","Start here")
@@ -23,7 +58,7 @@ test "Ask AI follows replies, respects scrollback and copies errors during a tur
     sync_chat(mut s.ai,mut scene,mut bottom,std.perf.now_ns())
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let .Some(view)=scene.rect_of(thread) else { assert false; return }
-    let .Some(error)=scene.rect_of(thread.child("error-36")) else { assert false; return }
+    let .Some(error)=scene.rect_of(thread.child("group-37")) else { assert false; return }
     assert scene.scroll_of(thread)>0.0 && error.y+error.h<=view.y+view.h+1.0
     let _=scene.eph.scroll_by(thread,-100.0,bottom ?? 0.0,std.perf.now_ns())
     let y=scene.scroll_of(thread)
@@ -117,9 +152,10 @@ test "ACP failures identify the matching tool and display its error without raw 
     ] {
         agent_event(mut s,mut run,"{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"abc\",\"update\":$event}}")?
     }
-    assert s.ai.messages[2].role=="Tool failed"
-    assert s.ai.messages[2].text=="OpenCode · adria_describe_component: Unknown component: dashboard"
-    assert s.ai.messages[3].text=="OpenCode · adria_get_canvas: Workspace unavailable"
+    assert s.ai.messages.len()==2 && s.ai.messages[0].role=="Tool failed"
+    assert s.ai.messages[0].text=="OpenCode · adria_describe_component: Unknown component: dashboard"
+    assert s.ai.messages[1].text=="OpenCode · adria_get_canvas: Workspace unavailable"
+    assert tool_summary(s.ai,0,2)=="2 reads"
     assert run.tools.is_empty()
 }
 

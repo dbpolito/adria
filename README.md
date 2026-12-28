@@ -209,7 +209,8 @@ The [MCP guide tools](MCP.md#embedded-reference) use the same catalog.
 ### Checkpoints and portable workspaces
 
 Ask AI saves a full checkpoint under `DIR/.adria-history/` before each
-turn. **Tools & changes** shows the latest source and layout differences.
+turn. Expand a tool summary in the chat to inspect individual calls.
+**Changes** shows the latest source and layout differences.
 **Undo turn** restores source, layout and bindings if no other writer
 intervened. Applied migrations, database records and removed app directories
 stay on disk. Remote actions cannot be undone. To recover records, open a

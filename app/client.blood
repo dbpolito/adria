@@ -200,6 +200,7 @@ priv fn remote_result(mut s:State,mut client:Remote,path:str,reply:str) fails { 
         s.ai.undo_revision=data.field("undo")?.as_i64()?
         s.ai.changes=data.str_or("changes","")?
         s.ai.messages=data.field("messages")?.decode<Vec<ChatLine>>()?
+        if !s.ai.messages.is_empty() { s.ai.serial=s.ai.messages[s.ai.messages.len()-1].serial }
         s.ai.permission=data.str_or("permission","")?
         s.notice=data.str_or("status","")?
         s.busy=data.field("busy")?.as_bool()?

@@ -801,6 +801,18 @@
                           },
                           "text": {
                             "type": "string"
+                          },
+                          "serial": {
+                            "type": "integer"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
                           }
                         },
                         "required": []

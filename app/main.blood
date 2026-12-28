@@ -16,6 +16,9 @@ priv struct Assistant {
     permission:str = ""
     decision:str = ""
     messages:Vec<ChatLine> = []
+    serial:u64 = 0
+    disclosures:Map<str,bool> = Map.new()
+    keep_position:bool = false
     changes:str = ""
     backup:str = ""
     undo_revision:i64 = 0
@@ -27,11 +30,23 @@ priv struct Assistant {
 }
 
 @derive(std.Json)
-priv struct ChatLine { role:str,text:str }
+priv struct ChatLine {
+    role:str
+    text:str
+    serial:u64 = 0
+    title:str = ""
+    category:str = ""
+    status:str = ""
+}
 
 priv fn chat(mut ai:Assistant,role:str,text:str) {
-    if ai.messages.len()>=80 { let _=ai.messages.remove(0) ?? ChatLine { role:"",text:"" } }
-    ai.messages.push(ChatLine { role:role.clone(),text:text.clone() })
+    if ai.messages.len()>=80 {
+        let old=ai.messages.remove(0) ?? ChatLine { role:"",text:"" }
+        let _=ai.disclosures.remove("group-${old.serial}")
+        let _=ai.disclosures.remove("call-${old.serial}")
+    }
+    ai.serial+=1
+    ai.messages.push(ChatLine { role:role.clone(),text:text.clone(),serial:ai.serial })
 }
 
 priv struct State {
@@ -167,6 +182,7 @@ priv enum Msg {
     ToggleAccess
     SelectElement(str)
     ToggleChanges
+    Disclosure(str)
     UndoTurn
     RetryTurn
     Permission(bool)
@@ -193,6 +209,8 @@ priv fn reset_chat(mut s:State) {
     s.ai.models.clear()
     s.ai.model=""
     s.ai.messages.clear()
+    s.ai.disclosures=Map.new()
+    s.ai.expanded=false
     s.ai.changes=""
     s.ai.undo_revision=0
     s.session=""
@@ -201,6 +219,13 @@ priv fn reset_chat(mut s:State) {
 }
 
 priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    if msg is .Disclosure(key) {
+        if s.ai.disclosures.remove(key).is_none() {
+            s.ai.disclosures.insert(key.clone(),true)
+        }
+        s.ai.keep_position=true
+        return move cmds
+    }
     // A failed tool can be inspected while the rest of the turn is streaming.
     if msg is .ShowError(i) && i<s.ai.messages.len() {
         let line=s.ai.messages[i]
@@ -495,6 +520,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
         }
         .ToggleChanges => s.ai.expanded=!s.ai.expanded
+        .Disclosure(_) => ()
         .UndoTurn => s.ai.undo=true
         .RetryTurn => {
             for j in 0..s.ai.messages.len() {

@@ -22,7 +22,8 @@ priv struct AgentRun {
     output:std.bytes.Bytes = std.bytes.Bytes.new()
     sent:u64 = 0
     answer:str = ""
-    tools:Map<str,str> = Map.new()
+    tools:Map<str,u64> = Map.new()
+    activity:u64 = 0
     error:str = ""
     done:bool = false
 }
@@ -202,6 +203,18 @@ priv fn tool_diagnostic(update:std.json.Cursor) -> str fails { std.json.Bad } {
     ""
 }
 
+priv fn tool_category(title:str,kind:str) -> str {
+    if title.starts_with("adria_") {
+        if kit.one_of(title,["adria_validate_app","adria_render_app","adria_simulate_action","adria_get_errors","adria_inspect_layout"]) { return "check" }
+        if kit.one_of(title,["adria_create_app","adria_edit_file","adria_duplicate_app","adria_delete_app","adria_add_widget"]) || title.starts_with("adria_update_") { return "edit" }
+        return "read"
+    }
+    if kit.one_of(kind,["edit","delete","move"]) { return "edit" }
+    if kit.one_of(kind,["read","search","fetch"]) { return "read" }
+    if kind=="execute" { return "command" }
+    "tool"
+}
+
 priv fn acp_update(mut s:State,mut run:AgentRun,update:std.json.Cursor) fails { std.json.Bad } {
     let kind=update.field("sessionUpdate")?.as_str()?
     if kind=="config_option_update" { acp_models(mut s.ai,mut run,update)?; return }
@@ -216,23 +229,46 @@ priv fn acp_update(mut s:State,mut run:AgentRun,update:std.json.Cursor) fails { 
         else { chat(mut s.ai,"Assistant",agent_tail(text,8000)) }
     } else if kind=="tool_call" || kind=="tool_call_update" {
         let id=update.str_or("toolCallId","")?
-        let status=update.str_or("status","")?
-        let title=update.opt_str("title")? ?? run.tools.lookup(id) ?? "Tool"
+        let status=update.opt_str("status")? ?? "in_progress"
+        let serial=run.tools.lookup(id) ?? 0
+        let index=for i in 0..s.ai.messages.len() {
+            if serial!=0 && s.ai.messages[i].serial==serial { break i }
+        } else { s.ai.messages.len() }
+        let fresh=index==s.ai.messages.len()
+        let title=update.opt_str("title")? ?? if fresh { "Tool" } else { s.ai.messages[index].title.clone() }
         let label=agent_tail("${s.ai.names[s.ai.index]} · $title",140)
         let tool=if title.starts_with("adria_") && identifier(title) { title.clone() } else { "tool" }
+        if fresh {
+            chat(mut s.ai,"Tool",label)
+            index=s.ai.messages.len()-1
+        }
+        let line=s.ai.messages[index].clone()
+        line.title=agent_tail(title,240)
+        line.status=status.clone()
+        let action=update.opt_str("kind")? ?? ""
+        if fresh || !action.is_empty() || line.category=="tool" { line.category=tool_category(title,action) }
+        if fresh { line.text=label.clone() }
+        // Only display a short app/component identifier, never the argument object.
+        if tool!="tool" && (update.opt_field("rawInput") ?? .None) is .Some(input) {
+            let key=if kit.one_of(tool,["adria_get_example","adria_describe_component"]) { "name" } else { "id" }
+            let subject=input.str_or(key,"") ?? ""
+            if identifier(subject) { line.text="$label · $subject" }
+        }
         if status=="failed" || status=="completed" { let _=run.tools.remove(id) }
-        else if !id.is_empty() && run.tools.len()<128 { run.tools.insert(id.clone(),agent_tail(title,120)) }
+        else if fresh && !id.is_empty() && run.tools.len()<128 { run.tools.insert(id.clone(),line.serial) }
         if status=="failed" {
             let reason=tool_diagnostic(update) ?? ""
             record_event(mut s,"ACP $tool failed: ${error_summary(reason)}")
             s.notice=if reason.is_empty() { "$label: no error details returned." } else { "$label: $reason" }
-            chat(mut s.ai,"Tool failed",s.notice)
+            line.role="Tool failed"
+            line.text=s.notice.clone()
         } else if status=="completed" { record_event(mut s,"ACP $tool completed") }
         else if kind=="tool_call" {
             record_event(mut s,"ACP $tool started")
             s.notice=label.clone()
-            chat(mut s.ai,"Tool",label)
         }
+        s.ai.messages[index]=move line
+        run.activity+=1
     }
     if s.selected.is_some() { s.feedback=s.notice.clone() }
 }
@@ -329,6 +365,11 @@ priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
     feed.workspace_next=0
     let _=refresh_author(mut feed,mut s,std.perf.now_ns())
     let saved=s.revision>run.revision
+    for j in 0..s.ai.messages.len() {
+        if s.ai.messages[j].role=="Tool" && kit.one_of(s.ai.messages[j].status,["pending","in_progress"]) {
+            s.ai.messages[j].status=if run.error.is_empty() { "finished" } else { "interrupted" }
+        }
+    }
     let outcome=if !run.error.is_empty() { "failed: ${error_summary(run.error)}" } else if saved { "saved" } else { "no changes" }
     record_event(mut s,"ACP turn $outcome")
     let summary=if !run.error.is_empty() { run.error.clone() } else if run.answer.is_empty() { "Agent finished." } else { run.answer.clone() }
@@ -359,6 +400,7 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
     needs { std.sys.Process,std.sys.Fs,std.sys.Clock,std.sys.Stdio,std.sys.Random,std.sys.Env } {
     let now=std.perf.now_ns()
     let notice=s.notice.clone()
+    let activity=run.activity
     let permission=s.ai.permission.clone()
     if run.started==0 {
         run.started=now
@@ -432,5 +474,5 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
         if move previous is .Some(other) { std.sys.IoChild.abort(move other) }
     }
     if run.done || !run.error.is_empty() { agent_done(mut s,mut feed,mut run) }
-    !s.busy || notice!=s.notice || permission!=s.ai.permission
+    !s.busy || activity!=run.activity || notice!=s.notice || permission!=s.ai.permission
 }
