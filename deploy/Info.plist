@@ -3,7 +3,8 @@
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>dev.dbpolito.adria</string>
   <key>CFBundleName</key><string>Adria</string>
-  <key>CFBundleExecutable</key><string>adria</string>
+  <key>CFBundleDisplayName</key><string>Adria</string>
+  <key>CFBundleExecutable</key><string>Adria</string>
   <key>CFBundleIconFile</key><string>Adria.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>1</string>

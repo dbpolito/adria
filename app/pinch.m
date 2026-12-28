@@ -7,6 +7,24 @@
 #import <UserNotifications/UserNotifications.h>
 #include "../.adria-build/icon.h"
 
+// Direct launches (including run.sh) have no .app bundle for macOS to read.
+// Give Launch Services the display name without changing the CLI filename.
+__attribute__((used, section("__TEXT,__info_plist")))
+static const char adria_info[] =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+    "<plist version=\"1.0\"><dict>"
+    "<key>CFBundleName</key><string>Adria</string>"
+    "<key>CFBundleDisplayName</key><string>Adria</string>"
+    "</dict></plist>";
+
+// AppKit builds the application menu before adria_set_icon runs.
+__attribute__((constructor))
+static void adria_process_name(void) {
+    @autoreleasepool {
+        NSProcessInfo.processInfo.processName = @"Adria";
+    }
+}
+
 void adria_set_icon(void) {
     @autoreleasepool {
         NSData *data = [NSData dataWithBytes:deploy_adria_1024_png length:sizeof deploy_adria_1024_png];

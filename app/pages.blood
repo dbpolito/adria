@@ -1,7 +1,7 @@
 namespace adria
 
 priv fn example_root(exe:str) -> str {
-    if std.os.macos() && exe.ends_with(".app/Contents/MacOS/adria") {
+    if std.os.macos() && exe.ends_with(".app/Contents/MacOS/Adria") {
         let mac=std.path.parent(exe) ?? return ""
         let contents=std.path.parent(mac) ?? return ""
         return "$contents/Resources/"

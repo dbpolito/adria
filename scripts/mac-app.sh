@@ -5,7 +5,7 @@ trap 'rm -rf "$stage"' EXIT
 contents="$stage/Adria.app/Contents"
 icons="$stage/Adria.iconset"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$icons"
-cp adria "$contents/MacOS/"
+cp adria "$contents/MacOS/Adria"
 cp deploy/Info.plist "$contents/"
 rsync -a --exclude=previews --exclude=frames --include='*/' --include='*.js' --include='*.json' --exclude='*' examples "$contents/Resources/"
 for size in 16 32 128 256 512; do
