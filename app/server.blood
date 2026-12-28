@@ -41,6 +41,7 @@ priv fn component_catalog() -> str {
         Use ui.row(...chips).wrap().gap(6) for content-sized groups. Use ui.card(...).variant("plain").selected(active) to distinguish the selected row.
         Put the frequent action first in ui.toolbar(title,...buttons).overflow("menu"). Use .columns({sm:1,md:2,lg:4}) on grids. For mobile drilldown use ui.masterDetail(list,detail,"ratio").sidebarWidth(280).mobile("pane") with both bindings initially 0; set pane=1 on selection.
         Use ui.table(rows).breakpoint(480) or pass breakpoint:480 to ui.resourceTable for labeled records on phones.
+        If charts push records offscreen, wrap the charts in ui.accordion(charts).label("Summary").bind("summaryOpen").breakpoint(600) with summaryOpen:0. Wide panes show charts inline. Keep errors, primary actions and records outside.
         For CSV use ui.code(ui.toCSV(rows)).copyable() up to 32768 UTF-8 bytes. Kit shortens the preview and copies the full value.
         Prefer ui.formGrid(...fields) with a separate buttonGroup, ui.toolbar(titleOrBadge,...buttons), and ui.queryView(result,render,empty) for read states with Retry. For price calculations use ui.toCents(price,quantity), ui.percentCents(cents,percent) and ui.formatCents(cents). Check for null on invalid amounts.
         Give each new migration a YYYY_MM_DD_HHMMSS_description filename stem in increasing order, with the auto suffix on its boundary. Insert optional starter rows inside migrations. Adria runs pending migrations automatically before the page. Never import or call them from the page.

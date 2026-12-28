@@ -47,7 +47,10 @@ SQLite changes. A failed assertion aborts the sequence. Nothing is saved.
 After editing, replay the changed workflow and a previously working path.
 If a hint places the first collection below the viewport, check whether
 the records should come earlier. Repair confirmed regressions within scope,
-repeat failed checks and report any remaining failures.
+repeat failed checks and report any remaining failures. For optional charts
+above records, try `ui.accordion(charts).label("Summary").bind("summaryOpen").breakpoint(600)`
+with `summaryOpen:0`. Wide panes show the contents inline. Keep errors and
+primary actions visible at every width.
 
 Use temporary `state` on `render_app` or `screenshot_app` to check filters
 without saving. Try `screenshot_app({id,light:true,scrollY:600})` for the

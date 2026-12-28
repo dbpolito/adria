@@ -183,7 +183,7 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
             let first = if n.total_rows > 0 { 0 } else { page * n.limit }
             let last = if n.page.is_empty() { order.len() } else { std.num.min(first + n.limit,order.len()) }
             let bulk = !n.selection.is_empty()
-            let records=n.stack_records && width<n.breakpoint
+            let records=n.explicit_breakpoint && width<n.breakpoint
             let checked = parts(string_value(w,n.selection),44)
             let available = width - (if bulk { 32.0 } else { 0.0 })
             let actions = 0.0

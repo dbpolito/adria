@@ -466,7 +466,7 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
             if scene.rect_of(body) is .Some(view) {
                 let first=first_collection(scene,mounted.detail,body.child("kit"),"content")
                 if first is .Some(y) && y>=view.y+view.h && hints.len()<64 {
-                    hints.push("The first table, board or scrolling pane starts at y=$y, below the initial viewport. Check whether summaries or secondary actions can move below the records.")
+                    hints.push("The first table, board or scrolling pane starts at y=$y, below the initial viewport. Consider ui.accordion(summary).label(\"Summary\").bind(\"open\").breakpoint(600) with open initially 0, or move secondary actions below the records.")
                 }
             }
             layout_warnings(mounted.detail,"detail",detail_width(width,1120.0)-8.0,mounted.state,mut warnings,mut hints)
@@ -623,11 +623,12 @@ priv fn first_collection(scene:ui.Scene<Msg>,node:kit.Node,parent:ui.Id,fallback
         return .None
     }
     let split=kit.one_of(node.kind,["split","appShell"])
-    if !split && node.kind!="column" && !(node.kind=="row" && !node.tracks.is_empty()) { return .None }
+    if !split && !kit.one_of(node.kind,["column","section","card","accordion"]) && !(node.kind=="row" && !node.tracks.is_empty()) { return .None }
+    let container=if node.kind=="accordion" { id.child("section") } else { id }
     let top:Option<f32>=.None
     for j in 0..node.kids.len() {
         let key=if !split { "n$j" } else if j==0 { "left" } else { "page-1" }
-        if first_collection(scene,node.kids[j],id,key) is .Some(y) {
+        if first_collection(scene,node.kids[j],container,key) is .Some(y) {
             top=.Some(std.num.min(top ?? y,y))
         }
     }
@@ -636,6 +637,7 @@ priv fn first_collection(scene:ui.Scene<Msg>,node:kit.Node,parent:ui.Id,fallback
 
 priv fn layout_warnings(node:kit.Node,path:str,width:f32,state:Vec<kit.Binding>,mut warnings:Vec<str>,mut hints:Vec<str>,cards:u64=0) {
     if warnings.len()>=64 || (!node.show.is_empty() && kit.number(state,node.show)!=node.equals) { return }
+    if node.kind=="accordion" && (!node.explicit_breakpoint || width<node.breakpoint) && kit.number(state,node.bind)<=0 { return }
     let nested=cards+if node.kind=="card" && !kit.one_of(node.variant,["plain"]) { 1u64 } else { 0u64 }
     if node.kind=="text" && node.color.starts_with("#") && hints.len()<64 {
         let fg=kit.luminance(kit.ink(kit.tint(node.color)))
@@ -695,7 +697,7 @@ priv fn layout_warnings(node:kit.Node,path:str,width:f32,state:Vec<kit.Binding>,
         }
         child_width=(width+node.gap)/std.num.min(want,fit).to_f32()-node.gap
     }
-    if node.kind=="table" && !node.rows.is_empty() && !(node.stack_records && width<node.breakpoint) && node.rows[0].len().to_f32()*88.0>width {
+    if node.kind=="table" && !node.rows.is_empty() && !(node.explicit_breakpoint && width<node.breakpoint) && node.rows[0].len().to_f32()*88.0>width {
         warnings.push("$path: narrow table; check column clipping or horizontal scrolling.")
     }
     for i in 0..node.kids.len() { layout_warnings(node.kids[i],"$path.${node.kind}[$i]",child_width,state,mut warnings,mut hints,nested) }

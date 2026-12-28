@@ -92,11 +92,12 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
             render(w,n.kids[index],i,"page-$index",width,scale,live,mut v)
         }
     } else if k == "accordion" {
-        let open = number(w.state,n.bind) > 0
+        let inline=n.explicit_breakpoint && width>=n.breakpoint
+        let open = inline || number(w.state,n.bind) > 0
         v.col(key,ui.Box { w:.Fixed(width) }) { mut v =>
-            disclosure(w,n,i,label,width,scale,open,live,mut v)
+            if !inline { disclosure(w,n,i,label,width,scale,open,live,mut v) }
             if open {
-                v.col("section",ui.Box { pad:ui.Insets { bottom:16.0 * scale },gap:n.gap * scale }) { mut v =>
+                v.col("section",ui.Box { pad:ui.Insets { bottom:if inline { 0.0 } else { 16.0 * scale } },gap:n.gap * scale }) { mut v =>
                     for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",width,scale,live,mut v) }
                 }
             }

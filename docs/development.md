@@ -267,6 +267,19 @@ In one Linux run the ten cold mounts had a median of 76 ms and the twenty
 repeat mounts at 390 and 1280 points had a median of 48 ms. These are
 offline authoring timings; they exclude painting and network requests.
 
+To exercise a targeted responsive repair on the baseline Wallet app:
+
+```sh
+ADRIA_REPAIR_OUT=./repair node scripts/benchmark-domains.mjs ./studio studio-wallet
+```
+
+The probe checks for the below-viewport hint, previews an edit on a
+disposable copy, then folds the optional charts on phones and lets the
+two KPIs share a row. It compares desktop PNGs byte for byte, checks
+the empty and error states, reruns the import probes and writes the
+candidate source and screenshots to the output directory. The input
+history stays unchanged. This edit depends on the recorded source.
+
 These probes use the December baseline's callback keys and bindings. Check
 `render_app` before interpreting a missing callback in a different generation.
 Each app opens in a fresh workspace without external grants. The probes check

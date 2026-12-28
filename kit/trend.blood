@@ -10,6 +10,7 @@ pub fn resolve_samples(n: Node,state: Vec<Binding>) -> Node {
 
 priv fn draw_trend(key: str,n: Node,width: f32,scale: f32,interactive: bool,t: Theme,mut v: ui.View<Msg>) {
     let height = if n.kind == "sparkline" { if key == "compact" { 19.0 } else { 42.0 } }
+        else if interactive && n.fixed_height { n.height }
         else if interactive { 180.0 } else { 68.0 }
     trend(key,n,width,height * scale,t,mut v)
 }

@@ -97,7 +97,7 @@ for (const key of ['tabs','sidebar'])
     `Select a ${key==='tabs'?'horizontal tab':'side item'} to display its child. Indices start at zero.${key==='tabs'?'':' Below `breakpoint` the choices move above the content.'}`,{bind:'tab',options:['Overview','Updates']},{tab:0})
 entries.push({
   section,key:'accordion',schema:children+' and numeric `bind`',
-  behavior:'Click anywhere on the heading to expand or collapse the section. Set its binding to `1` to start open, `0` to start closed. Use `ui.accordion(content).label("Heading").bind("open")` on its own or pass multiple sections to `ui.accordionGroup(...)` for a divided list. Each section keeps its own state.',
+  behavior:'Click anywhere on the heading to expand or collapse the section. Set its binding to `1` to start open, `0` to start closed. Use `ui.accordion(content).label("Heading").bind("open")` on its own or pass multiple sections to `ui.accordionGroup(...)` for a divided list. Each section keeps its own state. For dashboard summaries add `.breakpoint(600)` to show the content without a heading at widths of 600 points and above. The narrow open state is preserved.',
   state:{invites:1,roles:0,access:0},
   view:`ui.accordionGroup(
     ui.accordion(ui.text("Open Settings, choose Members, then select Invite.").color("muted"))

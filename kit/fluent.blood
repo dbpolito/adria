@@ -412,13 +412,13 @@ pub fn Node.pad(move n: Node,value: f32) -> Node { n.pad = std.num.clamp(value,0
 pub fn Node.radius(move n: Node,value: f32) -> Node { n.radius = std.num.clamp(value,0.0,60.0); move n }
 pub fn Node.height(move n: Node,value: f32) -> Node {
     n.height = std.num.clamp(value,48.0,1000.0)
-    n.fixed_height=n.kind=="column"
+    n.fixed_height=n.kind=="column" || n.kind=="chart"
     move n
 }
 pub fn Node.min_width(move n: Node,value: f32) -> Node { n.min_width = std.num.clamp(value,40.0,1800.0); move n }
 pub fn Node.breakpoint(move n: Node,value: f32) -> Node {
     n.breakpoint = std.num.clamp(value,200.0,1800.0)
-    n.stack_records=n.kind=="table"
+    n.explicit_breakpoint=true
     move n
 }
 pub fn Node.limit(move n: Node,value: u64) -> Node { n.limit = std.num.clamp(value,1,24); move n }

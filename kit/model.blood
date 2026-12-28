@@ -161,7 +161,7 @@ pub struct Node {
     radius: f32 = 14.0
     height: f32 = 200.0
     breakpoint: f32 = 540.0
-    stack_records:bool = false
+    explicit_breakpoint:bool = false
     series: Vec<Vec<u64>> = []
     year: u64 = 2026
     month: u64 = 1

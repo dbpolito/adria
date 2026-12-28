@@ -58,7 +58,7 @@ export const modifiers = {
   link: [...color, "bind", "align"],
   tabs: [...layout, "color", "bind", "options", "icons", "badges"],
   sidebar: [...layout, "color", "bind", "options", "icons", "badges", "breakpoint"],
-  accordion: [...labeled, "gap", "bind"],
+  accordion: [...labeled, "gap", "bind", "breakpoint"],
   callout: [...labeled, "tone", "align"],
   spinner: color,
   skeleton: color,

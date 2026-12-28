@@ -108,6 +108,7 @@ const help = {
 }
 
 export function modifierHelp(kind, name) {
+  if(kind==='accordion' && name==='breakpoint') return ['points','Choose a width from 200 to 1800 points. Below it, show a collapsible heading. At or above it, show the contents without the heading. Resizing preserves the narrow layout’s open state.']
   if(kind==='table' && name==='breakpoint') return ['points','Show each record as a stack of labeled values below this width (200–1800). Sort buttons, row actions, selection and paging keep their source indices.']
   if(['grid','statGrid','formGrid'].includes(kind) && name==='columns') return ['countOrSizes','Use 1–6 or {sm:1,md:2,lg:3}. Container thresholds are 560 and 900 points. sm is required; omitted sizes inherit. minWidth can reduce the count.']
   if(kind==='code' && name==='copyable') return ['boolean = true','Copy the complete literal text on click. Show a shortened preview above 2048 UTF-8 bytes; maximum 32768 bytes.']

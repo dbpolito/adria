@@ -3,7 +3,7 @@
 // same feature under a different key; report the mismatch for human review.
 import assert from "node:assert/strict"
 import {execFile} from "node:child_process"
-import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises"
+import {mkdir,mkdtemp,readFile,rm,writeFile} from "node:fs/promises"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
 import {promisify} from "node:util"
@@ -94,6 +94,46 @@ const probes={
   }
 }
 
+// Exercise a real edit on the disposable copy only. Keep this transformation
+// specific to the recorded Wallet source; never guess which content to fold.
+async function repairWallet({out,source,files,call,request,fixtures,id,revision,run,render,before}){
+  const args={id,fixtures,height:900}
+  const screenshot=async(width,state)=>{
+    const image=await request("screenshot_app",{...args,width,state})
+    return Buffer.from(image.content[0].data,"base64")
+  }
+  const below=async()=>(await call("audit_app",{...args,width:390})).hints.some(h=>h.includes("below the initial viewport"))
+  assert.ok(await below(),"Expected the recorded Wallet layout issue")
+  const mobile=await screenshot(390),wide=await screenshot(1280)
+  const marker="return ui.column(overview,summary,flags,"
+  assert.equal(source.split(marker).length,2)
+  assert.ok(!source.includes("summaryOpen"))
+  const candidate=source.replace(marker,`const breakdown=ready && !feed.error && rows.length
+    ? ui.accordion(summary).label("Spending breakdown").bind("summaryOpen").breakpoint(600)
+    : summary
+  return ui.column(overview,breakdown,flags,`)
+    .replace(".minWidth(money(total).length>6?220:135)",".minWidth(136)")
+    .replace("export const defaults = {",'export const defaults = {"summaryOpen":0,')
+  await call("preview_changes",{id,source:candidate,fixtures})
+  const saved=await call("update_app",{id,revision,source:candidate})
+  assert.equal(await below(),false)
+  assert.ok(wide.equals(await screenshot(1280)),"Desktop rendering changed")
+  const after=await render()
+  assert.deepEqual(after.state,{...before.state,summaryOpen:0})
+  assert.deepEqual((await call("get_app",{id})).files,files)
+  await probes.wallet({run,render})
+  for(const feed of [{error:"Offline"},{data:{records:[]}}]){
+    const result=await call("render_app",{id,fixtures:{...fixtures,queries:{feed}}})
+    assert.ok(!find(result.widget.detail,n=>n.bind==="summaryOpen"))
+  }
+  assert.equal((await call("get_canvas")).revision,saved.revision)
+  await mkdir(out,{recursive:true})
+  for(const [name,data] of [["before",mobile],["after",await screenshot(390)],["expanded",await screenshot(390,{summaryOpen:1})],["wide",wide]])
+    await writeFile(join(out,`wallet-${name}.png`),data)
+  await writeFile(join(out,"wallet-repaired.json"),JSON.stringify({source:candidate,files}))
+  return true
+}
+
 async function check(dir,name){
   const flow=studio(name)
   const {id,records}=flow
@@ -119,7 +159,9 @@ async function check(dir,name){
         const {warnings,hints,mountMicros}=await call("audit_app",{id,fixtures,width,height:900})
         layouts[width]={warnings,hints,mountMicros}
       }
-      return {coldMountMicros:cold.mountMicros,layouts}
+      const out=process.env.ADRIA_REPAIR_OUT
+      const repaired=id==="wallet" && out ? await repairWallet({out,source,files,call,request,fixtures,id,revision,run,render,before}) : undefined
+      return {coldMountMicros:cold.mountMicros,layouts,repaired}
     })
   }finally{await rm(temp,{recursive:true,force:true,maxRetries:4})}
 }

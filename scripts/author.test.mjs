@@ -566,6 +566,22 @@ export const defaults = {"early":0}`
   assert.equal(await below(480),false)
 })
 
+test('responsive summaries reveal records on phones and preserve the wide view',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const source=`export default function Orders({ui}){
+    return ui.column(ui.accordion(ui.chart([1,2]).height(620)).label("Summary").bind("open").breakpoint(600),
+      ui.table([["Order"],["Pine"]]))
+  }
+export const defaults = {"open":0}`
+  const {id,revision}=await call("create_app",{source,revision:1})
+  const below=async width=>(await call("audit_app",{id,width,height:480})).hints.some(h=>h.includes("below the initial viewport"))
+  assert.equal(await below(390),false)
+  assert.equal(await below(1080),true)
+  assert.equal((await call("get_state",{id})).state.open,0)
+  await call("update_state",{id,revision,state:{open:1}})
+  assert.equal(await below(390),true)
+})
+
 test('responsive layout audits follow the visible pane and explicit grid counts',async t=>{
   const {call}=await client(t,await workspace(t))
   const source=`export default function Directory({ui,state}){

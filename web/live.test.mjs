@@ -1129,6 +1129,37 @@ for(const kind of ['dialog','drawer']){
     }
   })
 }
+test('responsive accordion keeps mobile state while wide panes show inline content',async t=>{
+  const state={open:0}
+  const widget=run({...catalog.accordion.widgets[0],state,initialState:state,
+    program:`export default function Totals({ui}){
+      return ui.column(ui.accordion(ui.text("Chart")).label("Summary").bind("open").breakpoint(600),
+        ui.text("Transactions"))
+    }`})
+  for(const width of [390,1080]){
+    const w=await openWindow(ui,width,520,true)
+    t.after(()=>w.close())
+    w.scene(JSON.stringify({title:'Preview',widgets:[widget]}),false)
+    let frame=w.step(1)
+    const find=text=>frame.runs.find(r=>r.text===text)
+    assert.ok(find("Transactions"))
+    assert.equal(!!find("Chart"),width===1080)
+    assert.equal(!!find("Summary"),width===390)
+    assert.equal(frame.snapshot.state.open,0)
+    if(width===390){
+      const {x,y,w:span,h}=find("Summary")
+      const point=[0,(x+span/2)*16,(y+h/2)*16]
+      w.step(2,EV.down,...point)
+      frame=w.step(3,EV.up,...point)
+      assert.equal(frame.snapshot.state.open,1)
+      assert.ok(find("Chart") && find("Transactions"))
+      w.step(4,EV.down,...point)
+      frame=w.step(5,EV.up,...point)
+      assert.equal(frame.snapshot.state.open,0)
+      assert.ok(!find("Chart"))
+    }
+  }
+})
 test('Wasm / accordion headers toggle independently across the whole row',async t=>{
   const w=await openWindow(ui,420,310,true)
   t.after(()=>w.close())

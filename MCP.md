@@ -239,7 +239,10 @@ stay deferred. Additional checks run with external tools disabled:
 - `audit_app({id,width,height})` combines those metrics with `inspect_layout`.
   A hint reports when the earliest measured table, board or scrolling pane
   begins below the viewport. This checks direct containers, columns, tracked
-  rows, sticky layouts and split panes. Other compositions may need screenshot inspection.
+  rows, cards, sections, accordions, sticky layouts and split panes. Other
+  compositions may need screenshot inspection. To fold optional charts on
+  phones, use `ui.accordion(charts).label("Summary").bind("open").breakpoint(600)`
+  with `open:0`. Wider panes show the contents inline.
   Custom hex text colors are checked against both themes' default paper
   or card surface. Inspect tinted backgrounds separately.
   These offline tools accept query `fixtures`. Check action behavior separately.

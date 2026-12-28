@@ -917,6 +917,14 @@ record format and has the same API as `ui.kanban("tasks").bind("columns")`.
 
 #### Layout helpers
 
+To keep records near the top on phones, wrap optional charts in
+`ui.accordion(charts).label("Spending breakdown").bind("summaryOpen").breakpoint(600)`.
+Initialize `summaryOpen` to `0`. Below 600 points the heading toggles
+the charts. At 600 points and above the charts appear without the heading.
+Resizing leaves the numeric binding unchanged. Choose a breakpoint from
+200 to 1800 points. Omit it for a collapsible section at every width.
+Keep errors, empty states and primary actions outside the accordion.
+
 | Helper | Inputs and result |
 | --- | --- |
 | `ui.dashboard(metrics, ...sections)` | A row of metric nodes above the remaining sections. |
