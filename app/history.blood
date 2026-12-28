@@ -113,6 +113,19 @@ priv fn turn_changes(s:State,path:str) -> str needs { std.sys.Fs }
     move out
 }
 
+// Release the read handle before opening a writer for checkpoint or restore.
+// Windows enforces byte-range locks even between handles in one process.
+priv fn verify_writer(s:State,previous:i64) needs { std.sys.Fs }
+    fails { bsqlite.Error,kit.InvalidBoard } {
+    let db=bsqlite.Database.open("${s.save_path}/state.sqlite")?
+    defer bsqlite.Database.close(move db)
+    let count=db.query_params("SELECT count(*) FROM adria_turn WHERE writer=? AND revision>$previous AND revision<=${s.revision}",[db_text(s.ai.writer)])?
+    let .Some(.Int(written))=count.cell(0,0) else { fail kit.InvalidBoard {} }
+    if previous>=s.revision || written!=s.revision-previous {
+        fail kit.InvalidBoard { message:"Another writer edited this turn. Restore the checkpoint as a separate copy." }
+    }
+}
+
 priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock }
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
     if s.ai.undo_revision!=s.revision || s.ai.writer.is_empty() || s.saved!=board_json(s.board) || !s.pending_db.is_empty() {
@@ -121,13 +134,7 @@ priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Proce
     let old=State { board:Board { title:"",widgets:[] },save_path:s.ai.backup.clone(),scripts:true,
         executable:s.executable.clone(),mcp:s.mcp.clone(),tool_config:s.tool_config.clone() }
     read_workspace(mut old)?
-    let db=bsqlite.Database.open("${s.save_path}/state.sqlite")?
-    defer bsqlite.Database.close(move db)
-    let count=db.query_params("SELECT count(*) FROM adria_turn WHERE writer=? AND revision>${old.revision} AND revision<=${s.revision}",[db_text(s.ai.writer)])?
-    let .Some(.Int(written))=count.cell(0,0) else { fail kit.InvalidBoard {} }
-    if old.revision>=s.revision || written!=s.revision-old.revision {
-        fail kit.InvalidBoard { message:"Another writer edited this turn. Restore the checkpoint as a separate copy." }
-    }
+    verify_writer(s,old.revision)?
     // Keep applied migrations and their rows. A full database restore always
     // creates a separate directory and requires an explicit CLI action.
     for w in mut old.board.widgets {
