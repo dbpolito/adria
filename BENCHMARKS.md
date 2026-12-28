@@ -42,5 +42,6 @@ additional testing without another model request. `inspect_layout` reported
 no warnings at 420 px. The 640 × 780 Linux software previews showed the
 CRM form and the budget chart with their labels. With `simulate_action`,
 Reset returned 37 to zero, Add increased 37 to 38, a new contact appeared
-in the table, and a $12.25 expense appeared with a receipt. The issue
-service was offline during replay, so the refresh callback was unverified.
+in the table, and a $12.25 expense appeared with a receipt. In a separate
+connected worker, Refresh fetched and displayed a changed issue title
+from the loopback fixture.

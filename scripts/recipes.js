@@ -89,7 +89,7 @@ ui.routes = (field,...roots) => {
   return ui.pages(path[0])
 }
 ui.component = render => (props={}) => {
-  const node=render(props,{ui,state,literal})
+  const node=render(props,{ui,state,literal,db})
   if(!isComponent(node)) throw Error("Custom components must return a UI node")
   return node
 }

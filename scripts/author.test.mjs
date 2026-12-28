@@ -48,6 +48,28 @@ async function client(t,root,...flags){
   return {call,tools,request}
 }
 
+test('related records require an explicit grant and support read-only lookups',async t=>{
+  const root=await workspace(t)
+  const {call}=await client(t,root)
+  const files=[{path:'migrations/2026_12_28_000001_create_teams.js',content:`export default function Teams({schema,db}) {
+    schema.create("teams",t=>{t.id();t.string("name");t.shareWith("report")})
+    db.table("teams").insert({id:1,name:"Research"})
+  }`}]
+  files.push({path:'pages/Heading.js',content:'export default function Heading(props,{ui}) { return ui.text(props.name) }'})
+  const owner=await call('create_app',{revision:1,source:`import Heading from "./pages/Heading.js"
+export default function Directory({ui}) { return ui.component(Heading)({name:"Teams"}) }`,files})
+  const source=`import Heading from "./pages/Heading.js"
+export default function Report({ui,db}) {
+    const team=db.related("directory","teams").find(1)
+    return ui.responsive(180,ui.component(Heading)(team))
+  }`
+  const linked=[{path:'pages/Heading.js',fromApp:'directory'}]
+  await assert.rejects(call('validate_app',{source:source.replace("Report","Other"),files:linked}),/not shared/)
+  await assert.rejects(call('validate_app',{source:source.replace(".find(1)",".insert({id:2})"),files:linked}),/read-only/)
+  const {id}=await call('create_app',{revision:owner.revision,source,files:linked})
+  assert.equal((await call('render_app',{id})).widget.detail.row[0].text,'Research')
+})
+
 test('private backup retains bindings while template starts from defaults',async t=>{
   const root=await workspace(t)
   const {call}=await client(t,root)
@@ -57,11 +79,18 @@ export const defaults = {"note":"start"}`
   const created=await call('create_app',{source,revision})
   await call('update_state',{revision:created.revision,id:'notes',state:{note:'private'}})
   const backup=root+'-backup', copy=root+'-copy', template=root+'.json'
+  const bundle=root+'-bundle', attachment=root+'.txt'
+  await writeFile(attachment,'sample attachment')
+  execFileSync(app,['--add-asset',root,'note.txt',attachment])
+  execFileSync(app,['--export-bundle',root,bundle])
+  execFileSync(app,['--extract-asset',bundle,'note.txt',attachment+'.copy'])
+  assert.equal(await readFile(attachment+'.copy','utf8'),'sample attachment')
+  assert.throws(()=>execFileSync(app,['--add-asset',root,'../note.txt',attachment],{stdio:'pipe'}))
   execFileSync(app,['--backup-workspace',root,backup])
   execFileSync(app,['--export-template',root,template])
   assert.doesNotMatch(await readFile(template,'utf8'),/private/)
   execFileSync(app,['--import-workspace',copy,template])
-  for(const [dir,note] of [[copy,'start'],[backup,'private']]){
+  for(const [dir,note] of [[copy,'start'],[bundle,'start'],[backup,'private']]){
     assert.equal(JSON.parse(execFileSync(app,['--compile-workspace',dir])).widgets[0].state.note,note)
   }
 })

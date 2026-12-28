@@ -517,7 +517,24 @@ priv fn author_program(board:Board,index:Option<u64>,op:str,args:std.json.Cursor
     }
     if args.opt_str("source")? is .Some(text) { source=move text }
     let changes:Vec<AuthorFile> = []
-    if args.get_field("files")? is .Some(items) { changes=items.decode<Vec<AuthorFile>>()? }
+    if args.get_field("files")? is .Some(items) {
+        let list=items
+        while list.next_elem()? is .Some(item) {
+            keys(item,["path","content","fromApp"])?
+            if item.opt_str("fromApp")? is .Some(owner) {
+                let path=item.field("path")?.as_str()?
+                if !path.starts_with("pages/") || item.get_field("content")?.is_some() {
+                    fail kit.InvalidBoard { message:"Use fromApp alone with a linked page path." }
+                }
+                let i=find_widget(board,owner) ?? fail kit.InvalidBoard { message:"Unknown component owner." }
+                let linked=author_files(board.widgets[i])?
+                let component=for file in linked { if file.path==path { break file.clone() } } else {
+                    fail kit.InvalidBoard { message:"Cannot find $path in $owner." }
+                }
+                changes.push(move component)
+            } else { changes.push(item.decode<AuthorFile>()?) }
+        }
+    }
     if op=="edit_file" {
         let path=args.field("path")?.as_str()?
         let old=args.field("old")?.as_str()?

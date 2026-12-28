@@ -156,6 +156,14 @@ an array. `table.bind()` exposes a small ordered table to controls such as
 Kanban that mutate `state.tasks` directly. These lists are kept in memory
 and written back to their own tables. Keep table names distinct from UI state keys.
 
+To let another workspace app read a table, call `table.shareWith("report")`
+inside its `schema.create` callback. In the Report app, look up an order's
+company with `db.related("crm","companies").find(order.company_id)`.
+This reads the whole shared row. Only grant access to intended app IDs.
+The owner keeps write access. Related queries support filters and aggregates;
+they do not add a SQLite foreign key across apps. Create and migrate the
+owner first. Give the reader a fallback for missing records.
+
 Desktop previews (`--showcase` and `--page`) and browser demos run SQLite
 in memory. Closing the preview discards its edits. Workspaces use `state.sqlite`.
 Open the inspector with **⌘I** (**Ctrl+I** on Linux and Windows) and choose
@@ -303,7 +311,9 @@ Use bracket notation for names with hyphens. Compose independent calls with
 `await Promise.all([...])`. A query exposes `data`, `loading`, `error` and
 `refresh()`. Include filters in its key. For automatic reads while a page
 is open, use `query("orders", () => tools.inventory.list(), {every:60})`.
-The interval is in seconds (10–86400). Refresh waits while the user is
+The interval is in seconds (10–86400). Set `{every:60,notify:true}` to
+show an in-app toast when a scheduled read returns changed data. These
+background loaders stop when Adria closes. Refresh waits while the user is
 editing or another action is running. Results and errors are cached in
 memory per app and source until refresh, eviction or worker restart. Keep
 SQLite operations outside loaders. Desktop opens with a deferred render;
@@ -633,6 +643,8 @@ under 49 bytes. On narrow layouts, include essential units in the label too.
 | Helper | Inputs and result |
 | --- | --- |
 | `ui.dashboard(metrics, ...sections)` | A row of metric nodes above the remaining sections. |
+| `ui.responsive(minimum, ...children)` | Wrap a row of components when each would have less than `minimum` points. |
+| `ui.component(build)` | Return a reusable function that calls `build(props, {ui, state, db, literal})` and checks its result. |
 | `ui.emptyState(title, description, ...actions)` | Center a title and description in a card. Pass buttons or dropdowns to offer a next step. |
 | `ui.accordionGroup(...items)` | Group `ui.accordion(content).label("Heading").bind("open")` sections with dividers. Give each a numeric binding: `1` starts open, `0` closed. Accepts an array too. |
 | `ui.resourceList(filters, grid, ...footer)` | Filter nodes in a toolbar, then a table or grid and optional footer nodes. |

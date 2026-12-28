@@ -20,9 +20,9 @@ function search(options={}){
   const remaining=Math.max(0,matches.length-offset-items.length)
   return {items,remaining,next:remaining?{offset:offset+items.length}:null}
 }
-const loaders=new Map(), refresh=new Set(), intervals=new Map()
+const loaders=new Map(), refresh=new Set(), intervals=new Map(), notifications=new Set()
 const cached=new Map(JSON.parse(cacheJSON))
-function query(key,load,{every=0}={}){
+function query(key,load,{every=0,notify=false}={}){
   if(typeof key!=="string" || !key || key.length>256 || typeof load!=="function")
     throw Error("Use query(name, async loader)")
   loaders.set(key,load)
@@ -30,6 +30,8 @@ function query(key,load,{every=0}={}){
     throw Error("Use a query interval of 10–86400 seconds")
   if(every) intervals.set(key,every)
   else intervals.delete(key)
+  if(notify===true) notifications.add(key)
+  else notifications.delete(key)
   const item=cached.get(key)
   return {loading:!item || refresh.has(key),data:item?.data,error:item?.error,
     refresh:()=>refresh.add(key)}
@@ -38,14 +40,14 @@ try {
   const patches=await renderPage((ADRIA_PAGE
   ),{state,initialState,event,widget,update,batch,literal,
     files:ADRIA_FILES,answers:JSON.parse(inputJSON).answers,tools,query,search,
-    beforeRender:()=>{active=false;loaders.clear();intervals.clear()},beforeAction:()=>{active=true}})
+    beforeRender:()=>{active=false;loaders.clear();intervals.clear();notifications.clear()},beforeAction:()=>{active=true}})
   if(loadKey){
     const load=loaders.get(loadKey)
     if(!load) throw Error("Query disappeared")
     active=true
     return JSON.stringify({data:await load()})
   }
-  return JSON.stringify({patches,keys:[...loaders.keys()],refresh:[...refresh],intervals:[...intervals],searched})
+  return JSON.stringify({patches,keys:[...loaders.keys()],refresh:[...refresh],intervals:[...intervals],notifications:[...notifications],searched})
 } catch(e){
   if(e?.discover) return JSON.stringify({discover:true})
   if(e?.request) return JSON.stringify({request:e.request})

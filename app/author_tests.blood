@@ -1,5 +1,22 @@
 namespace adria
 
+test "sidebar threads attach component context and reset when permissions change" {
+    let s=State { board:Board { title:"Demo",widgets:[] },save_path:"team",prompt:"Change color",palette:true }
+    let _=on(mut s,.SelectElement("detail.column[1] (bars)"),ui.Cmds.new<Msg>())
+    let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
+    assert agent_prompt(s).contains("detail.column[1]") && s.ai.messages.len()==1
+    let _=on(mut s,.ToggleChat,ui.Cmds.new<Msg>())
+    assert s.ai.minimized && !s.cancel_agent
+    s.busy=false
+    s.prompt=""
+    let _=on(mut s,.RetryTurn,ui.Cmds.new<Msg>())
+    assert s.prompt.contains("Change color")
+    s.session="active"
+    let _=on(mut s,.ToggleAccess,ui.Cmds.new<Msg>())
+    assert s.ai.readonly && s.ai.reset && s.session.is_empty() && s.ai.messages.is_empty()
+    assert agent_prompt(s).contains("Read-only session")
+}
+
 test "Generate negotiates ACP and consumes split events" {
     let config=opencode_permissions()?
     assert config.contains("adria_create_app") && config.contains("adria_validate_app")

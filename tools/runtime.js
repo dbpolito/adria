@@ -73,10 +73,11 @@ async function collect(wait){
     const result=await io("collect",wait?"wait":"")
     if(!result) break
     const {ticket,item}=JSON.parse(result)
-    const {page,key}=jobs.get(ticket)
+    const {page,key,previous}=jobs.get(ticket)
     jobs.delete(ticket)
     if(page.pending.get(key)!==ticket) continue
     page.pending.delete(key)
+    if(previous!==undefined && own(item,"data") && JSON.stringify(item.data)!==previous) page.changed.add(key)
     if(page.cache.size>=16) page.cache.delete([...page.cache.keys()][0])
     page.cache.set(key,{...item,received:Number(await io("now"))})
   }
@@ -88,7 +89,7 @@ async function render(line){
   if(r.catalog) return "#"+JSON.stringify(await catalog(id))
   const program=r.widgets.find(w=>w.id===id).program
   check(program.trim().startsWith("export default function") && !r.resultField,"Expected a connected page")
-  if(pages.get(id)?.program!==program) pages.set(id,{program,source:link(program),cache:new Map(),pending:new Map()})
+  if(pages.get(id)?.program!==program) pages.set(id,{program,source:link(program),cache:new Map(),pending:new Map(),changed:new Set()})
   const p=pages.get(id)
   const action=r.action
   if(!r.answers?.length || !p.action){
@@ -111,13 +112,17 @@ async function render(line){
   let loading=r.defer && out.searched
   let delay=0
   const now=out.intervals.length?Number(await io("now")):0
+  const expired=new Map()
   for(const [key,every] of out.intervals){
     check(Number.isInteger(every) && every>=10 && every<=86400,"Invalid query interval")
     const item=p.cache.get(key)
     if(!item) continue
     const remaining=Math.min(every,item.received+every-now)
-    if(remaining<=0) p.cache.delete(key)
-    else delay=delay?Math.min(remaining,delay):remaining
+    if(remaining<=0 && !r.defer && action==="mount" && jobs.size<8) {
+      expired.set(key,item)
+      p.cache.delete(key)
+    }
+    else delay=delay?Math.min(Math.max(1,remaining),delay):Math.max(1,remaining)
   }
   for(const key of out.keys){
     if(p.cache.has(key)) continue
@@ -126,7 +131,8 @@ async function render(line){
     ticket++
     await io("enqueue",{ticket,id,source:p.source,inputJSON,loadKey:key,cacheJSON:JSON.stringify([...p.cache])})
     p.pending.set(key,ticket)
-    jobs.set(ticket,{page:p,key})
+    const previous=out.notifications.includes(key)?JSON.stringify(expired.get(key)?.data):undefined
+    jobs.set(ticket,{page:p,key,previous})
   }
   if(loading && r.wait){
     await collect(true)
@@ -135,7 +141,9 @@ async function render(line){
   }
   if(out.request) return "@"+JSON.stringify(out.request)
   const reply=await runPage("",{inputJSON:line,outputJSON:JSON.stringify(out.patches)},null)
-  return (loading?"~":delay && !r.wait?"^"+delay+":":"")+reply
+  const notify=!r.wait && out.notifications.some(key=>p.changed.has(key))
+  p.changed.clear()
+  return (notify?"+":"")+(loading?"~":delay && !r.wait?"^"+delay+":":"")+reply
 }
 
 if(mode==="--manage"){

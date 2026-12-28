@@ -249,6 +249,8 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         s.exchange.response.clear()
         return false
     }
+    let notify=connected && reply.starts_with("+")
+    if notify { reply=reply[1..reply.len()].clone() }
     let loading = connected && reply.starts_with("~")
     let delay=0u64
     if connected && reply.starts_with("^") {
@@ -260,6 +262,10 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
     }
     let changed = finish_script(mut s,if loading { reply[1..reply.len()].clone() } else { reply.clone() })
     if connected {
+        if notify && s.feedback.is_empty() && s.selected is .Some(i) {
+            if s.toasts.len()>=3 { let _=s.toasts.remove(0) ?? kit.Action {} }
+            s.toasts.push(kit.toast("${s.board.widgets[i].title}: new data available"))
+        }
         let _ = s.tool_due.remove(s.exchange.app)
         if loading && s.feedback.is_empty() { s.tool_due.insert(s.exchange.app.clone(),now + 150_000_000) }
         else if delay>0 && delay<=86400 && s.feedback.is_empty() { s.tool_due.insert(s.exchange.app.clone(),now+delay*1_000_000_000) }

@@ -122,6 +122,10 @@ Supply the import and its file in the same validation and save:
 
 Use `index.js` for entry edits. Keep paths relative to the app. Check
 existing imports before replacing a whole entry.
+To copy a linked component from another app, supply
+`{"path":"pages/Heading.js","fromApp":"directory"}`. Import it and call
+`ui.component(Heading)({name:"Teams"})`. Each copy is independently editable.
+For wrapping layouts use `ui.responsive(180, first, second)`.
 
 ## SQLite records
 
@@ -134,6 +138,9 @@ Append a migration via `files`, for example
 function accepting `{schema,db}`. Define an ID and columns with `schema.create`.
 Seed rows there once. The host runs migrations in filename order. Keep applied
 files unchanged and omit migration imports from `index.js`.
+Only with permission, use `table.shareWith("report")` during table creation
+to grant a specific app read access. In Report, use
+`db.related("crm","companies").find(id)` to look up an existing row.
 
 ## MCP and REST integrations
 
@@ -145,6 +152,8 @@ files unchanged and omit migration imports from `index.js`.
 3. In the page, use `query(key, async () => …)` for granted reads. Include
    filters in the key. Handle unavailable tools, loading, errors and empty
    results. Refresh with `result.refresh()`. Keep SQLite outside the loader.
+   For requested periodic reads, pass `{every:60,notify:true}` as the third
+   argument to `query` for a minute interval with in-app change notices.
 4. Put remote writes behind `.confirm("…")` on a click or submit action.
    Check the remote outcome before retrying a failed interaction. The
    authoring server discovers schemas; the desktop executes connected calls.

@@ -534,7 +534,7 @@ pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, std.sys.Threads.Live, Trackpad, Vault, Capture } {
         let args = std.os.args()
         if !args.is_empty() && args[0]=="guide" { return guide_main(args) }
-        if !args.is_empty() && kit.one_of(args[0],["--backup-workspace","--restore-workspace","--export-template"]) { return archive_command(args) }
+        if !args.is_empty() && kit.one_of(args[0],["--backup-workspace","--restore-workspace","--export-template","--export-bundle","--add-asset","--extract-asset"]) { return archive_command(args) }
         if args.len() == 1 && args[0] == "--worker" {
             return worker.serve() catch { std.sys.IoError { .. } => 1 }
         }

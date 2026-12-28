@@ -179,15 +179,65 @@ priv fn undo_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,
     s.palette=true
 }
 
+priv fn transfer_asset(args:Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError,kit.InvalidBoard } {
+    let root=args[1]
+    let name=args[2]
+    let parts=name.split(".")
+    if parts.len()!=2 || !migration_stem(parts[0]) || !migration_stem(parts[1]) {
+        fail kit.InvalidBoard { message:"Use a simple attachment name such as invoice-1.pdf." }
+    }
+    require_directory(root)?
+    if std.sys.Fs.lstat("$root/workspace.json")?.kind!=.File { fail kit.InvalidBoard {} }
+    let dir="$root/assets"
+    let add=args[0]=="--add-asset"
+    if add && !std.sys.Fs.exists(dir)? { std.sys.Fs.create_dir_mode(dir,448u32)? }
+    require_directory(dir)?
+    let source=if add { args[3].clone() } else { "$dir/$name" }
+    let target=if add { "$dir/$name" } else { args[3].clone() }
+    if std.sys.Fs.lstat(source)?.kind!=.File { fail kit.InvalidBoard { message:"Choose a regular file." } }
+    let _=std.sys.Fs.copy_file_with(source,target,std.sys.CopyOptions { overwrite:.FailIfExists,mode:.Default })?
+}
+
+priv fn export_bundle(move board:Board,source:str,target:str) needs { std.sys.Fs }
+    fails { std.sys.IoError,kit.InvalidBoard,std.json.Bad,std.Malformed,bsqlite.Error } {
+    if std.sys.Fs.exists(target)? { fail kit.InvalidBoard { message:"Choose a new bundle directory." } }
+    let (pid,nonce)=std.sys.Fs.temp_seed("bundle")
+    let stage="$target.partial-$pid-$nonce"
+    std.sys.Fs.create_dir_mode(stage,448u32)?
+    let complete=false
+    defer { if !complete { std.sys.Fs.remove_tree(stage) ?? () } }
+    std.sys.Fs.create_dir_mode("$stage/apps",448u32)?
+    if std.sys.Fs.exists("$source/assets")? {
+        let base=std.sys.Fs.resolve("$source/assets")?.replace("\\","/")
+        if std.sys.Fs.resolve(stage)?.replace("\\","/").starts_with("$base/") { fail kit.InvalidBoard {} }
+        let count=0u64
+        copy_tree("$source/assets","$stage/assets",0,mut count)?
+    }
+    let fresh=State { board:move board,save_path:stage.clone() }
+    let snapshot=board_json(fresh.board)
+    persist_workspace(mut fresh,move snapshot)?
+    std.sys.Fs.rename(stage,target)?
+    complete=true
+}
+
 priv fn archive_command(args:Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Stdio } {
-    if args.len()!=3 { std.sys.Stdio.eprintln("Usage: adria --backup-workspace DIR NEW_DIR | --restore-workspace BACKUP NEW_DIR | --export-template DIR NEW.json"); return 2 }
+    let asset=args[0]=="--add-asset" || args[0]=="--extract-asset"
+    if (asset && args.len()!=4) || (!asset && args.len()!=3) {
+        std.sys.Stdio.eprintln("Usage: adria --backup-workspace|--restore-workspace|--export-bundle DIR NEW_DIR | --export-template DIR NEW.json | --add-asset|--extract-asset DIR NAME FILE")
+        return 2
+    }
     try {
-        if args[0]=="--export-template" {
+        if asset { transfer_asset(args)? }
+        else if args[0]=="--export-template" || args[0]=="--export-bundle" {
             let s=State { board:Board { title:"",widgets:[] },save_path:args[1].clone() }
             read_workspace(mut s)?
             for w in mut s.board.widgets {
                 if !named_page_program(w.program) { fail kit.InvalidBoard { message:"Templates support JavaScript pages only. Use a private backup for declarative widgets." } }
                 w.state=page_state(w.initial_state)?
+            }
+            if args[0]=="--export-bundle" {
+                export_bundle(std.mem.replace(mut s.board,Board { title:"",widgets:[] }),args[1],args[2])?
+                return 0
             }
             let content=std.bytes.of_str(board_json(s.board))
             let fd=std.sys.Fs.open_mode_os(std.path.OsPath.from_str(args[2]),.CreateNew,384u32)?

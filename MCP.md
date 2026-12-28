@@ -181,6 +181,10 @@ return await tools.adria.render_app({id: saved.id})
 
 `get_app` returns the entry as `source` and linked files as `files` with
 `path` and `content`. Submit a new import and its page in one `update_app`.
+To reuse a component, pass `{"path":"pages/Heading.js","fromApp":"directory"}`
+instead of supplying `content`. This copies the linked file into the target
+app. Future edits stay local to each copy. Use `ui.component(Heading)(props)`
+to render it. The source app must already import the file.
 Append migrations in the same way. Existing migration contents are immutable.
 Removing an import unlinks its file; existing files are protected against
 accidental replacement. `duplicate_app` runs the copied migrations on a fresh

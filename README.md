@@ -180,6 +180,9 @@ separate restored copy:
 ./adria --workspace Team-recovered
 ./adria --export-template Team Team.json
 ./adria --import-workspace NewTeam Team.json
+./adria --add-asset Team handbook.pdf ./handbook.pdf
+./adria --export-bundle Team Team-bundle
+./adria --extract-asset Team-bundle handbook.pdf ./copy.pdf
 ```
 
 Use a new destination each time. Backups include SQLite, `apps`, `assets`
@@ -188,6 +191,12 @@ and remove old checkpoints when no longer needed. They exclude connection
 profiles and nested history. JavaScript templates include source, linked
 pages, migrations, defaults and layout. Review code and seed data before
 sharing. Live drafts, assets and existing database rows stay local.
+
+Use **export-bundle** to include the full `assets/` directory with a
+fresh workspace built from JavaScript defaults. Open the new directory
+with `--workspace` to run its migrations. Review attachments before sharing.
+Asset commands copy regular files under a simple `name.extension` and
+refuse overwrites. Page code has no filesystem access.
 
 Reopening a workspace completes interrupted file publication using
 `.adria-pending` and the committed SQLite revision. Preserve that file

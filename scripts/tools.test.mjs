@@ -50,7 +50,7 @@ async function page(t,program,tools){
 test('a connected page can schedule a refresh without discarding fresh rows',async t=>{
   let calls=0
   const run=await page(t,`export default function Sample({ui,tools,query}) {
-    const entry=query("data",()=>tools.demo.list(),{every:60})
+    const entry=query("data",()=>tools.demo.list(),{every:60,notify:true})
     return ui.text(entry.data?.name??"Loading")
   }`,[{path:'demo.list',kind:'read',call:()=>({name:'Row '+ ++calls})}])
   assert.match(await run({wait:true}),/Row 1/)

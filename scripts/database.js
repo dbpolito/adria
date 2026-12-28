@@ -30,15 +30,21 @@ function migrate(up,filename) {
           references(table){column.references=table;return this}
         }
       }
-      let bound=false
+      let bound=false, readers=[]
       build({
         id:()=>add("id","integer"),
         string:key=>add(key,"string"),
         integer:key=>add(key,"integer"),
         foreignId:key=>add(key,"integer"),
-        bind:()=>bound=true
+        bind:()=>bound=true,
+        shareWith(...ids){
+          if(!ids.length || ids.length>32 || ids.some(id=>typeof id!=="string" || !/^[a-z][a-z0-9_]*$/.test(id)))
+            throw Error("Use shareWith with up to 32 app IDs")
+          readers=ids
+        }
       })
       if(!Object.hasOwn(columns,"id")) throw Error("Table needs an id: "+name)
+      if(readers.length) columns.id.readers=readers
       tables.set(name,{columns,bound})
       steps.push({op:"create",name,columns,bound})
     }},
@@ -55,19 +61,25 @@ function migrate(up,filename) {
 }
 
 const db={
-  table(name) {
-    if(!tables.has(name)) throw Error("Unknown table "+name)
-    const {columns,bound}=tables.get(name)
+  related(owner,name) {
+    if(typeof owner!=="string" || !owner) throw Error("Expected an owner app ID")
+    return db.table(name,owner)
+  },
+  table(name,owner) {
+    if(!owner && !tables.has(name)) throw Error("Unknown table "+name)
+    const {columns,bound}=owner?{columns:request({op:"related",owner,name})}:tables.get(name)
     const check=key=>{
       if(!Object.hasOwn(columns,key)) throw Error("Unknown column "+key)
       return key
     }
     function query(where={},order="",desc=false,limit=100,offset=0,search=null) {
       function run(op,fields={},column=order) {
+        if(owner && !["count","get","sum"].includes(op)) throw Error("Related tables are read-only")
         if(["insert","update","delete"].includes(op) && event==="mount") throw Error("Write records in an event handler")
         if((op==="update"||op==="delete") && !Object.keys(where).length) throw Error("Missing where clause")
         for(const key of Object.keys(fields)) check(key)
         const statement={op,name,where,order:column,desc,limit,offset,fields,search}
+        if(owner) statement.owner=owner
         if(bound && JSON.stringify(state[name])!==JSON.stringify(request({op:"bound",name})))
           request({op:"sync",name,rows:state[name]})
         const result=request(statement)

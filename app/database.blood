@@ -182,12 +182,27 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
         return "null"
     }
     let name = q.field("name")?.as_str()?
-    let table = db_table(app,name)?
-    let existing = db.query_params("SELECT definition,bound FROM adria_migrations WHERE app=? AND name=?",[db_text(app),db_text(name)])?
+    let owner=q.str_or("owner",app)?
+    if owner!=app && !kit.one_of(op,["related","get","count","sum"]) {
+        fail kit.InvalidBoard { message:"Related tables are read-only." }
+    }
+    let table = db_table(owner,name)?
+    let existing = db.query_params("SELECT definition,bound FROM adria_migrations WHERE app=? AND name=?",[db_text(owner),db_text(name)])?
     let .Some(.Text(schema)) = existing.cell(0,0) else { fail kit.InvalidBoard { message:"Unknown table: $name" } }
     let bound = existing.cell(0,1) is .Some(.Int(1))
     if !bound && (op == "bound" || op == "sync") { fail kit.InvalidBoard {} }
     let columns = std.json.Cursor.new(schema.view_of())
+    if owner!=app {
+        let allowed=false
+        if columns.field("id")?.opt_field("readers")? is .Some(list) {
+            let readers=list
+            while readers.next_elem()? is .Some(reader) {
+                if reader.as_str()?==app { allowed=true; break }
+            }
+        }
+        if !allowed { fail kit.InvalidBoard { message:"$owner.$name is not shared with $app." } }
+    }
+    if op=="related" { return raw(columns)? }
     if op == "sync" {
         let _ = db.exec("DELETE FROM $table")?
         db_seed(mut db,table,columns,q.field("rows")?)?
@@ -296,7 +311,7 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     db_catalog(mut db)?
     let ignored = false
     for item in s.pending_db {
-        if item.app == app { let _ = db_query(mut db,app,item.query,mut ignored)? }
+        let _ = db_query(mut db,item.app,item.query,mut ignored)?
     }
     for item in s.exchange.changes { let _ = db_query(mut db,app,item.query,mut ignored)? }
     let changed = false

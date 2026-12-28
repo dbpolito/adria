@@ -7,8 +7,10 @@ const string={type:"string"}, object={type:"object"}
 const id={...string,description:"App or widget ID from get_canvas"}
 const revision={type:"integer",description:"Current workspace revision returned by get_canvas. Reread on conflict."}
 const source={...string,description:"Full index.js, including imports and optional export const defaults"}
-const files={type:"array",items:{type:"object",required:["path","content"],additionalProperties:false,
-  properties:{path:{...string,description:"pages/Name.js or a new migrations/TIMESTAMP_name.js"},content:string}}}
+const files={type:"array",items:{type:"object",required:["path"],additionalProperties:false,
+  oneOf:[{required:["content"]},{required:["fromApp"]}],
+  properties:{path:{...string,description:"pages/Name.js or a new migrations/TIMESTAMP_name.js"},content:string,
+    fromApp:{...string,description:"Copy this linked page from another app ID instead of supplying content. The copy is independent."}}}}
 const position={type:"array",items:{type:"number"},minItems:3,maxItems:3,description:"[x,y,depth] in canvas coordinates, depth 0–1"}
 const dimensions={type:"array",items:{type:"number"},description:"[width,height] in 180–900 by 100–700, or [] for automatic"}
 const layout={position,dimensions,wide:{type:"boolean"}}
