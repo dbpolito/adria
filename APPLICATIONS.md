@@ -182,6 +182,11 @@ matching with `.search(["body"], text)`, one sort key, `.offset(n)` and
 `.sum("priority")`. Outside migrations, writes belong in event handlers. Updates and deletes
 require a filter, e.g. `notes.where("id", id).delete()`.
 
+Repeated `.find(id)` calls on a small private table can share one lookup
+per render. Writes invalidate it. For larger collections, fetch a bounded
+page with `.get()` and index the rows by ID before rendering. Each script
+exchange allows at most 32 database requests, including migration work.
+
 Pass a query directly to `ui.resourceTable` with a `page` binding for SQL
 paging. Sorting and searching use stored values. For bulk selection use
 an array. `table.bind()` exposes a small ordered table to controls such as

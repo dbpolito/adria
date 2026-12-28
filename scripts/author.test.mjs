@@ -49,6 +49,32 @@ async function client(t,root,...flags){
   return {call,tools,request}
 }
 
+test('repeated find batches small tables, respects filters and invalidates on writes',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const files=[{path:'migrations/2026_12_28_000001_rules.js',content:`export default function Rules({schema,db}){
+    schema.create("rules",t=>{t.string("id");t.string("label")})
+    db.table("rules").insert([{id:"key 0",label:"A"},{id:"key 48",label:"B"}])
+    schema.create("large",t=>{t.id();t.integer("value")})
+    db.table("large").insert(Array.from({length:65},(_,i)=>({id:i+1,value:i})))
+  }`}]
+  const source=`export default function Schedule({ui,db}){
+    const rules=db.table("rules"),large=db.table("large")
+    const matches=Array.from({length:60},(_,i)=>rules.find("key "+i)?.label).join("")
+    const excluded=rules.where("label","A").find("key 48")
+    return ui.column(ui.text(matches+" "+!!excluded+" "+large.find(1).value+" "+large.find(65).value),
+      ui.button("Change").key("change").onClick(()=>{
+        rules.where("id","key 48").update({label:"C"})
+        if(rules.find("key 48").label!=="C") throw Error("Stale lookup")
+      }))
+  }`
+  const {id}=await call("create_app",{source,files,revision:1})
+  const read=async()=> (await call("render_app",{id})).widget.detail.column[0].text
+  assert.equal(await read(),"AB false 0 64")
+  const result=await call("simulate_action",{id,action:"onClick:change"})
+  assert.equal(result.widget.detail.column[0].text,"AC false 0 64")
+  assert.equal(await read(),"AB false 0 64")
+})
+
 test('workflow carries SQLite and bindings across actions without saving; audits and diffs stay private',async t=>{
   const root=await workspace(t)
   const {call}=await client(t,root)

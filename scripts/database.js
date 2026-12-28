@@ -2,6 +2,7 @@
 let cursor=0
 const tables=new Map()
 const reads=new Map()
+const lookups=new Map()
 // A connected mount can render twice: first without data, then with a
 // selected remote record. Reuse only the final read-only batch by exact
 // statement, never by position across those two views. Actions and writes
@@ -13,7 +14,7 @@ if(event==="mount" && context.tools){
 function request(op) {
   const write=["insert","update","delete","sync","migrate"].includes(op.op)
   const key=JSON.stringify(op)
-  if(write) reads.clear()
+  if(write) {reads.clear();lookups.clear()}
   else if(reads.has(key)) return reads.get(key)
   if(event==="mount" && context.tools && cursor===tail && cursor<context.answers?.length){
     for(;cursor<context.answers.length;cursor++){
@@ -102,6 +103,25 @@ const db={
         if(bound && ["insert","update","delete"].includes(op)) state[name]=request({op:"bound",name})
         return result
       }
+      function find(id){
+        // After two distinct point reads, let SQLite supply a bounded
+        // snapshot of a small lookup table. Keep filtered queries, bound
+        // state and invalid IDs on the normal validated path.
+        if(!owner && !bound && !Object.keys(where).length && !search && !order && !offset &&
+          (columns.id.type==="integer"?Number.isSafeInteger(id):typeof id==="string" && id.length<=1024)){
+          if(!lookups.has(name)) lookups.set(name,{first:id})
+          const cache=lookups.get(name)
+          if(cache.rows) return cache.rows.get(id)
+          if(cache.first!==id && !cache.attempted){
+            cache.attempted=true
+            const result=request({op:"get",name,where:{id},order:"",desc:false,limit:1,offset:0,fields:{},search:null,lookup:true})
+            if(Array.isArray(result)) return result[0]
+            cache.rows=new Map(result.batch.map(row=>[row.id,row]))
+            return cache.rows.get(id)
+          }
+        }
+        return query({...where,id},order,desc,1,offset,search).get()[0]
+      }
       return {
         where(key,value){return query({...where,[check(key)]:value},order,desc,limit,offset,search)},
         search(keys,text){return query(where,order,desc,limit,offset,{keys:keys.map(check),text})},
@@ -112,7 +132,7 @@ const db={
         limit(n){if(!Number.isInteger(n)||n<1||n>100) throw Error("Limit must be 1–100");return query(where,order,desc,n,offset,search)},
         offset(n){if(!Number.isSafeInteger(n)||n<0) throw Error("Invalid offset");return query(where,order,desc,limit,n,search)},
         get:()=>run("get"),
-        find(id){return this.where("id",id).limit(1).get()[0]},
+        find,
         count:()=>run("count"),
         sum(key){if(columns[check(key)].type!=="integer") throw Error("Expected an integer column");return run("sum",{},key)},
         insert:fields=>run("insert",fields),

@@ -104,8 +104,8 @@ export async function reviewStudio(options,index){
       const migrations=saved.files.filter(f=>f.path.startsWith("migrations/"))
       checks.migrations=migrations.length>0 && (options.previous??[]).every(old=>migrations.some(f=>old.path===f.path && old.content===f.content))
       options.previous=migrations
-      const step=async(key,state={},data=fixtures)=> {
-        try{return (await call("test_workflow",{id,fixtures:data,steps:[{action:"onClick:"+key,state}]})).widget}
+      const step=async(key,state={},data=fixtures,event="onClick")=> {
+        try{return (await call("test_workflow",{id,fixtures:data,steps:[{action:event+":"+key,state}]})).widget}
         catch(e){(row.errors??={})[key]=e.message.slice(0,160);return null}
       }
       const savedNote=await step("saveNote",{draft:"New note"})
@@ -129,7 +129,16 @@ export async function reviewStudio(options,index){
         checks.retry=!!await step("retry",{},failed)
       }
       if(index>=12) checks.recent=/Recent changes/i.test(view)===(index===12)
-      if(index>=14) checks.density=!!await step("density")
+      if(index>=14){
+        const {node}=await call("inspect_component",{id,fixtures,key:"density"})
+        const binding=node.toggle??node.checkbox??node.switch
+        if(binding){
+          const state={[binding]:1}
+          const dense=node.onChange?await step("density",state,fixtures,"onChange"):
+            (await call("render_app",{id,fixtures,state})).widget
+          checks.density=dense?.state[binding]===1 && JSON.stringify(dense.detail)!==view
+        }else checks.density=!!await step("density")
+      }
       row.layouts={}
       for(const width of [390,1280]){
         const args={id,width,height:900,fixtures}

@@ -272,6 +272,19 @@ priv fn db_query(mut db:bsqlite.Database,app:str,text:str,mut changed:bool)
             names.push(move key)
         }
         projection = std.text.join(cols,",")
+        if op=="get" && q.bool_or("lookup",false)? && owner==app && !bound {
+            // Bound the probe even on a large table. A partial result must
+            // never be used to infer that a primary key is absent.
+            let sizes:Vec<str>=[]
+            for col in cols { sizes.push("length(CAST($col AS BLOB))") }
+            let size=std.text.join(sizes,"+")
+            let probe=db.query("SELECT COUNT(*),COALESCE(SUM(n),0) FROM (SELECT $size AS n FROM $table LIMIT 65)")?
+            if probe.cell(0,0) is .Some(.Int(count)) && count<=64 &&
+                probe.cell(0,1) is .Some(.Int(bytes_used)) && bytes_used<=16384 {
+                let batch=db_result(db.query("SELECT $projection FROM $table LIMIT 64")?,names)?
+                if batch.len()<=16384 { return "{\"batch\":$batch}" }
+            }
+        }
         if !order.is_empty() {
             filter.push(" ORDER BY ${db_column(columns,order)?} COLLATE NOCASE")
             if q.opt_bool("desc")? ?? false { filter.push(" DESC") }
