@@ -46,6 +46,10 @@ priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
                 mcp_label(mut v,"alert-info","Desktop alerts can show app messages on your lock screen.")
                 mcp_label(mut v,"scope",if s.save_path.is_empty() { "Connections for this canvas" } else { "Connections for ${s.save_path}" })
                 v.scroll("list",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
+                    if !s.job_log.is_empty() {
+                        v.text("recent","Recent background checks",kit.font(mut v,14.0,kit.INK,true))
+                        for i in 0..s.job_log.len() { mcp_label(mut v,"job-$i",s.job_log[s.job_log.len()-1-i]) }
+                    }
                     if p.report.rows.is_empty() {
                         v.text("empty","No servers configured",kit.font(mut v,16.0,kit.INK,true))
                         mcp_label(mut v,"intro",if s.connected { "Add a remote MCP URL or configure a local command on the server." } else { "Add a remote MCP URL or a local command, then connect to discover tools." })

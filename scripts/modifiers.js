@@ -155,7 +155,7 @@ export const helperModifiers={
   action:modifiers.button,filters:modifiers.column,dataGrid:modifiers.column,bulkActions:[],
   recordDetail:modifiers.column,recordForm:modifiers.column,resource:modifiers.column,
   formGrid:modifiers.grid,toolbar:modifiers.row,queryView:[],
-  toCents:[],percentCents:[],formatCents:[],
+  toCents:[],percentCents:[],formatCents:[],toCSV:[],fromCSV:[],
   sortable:[...listMethods,"virtual","onItemClick","horizontal"],dropZone:listMethods,draggable:[],moveItem:[],
   component:[],records:["get","where","add","edit","remove"],
   accordionGroup:modifiers.column,emptyState:modifiers.card,

@@ -231,11 +231,26 @@ priv fn export_bundle(move board:Board,source:str,target:str) needs { std.sys.Fs
 priv fn archive_command(args:Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Stdio } {
     let asset=args[0]=="--add-asset" || args[0]=="--extract-asset"
     if (asset && args.len()!=4) || (!asset && args.len()!=3) {
-        std.sys.Stdio.eprintln("Usage: adria --backup-workspace|--restore-workspace|--export-bundle DIR NEW_DIR | --export-template DIR NEW.json | --add-asset|--extract-asset DIR NAME FILE")
+        std.sys.Stdio.eprintln("Usage: adria --checkpoint|--diff-checkpoint DIR NAME | --backup-workspace|--restore-workspace|--export-bundle DIR NEW_DIR | --export-template DIR NEW.json | --add-asset|--extract-asset DIR NAME FILE")
         return 2
     }
     try {
         if asset { transfer_asset(args)? }
+        else if args[0]=="--checkpoint" || args[0]=="--diff-checkpoint" {
+            if !migration_stem(args[2]) { fail kit.InvalidBoard { message:"Use letters, numbers, hyphens and underscores for checkpoint names." } }
+            require_directory(args[1])?
+            let history="${args[1]}/.adria-history"
+            let path="$history/${args[2]}"
+            if args[0]=="--checkpoint" && !std.sys.Fs.exists(history)? { std.sys.Fs.create_dir_mode(history,448u32)? }
+            require_directory(history)?
+            if args[0]=="--checkpoint" { copy_workspace(args[1],path,0)? }
+            else {
+                require_directory(path)?
+                let s=State { board:Board { title:"",widgets:[] },save_path:args[1].clone() }
+                read_workspace(mut s)?
+                std.sys.Stdio.write_out(turn_changes(s,path)?)?
+            }
+        }
         else if args[0]=="--export-template" || args[0]=="--export-bundle" {
             let s=State { board:Board { title:"",widgets:[] },save_path:args[1].clone() }
             read_workspace(mut s)?

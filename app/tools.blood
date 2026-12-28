@@ -28,6 +28,9 @@ priv fn poll_background(mut s:State,mut active:Option<State>,mut worker:Option<s
     if job.busy { active=.Some(move job); return false }
     let .Some(i)=job.selected else { return false }
     let id=job.board.widgets[i].id
+    if s.job_log.len()>=12 { let _=s.job_log.remove(0) ?? "" }
+    let outcome=if !job.feedback.is_empty() { "Failed" } else if !job.data_notice.is_empty() { "Notification" } else { "Checked" }
+    s.job_log.push("$id · $outcome · revision ${job.revision}")
     if s.selected==.Some(i) { s.tool_due.insert(id.clone(),0) }
     else if !job.feedback.is_empty() {
         record_event(mut s,"Background $id failed: ${error_summary(job.feedback,true)}")

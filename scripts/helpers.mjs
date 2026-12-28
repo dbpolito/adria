@@ -32,6 +32,8 @@ const movement="Within one horizontal scroll, lists with the same nonempty group
 
 // Arguments, behavior, example expression, initial bindings.
 export const helpers={
+  fromCSV:["text","Parse up to 32768 characters of comma-separated text into 1–101 equal rows of 1–32 strings, including the header. Malformed input throws. Validate fields before saving.",`ui.table(ui.fromCSV("Name,ID\\nLee,001"))`],
+  toCSV:["rows","Encode 1–101 equal rows of 1–32 strings or finite numbers as quoted CSV text with CRLF separators. Invalid input throws. Spreadsheet formulas are preserved; import untrusted data as text.",`ui.text(ui.toCSV([["Name","ID"],["Lee","001"]]))`],
   tokens:["","Return a fresh set of semantic color, type and spacing tokens. Use space.xs/sm/md/lg/xl, type.caption/body/heading/hero or color.primary/secondary/positive/negative/warning/text.",`ui.text("Saved").color(ui.tokens().color.positive)`],
   container:["...children","Responsive page content, capped at 960 points with 20 point section gaps. Override with maxWidth and gap.",`ui.container(ui.text("Summary"), ui.text("Ready"))`],
   pageHeader:["title, options = {}","Section heading with optional description, breadcrumbs (array) and actions (array of buttons). Avoid repeating the page title.",`ui.pageHeader("Open orders", {breadcrumbs:["Sales","Orders"], description:"Updated today", actions:[ui.button("Refresh").onClick(()=>state.count++)]})`,{count:0}],

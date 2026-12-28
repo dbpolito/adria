@@ -116,6 +116,16 @@ test "Ask AI follows replies, respects scrollback and copies errors during a tur
     assert !s.cancel_agent && s.ai.picker.is_empty()
 }
 
+test "workspace search by group opens the app without editing chat" {
+    let s=State { board:demo_board(),prompt:"Draft" }
+    s.board.widgets[0].group="Customer Care"
+    let _=on(mut s,.FindApps,ui.Cmds.new<Msg>())
+    let _=on(mut s,.SearchApps(" care "),ui.Cmds.new<Msg>())
+    assert matching_apps(s)==[0u64]
+    let _=on(mut s,.ChooseApp(0),ui.Cmds.new<Msg>())
+    assert !s.palette && s.prompt=="Draft" && s.selected==.Some(0)
+}
+
 test "model search filters case insensitively and preserves the draft" {
     let s=State { board:demo_board(),palette:true,prompt:"Keep this draft" }
     s.ai.models=["first","provider/Second","other"]

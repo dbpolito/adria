@@ -88,6 +88,8 @@ priv struct State {
     jobs_paused: bool = false
     desktop_alerts: bool = false
     job_status: str = ""
+    job_log: Vec<str> = []
+    app_query: str = ""
     data_notice: str = ""
     next_alert: u64 = 0
     tool_catalog: str = ""
@@ -181,6 +183,9 @@ priv enum Msg {
     PickAgent(u64)
     PickModel(u64)
     SearchModels(str)
+    FindApps
+    SearchApps(str)
+    ChooseApp(u64)
     ShowError(u64)
     NewChat
     ToggleChat
@@ -541,6 +546,22 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
         }
         .SearchModels(query) => s.ai.model_query=move query
+        .FindApps => {
+            if !s.busy && !s.grouping.open && s.flight.is_none() {
+                s.palette=true
+                s.ai.picker="apps"
+                s.app_query=""
+                cmds.focus(ui.key("root").child("shade").child("palette").child("app-search"))
+            }
+        }
+        .SearchApps(query) => s.app_query=move query
+        .ChooseApp(i) => {
+            if s.ai.picker=="apps" && i<s.board.widgets.len() {
+                s.palette=false
+                s.ai.picker=""
+                focus(mut s,i)
+            }
+        }
         .ShowError(_) => ()
         .Palette => {
             s.ai.picker=""
@@ -556,6 +577,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.selected = .None
         }
         .Back => {
+            if s.palette && s.ai.picker=="apps" { s.palette=false; s.ai.picker=""; return move cmds }
             if s.grouping.open { s.grouping=Grouping {}; return move cmds }
             if s.palette && !s.ai.picker.is_empty() { s.ai.picker=""; return move cmds }
             if s.pending_action.is_some() { s.pending_action = .None; return move cmds }
@@ -624,7 +646,7 @@ pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, std.sys.Threads.Live, Trackpad, Vault, Capture, WebAssets } {
         let args = std.os.args()
         if !args.is_empty() && args[0]=="guide" { return guide_main(args) }
-        if !args.is_empty() && kit.one_of(args[0],["--backup-workspace","--restore-workspace","--export-template","--export-bundle","--add-asset","--extract-asset"]) { return archive_command(args) }
+        if !args.is_empty() && kit.one_of(args[0],["--checkpoint","--diff-checkpoint","--backup-workspace","--restore-workspace","--export-template","--export-bundle","--add-asset","--extract-asset"]) { return archive_command(args) }
         if args.len() == 1 && args[0] == "--worker" {
             return worker.serve() catch { std.sys.IoError { .. } => 1 }
         }

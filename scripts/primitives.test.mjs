@@ -12,6 +12,17 @@ const run = (Page,event="mount",state={}) => JSON.parse(JSON.stringify(renderPag
 })))
 const render = children => run(({ui}) => ui.column(children({ui}))).detail.column
 
+test("CSV exchanges preserve opaque text, embedded quotes and line endings",()=>{
+  run(({ui})=>{
+    const rows=[["ID","Notes"],["001","a,\r\n\"β\""],["",""]]
+    assert.deepEqual(ui.fromCSV(ui.toCSV(rows)+"\r\n"),rows)
+    assert.deepEqual(ui.fromCSV("a,b\nx,"),[["a","b"],["x",""]])
+    for(const input of ['"oops','"a"b','a,b\nc','a"b',"x".repeat(32769)]) assert.throws(()=>ui.fromCSV(input))
+    assert.throws(()=>ui.toCSV([[{}]]))
+    return ui.text("OK")
+  })
+})
+
 test("money rounds decimal products and tax once, rejecting malformed and unsafe totals",()=>{
   run(({ui})=>{
     assert.equal(ui.toCents("19.98","1.5"),2997)

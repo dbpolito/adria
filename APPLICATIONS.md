@@ -682,6 +682,14 @@ under 49 bytes. On narrow layouts, include essential units in the label too.
 
 ### Reusable layouts
 
+For pasted data, `ui.fromCSV(text)` returns rows of strings, including the
+header. `ui.toCSV(rows)` quotes text and finite numbers. Both require
+1–101 rectangular rows and 1–32 columns. Parsing accepts up to 32768
+characters. Catch errors, validate the headings and preview rows before a
+confirmed import. Spreadsheet programs can evaluate formulas even in quoted
+fields; import untrusted columns as text. For typed records use `JSON.parse`
+and `JSON.stringify`. These helpers have no file access.
+
 Start a business page with `ui.container(...sections)` (960-point maximum,
 20-point gaps). Use `ui.pageHeader(title,{description,breadcrumbs,actions})`
 for section navigation and `ui.statGrid([["Active",8],["Closed",3]])` for

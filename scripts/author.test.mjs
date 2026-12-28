@@ -140,7 +140,12 @@ test('private backup retains bindings while template starts from defaults',async
   const source=`export default function Notes({ui,state}) { return ui.text(state.note) }
 export const defaults = {"note":"start"}`
   const created=await call('create_app',{source,revision})
+  execFileSync(app,['--checkpoint',root,'before-edit'])
+  for(const name of ['before-edit','../escape']) assert.throws(()=>execFileSync(app,['--checkpoint',root,name],{stdio:'pipe'}))
   await call('update_state',{revision:created.revision,id:'notes',state:{note:'private'}})
+  assert.match(execFileSync(app,['--diff-checkpoint',root,'before-edit'],{encoding:'utf8'}),/notes: bindings changed/)
+  execFileSync(app,['--restore-workspace',join(root,'.adria-history','before-edit'),root+'-prior'])
+  assert.equal(JSON.parse(execFileSync(app,['--compile-workspace',root+'-prior'])).widgets[0].state.note,'start')
   const backup=root+'-backup', copy=root+'-copy', template=root+'.json'
   const bundle=root+'-bundle', attachment=root+'.txt'
   await writeFile(attachment,'sample attachment')

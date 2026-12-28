@@ -153,6 +153,8 @@ To copy a linked component from another app, supply
 `{"path":"pages/Heading.js","fromApp":"directory"}`. Import it and call
 `ui.component(Heading)({name:"Teams"})`. Each copy is independently editable.
 For wrapping layouts use `ui.responsive(180, first, second)`.
+Use `ui.fromCSV` and `ui.toCSV` for pasted tables or JSON for typed records.
+Validate imported values and confirm before saving. See `layouts` for limits.
 For business pages start with `ui.container`, `ui.pageHeader`, `ui.statGrid`
 and `ui.tokens()`. For simple text CRUD use `ui.resource` with distinct
 draft bindings, mode and selected ID. For custom behavior combine `ui.dataGrid`,

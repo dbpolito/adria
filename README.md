@@ -208,6 +208,12 @@ The [MCP guide tools](MCP.md#embedded-reference) use the same catalog.
 
 ### Checkpoints and portable workspaces
 
+On the canvas choose **Find app** or press Ctrl+F (⌘F on macOS).
+Search by title, app ID or group. Enter opens the first match and Escape
+closes search. The desktop MCP panel shows the last 12 background checks
+in this session. “Checked” means the page ran; inspect its query errors
+for the outcome of individual remote reads.
+
 Ask AI saves a full checkpoint under `DIR/.adria-history/` before each
 turn. Expand a tool summary in the chat to inspect individual calls.
 **Changes** shows the latest source and layout differences.
@@ -217,6 +223,9 @@ stay on disk. Remote actions cannot be undone. To recover records, open a
 separate restored copy:
 
 ```sh
+./adria --checkpoint Team before-import
+./adria --diff-checkpoint Team before-import
+./adria --restore-workspace Team/.adria-history/before-import Team-prior
 ./adria --backup-workspace Team Team-backup
 ./adria --restore-workspace Team-backup Team-recovered
 ./adria --workspace Team-recovered
@@ -227,7 +236,9 @@ separate restored copy:
 ./adria --extract-asset Team-bundle handbook.pdf ./copy.pdf
 ```
 
-Use a new destination each time. Backups include SQLite, `apps`, `assets`
+Use a new destination each time. Checkpoint names accept 1–100 ASCII letters,
+digits, hyphens or underscores. The diff summarizes layout, source and binding
+changes; it omits database rows and assets. Backups include SQLite, `apps`, `assets`
 and the canvas manifest. They can contain personal data. Keep them private
 and remove old checkpoints when no longer needed. They exclude connection
 profiles and nested history. JavaScript templates include source, linked

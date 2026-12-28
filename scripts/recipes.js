@@ -416,6 +416,41 @@ const roundedCents=(amount,scale)=>{
   const n=Number((amount+scale/2n)/scale)
   return Number.isSafeInteger(n)?n:null
 }
+// Array rows avoid implicit type conversion and untrusted object keys.
+const checkRows=rows=>{
+  if(!Array.isArray(rows) || !rows.length || rows.length>101 || !rows[0]?.length ||
+    rows[0].length>32 || rows.some(r=>!Array.isArray(r) || r.length!==rows[0].length))
+    throw Error("Expected 1–101 equal rows with 1–32 columns")
+  return rows
+}
+ui.toCSV=rows=>checkRows(rows).map(row=>row.map(value=>{
+  if(typeof value!=="string" && !Number.isFinite(value)) throw Error("Expected text or a number")
+  return '"'+String(value).replace(/"/g,'""')+'"'
+}).join(",")).join("\r\n")
+ui.fromCSV=text=>{
+  if(typeof text!=="string" || text.length>32768) throw Error("Expected CSV text up to 32768 characters")
+  const rows=[]
+  let row=[],field="",quoted=false,closed=false
+  for(let i=0;i<text.length;i++){
+    const c=text[i]
+    if(quoted){
+      if(c!=='"') field+=c
+      else if(text[i+1]==='"'){field+=c;i++}
+      else {quoted=false;closed=true}
+    }else if(c==="," || c==="\r" || c==="\n"){
+      row.push(field);field="";closed=false
+      if(c!==","){
+        rows.push(row);row=[]
+        if(c==="\r" && text[i+1]==="\n") i++
+      }
+    }else if(closed || c==='"' && field) throw Error("Unexpected CSV quote or trailing text")
+    else if(c==='"') quoted=true
+    else field+=c
+  }
+  if(quoted) throw Error("Unclosed CSV quote")
+  if(field || closed || row.length) rows.push([...row,field])
+  return checkRows(rows)
+}
 ui.toCents=(price,quantity="1")=>{
   const p=decimalParts(price,2),q=decimalParts(quantity,6)
   return p && q ? roundedCents(p[0]*q[0]*100n,p[1]*q[1]) : null

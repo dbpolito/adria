@@ -259,6 +259,8 @@ loading. `queries` is required. Optional tool names satisfy presence checks
 only. The sandbox skips loaders and rejects tool calls. Fixtures expire after
 one call; they cannot grant access, confirm writes or be supplied on saves.
 
+For CSV text exchange inspect `fromCSV` and `toCSV`. Named backups and diffs
+are host CLI commands (`--checkpoint` and `--diff-checkpoint`, see README).
 For CRUD see `get_guide({topic:"layouts"})` and `describe_component` for
 `resource`, `dataGrid`, `filters`, `bulkActions`, `recordForm`, `recordDetail`
 and `action`. For page composition see `tokens`, `container`, `pageHeader`,

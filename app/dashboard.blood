@@ -40,6 +40,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
         if !s.mcp.open && !chat_visible(s) && s.pending_action.is_none() {
             if !(std.os.target() is .Wasm) { v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette) }
             if s.flight.is_none() { v.key(.Char { ch:'g' },ui.Mods { cmd:true },.Grid) }
+            if s.flight.is_none() && !s.grouping.open { v.key(.Char { ch:'f' },ui.Mods { cmd:true },.FindApps) }
             v.key(.Escape, ui.Mods {}, .Back)
         }
         if s.progress < 0.8 {
@@ -245,6 +246,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 }
                 v.row("dock", ui.Box { w: .Hug, style: bar, gap: 8.0, align: .Center }) { mut v =>
                     if s.grouping.open { group_dock(s,width,mut v); return }
+                    if width>630.0 && !s.busy { kit.toolbar_button(mut v,"find","Find app",false,.FindApps) }
                     kit.toolbar_button(mut v, "minus", "−", false, .Zoom(0.8))
                     v.text("zoom", "${std.f32.round(s.camera.zoom * 100.0).to_u64()}%", kit.font(mut v, 12.0, kit.INK, true))
                     kit.toolbar_button(mut v, "plus", "+", false, .Zoom(1.25))
@@ -403,6 +405,16 @@ priv fn matching_models(ai:Assistant) -> Vec<u64> {
     move matches
 }
 
+priv fn matching_apps(s:State) -> Vec<u64> {
+    let query=std.text.lower(s.app_query.trim())
+    let matches:Vec<u64>=[]
+    for i in 0..s.board.widgets.len() {
+        let w=s.board.widgets[i]
+        if query.is_empty() || std.text.lower("${w.title} ${w.id} ${w.group}").contains(query) { matches.push(i) }
+    }
+    move matches
+}
+
 priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     let shade = v.style(ui.Style { overlay: true })
     v.col("shade", ui.Box { style: shade, h: .Fill, align: .End }) { mut v =>
@@ -411,7 +423,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         let panel = v.style(ui.Style { fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0), ..kit.surface(kit.Theme {},12.0) })
         v.col("palette", ui.Box { w: .Fixed(std.num.min(460.0,width)), h:.Fill,gap:12.0, style: panel }) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
-                v.text("title","Ask AI",kit.font(mut v,19.0,kit.INK,true))
+                v.text("title",if s.ai.picker=="apps" { "Find app" } else { "Ask AI" },kit.font(mut v,19.0,kit.INK,true))
                 if s.ai.picker.is_empty() {
                     if s.busy { v.text("agent",s.ai.names[s.ai.index],kit.font(mut v,13.0,kit.MUTED,false)) }
                     else { kit.toolbar_button(mut v,"agent","${s.ai.names[s.ai.index]}  ›",false,.AgentPicker("agent")) }
@@ -422,6 +434,20 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 else { kit.toolbar_button(mut v, "close", if s.ai.picker.is_empty() { "Esc   ×" } else { "Back" }, false, .Back) }
             }
             if !s.ai.picker.is_empty() {
+                if s.ai.picker=="apps" {
+                    let matches=matching_apps(s)
+                    let style=v.style(ui.Style { bg:.Some(kit.ink(0x24252a)),radius:8.0,color:.Some(kit.field_ink(kit.Theme {},s.app_query)),pad:ui.Insets.xy(12.0,8.0) })
+                    v.field("app-search","Search title, ID or group…",s.app_query,ui.FieldSpec { style,h:.Fixed(40.0) },{ move text => .SearchApps(move text) })
+                    if matches.is_empty() { v.text("empty","No matching apps",kit.font(mut v,14.0,kit.MUTED,false)) }
+                    else { v.key(.Enter,ui.Mods {},.ChooseApp(matches[0])) }
+                    v.scroll("apps",ui.Box { h:.Fill,gap:6.0 }) { mut v =>
+                        for i in matches {
+                            let w=s.board.widgets[i]
+                            kit.toolbar_button(mut v,"app-$i","${w.title} · ${w.id}   ${w.group}",i==matches[0],.ChooseApp(i))
+                        }
+                    }
+                    return
+                }
                 if s.ai.picker=="diagnostics" || s.ai.picker=="error" {
                     let error=s.ai.picker=="error"
                     v.text_box("review",if error { "Error details · Review for private information before sharing." } else { "Review before sharing. Includes app IDs and error summaries. No prompts, source, or issue records." },.Fill,.Hug,kit.font(mut v,13.0,kit.MUTED,false))

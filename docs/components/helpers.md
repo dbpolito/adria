@@ -3,6 +3,30 @@
 These examples are also available through `adria guide ui.NAME` and MCP `describe_component`.
 See [the layout guide](../scripting.md#psychoscript-page-functions-reusable-layouts-scrollable-panels-and-sortable-lists) for how to combine scrolling and drag-and-drop.
 
+## fromCSV
+
+`ui.fromCSV(text)`
+
+Parse up to 32768 characters of comma-separated text into 1–101 equal rows of 1–32 strings, including the header. Malformed input throws. Validate fields before saving.
+
+```js
+export default function FromCSVExample({ui, state, literal}) {
+  return ui.table(ui.fromCSV("Name,ID\nLee,001"))
+}
+```
+
+## toCSV
+
+`ui.toCSV(rows)`
+
+Encode 1–101 equal rows of 1–32 strings or finite numbers as quoted CSV text with CRLF separators. Invalid input throws. Spreadsheet formulas are preserved; import untrusted data as text.
+
+```js
+export default function ToCSVExample({ui, state, literal}) {
+  return ui.text(ui.toCSV([["Name","ID"],["Lee","001"]]))
+}
+```
+
 ## tokens
 
 `ui.tokens()`
