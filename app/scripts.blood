@@ -287,9 +287,9 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
     changed
 }
 
-// Notices are ephemeral. Strip them before validating the normal update batch.
-priv fn action_result(s:State,reply:str,mut notice:str) -> Option<Board> fails { kit.InvalidBoard,std.json.Bad } {
-    if !reply.contains("\"notification\":") {
+// Validate transient UI against the resulting state before committing the batch.
+priv fn action_result(s:State,reply:str,mut notice:str,mut panel:Option<kit.Node>,mut dialog:str) -> Option<Board> fails { kit.InvalidBoard,std.json.Bad } {
+    if !reply.contains("\"notification\":") && !reply.contains("\"cardDialog\":") {
         if s.background_read { return .None }
         return .Some(script_result(s,reply)?)
     }
@@ -299,10 +299,20 @@ priv fn action_result(s:State,reply:str,mut notice:str) -> Option<Board> fails {
         if s.draft.is_some() || (s.request=="mount" && !s.tool_worker) || s.selected.is_none() || text.is_empty() || text.len()>720 {
             fail kit.InvalidBoard {}
         }
-        keys(result,["patches","notification"])?
         notice=move text
+    }
+    let card=result.get_field("cardDialog")?
+    if !notice.is_empty() || card.is_some() {
+        keys(result,["patches","notification","cardDialog"])?
         if s.background_read { return .None }
-        return .Some(script_result(s,"{\"patches\":${raw(result.field("patches")?)?}}")?)
+        let next=script_result(s,"{\"patches\":${raw(result.field("patches")?)?}}")?
+        if card is .Some(data) {
+            if !s.request.starts_with("onCardClick:") || s.draft.is_some() { fail kit.InvalidBoard {} }
+            let i=s.selected ?? fail kit.InvalidBoard {}
+            panel=.Some(read_card_dialog(next,i,data)?)
+            dialog=raw(data)?
+        }
+        return .Some(move next)
     }
     if s.background_read { return .None }
     .Some(script_result(s,reply)?)
@@ -313,7 +323,9 @@ priv fn finish_script(mut s: State,reply:str) -> bool {
     if reply.starts_with("!") { s.feedback = "Script: ${reply[1..reply.len()].trim()}"; return true }
     // Background results stay in the connected worker until the next foreground render.
     let notice=""
-    let result = action_result(s,reply.trim(),mut notice) catch {
+    let panel:Option<kit.Node>=.None
+    let dialog=""
+    let result = action_result(s,reply.trim(),mut notice,mut panel,mut dialog) catch {
         kit.InvalidBoard { message } => {
             s.feedback = if message.is_empty() { "Invalid component properties or state bindings. Nothing changed." } else { message }
             return true
@@ -340,6 +352,8 @@ priv fn finish_script(mut s: State,reply:str) -> bool {
     }
     let hovered = s.hover_action
     install(mut s,move next,"PsychoScript")
+    s.card_dialog=move dialog
+    if move panel is .Some(node) { open_card_dialog(mut s,move node) }
     if !notice.is_empty() && s.selected is .Some(i) {
         if std.os.target() is .Wasm { show_toast(mut s,kit.toast(notice)) }
         else { s.data_notice="${s.board.widgets[i].id}: $notice" }

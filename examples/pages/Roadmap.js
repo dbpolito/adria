@@ -83,7 +83,12 @@ export default function Roadmap({ ui, state, literal }) {
       ui.button("+   Add task").onClick(add).key("create").variant("primary").required(["task"]),
     ),
     ui.divider(true),
-    ui.kanban("tasks").bind("columns").key("board"),
+    ui.kanban("tasks").bind("columns").key("board").onCardClick(task =>
+      ui.dialog(
+        ui.badge(literal(columns.find(column => column.id === task.column).name)).color("lilac"),
+        ui.text(literal(task.description || "No description"))
+      ).title(literal(task.name)).secondary("Close")
+    ),
     ui.progress(String(Math.round((done * 100) / Math.max(1, tasks.length)))).color("mint"),
     ui.text(done + " of " + tasks.length + " tasks complete")
       .size("small")

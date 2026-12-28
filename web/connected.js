@@ -24,8 +24,10 @@ async function api(path,body,auth=token){
 }
 function install(next){
   if(current && next.revision<current.revision) return
-  current=next
+  const {cardDialog,...workspace}=next
+  current=workspace
   load(':'+JSON.stringify(next.connected),false)
+  if(cardDialog) load('!'+JSON.stringify(cardDialog),false)
   schedule()
 }
 function schedule(){

@@ -54,6 +54,28 @@ test('Lucide paths render on controls and the icon button has an accessible acti
   step(2,EV.down)
   assert.equal(run(widget,step(3,EV.up).snapshot.action).state.query,'saved')
 })
+test('a Kanban click opens the chosen card in a temporary dialog',async t=>{
+  const w=await openWindow(ui,640,480,true)
+  t.after(()=>w.close())
+  const program=`export default function Tickets({ui,literal}){
+    return ui.kanban("tasks").bind("columns").key("board").onCardClick(task=>
+      ui.dialog(ui.text(literal(task.description))).title(literal(task.name)).secondary("Close"))
+  }`
+  const widget=run({...catalog.kanban.widgets[0],program})
+  const load=page=>w.scene(JSON.stringify({title:'Tickets',widgets:[page]}),false)
+  load(widget)
+  w.step(1)
+  w.step(2,EV.down,0,80*16,85*16)
+  const {action}=w.step(3,EV.up,0,80*16,85*16).snapshot
+  assert.equal(action,'onCardClick:board:0')
+  const e=new WebAssembly.Instance(script).exports
+  e.__wasm_call_ctors?.()
+  let dialog
+  load(runPage(e,widget,action,'',undefined,undefined,value=>dialog=value))
+  assert.equal(dialog.title,'Keyboard navigation')
+  w.scene('!'+JSON.stringify(dialog),false)
+  assert.ok(w.step(4).controls.some(c=>c.name==='Close'))
+})
 test('PsychoScript notifications render in the playground without persisting in the page',async t=>{
   const w=await openWindow(ui,480,420,true)
   t.after(()=>w.close())

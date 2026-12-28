@@ -95,6 +95,21 @@ export const defaults = {"note":"start"}`
   }
 })
 
+test('simulate a Kanban click with a transient details dialog',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const source=`export default function Tickets({ui,literal}) {
+    return ui.kanban("tasks").bind("columns").key("board").onCardClick(task =>
+      ui.dialog(ui.text(literal(task.owner))).title(literal(task.name)).secondary("Close"))
+  }
+export const defaults = {"columns":[{"id":"a","name":"Open"}],"tasks":[{"id":"t","name":"Bug","owner":"Lea","column":"a"}]}`
+  const {id}=await call('create_app',{revision:1,source})
+  const result=await call('simulate_action',{id,action:'onCardClick:board:0'})
+  assert.equal(result.cardDialog.title,'Bug')
+  assert.equal(result.cardDialog.dialog[0].text,'Lea')
+  assert.equal(result.widget.cardDialog,undefined)
+  await assert.rejects(call('simulate_action',{id,action:'onCardClick:board:1'}),/Unknown Kanban card/)
+})
+
 test('simulate saved callbacks in isolation and diagnose render errors',async t=>{
   const root=await workspace(t)
   const {call,request}=await client(t,root)

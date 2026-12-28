@@ -47,6 +47,23 @@ async function page(t,program,tools){
   return options=>run({id:'sample',action:'mount',widgets:[{id:'sample',program,state:{}}],...options})
 }
 
+test('tool-backed Kanban details use the clicked task without fetching again',async t=>{
+  let calls=0
+  const program=`export default function Sample({ui,tools,query,literal}) {
+    query("issues",()=>tools.demo.list())
+    return ui.kanban("tasks").bind("columns").key("issues").onCardClick(task =>
+      ui.dialog(ui.text(literal(task.owner))).title(literal(task.name)).secondary("Close"))
+  }`
+  const run=await page(t,program,[{path:'demo.list',kind:'read',call:()=>{calls++;return []}}])
+  const state={columns:[{id:'a',name:'Open'}],tasks:[{id:'t',name:'Fix login',owner:'Sam',column:'a'}]}
+  const widgets=[{id:'sample',program,state}]
+  await run({widgets,wait:true})
+  const reply=await run({widgets,action:'onCardClick:issues:0'})
+  const result=JSON.parse(reply.slice(reply.indexOf('{')))
+  assert.equal(result.cardDialog.dialog[0].text,'Sam')
+  assert.equal(calls,1)
+})
+
 test('a connected page can schedule a refresh without discarding fresh rows',async t=>{
   let calls=0
   const run=await page(t,`export default function Sample({ui,tools,query}) {

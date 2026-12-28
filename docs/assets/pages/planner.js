@@ -26,7 +26,7 @@ function Board({ db, ui, state, route, go }) {
       ], {
         bind: "row", sort: "sort", page: "page", limit: 5,
         rowActions: task => ui.button("Edit").size("sm").key("edit-" + task.id).onClick(() => edit(task))
-      }) : ui.kanban("tasks").bind("lanes").key("board")
+      }) : ui.kanban("tasks").bind("lanes").key("board").onCardClick(edit)
   ).gap(14)
 }
 // @adria-page Task

@@ -220,6 +220,20 @@ test("emptyState composes existing controls and retains callback keys",()=>{
   assert.equal(run(Page,"onClick:create").detail.text,"Created")
 })
 
+test("Kanban clicks receive the full task and its array index independently of drops",()=>{
+  const state={tasks:[{id:'two',owner:'Jo'},{id:'one',owner:'Ana'}]}
+  const Page=({ui,state})=>ui.kanban("tasks").bind("columns").key("board")
+    .onCardClick((task,index)=>{state.selected=[task.owner,index]})
+    .onChange(()=>{state.moved=true})
+  assert.equal(run(Page,"mount",state).detail.onCardClick.script,"onCardClick:board")
+  run(Page,"onCardClick:board:1",state)
+  assert.deepEqual(state.selected,['Ana',1])
+  assert.equal(state.moved,undefined)
+  run(Page,"onChange:board",state)
+  assert.equal(state.moved,true)
+  assert.throws(()=>run(Page,"onCardClick:board:2",state),/Unknown Kanban card/)
+})
+
 test("onHover accepts popovers and registers callbacks independently of clicks",()=>{
   const Page=({ui,state})=>ui.column(
     ui.badge("Beta").onHover(ui.popover(ui.text("Early access")).height(80)),

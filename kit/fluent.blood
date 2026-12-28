@@ -440,6 +440,10 @@ pub fn Node.on_click(move n: Node,move action: Action) -> Node {
     }
     move n
 }
+pub fn Node.on_card_click(move n:Node,move action:Action) -> Node {
+    if n.kind=="kanban" { n.action=move action }
+    move n
+}
 pub fn Node.on_change(move n: Node,move action: Action) -> Node {
     if supports_change(n.kind) {
         action.keep_parent = n.kind == "select" || is_date_picker(n.kind)

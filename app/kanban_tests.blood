@@ -9,7 +9,7 @@ test "large kanban windows navigate and drag using absolute task indices" {
     let cards=std.text.join(tasks,",")
     let s=State { board:updated(toolkit_board(),"""
         {"update":"orders","state":{"columns":[$columns],"tasks":[$cards]},
-        "detail":{"kanban":"tasks","bind":"columns"}}
+        "detail":{"kanban":"tasks","bind":"columns","onCardClick":{"script":"onCardClick:board"}}}
         """)? }
     focus(mut s,0)
     s.progress=1.0
@@ -25,10 +25,17 @@ test "large kanban windows navigate and drag using absolute task indices" {
     assert scene.rect_of(queue.child("task994")).is_none()
     let .Some(last)=scene.rect_of(queue.child("task999")) else { assert false; return }
     let .Some(dest)=scene.rect_of(board.child("lane39")) else { assert false; return }
+    s.scripts=true
+    scene.input_with(mut s,.Down { x:last.x+15.0,y:last.y+15.0 },draw,on)
+    scene.input_with(mut s,.Up { x:last.x+15.0,y:last.y+15.0 },draw,on)
+    assert s.busy && s.request=="onCardClick:board:999"
+    s.busy=false
+    s.request=""
     scene.input_with(mut s,.Down { x:last.x+15.0,y:last.y+15.0 },draw,on)
     scene.input_with(mut s,.Move { x:dest.x+30.0,y:dest.y+60.0 },draw,on)
     scene.input_with(mut s,.Up { x:dest.x+30.0,y:dest.y+60.0 },draw,on)
     assert s.board.widgets[0].detail.lanes[39]==[999u64]
+    assert !s.busy && s.request.is_empty()
     assert s.board.widgets[0].card_offsets.lookup("tasks").is_some()
 }
 

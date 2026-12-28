@@ -350,8 +350,14 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
         if op=="simulate_action" {
             let i=index ?? fail kit.InvalidBoard {}
             let action=args.field("action")?.as_str()?
-            if !(action.starts_with("onClick:") || action.starts_with("onChange:") || action.starts_with("onSubmit:")) ||
-                !widget_json(s.board.widgets[i]).contains("\"script\":${std.json.encode(action)}") {
+            let name=action.clone()
+            if action.starts_with("onCardClick:") {
+                let parts=action.split(":")
+                if parts.len()!=3 { fail kit.InvalidBoard { message:"Append :index to the onCardClick callback, starting at 0." } }
+                name="onCardClick:${parts[1]}"
+            }
+            if !(action.starts_with("onClick:") || action.starts_with("onCardClick:") || action.starts_with("onChange:") || action.starts_with("onSubmit:")) ||
+                !widget_json(s.board.widgets[i]).contains("\"script\":${std.json.encode(name)}") {
                 fail kit.InvalidBoard { message:"Use a script callback from render_app." }
             }
             s.selected=.Some(i)
@@ -398,7 +404,8 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
         if !spec.write {
             let i = find_widget(s.board,target) ?? fail kit.InvalidBoard {}
             let notice=if op=="simulate_action" && !s.data_notice.is_empty() { ",\"notification\":${std.json.encode(s.data_notice)}" } else { "" }
-            return "{\"revision\":${s.revision},\"widget\":${widget_json(s.board.widgets[i])}$notice}"
+            let panel=if s.card_dialog.is_empty() { "" } else { ",\"cardDialog\":${s.card_dialog}" }
+            return "{\"revision\":${s.revision},\"widget\":${widget_json(s.board.widgets[i])}$notice$panel}"
         }
     }
     let snapshot = board_json(s.board)

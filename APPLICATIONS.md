@@ -761,6 +761,18 @@ Navigating away clears the stack.
   a column by ID and can include a description. Dropping a card updates its
   column and array position, preserving extra fields. Escape or dropping
   outside cancels. `onChange` runs once on a changed drop.
+  `onCardClick` receives the full task and its zero-based index in the tasks
+  array. Use it to navigate, update state or return a temporary details dialog:
+
+  ```js
+  ui.kanban("tasks").bind("columns").key("board")
+    .onCardClick(task => ui.dialog(
+      ui.text(literal(task.description || "No description"))
+    ).title(literal(task.name)).secondary("Close"))
+  ```
+
+  The dialog opens only for the person who clicked. For an edit form with
+  its own JavaScript callbacks, navigate to a linked page from `onCardClick`.
 - **Virtual list:** up to 1,000 strings, `page` names a string offset. The
   wheel moves through a window of `limit` rows. This is a finite local list.
 - **Drawing:** bind a string for the sketch coordinates, initially empty.

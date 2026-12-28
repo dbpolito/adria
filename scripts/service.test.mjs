@@ -78,6 +78,18 @@ test('connected canvas saves grouped positions in one revision or rejects the wh
   assert.deepEqual(compiled.widgets.map(({id,group,position})=>({id,group,position})),widgets)
 })
 
+test('Kanban details are returned to the caller without changing the shared workspace',async t=>{
+  const {request,link}=await launch(t,async()=>({page:'examples/projects.js'}))
+  const {token}=await (await request('pair',link.hash.slice(1),{})).json()
+  const client=adria(link.origin,token)
+  const {revision,connected}=await client.workspace()
+  const [board]=connected.widgets
+  const result=await client.action({revision,id:board.id,action:'onCardClick:board:1'})
+  assert.equal(result.cardDialog.title,board.state.tasks[1].name)
+  assert.equal(result.revision,revision)
+  assert.equal((await client.workspace()).cardDialog,undefined)
+})
+
 test('a connected SQLite action commits once and survives a fresh process',async t=>{
   const {request,link,root,env}=await launch(t,async()=>({page:'examples/customers.js'}))
   const {token}=await (await request('pair',link.hash.slice(1),{})).json()

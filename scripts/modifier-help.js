@@ -61,6 +61,7 @@ const help = {
   prefix: ['text','Fixed text before the value, such as https://. Up to 48 bytes.'],
   suffix: ['text','Fixed text after the value, such as kg. Up to 48 bytes.'],
   onChange: ['action','Run after the binding changes.'],
+  onCardClick: ['callback','Receive (task, index) on a click without dragging. Return ui.dialog(…) for details or update state and navigate.'],
   onSubmit: ['action','Run on Return with the current field value in state.'],
   min: ['value','Lower bound of the control.'],
   max: ['value','Upper bound of the control.'],

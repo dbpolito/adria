@@ -29,14 +29,15 @@ priv fn respond(mut p:Peer,status:u16,text:str) {
     p.output.push_str("HTTP/1.1 $status Response\r\nConnection: close\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Length: ${text.len()}\r\n\r\n$text")
 }
 
-priv fn snapshot(s:State) -> str {
+priv fn snapshot(s:State,dialog:str="") -> str {
     let delays=Map.new<str,u64>()
     let now=std.perf.now_ns()
     for key in s.tool_due.keys() {
         let due=s.tool_due.lookup(key) ?? continue
         delays.insert(key.clone(),if due>now { (due-now)/1_000_000+100 } else { 200 })
     }
-    "{\"revision\":${s.revision},\"refresh\":${std.json.encode(delays)},\"connected\":${s.saved}}"
+    let extra=if dialog.is_empty() { "" } else { ",\"cardDialog\":$dialog" }
+    "{\"revision\":${s.revision},\"refresh\":${std.json.encode(delays)},\"connected\":${s.saved}$extra}"
 }
 
 priv fn service_event(mut p:Peer,server:Service,s:State,now:u64) {
@@ -413,7 +414,7 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
                     p.deadline=now+30_000_000_000
                     try {
                         commit_action(mut s,mut job)?
-                        respond(mut p,200,snapshot(s))
+                        respond(mut p,200,snapshot(s,job.card_dialog))
                     } catch {
                         kit.InvalidBoard { message } => respond(mut p,422,"{\"error\":${std.json.encode(message)}}")
                         _ => { std.sys.Stdio.eprintln("Cannot commit action."); respond(mut p,500,"{\"error\":\"Cannot commit action\"}") }

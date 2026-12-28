@@ -431,6 +431,11 @@
                       "additionalProperties": {
                         "type": "integer"
                       }
+                    },
+                    "cardDialog": {
+                      "type": "object",
+                      "properties": {},
+                      "required": []
                     }
                   },
                   "required": [

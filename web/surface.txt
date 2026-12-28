@@ -111,6 +111,19 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
 
 @export("load_scene")
 pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
+    // A card dialog belongs to the requesting view, never the shared scene.
+    if bytes.len>1 && bytes[0]==33 {
+        let p=std.hot.box_take<Preview>(id)
+        let ok=try {
+            let i=p.app.selected ?? fail kit.InvalidBoard {}
+            let node=read_card_dialog(p.app.board,i,std.json.Cursor.new(bytes[1..bytes.len]))?
+            open_card_dialog(mut p.app,move node)
+            p.surface.win.invalidate()
+            true
+        } catch { _ => false }
+        std.hot.box_put(id,move p)
+        return if ok { 1 } else { 0 }
+    }
     if bytes.len>0 && bytes[0]==58 {
         let text=std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
         let board=parse_board(text,true) ?? return 0

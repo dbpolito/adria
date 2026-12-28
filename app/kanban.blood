@@ -1,5 +1,19 @@
 namespace adria
 
+priv fn read_card_dialog(board:Board,index:u64,data:std.json.Cursor) -> kit.Node fails { kit.InvalidBoard,std.json.Bad } {
+    if index>=board.widgets.len() { fail kit.InvalidBoard {} }
+    let count=0u64
+    let node=read_node(data,board.widgets[index].state,0,false,mut count)?
+    if node.kind!="dialog" || (!node.dismissible && node.footer.is_empty()) {
+        fail kit.InvalidBoard { message:"Return a dismissible ui.dialog for Kanban card details." }
+    }
+    move node
+}
+
+priv fn open_card_dialog(mut s:State,move dialog:kit.Node) {
+    let _=on(mut s,.Layer(move dialog),ui.Cmds.new<Msg>())
+}
+
 priv fn read_kanban(mut n: kit.Node,state: Vec<kit.Binding>) fails { kit.InvalidBoard,std.json.Bad } {
     let .Some(c) = kit.state_index(state,n.bind) else { fail kit.InvalidBoard { message:"Kanban: missing columns binding." } }
     let .Some(t) = kit.state_index(state,n.text) else { fail kit.InvalidBoard { message:"Kanban: missing tasks binding." } }
@@ -108,6 +122,14 @@ priv fn drag_card(mut s: State,i: u64,n: kit.Node,ev: ui.DragEvent,mut cmds: ui.
     if d.field != n.text || d.item >= n.options.len() { return }
     if !d.moving && ev.dx * ev.dx + ev.dy * ev.dy < 16.0 {
         if ev.kind is .Move { s.board.widgets[i].card_drag = .Some(move d) }
+        else if inside && !n.action.kind.is_empty() && ev.x>=d.start.x && ev.x<d.start.x+d.width &&
+            ev.y>=d.start.y && ev.y<d.start.y+d.height {
+            let action=n.action.clone()
+            if action.kind=="script" && action.name.starts_with("onCardClick:") {
+                action.name="${action.name}:${d.item}"
+            }
+            component_action(mut s,i,action,mut cmds)
+        }
         return
     }
     // Preserve the original grab point, even when the source lane reflows.

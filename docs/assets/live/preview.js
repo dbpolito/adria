@@ -35,7 +35,7 @@ function evaluate(widget,action,resultField,changes=database) {
   el('error').hidden=true
   for(const id of ['run','reset','theme','edit','backup']) el(id).disabled=true
   surface.inert=true
-  function finish(error,result,writes,notification) {
+  function finish(error,result,writes,notification,cardDialog) {
     clearTimeout(timeout)
     pending=false
     surface.inert=false
@@ -43,6 +43,7 @@ function evaluate(widget,action,resultField,changes=database) {
     try {
       if(error) throw error
       show(result,notification)
+      if(cardDialog) load('!'+JSON.stringify(cardDialog),light)
       database=writes
     } catch(err) {
       fail(err)
@@ -52,7 +53,7 @@ function evaluate(widget,action,resultField,changes=database) {
   try {
     worker ??= new Worker(globalThis.adriaWorkerURL ?? './evaluate.js',{type:'module'})
   } catch(error){finish(error);return}
-  worker.onmessage=({data})=>finish(data.error?Error(data.error):null,data.widget,data.changes,data.notification)
+  worker.onmessage=({data})=>finish(data.error?Error(data.error):null,data.widget,data.changes,data.notification,data.cardDialog)
   worker.onerror=()=>{ worker.terminate();worker=null;finish(Error('Could not load PsychoScript.')) }
   timeout=setTimeout(()=>{
     worker.terminate()

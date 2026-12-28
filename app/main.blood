@@ -92,6 +92,7 @@ priv struct State {
     executable: str = ""
     history: Vec<str> = []
     overlay: Option<kit.Node> = .None
+    card_dialog:str = ""
     parents: Vec<kit.Node> = []
     drafts: Vec<Vec<kit.Binding>> = []
     popovers: Vec<kit.Popover> = []

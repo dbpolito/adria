@@ -15,7 +15,7 @@ export function adria(origin: string, token: string) {
     status: () => request<{ revision?: number; serial?: number; notice?: string }>('status'),
     events: () => request<Response>('events'),
     layout: (body: { revision: number; widgets: Array<{ id: string; group?: string; position?: Array<number>; dimensions?: Array<number> }> }) => request<{ revision: number; connected: { title: string; widgets: Array<Record<string, unknown>> }; refresh?: Record<string, number> }>('layout', body),
-    action: (body: { revision: number; id: string; action?: string; resultField?: string; confirmed?: boolean; state?: Record<string, unknown>; position?: Array<number>; dimensions?: Array<number> }) => request<{ revision: number; connected: { title: string; widgets: Array<Record<string, unknown>> }; refresh?: Record<string, number> }>('actions', body),
+    action: (body: { revision: number; id: string; action?: string; resultField?: string; confirmed?: boolean; state?: Record<string, unknown>; position?: Array<number>; dimensions?: Array<number> }) => request<{ revision: number; connected: { title: string; widgets: Array<Record<string, unknown>> }; refresh?: Record<string, number>; cardDialog?: Record<string, unknown> }>('actions', body),
     jobs: () => request<{ apps?: Array<string>; paused?: boolean; status?: string }>('jobs'),
     pause: (body: { paused: boolean }) => request<Record<string, unknown>>('jobs', body),
     connections: () => request<{ pending?: boolean; paused?: boolean; notice?: string; report?: Record<string, unknown> }>('connections'),

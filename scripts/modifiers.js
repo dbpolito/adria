@@ -113,7 +113,7 @@ export const modifiers = {
   feed: color,
   virtualList: [...color, "page", "limit"],
   sheet: [...common, "label", "options", "columns", "limit"],
-  kanban: [...common, "label", "bind", ...change],
+  kanban: [...common, "label", "bind", "onCardClick", ...change],
   jsonViewer: [...color, "bind", "height"],
   console: [...common, "bind"],
 

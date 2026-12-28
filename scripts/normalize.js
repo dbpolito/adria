@@ -50,4 +50,4 @@ if(notification!==undefined){
      notification.length>180 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(notification))
     throw Error("Use a single-line notification of 1–180 characters inside an action")
 }
-return JSON.stringify({patches:output,notification})
+return JSON.stringify({patches:output,notification,cardDialog:value.cardDialog})

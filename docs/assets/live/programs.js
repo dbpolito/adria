@@ -47,7 +47,7 @@ export function previewDatabase(host,changes=[]) {
   }
 }
 
-export function runPage(e,widget,action,resultField='',database,onNotify) {
+export function runPage(e,widget,action,resultField='',database,onNotify,onCardDialog) {
   if(!/^export default function \s*[A-Za-z_][A-Za-z0-9_]{0,39}\s*\(/.test(widget.program.trim()))
     throw Error('Start with export default function Name({ ui, state })')
   if(encoder.encode(widget.program).length>131072) throw Error('Page source exceeds 131072 UTF-8 bytes.')
@@ -62,5 +62,6 @@ export function runPage(e,widget,action,resultField='',database,onNotify) {
   const {update,state,...fields}=patches[0]
   transaction?.commit()
   if(response.notification) onNotify?.(response.notification)
+  if(response.cardDialog) onCardDialog?.(response.cardDialog)
   return {...widget,...fields,state:{...widget.state,...state}}
 }

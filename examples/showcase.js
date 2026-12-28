@@ -692,7 +692,7 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "kanban",
-          hint: "Drag a card to change its column and position in the task array.",
+          hint: 'Click a card with .onCardClick((task, index) => ui.dialog(ui.text(literal(task.description || "No description"))).title(literal(task.name)).secondary("Close")) or navigate to a linked page.',
           view: () => ui.kanban("tasks").bind("columns"),
         },
         {

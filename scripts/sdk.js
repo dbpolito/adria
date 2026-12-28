@@ -150,12 +150,18 @@ function renderPage(Page, context) {
         if(builder.mountChange && !options.onChange) options.onChange = {script:"mount"}
         if(builder.mountSubmit && !options.onSubmit) options.onSubmit = {script:"mount"}
       }
-      for(const hook of ["onClick","onChange","onSubmit","onHover"]) {
+      for(const hook of ["onClick","onCardClick","onChange","onSubmit","onHover"]) {
         if(typeof options[hook]!=="function") continue
         const key = options.key ??= "auto-" + serial++
         const name = hook+":"+key
         if(handlers[name]) throw Error("Duplicate handler "+name)
-        handlers[name] = options[hook]
+        const handler=options[hook]
+        handlers[name] = hook==="onCardClick" ? index=>{
+          const tasks=state[options.kanban]
+          if(!Array.isArray(tasks) || !Number.isInteger(index) || index<0 || index>=tasks.length)
+            throw Error("Unknown Kanban card")
+          return handler(tasks[index],index)
+        } : handler
         options[hook] = {script:name}
       }
     }
@@ -207,24 +213,31 @@ function renderPage(Page, context) {
     return tree
   }
   const finish = detail => batch(update({...page,detail,state}),...writes)
-  const rerender = () => {
+  const cardEvent=event.startsWith("onCardClick:")
+  const rerender = value => {
     handling=false
+    const panel=cardEvent && isComponent(value) ? value : undefined
+    if(panel && !panel.node.dialog) throw Error("Return ui.dialog(…) for Kanban card details")
     for(const name of Object.keys(handlers)) delete handlers[name]
     const result=finish(render())
+    if(panel) result.cardDialog=panel
     if(notification!==undefined) result.notification=notification
     return result
   }
   const detail = render()
   if(event!=="mount") {
-    if(!Object.hasOwn(handlers,event)) throw Error("Unknown component action")
+    const parts=cardEvent ? event.split(":") : []
+    const action=cardEvent ? parts.slice(0,2).join(":") : event
+    if(cardEvent && (parts.length!==3 || !/^\d+$/.test(parts[2]))) throw Error("Missing Kanban card index")
+    if(!Object.hasOwn(handlers,action)) throw Error("Unknown component action")
     context.beforeAction?.()
     handling=true
-    const result=handlers[event]()
+    const result=cardEvent ? handlers[action](Number(parts[2])) : handlers[action]()
     if(result?.then) {
       if(!tools) throw Error("Async actions require a tools connection")
       return result.then(rerender)
     }
-    return rerender()
+    return rerender(result)
   }
   return finish(detail)
 }

@@ -3,7 +3,7 @@ title: kanban
 ---
 # kanban
 
-Drag a card to change its column and position in the task array. Extra fields survive moves. Rename or reorder columns by changing the columns array. Move tasks before removing their column. Escape or dropping outside cancels. `onChange` runs once per changed drop. Try Manage columns in `./adria --page examples/projects.js`.
+Click a card with `.onCardClick((task, index) => ui.dialog(ui.text(literal(task.description || "No description"))).title(literal(task.name)).secondary("Close"))` or navigate to a linked page. The index is zero-based in the task array. Drag to change the column and position. Extra fields survive moves. Escape or dropping outside cancels. `onChange` runs once per changed drop. Try Manage columns in `./adria --page examples/projects.js`.
 
 <iframe title="Interactive kanban playground" src="../../assets/live/preview.html?kanban" loading="lazy" style="display:block;width:100%;height:788px;border:0;border-radius:12px"></iframe>
 
@@ -27,6 +27,7 @@ Type a dot after `ui.kanban(…)` in the editor for suggestions.
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
 | `.label(text)` | Visible label. Use {field} to include a state value. |
 | `.bind(field)` | Name the state field used by this component. |
+| `.onCardClick(callback)` | Receive (task, index) on a click without dragging. Return ui.dialog(…) for details or update state and navigate. |
 | `.onChange(action)` | Run after the binding changes. |
 | `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 

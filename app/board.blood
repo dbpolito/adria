@@ -181,7 +181,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         if kit.one_of(name, ["key","pad","radius","height","breakpoint","minWidth","style","tone","color","gap","align","size","weight","label","columns","onClick","onChange","onSubmit","disabled","loading",
             "bind","options","filter","sort","page","limit","totalRows","show","equals","hint","description","error","prefix","suffix","min","max","step","confirm","year","month","required",
             "icon","trailingIcon","readOnly","clearable","copyable","panelWidth","descriptions","confirmDiscard","disabledDates","sundayFirst","shortcut","icons","badges","presence",
-            "selection","visible","widths","editable","expanded","rowActions","columnDefs","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","trail"]) { continue }
+            "selection","visible","widths","editable","expanded","rowActions","columnDefs","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","onCardClick","trail"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
     }
@@ -392,6 +392,10 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         for line in n.descriptions { validate_text(line,state)? }
     }
     let clickable = kind == "button" || kind == "iconButton"
+    if c.get_field("onCardClick")? is .Some(action) {
+        if kind!="kanban" { fail kit.InvalidBoard { message:"onCardClick requires a Kanban board." } }
+        n.action=read_action(action,state)?
+    }
     if !clickable && (c.get_field("onClick")?.is_some() || c.get_field("required")?.is_some() || c.get_field("confirm")?.is_some() ||
         (kind != "dropdown" && (!n.disabled.is_empty() || !n.loading.is_empty()))) { fail kit.InvalidBoard {} }
     for flag in [n.disabled.clone(),n.loading.clone()] { if !flag.is_empty() && !kit.numeric(state,flag) { fail kit.InvalidBoard {} } }

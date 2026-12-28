@@ -49,6 +49,10 @@ priv fn remote_board(mut s:State,data:std.json.Cursor,initial:bool) fails { std.
         s.typing=""
         s.tool_confirmed=false
         install(mut s,move board,"Connected")
+        if data.get_field("cardDialog")? is .Some(dialog) && s.selected is .Some(i) {
+            let node=read_card_dialog(s.board,i,dialog)?
+            open_card_dialog(mut s,move node)
+        }
     }
     s.revision=revision
     s.tool_due=Map.new()
