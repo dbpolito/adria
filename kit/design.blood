@@ -98,6 +98,10 @@ pub fn hairline(t: Theme) -> ui.Color {
     ink(if t.light { 0xe4e4e7 } else { 0x303034 })
 }
 
+pub fn luminance(color:ui.Color) -> f32 {
+    0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
+}
+
 pub fn field_line(t: Theme) -> ui.Color {
     ink(if t.light { 0xd4d4d8 } else { 0x424246 })
 }

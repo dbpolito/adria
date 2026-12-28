@@ -44,6 +44,10 @@ For a sequence, prefer `test_workflow({id,steps:[{action:"onClick:add",
 state:{draft:"Sample"},expectText:"Sample"},{action:"onClick:clear"}]})`.
 Use actual rendered scripts. Up to 16 steps share temporary bindings and
 SQLite changes. A failed assertion aborts the sequence. Nothing is saved.
+After editing, replay the changed workflow and a previously working path.
+If a hint places the first collection below the viewport, check whether
+the records should come earlier. Repair confirmed regressions within scope,
+repeat failed checks and report any remaining failures.
 
 Use temporary `state` on `render_app` or `screenshot_app` to check filters
 without saving. Try `screenshot_app({id,light:true,scrollY:600})` for the

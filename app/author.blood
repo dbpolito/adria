@@ -441,6 +441,13 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
                 else { warnings.push(move message) }
             }
             let mounted=s.board.widgets[i]
+            let body=ui.key("root").child("detail").child("page").child("body")
+            if scene.rect_of(body) is .Some(view) {
+                let first=first_collection(scene,mounted.detail,body.child("kit"),"content")
+                if first is .Some(y) && y>=view.y+view.h && hints.len()<64 {
+                    hints.push("The first table, board or scrolling pane starts at y=$y, below the initial viewport. Check whether summaries or secondary actions can move below the records.")
+                }
+            }
             layout_warnings(mounted.detail,"detail",detail_width(width,1120.0)-8.0,mounted.state,mut warnings,mut hints)
             let extra=if op=="audit_app" { ",${app_metrics(s.board.widgets[i],elapsed)}" } else { "" }
             return "{\"revision\":${s.revision},\"width\":$width,\"height\":$height,\"warnings\":${std.json.encode(warnings)},\"hints\":${std.json.encode(hints)}$extra}"
@@ -585,9 +592,45 @@ priv fn repeats_heading(node:kit.Node,title:str) -> bool {
     !node.kids.is_empty() && kit.one_of(node.kind,["column","row"]) && repeats_heading(node.kids[0],title)
 }
 
+// Only report containers located in the rendered frame. Do not estimate
+// vertical offsets from text lengths or count a hidden pane as visible.
+priv fn first_collection(scene:ui.Scene<Msg>,node:kit.Node,parent:ui.Id,fallback:str) -> Option<f32> {
+    let id=parent.child(if node.key.is_empty() { fallback.clone() } else { "key-${node.key}" })
+    if node.kind=="sticky" {
+        if scene.rect_of(id.child("scroll")) is .Some(rect) { return .Some(rect.y) }
+        return .None
+    }
+    if kit.one_of(node.kind,["table","virtualList","kanban","scroll"]) || (node.kind=="column" && node.fixed_height) {
+        if scene.rect_of(id) is .Some(rect) { return .Some(rect.y) }
+        return .None
+    }
+    let split=kit.one_of(node.kind,["split","appShell"])
+    if !split && node.kind!="column" && !(node.kind=="row" && !node.tracks.is_empty()) { return .None }
+    let top:Option<f32>=.None
+    for j in 0..node.kids.len() {
+        let key=if !split { "n$j" } else if j==0 { "left" } else { "page-1" }
+        if first_collection(scene,node.kids[j],id,key) is .Some(y) {
+            top=.Some(std.num.min(top ?? y,y))
+        }
+    }
+    top
+}
+
 priv fn layout_warnings(node:kit.Node,path:str,width:f32,state:Vec<kit.Binding>,mut warnings:Vec<str>,mut hints:Vec<str>,cards:u64=0) {
     if warnings.len()>=64 || (!node.show.is_empty() && kit.number(state,node.show)!=node.equals) { return }
     let nested=cards+if node.kind=="card" && !kit.one_of(node.variant,["plain"]) { 1u64 } else { 0u64 }
+    if node.kind=="text" && node.color.starts_with("#") && hints.len()<64 {
+        let fg=kit.luminance(kit.ink(kit.tint(node.color)))
+        let minimum=if node.size=="display" { 3.0f32 } else { 4.5f32 }
+        for light in [false,true] {
+            let theme=kit.appearance(light,"")
+            let bg=kit.luminance(kit.ink(if nested>0 { theme.surface } else { theme.paper }))
+            if std.num.max(fg,bg)+0.05 < minimum*(std.num.min(fg,bg)+0.05) {
+                let mode=if light { "light" } else { "dark" }
+                hints.push("$path: ${node.color} text has low contrast against the default $mode background. Check the screenshot or use a semantic color.")
+            }
+        }
+    }
     if nested==3 && cards<3 && hints.len()<64 { hints.push("$path: three nested card surfaces. Try a section or a plain inner card.") }
     if node.kind=="split" {
         let stacked=width<node.breakpoint
@@ -653,11 +696,30 @@ priv fn author_layout(mut board:Board,id:str,item:std.json.Cursor) fails { kit.I
 }
 
 priv fn author_render(mut s:State) needs { std.sys.Process,std.sys.Stdio,std.sys.Fs,std.sys.Clock } fails { kit.InvalidBoard } {
+    // A linked migration always requests the catalog before running page
+    // code. Supply that first answer through the same rollback transaction.
+    let app=if s.draft is .Some((draft,i)) && draft.widgets[i].program.contains("\n// @adria-page migrations/") {
+        draft.widgets[i].id.clone()
+    } else { "" }
+    if !app.is_empty() && s.exchange.answers.is_empty() && s.exchange.request.is_empty() {
+        s.exchange.app=move app
+        s.exchange.started=std.perf.now_ns()
+        let now=std.sys.Clock.wall().ns / 1_000_000
+        database_request(mut s,"{\"op\":\"catalog\",\"now\":$now}") catch {
+            kit.InvalidBoard { message } => { fail kit.InvalidBoard { message } }
+            _ => { fail kit.InvalidBoard { message:"Could not read the migration catalog." } }
+        }
+    }
     let child:Option<std.sys.IoChild> = .None
     defer { if move child is .Some(w) { std.sys.IoChild.abort(move w) } }
     while s.busy {
-        let _ = poll_script(mut s,mut child)
-        if s.busy { std.time.sleep(std.time.millis(2)) }
+        // Author calls are synchronous. Wait for pipe readiness instead of
+        // sleeping after every frame fragment or SQLite replay request.
+        let sent=s.exchange.sent
+        let _ = poll_script(mut s,mut child,10_000_000)
+        if s.busy && sent==s.exchange.sent && sent<s.exchange.request.len() {
+            std.time.sleep(std.time.millis(1))
+        }
     }
     if !s.feedback.is_empty() { fail kit.InvalidBoard { message:s.feedback.clone() } }
 }

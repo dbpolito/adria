@@ -30,8 +30,9 @@ function renderPage(Page, context) {
     return saved
   }
   if(event==="mount" && context.initialState!=null) hydrate(JSON.parse(baseline),state)
-  const handlers = {}
+  let handlers = {}
   let pending = []
+  let scrolls = []
   let page = {}
   const writes = []
   const share = (target,fields) => writes.push(update(fields,target))
@@ -49,6 +50,7 @@ function renderPage(Page, context) {
   const display = (value,format) => format==="currency" ? "$"+Number(value).toFixed(2) : String(value)
   function serializeComponent(){return this.node}
   const isComponent = value => value?.toJSON===serializeComponent
+  const hooks = ["onClick","onCardClick","onCardMove","onChange","onSubmit","onHover","onMove","onColumnMove","onItemClick"]
   // Build each prototype once, only for kinds used by this page. Values
   // live on the native node, so setters can be called in any order or repeated.
   const prototypeFor = (kind,fields) => {
@@ -109,6 +111,10 @@ function renderPage(Page, context) {
         return this
       }
     }
+    // Recipes lower removable badges to buttons and sortable lists to scrolls.
+    // Preserve registration order for auto-generated keys.
+    proto.hooks=kind==="scroll" ? hooks :
+      hooks.filter(key=>proto[key] || (key==="onClick" && proto.onRemove))
     return proto
   }
   const pageProto = prototypeFor("page",ADRIA_PAGE_MODIFIERS)
@@ -129,6 +135,7 @@ function renderPage(Page, context) {
       builder.node = {[kind]:proto.format ? String(value) : value}
       if(proto.format) builder.value = value
       if(proto.onClick || proto.onChange || proto.onSubmit || proto.onHover) pending.push(builder)
+      if(kind==="scroll") scrolls.push(builder)
       return builder
     }
     if(kind==="kanban") {
@@ -155,7 +162,7 @@ function renderPage(Page, context) {
   // preview and compact nodes, without walking unrelated data in the tree.
   const register = () => {
     let serial = 0
-    for(const builder of pending) {
+    for(const builder of scrolls) {
       const node=builder.node
       if(builder.list && node.horizontal) {
         const {items,render,onMove}=builder.list
@@ -203,7 +210,7 @@ function renderPage(Page, context) {
       if(options.onCardMove!==undefined && (typeof options.onCardMove!=="function" ||
         (afterMove && typeof afterMove!=="function" && afterMove.script!=="mount")))
         throw Error("Use callbacks for onCardMove and onChange")
-      for(const hook of ["onClick","onCardClick","onCardMove","onChange","onSubmit","onHover","onMove","onColumnMove","onItemClick"]) {
+      for(const hook of builder.hooks) {
         if(typeof options[hook]!=="function") continue
         const key = options.key ??= "auto-" + serial++
         // Keep raw keys for identity and inspection. Only the callback wire
@@ -256,6 +263,7 @@ function renderPage(Page, context) {
     context.beforeRender?.()
     formIndex = 0
     pending = []
+    scrolls = []
     page = {}
     const initialState = JSON.parse(baseline)
     let tree = Page({ui,state,initialState,widget,share,literal,db,tools,query,search,notify})
@@ -278,7 +286,7 @@ function renderPage(Page, context) {
   const rerender = value => {
     handling=false
     const panel=(cardEvent || /^(onClick|onItemClick):/.test(event)) && isComponent(value) && (value.node.dialog || value.node.drawer) ? value : undefined
-    for(const name of Object.keys(handlers)) delete handlers[name]
+    handlers = {}
     const result=finish(render())
     if(panel) result.cardDialog=panel
     if(notification!==undefined) result.notification=notification

@@ -237,6 +237,11 @@ stay deferred. Additional checks run with external tools disabled:
   label suggestions. Counts cover the main detail tree, headers and footers;
   virtual rows and custom cell contents are not expanded.
 - `audit_app({id,width,height})` combines those metrics with `inspect_layout`.
+  A hint reports when the earliest measured table, board or scrolling pane
+  begins below the viewport. This checks direct containers, columns, tracked
+  rows, sticky layouts and split panes. Other compositions may need screenshot inspection.
+  Custom hex text colors are checked against both themes' default paper
+  or card surface. Inspect tinted backgrounds separately.
   These offline tools accept query `fixtures`. Check action behavior separately.
 - `get_patterns({})` lists pattern names; pass `name` for a complete example.
   `suggest_components({query:"invoice"})` ranks up to eight builder names.

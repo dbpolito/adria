@@ -97,8 +97,8 @@ priv fn start_worker(exe:str,config:str) -> std.sys.IoChild needs { std.sys.Proc
     std.sys.spawn_io(cmd,std.sys.SpawnOptions.piped())?
 }
 
-priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
-    let changed = exchange_script(mut s,mut worker)
+priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wait_ns:u64=0) -> bool needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
+    let changed = exchange_script(mut s,mut worker,read_wait_ns)
     if !s.busy {
         s.protect_draft_state = false
         s.typing = ""
@@ -148,7 +148,7 @@ priv fn script_result(s: State,reply: str) -> Board fails { kit.InvalidBoard,std
     move next
 }
 
-priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> bool needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
+priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wait_ns:u64) -> bool needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
     let now = std.perf.now_ns()
     if s.retype && s.exchange.sent == 0 {
         s.exchange = Exchange {}
@@ -200,7 +200,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
             s.exchange.sent += n
         }
         if s.exchange.sent == s.exchange.request.len() {
-            let n = child.read_stdout_within(mut s.exchange.response,0) catch {
+            let n = child.read_stdout_within(mut s.exchange.response,read_wait_ns) catch {
                 std.sys.IoError { kind:.TimedOut,.. } => 1
                 std.sys.IoError { .. } => 0
             }

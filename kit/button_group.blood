@@ -35,8 +35,7 @@ pub fn button_state(w: Widget,n: Node) -> ButtonState {
 
 // ui.Color channels are linear sRGB. Choose the higher contrast ink for any fill.
 priv fn button_ink(fill: ui.Color) -> ui.Color {
-    let luminance = 0.2126 * fill.r + 0.7152 * fill.g + 0.0722 * fill.b
-    if luminance > 0.179 { ink(0) } else { ink(0xffffff) }
+    if luminance(fill) > 0.179 { ink(0) } else { ink(0xffffff) }
 }
 
 @derive(Copy)

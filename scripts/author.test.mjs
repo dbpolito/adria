@@ -521,6 +521,25 @@ test('validation explains binding and layout errors and uses measured toolbar wi
   assert.ok(!warnings.some(w=>w.includes('row may wrap')))
 })
 
+test('layout hints use the measured top of the earliest collection',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const source=`export default function Orders({ui}){
+    return ui.column(ui.text("Title").color("#ffffff"),ui.sticky(ui.text("Inbox"),ui.text("Thread")).height(140).show("early"),
+      ui.chart([2,3]).height(380),ui.chart([2,3]).height(380),
+      ui.table([["Order"],["Pine"]]).key("orders"))
+  }
+export const defaults = {"early":0}`
+  const {id,revision}=await call('create_app',{source,revision:1})
+  const below=async height=>(await call('audit_app',{id,width:390,height})).hints.some(h=>h.includes('below the initial viewport'))
+  const {hints}=await call('audit_app',{id,width:390,height:480})
+  assert.ok(hints.some(h=>h.includes("default light background")))
+  assert.ok(!hints.some(h=>h.includes("default dark background")))
+  assert.equal(await below(480),true)
+  assert.equal(await below(1200),false)
+  await call('update_state',{id,state:{early:1},revision})
+  assert.equal(await below(480),false)
+})
+
 test('responsive layout audits follow the visible pane and explicit grid counts',async t=>{
   const {call}=await client(t,await workspace(t))
   const source=`export default function Directory({ui,state}){
