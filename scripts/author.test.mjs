@@ -10,6 +10,32 @@ import {modifiers,pageModifiers,embedSdk} from './primitives.js'
 import {helperModifiers} from './modifiers.js'
 import {buildGuide} from './guide.mjs'
 import {readFileSync} from 'node:fs'
+import {DatabaseSync} from 'node:sqlite'
+
+test('repeat mounts re-read SQLite and match the full filter, including after rollback',async t=>{
+  const root=await workspace(t)
+  const {call}=await client(t,root)
+  const source=`export default function Queue({ui,state,db}){
+    const jobs=db.table("jobs").where("team",state.team)
+    return ui.column(ui.text(jobs.count()+" "+jobs.get()[0].name),
+      ui.button("Rename").key("rename").onClick(()=>jobs.update({name:"Temporary"})))
+  }
+export const defaults = {"team":"A"}`
+  const files=[{path:"migrations/2026_12_28_000001_jobs.js",content:`export default function Jobs({schema,db}){
+    schema.create("jobs",t=>{t.id();t.string("team");t.string("name")})
+    db.table("jobs").insert([{team:"A",name:"First"},{team:"B",name:"Second"}])
+  }`}]
+  const {id}=await call("create_app",{revision:1,source,files})
+  const read=async team=>(await call("render_app",{id,state:{team}})).widget.detail.column[0].text
+  assert.equal(await read("A"),"1 First")
+  // Change the fixture without a revision bump to prove no result is cached.
+  const db=new DatabaseSync(join(root,"state.sqlite"))
+  try{db.exec("UPDATE app_queue__jobs SET name='Updated' WHERE team='A'")}finally{db.close()}
+  assert.equal(await read("A"),"1 Updated")
+  assert.equal(await read("B"),"1 Second")
+  await call("test_workflow",{id,steps:[{action:"onClick:rename",expectText:"1 Temporary"}]})
+  assert.equal(await read("A"),"1 Updated")
+})
 
 async function workspace(t){
   const dir=await mkdtemp(join(tmpdir(),'adria-author-'))

@@ -257,6 +257,16 @@ node scripts/benchmark-domains.mjs ./studio
 node scripts/benchmark-domains.mjs ./studio studio-clients studio-agenda
 ```
 
+`coldMountMicros` measures the first saved-page probe after creation.
+`layouts[width].mountMicros` measures a repeat mount after the workflow
+checks. The MCP process remembers up to 16 short read queries for the last
+mounted app and revision. It runs them again in the catalog transaction,
+with a 24 KiB combined query and result limit. No result rows persist
+between calls. A different filter can require additional worker exchanges.
+In one Linux run the ten cold mounts had a median of 76 ms and the twenty
+repeat mounts at 390 and 1280 points had a median of 48 ms. These are
+offline authoring timings; they exclude painting and network requests.
+
 These probes use the December baseline's callback keys and bindings. Check
 `render_app` before interpreting a missing callback in a different generation.
 Each app opens in a fresh workspace without external grants. The probes check

@@ -335,7 +335,7 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     // Remember query shapes and parameters, never result rows. Re-read them
     // together in the next catalog transaction to avoid one VM run per cell.
     let extra = ""
-    if op == "catalog" && s.draft.is_none() {
+    if op == "catalog" && (s.draft.is_none() || s.protect_draft_state) {
         if s.read_plan.lookup(app) is .Some(plan) {
             let reads:Vec<str> = []
             let size = 0u64

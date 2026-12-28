@@ -26,6 +26,29 @@ priv struct AuthorHost {
     agent:bool = false
     showcase:bool = false
     writer:str = ""
+    reads:AuthorReads = AuthorReads {}
+}
+
+// Keep just the most recently mounted app's bounded read plan in this
+// stdio session. SQLite supplies fresh values on each mount, including
+// when another client changes records between calls.
+priv struct AuthorReads {
+    revision:i64 = 0
+    app:str = ""
+    queries:Vec<str> = []
+}
+
+priv fn author_mount(mut host:AuthorHost,mut s:State,i:u64)
+    needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } fails { kit.InvalidBoard } {
+    let id=s.board.widgets[i].id.clone()
+    if host.reads.revision==s.revision && host.reads.app==id {
+        s.read_plan.insert(id.clone(),host.reads.queries.clone())
+    }
+    let draft=s.board.clone()
+    stage_mount(mut s,move draft,i)
+    s.protect_draft_state=true
+    author_render(mut s)?
+    host.reads=AuthorReads { revision:s.revision,queries:s.read_plan.lookup(id) ?? [],app:move id }
 }
 
 // The standalone CLI and get_guide resolve the same embedded catalog. Neither
@@ -138,12 +161,12 @@ priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdi
     }
     if showcase && config.is_empty() { config="@showcase" }
     let host = AuthorHost { root:move path,exe:exe.clone(),config:move config,readonly,agent,showcase,writer:move writer }
-    try { author_stdio(host)?; 0u8 } catch {
+    try { author_stdio(move host)?; 0u8 } catch {
         _ => { std.sys.Stdio.eprintln("Adria MCP: could not start or serve the stdio session."); 1u8 }
     }
 }
 
-priv fn author_stdio(host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture }
+priv fn author_stdio(move host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture }
     fails { mcp.Error,mcp.stdio.Error,std.json.Bad } {
     let specs = std.json.decode<Vec<AuthorTool>>(worker.author_tools())?
     let tools:Vec<mcp.Tool> = []
@@ -163,7 +186,7 @@ priv fn author_stdio(host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.sys.P
     let runner = mcp.stdio.Runner.new()
     while runner.next(mut session)? is .Some(event) {
         if event is .CallTool { call } {
-            let result = author_dispatch(host,specs,call)
+            let result = author_dispatch(mut host,specs,call)
             let _ = session.reply_tool(call.id,move result)
         } else if event is .ReadResource { request } {
             if request.uri==uri {
@@ -177,7 +200,7 @@ priv fn author_stdio(host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.sys.P
     }
 }
 
-priv fn author_dispatch(host:AuthorHost,specs:Vec<AuthorTool>,call:mcp.Tool.Call) -> mcp.Tool.Result
+priv fn author_dispatch(mut host:AuthorHost,specs:Vec<AuthorTool>,call:mcp.Tool.Call) -> mcp.Tool.Result
     needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture } {
     for spec in specs {
         if spec.name != call.name || (spec.write && host.readonly) || (host.agent && spec.destructive) { continue }
@@ -189,10 +212,10 @@ priv fn author_dispatch(host:AuthorHost,specs:Vec<AuthorTool>,call:mcp.Tool.Call
                 if args.get_field(field)?.is_none() { fail kit.InvalidBoard { message:"Missing argument: $field" } }
             }
             if spec.name.starts_with("screenshot_") {
-                let png=author_screenshot(host,args,spec.name=="screenshot_app")?
+                let png=author_screenshot(mut host,args,spec.name=="screenshot_app")?
                 return mcp.Tool.Result { content:[.Image { data_base64:move png,mime_type:"image/png" }] }
             }
-            author_call(host,spec,args)?
+            author_call(mut host,spec,args)?
         } catch {
             kit.InvalidBoard { message } => return mcp.Tool.Result.error(if message.is_empty() { "Invalid arguments, widget or workspace." } else { message.clone() })
             std.json.Bad { .. } => return mcp.Tool.Result.error("Invalid JSON, field type or source defaults. Check the tool schema.")
@@ -208,7 +231,7 @@ priv fn author_dispatch(host:AuthorHost,specs:Vec<AuthorTool>,call:mcp.Tool.Call
     mcp.Tool.Result.error("Unknown or disabled tool.")
 }
 
-priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
+priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
     needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio }
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
     let op = spec.name.clone()
@@ -354,9 +377,7 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
                 s.board=updated(s.board,"{\"update\":${std.json.encode(id)},\"state\":$fields}")?
             }
             if named_page_program(s.board.widgets[i].program) {
-                let draft = s.board.clone()
-                stage_mount(mut s,move draft,i)
-                s.protect_draft_state=true
+                author_mount(mut host,mut s,i)?
             }
         } else if kit.one_of(op,["validate_app","create_app","update_app","duplicate_app","edit_file","preview_changes"]) {
             let (program,defaults) = author_program(s.board,index,op,args)?
@@ -517,7 +538,7 @@ priv fn preview_scroll(mut scene:ui.Scene<Msg>,offset:f32,s:State) {
     scene.invalidate()
 }
 
-priv fn author_screenshot(host:AuthorHost,args:std.json.Cursor,app:bool) -> str
+priv fn author_screenshot(mut host:AuthorHost,args:std.json.Cursor,app:bool) -> str
     needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture }
     fails { std.sys.IoError,std.Malformed,std.json.Bad,bsqlite.Error,kit.InvalidBoard } {
     let (width,height)=viewport(args)?
@@ -536,10 +557,7 @@ priv fn author_screenshot(host:AuthorHost,args:std.json.Cursor,app:bool) -> str
             s.board=updated(s.board,"{\"update\":$id,\"state\":${raw(patch)?}}")?
         }
         if named_page_program(s.board.widgets[i].program) {
-            let draft=s.board.clone()
-            stage_mount(mut s,move draft,i)
-            s.protect_draft_state=true
-            author_render(mut s)?
+            author_mount(mut host,mut s,i)?
         }
         focus(mut s,i)
         s.progress=1.0

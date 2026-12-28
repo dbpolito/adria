@@ -107,6 +107,7 @@ async function check(dir,name){
       const call=async(name,args)=>(await request(name,args)).structuredContent
       const {revision}=await call("create_app",{source,files,revision:1})
       const fixtures={tools:[id+".list"],queries:{feed:{data:{records}}}}
+      const cold=await call("measure_app",{id,fixtures})
       const render=async state=>(await call("render_app",{id,state,fixtures})).widget
       const run=async(...steps)=>(await call("test_workflow",{id,fixtures,steps})).widget
       const before=await render()
@@ -118,7 +119,7 @@ async function check(dir,name){
         const {warnings,hints,mountMicros}=await call("audit_app",{id,fixtures,width,height:900})
         layouts[width]={warnings,hints,mountMicros}
       }
-      return layouts
+      return {coldMountMicros:cold.mountMicros,layouts}
     })
   }finally{await rm(temp,{recursive:true,force:true,maxRetries:4})}
 }
@@ -126,7 +127,7 @@ async function check(dir,name){
 const [dir,...names]=process.argv.slice(2)
 if(!dir || names.some(name=>!studioNames.includes(name))) throw Error("Usage: node scripts/benchmark-domains.mjs SNAPSHOT_DIR [studio-…]")
 for(const name of names.length?names:studioNames){
-  try{console.log(JSON.stringify({name,passed:true,layouts:await check(dir,name)}))}
+  try{console.log(JSON.stringify({name,passed:true,...await check(dir,name)}))}
   catch(error){
     process.exitCode=1
     console.log(JSON.stringify({name,passed:false,error:error.message.slice(0,220)}))
