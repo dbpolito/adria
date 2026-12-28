@@ -45,6 +45,17 @@ Other arguments go to Adria, for example
 `./run.sh --page examples/projects.js`. Run `git pull` separately to update
 the checkout.
 
+On macOS, `./run.sh` shows the Adria mark in the Dock. For Finder and
+Applications, run `make mac-app` and copy `.adria-build/Adria.app` into
+Applications. This locally signed bundle keeps its default workspace in
+`~/Library/Application Support/Adria/Adria.workspace`.
+
+On Linux, `make linux-launcher` installs a per-user application menu entry
+and icon pointing to this checkout. Run it again if you move the checkout.
+The original brand SVGs live in `docs/assets/brand`. To regenerate the
+canvas mark and desktop icons, run `node scripts/brand.mjs` with
+`rsvg-convert` installed.
+
 ### Linux
 
 Use an x86-64 or ARM64 Linux desktop with Wayland or X11 and a working

@@ -4,13 +4,16 @@
 #include <unistd.h>
 #include <dlfcn.h>
 
+// Wayland associates the Adria window with adria.desktop by its app ID.
+void adria_set_icon(void) { gtk_window_set_default_icon_name("adria"); }
+
 void adria_notify(const uint8_t *text, size_t len) {
     GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
     if (!bus) return;
     char *body = g_markup_escape_text((const char *)text, len);
     g_dbus_connection_call(bus, "org.freedesktop.Notifications",
         "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
-        g_variant_new("(susssasa{sv}i)", "Adria", 0u, "", "Adria", body, NULL, NULL, -1),
+        g_variant_new("(susssasa{sv}i)", "Adria", 0u, "adria", "Adria", body, NULL, NULL, -1),
         NULL, G_DBUS_CALL_FLAGS_NONE, 3000, NULL, NULL, NULL);
     g_free(body);
     g_object_unref(bus);

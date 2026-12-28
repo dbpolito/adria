@@ -270,6 +270,7 @@ priv fn web_asset(mut p:Peer,path:str) needs { WebAssets } {
     let bytes=std.buf.slice_u8_mut(mut data,0,size.to_u64())
     if WebAssets.read(name,mut bytes)!=size { respond(mut p,500,"{}"); return }
     let mime=if name.ends_with(".js") { "text/javascript" } else if name.ends_with(".wasm") { "application/wasm" }
+        else if name.ends_with(".svg") { "image/svg+xml" } else if name.ends_with(".png") { "image/png" }
         else if name.ends_with(".html") { "text/html; charset=utf-8" } else { "text/plain" }
     p.output.push_str("HTTP/1.1 200 OK\r\nContent-Type: $mime\r\nContent-Encoding: gzip\r\nContent-Length: $size\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'\r\n\r\n")
     p.output.push_bytes(bytes)

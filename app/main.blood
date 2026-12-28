@@ -665,6 +665,7 @@ pub fn main() -> u8 {
         let window = ui.Window.open(1080.0, 790.0, "Adria", .Dark, .Standard { unified_toolbar:true, min_w_pt: 470.0, min_h_pt: 480.0 })
         if !window.is_open() { return 2 }
         defer window.close()
+        Trackpad.set_icon()
         let incoming=std.sync.Channel.new<str>(2)
         let outgoing=std.sync.Channel.new<str>(2)
         let send=incoming.sink()
@@ -711,8 +712,12 @@ pub fn main() -> u8 {
             }
             let now = std.perf.now_ns()
             if state.open_gallery && other.is_none() {
-                let root = std.path.parent(exe.replace("\\","/")) ?? ""
-                if !root.is_empty() { other = load_gallery("$root/",exe) }
+                let root=example_root(exe)
+                if !root.is_empty() { other=load_gallery(root,exe) }
+                else {
+                    let dir=std.path.parent(exe.replace("\\","/")) ?? ""
+                    if !dir.is_empty() { other=load_gallery("$dir/",exe) }
+                }
                 if other.is_none() {
                     state.open_gallery = false
                     state.notice = "Could not load Gallery. Check the examples beside Adria."

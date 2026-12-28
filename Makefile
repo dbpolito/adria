@@ -4,6 +4,16 @@
 
 all: adria
 
+.PHONY: mac-app linux-launcher
+mac-app: adria
+	bash scripts/mac-app.sh
+
+XDG_DATA_HOME ?= $(HOME)/.local/share
+linux-launcher: adria
+	install -Dm644 deploy/adria-256.png "$(XDG_DATA_HOME)/icons/hicolor/256x256/apps/adria.png"
+	mkdir -p "$(XDG_DATA_HOME)/applications"
+	printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Adria' 'Exec="$(CURDIR)/adria"' 'Path=$(CURDIR)' 'Icon=adria' 'StartupWMClass=Adria' 'Categories=Development;' > "$(XDG_DATA_HOME)/applications/adria.desktop"
+
 web:
 	node web/build.mjs --ui
 	node web/embed.mjs
@@ -39,6 +49,13 @@ worker_sources := workspace.blood kit/primitives.blood scripts/primitives.js scr
 
 worker_sources += package-lock.json $(wildcard tools/*.js tools/*.json) scripts/author.mjs APPLICATIONS.md .agents/skills/adria/SKILL.md examples/gallery-sources.json $(wildcard examples/*.js examples/pages/*.js examples/*/migrations/*.js)
 worker_sources += scripts/guide.mjs scripts/catalog.mjs scripts/modifier-help.js scripts/page-source.mjs scripts/recipes.md
+ifeq ($(shell uname -s),Darwin)
+app_sources += .adria-build/icon.h
+adria: .adria-build/icon.h
+.adria-build/icon.h: deploy/adria-1024.png
+	mkdir -p .adria-build
+	xxd -i $< > $@
+endif
 
 node_modules/@cfworker/json-schema/package.json:
 	npm ci

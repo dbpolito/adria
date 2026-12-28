@@ -10,6 +10,18 @@
 #include <wincred.h>
 #include <shellapi.h>
 
+static HICON app_icon(int size) {
+    return (HICON)LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(101),
+                             IMAGE_ICON, size, size, LR_SHARED);
+}
+
+void adria_set_icon(void) {
+    HWND window = GetActiveWindow();
+    if (!window) return;
+    SendMessageW(window, WM_SETICON, ICON_BIG, (LPARAM)app_icon(GetSystemMetrics(SM_CXICON)));
+    SendMessageW(window, WM_SETICON, ICON_SMALL, (LPARAM)app_icon(GetSystemMetrics(SM_CXSMICON)));
+}
+
 static NOTIFYICONDATAW tray;
 static void remove_tray(void) { Shell_NotifyIconW(NIM_DELETE, &tray); }
 
@@ -20,7 +32,8 @@ void adria_notify(const uint8_t *text, size_t len) {
             HWND_MESSAGE, NULL, GetModuleHandleW(NULL), NULL);
         if (!tray.hWnd) return;
         tray.uID = 1;
-        tray.hIcon = LoadIconW(NULL, IDI_APPLICATION);
+        tray.hIcon = app_icon(GetSystemMetrics(SM_CXSMICON));
+        if (!tray.hIcon) tray.hIcon = LoadIconW(NULL, IDI_APPLICATION);
         wcscpy(tray.szTip, L"Adria");
         wcscpy(tray.szInfoTitle, L"Adria");
         tray.dwInfoFlags = NIIF_INFO;

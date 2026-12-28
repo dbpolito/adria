@@ -40,6 +40,8 @@ jobs:
           dirname "$(find "$RUNNER_TEMP/compiler" -type f -name blood -print -quit)" >> "$GITHUB_PATH"
       - run: npm ci
       - run: make test
+      - if: runner.os == 'macOS'
+        run: make mac-app
       - if: runner.os == 'Linux'
         run: |
           npm run docs:refresh

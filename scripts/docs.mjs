@@ -85,7 +85,9 @@ for(const [title,group] of Object.entries(sections)){
 write('components/index.md',index)
 write('gallery.md',gallery)
 // Page exports are runnable PsychoScript: minification changes their IDs.
-writeFileSync('docmd.config.json',json({title:'Adria',minify:false,navigation:nav,plugins:{search:{}},theme:{appearance:'dark'}})+'\n')
+writeFileSync('docmd.config.json',json({title:'Adria',favicon:'assets/brand/Adria-Mark.svg',
+  logo:{light:'assets/brand/Adria-Light.svg',dark:'assets/brand/Adria-Logo.svg',height:'60px'},
+  minify:false,navigation:nav,plugins:{search:{}},theme:{appearance:'dark'}})+'\n')
 const names = keys => keys.map(key=>'`'+key+'`').join(', ')
 function modifierTable(key) {
   const rows=modifiers[key].map(name=>{

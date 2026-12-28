@@ -207,7 +207,10 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
     v.col("hud", ui.Box { h: .Fill, pad: ui.Insets { left:22.0,right:22.0,bottom:22.0 } }) { mut v =>
         let inset = std.num.max(0.0,s.titlebar_left - 22.0)
         v.row("head", ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left:inset },align: .Center, gap: 12.0 }) { mut v =>
-            v.text("name", if std.os.macos() { "◈  Adria" } else { "Adria" }, kit.font(mut v, 17.0, kit.INK, true))
+            v.row("identity",ui.Box { w:.Hug,gap:6.0,align:.Center }) { mut v =>
+                brand_mark(mut v)
+                v.text("name","Adria",kit.font(mut v,17.0,kit.INK,true))
+            }
             if width - inset > 540.0 {
                 v.text("slash", "/", kit.font(mut v, 16.0, kit.MUTED, false))
                 v.text_box("title", s.board.title, .Fill, .Hug, kit.font(mut v, 15.0, kit.MUTED, false))

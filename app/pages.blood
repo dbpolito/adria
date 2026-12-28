@@ -1,7 +1,12 @@
 namespace adria
 
-priv fn showcase_paths() -> Vec<str> {
-    ["examples/customers.js","examples/analytics.js","examples/projects.js","examples/settings.js"]
+priv fn example_root(exe:str) -> str {
+    if std.os.macos() && exe.ends_with(".app/Contents/MacOS/adria") {
+        let mac=std.path.parent(exe) ?? return ""
+        let contents=std.path.parent(mac) ?? return ""
+        return "$contents/Resources/"
+    }
+    ""
 }
 
 // Keep the original widget order: the script host uses board indices.
@@ -34,7 +39,7 @@ priv fn example_actions(mut s:State,mut board:Board) needs { std.sys.Fs } fails 
     for w in mut board.widgets {
         if w.program.is_empty() { continue }
         let file = "${w.id}.js"
-        w.program = load_document("examples/actions/$file")?.trim()
+        w.program = load_document("${example_root(s.executable)}examples/actions/$file")?.trim()
         check_program(w.program)?
         s.source_files.insert(w.id.clone(),move file)
     }
@@ -42,14 +47,15 @@ priv fn example_actions(mut s:State,mut board:Board) needs { std.sys.Fs } fails 
 
 // Desktop and --compile-demo share the same pages and scene fixtures.
 priv fn load_demo(mut s:State) -> Option<u8> needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
-    let paths = showcase_paths()
-    for name in ["crm","planner","insights","learn","directory","billing","onboarding","controls","counter","fluent"] {
-        paths.push("examples/$name.js")
+    let root=example_root(s.executable)
+    let paths:Vec<str>=[]
+    for name in ["customers","analytics","projects","settings","crm","planner","insights","learn","directory","billing","onboarding","controls","counter","fluent"] {
+        paths.push("${root}examples/$name.js")
     }
     if load_pages(mut s,paths,"Examples",false) is .Some(status) { return .Some(status) }
     for name in ["apps","schedule","operations","playground"] {
         let text = if name == "playground" { gallery() } else {
-            load_document("examples/$name.json") catch { _ => {
+            load_document("${root}examples/$name.json") catch { _ => {
                 std.sys.Stdio.eprintln("Cannot read examples/$name.json")
                 return .Some(2)
             } }

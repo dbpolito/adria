@@ -1,5 +1,11 @@
 {
   "title": "Adria",
+  "favicon": "assets/brand/Adria-Mark.svg",
+  "logo": {
+    "light": "assets/brand/Adria-Light.svg",
+    "dark": "assets/brand/Adria-Logo.svg",
+    "height": "60px"
+  },
   "minify": false,
   "navigation": [
     {

@@ -5,6 +5,15 @@
 #import <MapKit/MapKit.h>
 #import <Security/Security.h>
 #import <UserNotifications/UserNotifications.h>
+#include "../.adria-build/icon.h"
+
+void adria_set_icon(void) {
+    @autoreleasepool {
+        NSData *data = [NSData dataWithBytes:deploy_adria_1024_png length:sizeof deploy_adria_1024_png];
+        NSImage *image = [[NSImage alloc] initWithData:data];
+        if (image) NSApp.applicationIconImage = image;
+    }
+}
 
 void adria_notify(const uint8_t *text, size_t len) {
     @autoreleasepool {
@@ -62,6 +71,17 @@ int32_t adria_vault(int32_t op, const uint8_t *key, size_t n, const uint8_t *val
 // snapshot was opened from a different working directory.
 int32_t adria_executable(uint8_t *out, size_t cap) {
     @autoreleasepool {
+        // Finder launches apps without a writable working directory. Keep
+        // CLI arguments and child processes relative to their caller.
+        if ([NSBundle.mainBundle.bundleIdentifier isEqualToString:@"dev.dbpolito.adria"] &&
+            NSProcessInfo.processInfo.arguments.count == 1) {
+            NSFileManager *fs = NSFileManager.defaultManager;
+            NSURL *support = [fs URLForDirectory:NSApplicationSupportDirectory inDomain:NSUserDomainMask
+                               appropriateForURL:nil create:YES error:nil];
+            NSURL *home = [support URLByAppendingPathComponent:@"Adria" isDirectory:YES];
+            if (!home || ![fs createDirectoryAtURL:home withIntermediateDirectories:YES attributes:nil error:nil]
+                      || ![fs changeCurrentDirectoryPath:home.path]) return 0;
+        }
         NSURL *exe = NSBundle.mainBundle.executableURL;
         NSData *path = [exe.path dataUsingEncoding:NSUTF8StringEncoding];
         if (!path.length || path.length > cap) return 0;

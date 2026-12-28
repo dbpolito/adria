@@ -153,8 +153,10 @@ test "macOS window controls have room in both headers" {
         let shell = ui.FakeShell {}
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let head = ui.key("root").child("hud").child("head")
-        let .Some(name) = scene.rect_of(head.child("name")) else { assert false; return }
-        assert name.x >= 96.0
+        let identity=head.child("identity")
+        let .Some(mark) = scene.rect_of(identity.child("brand")) else { assert false; return }
+        let .Some(name) = scene.rect_of(identity.child("name")) else { assert false; return }
+        assert mark.x >= 96.0 && mark.w==24.0 && name.x>=mark.x+mark.w
         assert std.f32.abs(name.y + name.h * 0.5 - 26.0) <= 0.5
         focus(mut s,0)
         s.progress = 1.0

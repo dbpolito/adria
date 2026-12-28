@@ -145,6 +145,11 @@ test('embedded web client opens a paired workspace', {skip:!process.env.ADRIA_CH
   page.on('console',m=>{if(m.type()==='error') console.error(m.text())})
   const res=await page.goto(link.href)
   assert.equal(res.status(),200)
+  for(const [name,type] of [['Adria-Mark.svg','image/svg+xml'],['Adria-Logo.svg','image/svg+xml'],['adria-256.png','image/png']]){
+    const asset=await fetch(`${link.origin}/${name}`)
+    assert.equal(asset.headers.get('content-type'),type)
+    assert.ok((await asset.arrayBuffer()).byteLength>500)
+  }
   await page.waitForSelector('#server, #error:not([hidden])',{timeout:10000})
   assert.equal(await page.locator('#error').textContent(),'')
   const token=await page.evaluate(()=>sessionStorage.getItem('adria'))

@@ -5,9 +5,11 @@ import {gzipSync} from 'node:zlib'
 // directory and avoids serving arbitrary files from the workspace.
 const assets=['host.js','window.js','editor.js','render.js','abi.js','trap.js','ui.wgsl','surface.wasm','attachment.js','LICENSE.txt','LUCIDE.txt']
 let header=''
-for(const name of [...assets,'connected.js','index.html']){
+for(const name of [...assets,'connected.js','index.html','Adria-Mark.svg','Adria-Logo.svg','adria-256.png']){
   const source=name==='index.html' ? readFileSync('web/demo/index.html','utf8')
     .replace('Examples · Adria','Adria').replace('src="demo.js"','src="connected.js"')
+    : name.endsWith('.svg') ? readFileSync(`docs/assets/brand/${name}`)
+    : name.endsWith('.png') ? readFileSync(`deploy/${name}`)
     : readFileSync(name==='connected.js'?'web/connected.js':`docs/assets/live/${name}`)
   const data=gzipSync(source,{level:9})
   header+=`if(len==${name.length+1} && !memcmp(path,"/${name}",len)) {

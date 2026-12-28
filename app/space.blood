@@ -1,6 +1,7 @@
 namespace adria
 
 priv extern service Trackpad {
+    fn set_icon() = "adria_set_icon"
     fn notify(text:[u8]) = "adria_notify"
     fn titlebar_left() -> f32 = "adria_titlebar_left"
     fn titlebar_height() -> f32 = "adria_titlebar_height"
