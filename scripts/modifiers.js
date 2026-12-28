@@ -47,7 +47,7 @@ export const modifiers = {
   avatar: [...color,"presence"],
   swatch: [...common, "label", "pad", "radius"],
   symbol: color,
-  code: [...color, "size", "align"],
+  code: [...color, "size", "align", "copyable"],
   markdown: color,
   list: [...color, "bind", "style"],
 

@@ -3,7 +3,7 @@ title: code
 ---
 # code
 
-Render monospaced source. Braces remain literal.
+Render monospaced source. Braces remain literal. `.copyable()` adds a Copy button. Above 2,048 UTF-8 bytes the preview ends with an ellipsis and Copy all copies the complete value.
 
 <iframe title="Interactive code playground" src="../../assets/live/preview.html?code" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
 
@@ -28,16 +28,18 @@ Type a dot after `ui.code(…)` in the editor for suggestions.
 | `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
 | `.size(size)` | Choose small, body, title or display. |
 | `.align(position)` | Choose start, center or end. |
+| `.copyable(boolean = true)` | Copy the complete literal text on click. Show a shortened preview above 2048 UTF-8 bytes; maximum 32768 bytes. |
 
 ## Snapshot schema
 
-**code** · Literal string ≤2,048 bytes
+**code** · Literal string ≤2,048 bytes, or ≤32,768 with `.copyable()`
 
 ### Detail
 
 ```json
 {
-  "code": "const total = hours * rate"
+  "code": "const total = hours * rate",
+  "copyable": true
 }
 ```
 

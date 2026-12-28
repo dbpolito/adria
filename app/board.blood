@@ -257,7 +257,8 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         }
     }
     if seen.contains("readOnly") || seen.contains("clearable") || seen.contains("copyable") {
-        if !kit.one_of(kind,kit.entry_keys()) || (seen.contains("clearable") && kind != "input") { fail kit.InvalidBoard {} }
+        let code=kind=="code" && !seen.contains("readOnly") && !seen.contains("clearable")
+        if (!code && !kit.one_of(kind,kit.entry_keys())) || (seen.contains("clearable") && kind != "input") { fail kit.InvalidBoard {} }
         n.read_only = c.bool_or("readOnly",false)?
         n.clearable = c.bool_or("clearable",false)?
         n.copyable = c.bool_or("copyable",false)?
@@ -689,7 +690,9 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
             if n.options.len() > 40 { fail kit.InvalidBoard {} }
             for line in n.options { validate_text(line,state)? }
         } else if kind == "code" {
-            if n.text.len() > 2048 { fail kit.InvalidBoard {} }
+            if n.text.len()>32768 || (!n.copyable && n.text.len()>2048) {
+                fail kit.InvalidBoard { message:"Code accepts 2048 UTF-8 bytes, or 32768 with .copyable() for a shortened preview." }
+            }
         } else { validate_text(n.text, state)? }
         if kind == "symbol" && (n.text.contains("/") || n.text.len() > 80) { fail kit.InvalidBoard {} }
         if kind == "link" && !identifier(n.bind) { fail kit.InvalidBoard {} }

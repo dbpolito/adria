@@ -105,6 +105,7 @@ const help = {
 }
 
 export function modifierHelp(kind, name) {
+  if(kind==='code' && name==='copyable') return ['boolean = true','Copy the complete literal text on click. Show a shortened preview above 2048 UTF-8 bytes; maximum 32768 bytes.']
   if(kind==='card' && name==='variant') return ['style','Use surface (default), outline, plain or tinted. Use color to choose the tint.']
   if(kind==='kanban' && name==='bind') return ['fieldOrColumns','Pair a task field with a column field, or pair query-derived tasks with an array of columns.']
   if(kind==='sortable' && name==='horizontal') return ['','Render a list per column. Header drags call the outer onMove with {item, id, from, to}.']

@@ -42,6 +42,8 @@ See [UI kit research](REFERENCES.md) for the design references and follow-up ide
 caption formatter. Use `.trailing_icon("arrow.right")` after a label.
 `sm`, `md` and `lg` set standalone control heights to 30, 36 and 42 points.
 `.read_only()`, `.copyable()` and `.clearable()` configure text inputs.
+Use `.copyable()` on code blocks for a shortened preview and a button
+that copies the full literal text.
 The host handles `copy` actions by writing `action.name` to the clipboard.
 Forward `.FocusItem(id)` to `cmds.focus(id)` for keyboard menu navigation.
 The Adria host also implements nested panel dismissal and `.confirm_discard()`.

@@ -163,6 +163,8 @@ For unequal panes use `ui.row(list,detail).tracks([260,"1fr"]).minWidth(340)`.
 They stack automatically. Use `ui.column(...).fillHeight(220)` or
 `ui.sticky(header,body).fillHeight(260)` for independently scrolling panes.
 For compact badges and actions use `ui.row(...items).wrap().gap(6)`.
+Use `ui.code(ui.toCSV(rows)).copyable()` for exports up to 32,768 UTF-8
+bytes. Kit shortens the preview and copies the full value on click.
 Highlight the current record with `ui.card(...).variant("plain").selected(active)`.
 Use `ui.fromCSV` and `ui.toCSV` for pasted tables or JSON for typed records.
 Validate imported values and confirm before saving. See `layouts` for limits.

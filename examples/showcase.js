@@ -215,7 +215,7 @@ export default function Showcase({ ui, initialState, state }) {
         {
           name: "code",
           hint: "Render monospaced source.",
-          view: () => ui.code("const total = hours * rate"),
+          view: () => ui.code("const total = hours * rate").copyable(true),
         },
         {
           name: "markdown",

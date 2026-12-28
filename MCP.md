@@ -273,6 +273,8 @@ For responsive panes see `describe_component` for `row` (`tracks`),
 stacking threshold with `audit_app` and `screenshot_app`.
 Inspect `row` for measured `.wrap()` groups and `card` for `.variant()`
 and `.selected()` on interactive list items.
+For CSV and literal source inspect `code`. Its `.copyable()` modifier
+previews the first 2048 UTF-8 bytes and copies up to 32768 bytes on click.
 For CRUD see `get_guide({topic:"layouts"})` and `describe_component` for
 `resource`, `dataGrid`, `filters`, `bulkActions`, `recordForm`, `recordDetail`
 and `action`. For page composition see `tokens`, `container`, `pageHeader`,

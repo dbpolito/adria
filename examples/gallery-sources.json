@@ -84,7 +84,7 @@
     "fields": []
   },
   "code": {
-    "source": "export default function Code({ ui, state }) {\n  return ui.code(\"const total = hours * rate\")\n}",
+    "source": "export default function Code({ ui, state }) {\n  return ui.code(\"const total = hours * rate\").copyable(true)\n}",
     "fields": []
   },
   "markdown": {

@@ -1,5 +1,22 @@
 namespace adria
 
+test "copyable code preserves literal text across the preview boundary" {
+    let value=""
+    for _ in 0..2047 { value.push("a") }
+    value.push("α\r\n{unbound}")
+    for width in [390.0f32,1280.0f32] {
+        let state=State { board:updated(toolkit_board(),"{\"update\":\"orders\",\"detail\":{\"code\":${std.json.encode(value)},\"copyable\":true}}")? }
+        focus(mut state,0)
+        state.progress=1.0
+        let scene=ui.Scene.open<Msg>(256,width,740.0)
+        let shell=ui.FakeShell {}
+        let _=scene.step_with(state,mut shell,ui.OutlineText {},draw)
+        assert state.copy_source.is_none()
+        scene.input_with(mut state,.Activate { id:page_id().child("copy") },draw,on)
+        assert state.copy_source==.Some(value.clone())
+    }
+}
+
 test "row tracks allocate after gaps and stack below a flexible pane minimum" {
     let board=updated(toolkit_board(),"""
         {"update":"orders","detail":{"row":[{"text":"Nav"},{"text":"Inbox"},{"text":"Summary"}],

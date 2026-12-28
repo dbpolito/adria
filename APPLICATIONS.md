@@ -741,6 +741,12 @@ confirmed import. Spreadsheet programs can evaluate formulas even in quoted
 fields; import untrusted columns as text. For typed records use `JSON.parse`
 and `JSON.stringify`. These helpers have no file access.
 
+For a CSV export use `ui.code(ui.toCSV(rows)).copyable()`. A click copies
+the entire literal string (maximum 32,768 UTF-8 bytes), including quotes
+and line endings. Above 2,048 bytes the preview ends in an ellipsis and
+the button reads **Copy all**. Keep larger exports paginated. Avoid
+per-character loops to measure text or split CSV during rendering.
+
 Start a business page with `ui.container(...sections)` (960-point maximum,
 20-point gaps). Use `ui.pageHeader(title,{description,breadcrumbs,actions})`
 for section navigation and `ui.statGrid([["Active",8],["Closed",3]])` for

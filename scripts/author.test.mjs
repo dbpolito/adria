@@ -209,6 +209,16 @@ export const defaults = {"note":"start"}`
   }
 })
 
+test('code preview limits count UTF-8 bytes and require explicit copy support',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const validate=(length,modifier)=>call('validate_app',{source:`export default function Export({ui}){
+    return ui.code("α".repeat(${length}))${modifier}
+  }`})
+  assert.equal((await validate(16384,'.copyable()')).widget.detail.code.length,16384)
+  await assert.rejects(validate(16385,'.copyable()'),/32768/)
+  await assert.rejects(validate(1025,'.copyable(false)'),/2048/)
+})
+
 test('preview state, theme and page scroll stay local to one request',async t=>{
   const {call,request}=await client(t,await workspace(t))
   const source=`export default function Preview({ui,state}){

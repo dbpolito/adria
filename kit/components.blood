@@ -373,6 +373,18 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
         let style = v.style(ui.Style {
             color: .Some(ink(color)), font: ui.Font.aligned(size * scale, face, align)
         })
-        v.text_box(key, label, .Fixed(width), .Hug, style)
+        if k=="code" && n.copyable && !label.is_empty() {
+            let end=std.num.min(label.len(),2048)
+            while end<label.len() && label.byte(end)>=128 && label.byte(end)<192 { end-=1 }
+            let shortened=end<label.len()
+            v.col(key,ui.Box { w:.Fixed(width),gap:6.0*scale }) { mut v =>
+                if interactive {
+                    v.button_box("copy",if shortened { "Copy all" } else { "Copy" },.Fixed(std.num.min(width,78.0)),.Fixed(28.0),
+                        entry_action(w.theme,13.0,mut v),.Act(i,Action { kind:"copy",name:label.clone() }))
+                }
+                let preview=if shortened { "${label[0..end]}\n…" } else { label.clone() }
+                v.text_box("preview",preview,.Fixed(width),.Hug,style)
+            }
+        } else { v.text_box(key, label, .Fixed(width), .Hug, style) }
     }
 }

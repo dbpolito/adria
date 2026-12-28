@@ -54,6 +54,20 @@ test('Lucide paths render on controls and the icon button has an accessible acti
   step(2,EV.down)
   assert.equal(run(widget,step(3,EV.up).snapshot.action).state.query,'saved')
 })
+test('Copy all keeps the original code even when the preview splits a multibyte character',async t=>{
+  const value='a'.repeat(2047)+'α\r\n{unbound}'
+  for(const width of [390,1280]){
+    const w=await openWindow(ui,width,480,true)
+    t.after(()=>w.close())
+    const widget={...catalog.code.widgets[0],detail:{code:value,copyable:true}}
+    w.scene(JSON.stringify({title:"Export",widgets:[widget]}),false)
+    const frame=w.step(1)
+    const [x,y,bw,bh]=frame.controls.find(c=>c.name==="Copy all").rect
+    const point=[0,(x+bw/2)*16,(y+bh/2)*16]
+    w.step(2,EV.down,...point)
+    assert.equal(w.step(3,EV.up,...point).snapshot.copySource,value)
+  }
+})
 test('wrapped actions use natural widths, omit hidden items and change the selected card',async t=>{
   const program=`export default function Actions({ui,state}){
     return ui.card(ui.row(

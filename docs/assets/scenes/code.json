@@ -10,13 +10,14 @@
         0.5
       ],
       "wide": true,
-      "program": "export default function Code({ ui, state }) {\n  return ui.code(\"const total = hours * rate\")\n}",
+      "program": "export default function Code({ ui, state }) {\n  return ui.code(\"const total = hours * rate\").copyable(true)\n}",
       "preview": {
         "text": "Code",
         "size": "title"
       },
       "detail": {
-        "code": "const total = hours * rate"
+        "code": "const total = hours * rate",
+        "copyable": true
       },
       "state": {}
     }

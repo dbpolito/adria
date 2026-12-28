@@ -64,7 +64,7 @@ add('text',null,text,'Use `.size("title")` for headings. Other sizes are `small`
   column:[{text:'Quarterly revenue',size:'title'},{text:'$48,300',size:'display'},{text:'Updated 12 minutes ago',size:'small',color:'muted'},{text:'“Make the next step clear.”',size:'title',weight:'regular'}]
 })
 add('symbol','lucide:sparkles','Icon name, ≤80 bytes, no slash','Use a [Lucide](https://lucide.dev/icons/) name such as `lucide:sparkles`. The bundled vectors work offline on desktop and web. Existing system symbols are also supported.',{color:'rose'})
-add('code','const total = hours * rate','Literal string ≤2,048 bytes','Render monospaced source. Braces remain literal.')
+add('code','const total = hours * rate','Literal string ≤2,048 bytes, or ≤32,768 with `.copyable()`','Render monospaced source. Braces remain literal. `.copyable()` adds a Copy button. Above 2,048 UTF-8 bytes the preview ends with an ellipsis and Copy all copies the complete value.',{copyable:true})
 add('markdown','## Release notes\n- New reports\n> Local preview','Template string ≤2,048 bytes, ≤40 lines','Render lightweight line formatting for headings, lists and quotes.')
 add('list',items,indexed,'Use `.bind("current")` for selectable rows. Add `.style("chips")` for compact choices with the same binding. For read-only lists omit `bind` and choose `bullets`, `numbered` or `logs`.',{bind:'current',style:'chips'},{current:1})
 
