@@ -213,6 +213,45 @@ and visual quality separately using the per-turn sources, 390 and 1280
 point screenshots, layout reports and first/last light page captures.
 Keep these local: live runs may consume substantial model tokens.
 
+#### Studio baseline, 2026-12-28
+
+OpenCode ACP with `openai/gpt-6.3-astra-fast` generated each app against
+32 local records. Fresh ACP sessions restored the initial snapshot for
+edits 1–15 and the full 16-snapshot history for edits 16–20. This tests
+continuity through saved apps; it does not measure a single 21-turn chat.
+The original generation times include review, including failed reviews.
+Seven apps initially rejected opaque keys. The CRM also exposed a flaw in
+the evaluator's direct SQL seed and a data-dependent mount failure.
+
+After fixes, offline replay passed 2,870 assertions across 210 snapshots.
+The CRM replay includes the timestamp fix in `295188e`; the other nine
+used `5735532`. Mount times below are individual Linux `audit_app` samples
+on the last edit. They include the offline script mount and exclude display
+and network latency. Warnings are potential wrapping, including intentional
+stacking. The label audit returned no suggestions on the final views.
+
+| App | Initial seconds | Warnings 390 / 1280 | Mount ms 390 / 1280 |
+| --- | ---: | ---: | ---: |
+| Agenda | 128 | 0 / 0 | 103 / 102 |
+| Clients | 178 | 1 / 0 | 136 / 136 |
+| GitHub | 145 | 2 / 0 | 88 / 88 |
+| Library | 188 | 1 / 0 | 129 / 138 |
+| Linear | 119 | 0 / 0 | 66 / 79 |
+| Operations | 97 | 4 / 1 | 95 / 89 |
+| Projects | 147 | 1 / 0 | 85 / 94 |
+| Support | 122 | 0 / 0 | 133 / 148 |
+| Wallet | 118 | 2 / 0 | 104 / 98 |
+| Warehouse | 162 | 1 / 0 | 96 / 74 |
+
+Review the Operations grid and the phone layouts first. In the screenshots,
+the finance summary pushes the transaction list below the first phone
+viewport, while the review queue and operations dashboard devote several
+rows to filters. The assertions cover shared workflows. Calendar recurrence,
+CSV imports, inventory arithmetic and the other app-specific operations
+still need separate interaction checks. Runs under concurrent load also
+hit intermittent VM timeouts; passing replay alone does not establish
+responsiveness under load.
+
 `journey` sends six consecutive prompts in one ACP session. Each turn
 checks a CRM against an unsaved draft, an extra database row, an unrelated
 Counter and the previous migrations. The sequence adds contacts, imports
