@@ -908,8 +908,12 @@ return ui.workspace("tab", {
   A new button or input action still needs user interaction.
 - One persistent worker handles successive events. Each runs in a fresh VM;
   another fresh VM normalizes its output. Workspace refresh releases the worker.
-  Each VM has a 350 ms timeout, a 32 MiB interpreter heap limit and a
-  512 KiB update limit. Worker requests allow 576 KiB including the envelope.
+  Native page mounts, loaders and normalization have a 350 ms timeout.
+  A page callback has 700 ms for its two renders: binding the action and
+  rendering the result. Standalone WASM uses two million interpreter steps
+  for one render and four million for a callback. Each page VM has a 32 MiB
+  interpreter heap limit and a 512 KiB update limit. Worker requests allow
+  576 KiB including the envelope.
   The client aborts the worker after three seconds
   per request. These limits do not cap total process memory.
   Use `onSubmit` for expensive work. The UI blocks further edits

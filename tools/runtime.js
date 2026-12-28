@@ -16,7 +16,7 @@ function link(program){
 }
 const byteSize=text=>new TextEncoder().encode(text).length
 async function runPage(source,bindings,dispatch){
-  let frame={source,bindings:JSON.stringify(bindings)}
+  let frame={source,bindings:JSON.stringify(bindings),rerender:!!dispatch && !bindings.loadKey}
   for(let slot=0;slot<=24;slot++){
     const reply=await io("page",frame)
     if(reply.startsWith("!")) throw Error(reply.slice(1))

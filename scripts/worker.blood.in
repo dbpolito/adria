@@ -6,11 +6,12 @@ priv const MAX_PROGRAM: u64 = 131072
 priv const MAX_JSON: u64 = 524288
 priv const MAX_FRAME: u64 = 589824
 
-priv fn execute(source: str,input: str,output: str) -> str needs { std.sys.Clock } {
+priv fn execute(source: str,input: str,output: str,rerender:bool=false) -> str needs { std.sys.Clock } {
     provide { ps.NoHost,ps.InternalSecrets } {
         let spec = ps.run_spec_default()
         spec.bindings = [.Value { name:"inputJSON",value:ps.str(input) },.Value { name:"outputJSON",value:ps.str(output) }]
-        spec.limits.timeout_ms = .Some(350)
+        // A page callback renders once to bind handlers and again after the action.
+        spec.limits.timeout_ms = .Some(if rerender { 700 } else { 350 })
         spec.limits.max_array_length = .Some(100000)
         spec.limits.max_source_bytes = .Some(MAX_PROGRAM + 49152)
         spec.limits.max_output_bytes = .Some(MAX_JSON)
@@ -112,7 +113,7 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
     } else {
         source.push("\nlet actionNotice; const notify=(message,body)=>{actionNotice=notificationText(message,body)}\nconst result=(()=>{\n$code\n})(); if(actionNotice===undefined) return JSON.stringify(result) ?? 'null'\nreturn JSON.stringify({patches:result?.patches??[result??update({})],notification:actionNotice})")
     }
-    let result = execute(source,std.json.Writer.finish(move snapshot),"")
+    let result = execute(source,std.json.Writer.finish(move snapshot),"",event!="mount" && code.starts_with("export default function"))
     if result.starts_with("!") { return move result }
     if result.starts_with("@") && doc.get_field("answers")?.is_some() { return move result }
     let _ = std.json.Value.parse(result)?
@@ -205,7 +206,7 @@ priv fn step(mut rt:ps.Runtime,line:str,control:bool) -> str needs { std.sys.Clo
         let out = if doc.get_field("source")? is .Some(src) {
             let limits = ps.diag_limits_default()
             limits.has_timeout_ms = true
-            limits.timeout_ms = if control { 3000 } else { 350 }
+            limits.timeout_ms = if control { 3000 } else if doc.bool_or("rerender",false)? { 700 } else { 350 }
             limits.has_max_heap_bytes = true
             limits.max_heap_bytes = if control { 134217728 } else { 33554432 }
             limits.max_array_length = if control { 4194304 } else { 100000 }

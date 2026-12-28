@@ -25,11 +25,11 @@ function workerSource() {
   let source = read("scripts/worker.blood.in")
   if (wasm) {
     const main = source.indexOf("pub fn serve(")
-    const timeout = "spec.limits.timeout_ms = .Some(350)"
+    const timeout = "spec.limits.timeout_ms = .Some(if rerender { 700 } else { 350 })"
     if (main === -1 || source.slice(0, main).split(timeout).length !== 2) {
       throw new Error("Check the WebAssembly worker entry point and step limit")
     }
-    source = source.slice(0, main).replace(timeout, "spec.limits.max_steps = .Some(2000000)")
+    source = source.slice(0, main).replace(timeout, "spec.limits.max_steps = .Some(if rerender { 4000000 } else { 2000000 })")
     source += read("web/worker.txt")
   }
   for (const name of ["sdk", "normalize", "context"]) {

@@ -88,7 +88,7 @@ async function benchmark(size) {
 }
 
 console.log(`Native adria --worker round trips including IPC and normalization; ${warmups} warmups, ${samples} samples per case, medians in ms.`)
-console.log("VM heap usage unavailable via worker protocol. Successful sizes fit the 32 MiB heap and 350 ms limits per VM run.")
+console.log("VM heap usage unavailable via worker protocol. Successful sizes fit the 32 MiB heap and 350 ms mount or 700 ms page callback limit.")
 console.log("rows\tnodes\tpage_B\tmount_ms\tclick_ms\tclick_peak_RSS_MiB")
 try {
   // One column plus four nodes per row; leave room for the count state field.
