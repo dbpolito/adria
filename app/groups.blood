@@ -8,6 +8,19 @@ priv struct Grouping {
     error:str = ""
 }
 
+priv fn before_in_showcase(a:kit.Widget,b:kit.Widget) -> bool {
+    a.y<b.y || (a.y==b.y && a.x<b.x)
+}
+
+// Show one heading above the top row of each showcase constellation.
+priv fn showcase_label(board:Board,i:u64) -> bool {
+    let w=board.widgets[i]
+    for other in board.widgets {
+        if other.group==w.group && before_in_showcase(other,w) { return false }
+    }
+    true
+}
+
 priv fn valid_group(name:str) -> bool {
     if name.len()>48 || name!=name.trim() { return false }
     for i in 0..name.len() { if name.byte(i)<32 { return false } }
@@ -111,9 +124,13 @@ priv fn group_links(s:State,cam:Camera,mut c:ui.canvas.Ctx) {
         let p=project(cam,w)
         let distance=1.0e20f32
         let nearest:Option<u64>=.None
-        for j in 0..i {
+        // Showcase source order differs from the visual order. Connect each
+        // card to an earlier neighbor in reading order to avoid skipping cards.
+        let limit=if s.showcase { s.board.widgets.len() } else { i }
+        for j in 0..limit {
             let other=s.board.widgets[j]
             if other.group!=w.group { continue }
+            if s.showcase && !before_in_showcase(other,w) { continue }
             let q=project(cam,other)
             let d=(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y)
             if d<distance { distance=d; nearest=.Some(j) }

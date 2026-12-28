@@ -55,7 +55,9 @@ priv fn magnify(mut camera: Camera, factor: f32, anchor: kit.Point) {
 priv fn fit(mut s: State) {
     s.camera.manual = false
     let grid = s.demo_grid && !s.toolkit
-    if grid {
+    if grid && s.showcase {
+        arrange_showcase(mut s.board,s.camera.width)
+    } else if grid {
         let cols = if s.camera.width < 520.0 { 3u64 } else if s.camera.width < 720.0 { 4u64 } else { 5u64 }
         let rows = (s.board.widgets.len() + cols - 1) / cols
         for i in 0..s.board.widgets.len() {

@@ -43,6 +43,7 @@ priv struct State {
     alternate_camera: Camera = Camera {}
     toolkit: bool = false
     demo_grid: bool = false
+    showcase: bool = false
     open_gallery: bool = false
     external: bool = false
     connected:bool = false
@@ -632,6 +633,7 @@ pub fn main() -> u8 {
                 if workspace_command(args,mut state) is .Some(code) { return code }
                 args = []
             } else if args.len() == 1 && kit.one_of(args[0],["--showcase","--compile-demo","--gallery"]) {
+                state.showcase = args[0] == "--showcase"
                 if load_demo(mut state) is .Some(status) { return status }
                 if args[0] == "--compile-demo" { return compile_demo(state) }
                 state.open_gallery = args[0] == "--gallery"

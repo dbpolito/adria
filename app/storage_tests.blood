@@ -62,6 +62,40 @@ priv fn finish_database_action(mut s:State,mut worker:Option<std.sys.IoChild>) -
     queries
 }
 
+test "showcase fits six draggable constellations without regrouping after a move" {
+    provide { std.sys.Host } {
+        if !std.sys.Fs.exists(worker_path())? { return }
+        let s=State { board:Board { title:"Test",widgets:[] },showcase:true }
+        assert load_demo(mut s).is_none()
+        assert s.board.widgets.len()==30
+        for width in [600.0f32,1080.0f32] {
+            s.camera.width=width
+            fit(mut s)
+            let headings=0u64
+            for i in 0..s.board.widgets.len() {
+                let w=s.board.widgets[i]
+                assert !w.group.is_empty()
+                if showcase_label(s.board,i) { headings+=1 }
+                for j in 0..i {
+                    let other=s.board.widgets[j]
+                    assert w.x!=other.x || w.y!=other.y
+                }
+            }
+            assert headings==6
+        }
+        let i=find_widget(s.board,"crm") ?? fail kit.InvalidBoard {}
+        let before=s.board.clone()
+        s.origin=kit.Point { x:before.widgets[i].x,y:before.widgets[i].y }
+        move_group(mut s,i,50.0,20.0)
+        s.demo_grid=false
+        fit(mut s)
+        for j in 0..before.widgets.len() {
+            let w=before.widgets[j]
+            assert s.board.widgets[j].x==w.x+(if w.group=="Sales" { 50.0 } else { 0.0 })
+        }
+    }
+}
+
 test "CRM reuses SQLite reads and keeps the latest text during a search" {
     provide { std.sys.Host } {
         if !std.sys.Fs.exists(worker_path())? { return }

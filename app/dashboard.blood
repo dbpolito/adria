@@ -169,7 +169,8 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
             }
         }
     }
-    if !dot && s.flight.is_none() && (picked || grouped) && bottom-ch>20.0 {
+    let show_group=grouped && (!s.showcase || s.grouping.open || showcase_label(s.board,i))
+    if !dot && s.flight.is_none() && (picked || show_group) && bottom-ch>20.0 {
         let label=if picked { "✓  Selected" } else { "✦  ${w.group}" }
         v.col("group-tag-$i",ui.Box { w:.Fixed(right),h:.Fixed(bottom-ch-4.0),align:.End,justify:.End }) { mut v =>
             v.text("label",label,kit.font(mut v,11.0,if picked { kit.MINT } else { kit.LILAC },true))

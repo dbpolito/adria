@@ -262,7 +262,9 @@ See the [Lucide and Feather licenses](docs/assets/live/LUCIDE.txt).
 
 On first launch `./adria` creates `Adria.workspace/` with all 30 examples.
 Later launches reopen your copy. Use `./adria --showcase` to preview the
-current checkout's examples without saving changes. To get an editable copy
+current checkout's examples in six constellations without saving changes.
+Drag **Accounts CRM** to move the Sales group, or click to open it.
+To get an editable copy
 after an update, run `./adria --init-examples NewExamples` and then
 `./adria --workspace NewExamples`. Existing folders are never overwritten.
 Click **Accounts CRM**,
