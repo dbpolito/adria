@@ -119,6 +119,17 @@ declined. Adria provides no ACP terminal or file operations. **New chat**,
 switching agents and closing the window end the local session. Adria does
 not reload a previous chat on startup.
 
+Use **Select element** to add a component path from the current page to
+the prompt. The sidebar shows recent messages newest first. **Hide** keeps
+the agent running; **Tools & changes** expands tool activity and the latest
+diff. **Retry** puts the last request back in the editor. Switching between
+**Allow edits** and **Read only** starts a new session and changes the
+Adria MCP tool catalog for every harness. The harness's own tools remain
+subject to its own policy.
+
+Each writable Ask AI turn starts with a private workspace backup. See
+[checkpoints and undo](README.md#checkpoints-and-portable-workspaces).
+Standalone MCP clients can use `--backup-workspace` before editing.
 Watch the canvas update as tools save changes. Stop or Esc ends the run;
 the same happens after ten minutes. Completed writes stay saved, including
 when a later step fails. Inspect the result before retrying. To continue,
@@ -176,9 +187,21 @@ accidental replacement. `duplicate_app` runs the copied migrations on a fresh
 app ID. `delete_app` requires `confirm: true`. It removes the tile and live
 bindings while retaining files and tables; the old ID remains reserved.
 
-`validate_app` and `render_app` return component trees, not screenshots.
-External queries stay deferred. Use the desktop to check interaction,
-data loading and visual layout. With `list_connections` and `describe_tool`,
+`validate_app` and `render_app` return component trees. External queries
+stay deferred. Additional checks run with external tools disabled:
+
+- `simulate_action({id,action:"onClick:add",state:{n:9}})` runs a script
+  callback from the rendered tree. Bindings and SQLite changes are temporary.
+- `get_errors({})` checks current mounts. Supply `id` to isolate one page.
+- `inspect_layout({id,width:420})` runs Blood's layout checks and estimates
+  wrapping and table width risks.
+- `screenshot_app({id})` and `screenshot_canvas({})` return PNG image content
+  from the Metal renderer on macOS and a software preview on Linux and
+  Windows. The software preview draws shapes, strokes and text; gradients,
+  icons, media, fonts and overlapping layers can differ. Images may show private
+  data. The viewport defaults to 1080 × 790; pass `width` and `height` to resize.
+
+Check live services in the desktop. With `list_connections` and `describe_tool`,
 omit `id` to inspect default grants for a future app. Supply a saved ID to
 check its effective grants. Tool paths use `server.tool` without a `tools.` prefix.
 

@@ -2,6 +2,50 @@
 #include <stdint.h>
 #include <string.h>
 #include <unistd.h>
+#include <dlfcn.h>
+
+// Resolve libsecret only for users who enable the system store. Keep the
+// library loaded because it registers GObject types for the process lifetime.
+int32_t adria_vault(int32_t op, const uint8_t *key, size_t n, const uint8_t *value, size_t len,
+                    uint8_t *out, size_t cap) {
+    static gsize init;
+    static void *lib;
+    if (g_once_init_enter(&init)) {
+        lib = dlopen("libsecret-1.so.0", RTLD_NOW | RTLD_LOCAL);
+        g_once_init_leave(&init, 1);
+    }
+    if (!lib || n != 64 || len > cap) return -1;
+    void *(*schema_new)(const char *, int, ...) = dlsym(lib, "secret_schema_new");
+    void (*unref)(void *) = dlsym(lib, "secret_schema_unref");
+    char *(*lookup)(const void *, void *, GError **, ...) = dlsym(lib, "secret_password_lookup_sync");
+    gboolean (*store)(const void *, const char *, const char *, const char *, void *, GError **, ...) =
+        dlsym(lib, "secret_password_store_sync");
+    gboolean (*clear)(const void *, void *, GError **, ...) = dlsym(lib, "secret_password_clear_sync");
+    void (*release)(char *) = dlsym(lib, "secret_password_free");
+    if (!schema_new || !unref || !lookup || !store || !clear || !release) return -1;
+    void *schema = schema_new("org.adria.mcp", 0, "account", 0, NULL);
+    if (!schema) return -1;
+    g_autofree char *account = g_strndup((const char *)key, n);
+    GError *error = NULL;
+    int32_t result = 0;
+    if (op == 0) {
+        char *secret = lookup(schema, NULL, &error, "account", account, NULL);
+        if (secret) {
+            size_t size = strlen(secret);
+            if (size <= cap) { memcpy(out, secret, size); result = (int32_t)size; }
+            else result = -1;
+            release(secret);
+        }
+    } else if (op == 1) {
+        g_autofree char *text = g_strndup((const char *)value, len);
+        if (!store(schema, "default", "Adria MCP", text, NULL, &error, "account", account, NULL)) result = -1;
+    } else {
+        clear(schema, NULL, &error, "account", account, NULL);
+    }
+    unref(schema);
+    if (error) { g_error_free(error); return -1; }
+    return result;
+}
 
 // Window decorations belong to the compositor. Blood handles wheel zoom and
 // drag resizing but doesn't expose pinch events or a diagonal cursor.

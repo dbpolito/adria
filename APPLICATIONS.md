@@ -183,6 +183,14 @@ OAuth sessions refresh automatically and live in `~/.adria/auth.sqlite`,
 outside the workspace and its backups. This database is **unencrypted**.
 Keep it private. Sign-out does not revoke access at the provider.
 
+Set `ADRIA_CREDENTIAL_STORE=system` before launching Adria to use macOS
+Keychain, Windows Credential Manager or Linux Secret Service (libsecret
+and an unlocked keyring). The system store is opt-in. Sign out before
+switching stores and sign in again afterwards. Existing credentials stay
+in their original store until removed. If the selected store is unavailable
+or rejects the session size, Adria reports an error without falling back
+to another store.
+
 #### Examples and configuration
 
 Run `./run.sh --showcase` and open **Microsoft Learn** for a working example.
@@ -268,7 +276,10 @@ Pass `search` into a page and call `search("list")` or
 inspector and `./adria --catalog /path/to/tools.json` show the catalog.
 Use bracket notation for names with hyphens. Compose independent calls with
 `await Promise.all([...])`. A query exposes `data`, `loading`, `error` and
-`refresh()`. Include filters in its key. Results and errors are cached in
+`refresh()`. Include filters in its key. For automatic reads while a page
+is open, use `query("orders", () => tools.inventory.list(), {every:60})`.
+The interval is in seconds (10–86400). Refresh waits while the user is
+editing or another action is running. Results and errors are cached in
 memory per app and source until refresh, eviction or worker restart. Keep
 SQLite operations outside loaders. Desktop opens with a deferred render;
 `--compile-page` and `--compile-workspace` wait for the initial queries.

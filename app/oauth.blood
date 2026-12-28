@@ -1,6 +1,22 @@
 namespace adria
 
-// Only the trusted protocol VM can access this database.
+// Only the trusted protocol VM can access the credential store.
+priv shareable extern service Vault {
+    fn access(op:i32,key:[u8],value:[u8],mut output:[u8]) -> i32 = "adria_vault"
+}
+
+priv fn system_auth(input:str) -> str needs { Vault } fails { std.json.Bad,kit.InvalidBoard,std.Malformed } {
+    let req=std.json.decode<AuthRequest>(input)?
+    let op=if req.op=="get" { 0 } else if req.op=="put" { 1 } else if req.op=="delete" { 2 } else { fail kit.InvalidBoard {} }
+    let key=std.bytes.of_str(tool_hash(req.account))
+    let value=std.bytes.of_str(req.value)
+    let out=std.buf.filled<u8>(65536,0)
+    let bytes=std.buf.slice_u8_mut(mut out,0,65536)
+    let n=Vault.access(op,key.view_of(),value.view_of(),mut bytes)
+    if n<0 || n>65536 { fail kit.InvalidBoard { message:"System credential store unavailable." } }
+    std.bytes.to_str(bytes[0..n.to_u64()])?
+}
+
 @derive(std.Json)
 priv struct AuthRequest { op:str, account:str, value:str }
 

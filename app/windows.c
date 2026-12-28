@@ -7,6 +7,31 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include <wincred.h>
+
+int32_t adria_vault(int32_t op, const uint8_t *key, size_t n, const uint8_t *value, size_t len,
+                    uint8_t *out, size_t cap) {
+    if (n != 64 || len > CRED_MAX_CREDENTIAL_BLOB_SIZE) return -1;
+    char target[80] = "Adria/MCP/";
+    memcpy(target + strlen(target), key, n);
+    if (op == 0) {
+        PCREDENTIALA c = NULL;
+        if (!CredReadA(target, CRED_TYPE_GENERIC, 0, &c))
+            return GetLastError() == ERROR_NOT_FOUND ? 0 : -1;
+        int32_t size = c->CredentialBlobSize <= cap ? (int32_t)c->CredentialBlobSize : -1;
+        if (size > 0) memcpy(out, c->CredentialBlob, size);
+        CredFree(c);
+        return size;
+    }
+    if (op == 2) return CredDeleteA(target, CRED_TYPE_GENERIC, 0) || GetLastError() == ERROR_NOT_FOUND ? 0 : -1;
+    CREDENTIALA c = {0};
+    c.Type = CRED_TYPE_GENERIC;
+    c.TargetName = target;
+    c.CredentialBlob = (LPBYTE)value;
+    c.CredentialBlobSize = (DWORD)len;
+    c.Persist = CRED_PERSIST_LOCAL_MACHINE;
+    return CredWriteA(&c, 0) ? 0 : -1;
+}
 
 // The Win32 host uses system decorations and routes wheel zoom to Blood.
 float adria_titlebar_left(void) { return 0; }

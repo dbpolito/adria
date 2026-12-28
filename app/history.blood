@@ -1,0 +1,202 @@
+namespace adria
+
+// A backup is an ordinary workspace. Only copy application files and assets,
+// never symlinks, credentials, previous checkpoints or service profiles.
+priv fn copy_tree(source:str,target:str,depth:u64,mut count:u64)
+    needs { std.sys.Fs } fails { std.sys.IoError,kit.InvalidBoard } {
+    if depth>8 { fail kit.InvalidBoard { message:"Backup directory nesting limit exceeded." } }
+    require_directory(source)?
+    std.sys.Fs.create_dir_mode(target,448u32)?
+    for file in std.sys.Fs.list(source)? {
+        count+=1
+        if count>10000 { fail kit.InvalidBoard { message:"Backup file count limit exceeded." } }
+        let from="$source/${file.name}"
+        let to="$target/${file.name}"
+        let kind=std.sys.Fs.lstat(from)?.kind
+        if kind==.Dir { copy_tree(from,to,depth+1,mut count)? }
+        else if kind==.File { let _=std.sys.Fs.copy_file(from,to)? }
+        else { fail kit.InvalidBoard { message:"Backups require regular files: $from" } }
+    }
+}
+
+priv fn copy_workspace(root:str,target:str,expected:i64)
+    needs { std.sys.Fs } fails { std.sys.IoError,kit.InvalidBoard,bsqlite.Error,std.json.Bad,std.Malformed } {
+    require_directory(root)?
+    require_directory("$root/apps")?
+    recover_workspace(root)?
+    let path="$root/state.sqlite"
+    if std.sys.Fs.lstat(path)?.kind!=.File || std.sys.Fs.exists(target)? { fail kit.InvalidBoard { message:"Choose a new backup destination." } }
+    let db=bsqlite.Database.open_rw(path)?
+    defer bsqlite.Database.close(move db)
+    let _=db.exec("BEGIN IMMEDIATE")?
+    if (expected>0 && database_revision(mut db)?!=expected) || std.sys.Fs.exists("$root/.adria-pending")? ||
+        std.sys.Fs.exists("$path-wal")? || std.sys.Fs.exists("$path-journal")? {
+        fail kit.InvalidBoard { message:"Workspace changed or has a live database journal. Reopen before backing up." }
+    }
+    let layout=workspace_file("$root/workspace.json")?
+    let (pid,nonce)=std.sys.Fs.temp_seed("backup")
+    let stage="$target.partial-$pid-$nonce"
+    std.sys.Fs.create_dir_mode(stage,448u32)?
+    let complete=false
+    defer { if !complete { std.sys.Fs.remove_tree(stage) ?? () } }
+    let resolved=std.sys.Fs.resolve(stage)?.replace("\\","/")
+    for name in ["apps","assets"] {
+        let src="$root/$name"
+        if !std.sys.Fs.exists(src)? { continue }
+        let base=std.sys.Fs.resolve(src)?.replace("\\","/")
+        if resolved.starts_with("$base/") { fail kit.InvalidBoard { message:"Choose a destination outside apps and assets." } }
+        let count=0u64
+        copy_tree(src,"$stage/$name",0,mut count)?
+    }
+    let _=std.sys.Fs.copy_file(path,"$stage/state.sqlite")?
+    write_document("$stage/workspace.json",layout)?
+    let next=State { board:Board { title:"",widgets:[] },save_path:stage.clone() }
+    read_workspace(mut next)?
+    if next.revision!=database_revision(mut db)? { fail kit.InvalidBoard {} }
+    std.sys.Fs.rename(stage,target)?
+    complete=true
+}
+
+priv fn checkpoint(s:State) -> str needs { std.sys.Fs }
+    fails { std.sys.IoError,kit.InvalidBoard,bsqlite.Error,std.json.Bad,std.Malformed } {
+    let history="${s.save_path}/.adria-history"
+    if !std.sys.Fs.exists(history)? { std.sys.Fs.create_dir_mode(history,448u32)? }
+    require_directory(history)?
+    let (pid,nonce)=std.sys.Fs.temp_seed("turn")
+    let path="$history/r${s.revision}-$pid-$nonce"
+    copy_workspace(s.save_path,path,s.revision)?
+    move path
+}
+
+priv fn diff_source(mut out:str,path:str,old:str,next:str) {
+    if old==next || out.len()>12000 { return }
+    out.push("\n$path\n")
+    let a=old.split("\n")
+    let b=next.split("\n")
+    let start=0u64
+    let end=0u64
+    let n=std.num.min(a.len(),b.len())
+    while start<n && a[start]==b[start] { start+=1 }
+    while end<n-start && a[a.len()-end-1]==b[b.len()-end-1] { end+=1 }
+    for i in start..a.len()-end {
+        if out.len()>12000 { break }
+        out.push("- ${a[i]}\n")
+    }
+    for i in start..b.len()-end {
+        if out.len()>12000 { break }
+        out.push("+ ${b[i]}\n")
+    }
+}
+
+priv fn turn_changes(s:State,path:str) -> str needs { std.sys.Fs }
+    fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
+    let old=State { board:Board { title:"",widgets:[] },save_path:path.clone() }
+    read_workspace(mut old)?
+    let out="Revision ${old.revision} → ${s.revision}\n"
+    diff_source(mut out,"workspace.json",std.json.format_pretty(old.manifest)?,std.json.format_pretty(s.manifest)?)
+    for w in s.board.widgets {
+        let before=if find_widget(old.board,w.id) is .Some(i) { old.board.widgets[i].clone() }
+            else { out.push("+ ${w.id}\n"); continue }
+        if before.program!=w.program || before.initial_state!=w.initial_state {
+            let prior=page_files(before.program)?
+            let next=page_files(w.program)?
+            diff_source(mut out,"${w.id}/index.js",page_source(prior.entry,before.initial_state),page_source(next.entry,w.initial_state))
+            for j in 0..next.names.len() {
+                let name=next.names[j]
+                let previous=for k in 0..prior.names.len() { if prior.names[k]==name { break prior.pages[k].clone() } } else { "" }
+                diff_source(mut out,"${w.id}/${module_folder(name)}/${module_function(name)}.js",previous,next.pages[j])
+            }
+        }
+        if kit.state_json(before.state)!=kit.state_json(w.state) { out.push("${w.id}: bindings changed\n") }
+    }
+    if out.len()>12000 { return "${out[0..out.floor_char_boundary(12000)]}\n… See checkpoint for complete source." }
+    move out
+}
+
+priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock }
+    fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
+    if s.ai.undo_revision!=s.revision || s.ai.writer.is_empty() || s.saved!=board_json(s.board) || !s.pending_db.is_empty() {
+        fail kit.InvalidBoard { message:"The workspace changed. Restore the checkpoint as a separate copy." }
+    }
+    let old=State { board:Board { title:"",widgets:[] },save_path:s.ai.backup.clone(),scripts:true,
+        executable:s.executable.clone(),mcp:s.mcp.clone(),tool_config:s.tool_config.clone() }
+    read_workspace(mut old)?
+    let db=bsqlite.Database.open("${s.save_path}/state.sqlite")?
+    defer bsqlite.Database.close(move db)
+    let count=db.query_params("SELECT count(*) FROM adria_turn WHERE writer=? AND revision>${old.revision} AND revision<=${s.revision}",[db_text(s.ai.writer)])?
+    let .Some(.Int(written))=count.cell(0,0) else { fail kit.InvalidBoard {} }
+    if old.revision>=s.revision || written!=s.revision-old.revision {
+        fail kit.InvalidBoard { message:"Another writer edited this turn. Restore the checkpoint as a separate copy." }
+    }
+    // Keep applied migrations and their rows. A full database restore always
+    // creates a separate directory and requires an explicit CLI action.
+    for w in mut old.board.widgets {
+        let i=find_widget(s.board,w.id) ?? fail kit.InvalidBoard {}
+        let current=page_files(s.board.widgets[i].program)?
+        let prior=page_files(w.program)?
+        for j in 0..current.names.len() {
+            let name=current.names[j]
+            if current.automatic.contains(name) && !prior.names.contains(name) {
+                prior.names.push(name.clone())
+                prior.automatic.push(name.clone())
+                prior.pages.push(current.pages[j].clone())
+            }
+        }
+        if !prior.names.is_empty() { w.program=assemble_pages(prior.entry,prior.names,prior.pages,prior.automatic)? }
+    }
+    old.save_path=s.save_path.clone()
+    old.revision=s.revision
+    old.manifest=s.manifest.clone()
+    old.saved=s.saved.clone()
+    if mount_workspace(mut old).is_some() || !old.pending_db.is_empty() { fail kit.InvalidBoard { message:"Checkpoint needs a separate restore." } }
+    let _=checkpoint(s)?
+    let snapshot=board_json(old.board)
+    persist_workspace(mut old,move snapshot)?
+    install(mut s,std.mem.replace(mut old.board,Board { title:"",widgets:[] }),"Undone")
+    s.saved=old.saved.clone()
+    s.manifest=old.manifest.clone()
+    s.revision=old.revision
+    s.tool_due=old.tool_due.clone()
+    s.bound_tables=old.bound_tables.clone()
+    s.read_plan=old.read_plan.clone()
+    s.ai.undo_revision=0
+    s.ai.changes=""
+    s.ai.reset=true
+    s.session=""
+    s.ai.models.clear()
+    s.ai.model=""
+    write_document("${s.save_path}/.adria-revision","${s.revision}")?
+}
+
+priv fn undo_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
+    let result=try { restore_turn(mut s)?; "Restored source, layout and bindings. Database records kept." }
+    catch {
+        kit.InvalidBoard { message } => if message.is_empty() { "Cannot undo this turn safely." } else { message.clone() }
+        _ => { std.sys.Stdio.eprintln("Checkpoint restore failed."); "Undo failed. Check workspace files and database locks." }
+    }
+    chat(mut s.ai,"Undo",result)
+    s.notice=move result
+    s.palette=true
+}
+
+priv fn archive_command(args:Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Stdio } {
+    if args.len()!=3 { std.sys.Stdio.eprintln("Usage: adria --backup-workspace DIR NEW_DIR | --restore-workspace BACKUP NEW_DIR | --export-template DIR NEW.json"); return 2 }
+    try {
+        if args[0]=="--export-template" {
+            let s=State { board:Board { title:"",widgets:[] },save_path:args[1].clone() }
+            read_workspace(mut s)?
+            for w in mut s.board.widgets {
+                if !named_page_program(w.program) { fail kit.InvalidBoard { message:"Templates support JavaScript pages only. Use a private backup for declarative widgets." } }
+                w.state=page_state(w.initial_state)?
+            }
+            let content=std.bytes.of_str(board_json(s.board))
+            let fd=std.sys.Fs.open_mode_os(std.path.OsPath.from_str(args[2]),.CreateNew,384u32)?
+            defer { std.sys.Fs.close(move fd) ?? () }
+            std.sys.Fs.write_all(fd,content.view_of())?
+        } else { copy_workspace(args[1],args[2],0)? }
+        0u8
+    } catch {
+        kit.InvalidBoard { message } => { std.sys.Stdio.eprintln("Cannot archive workspace. $message"); 2u8 }
+        _ => { std.sys.Stdio.eprintln("Cannot archive workspace. Check paths, database and permissions."); 2u8 }
+    }
+}

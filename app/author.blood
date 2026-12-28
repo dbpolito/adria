@@ -1,5 +1,10 @@
 namespace adria
 
+priv extern service Capture {
+    fn paint(width:i32,height:i32,quads:[ui.engine.QuadInst],runs:[ui.engine.TextRun],text:[u8],
+        clips:[ui.engine.ClipRect],strokes:[ui.engine.StrokeInst],mut pixels:[u8]) -> i32 = "adria_paint"
+}
+
 // One server, one workspace. The caller chooses the root at startup; no tool
 // accepts a filesystem root, shell command, SQL statement or credential.
 @derive(std.Json)
@@ -19,6 +24,7 @@ priv struct AuthorHost {
     config:str
     readonly:bool
     agent:bool = false
+    writer:str = ""
 }
 
 // The standalone CLI and get_guide resolve the same embedded catalog. Neither
@@ -103,17 +109,19 @@ priv fn guide_main(args:Vec<str>) -> u8 needs { std.sys.Stdio } {
     }
 }
 
-priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
+priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture } {
     let root = "Adria.workspace"
     let config = ""
     let readonly = false
     let agent = false
+    let writer = ""
     let i = 1u64
     while i < args.len() {
         if args[i] == "--workspace" && i+1 < args.len() { i+=1; root=args[i].clone() }
         else if args[i] == "--tools" && i+1 < args.len() { i+=1; config=std.sys.Fs.resolve(args[i]) ?? return 2 }
         else if args[i] == "--read-only" { readonly=true }
         else if args[i] == "--agent" { agent=true }
+        else if args[i]=="--writer" && i+1<args.len() { i+=1; writer=args[i].clone() }
         else {
             std.sys.Stdio.eprintln("Usage: adria --mcp [--workspace DIR] [--tools FILE] [--read-only]")
             return 2
@@ -125,13 +133,13 @@ priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdi
         std.sys.Stdio.eprintln("Open or initialize the workspace first: adria --init-workspace $root")
         return 2
     }
-    let host = AuthorHost { root:move path,exe:exe.clone(),config:move config,readonly,agent }
+    let host = AuthorHost { root:move path,exe:exe.clone(),config:move config,readonly,agent,writer:move writer }
     try { author_stdio(host)?; 0u8 } catch {
         _ => { std.sys.Stdio.eprintln("Adria MCP: could not start or serve the stdio session."); 1u8 }
     }
 }
 
-priv fn author_stdio(host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock }
+priv fn author_stdio(host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture }
     fails { mcp.Error,mcp.stdio.Error,std.json.Bad } {
     let specs = std.json.decode<Vec<AuthorTool>>(worker.author_tools())?
     let tools:Vec<mcp.Tool> = []
@@ -166,7 +174,7 @@ priv fn author_stdio(host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.sys.P
 }
 
 priv fn author_dispatch(host:AuthorHost,specs:Vec<AuthorTool>,call:mcp.Tool.Call) -> mcp.Tool.Result
-    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
+    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture } {
     for spec in specs {
         if spec.name != call.name || (spec.write && host.readonly) || (host.agent && spec.destructive) { continue }
         let text = try {
@@ -175,6 +183,10 @@ priv fn author_dispatch(host:AuthorHost,specs:Vec<AuthorTool>,call:mcp.Tool.Call
             keys(args,spec.fields)?
             for field in spec.required {
                 if args.get_field(field)?.is_none() { fail kit.InvalidBoard { message:"Missing argument: $field" } }
+            }
+            if spec.name.starts_with("screenshot_") {
+                let png=author_screenshot(host,args,spec.name=="screenshot_app")?
+                return mcp.Tool.Result { content:[.Image { data_base64:move png,mime_type:"image/png" }] }
             }
             author_call(host,spec,args)?
         } catch {
@@ -291,10 +303,25 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
         s.board=updated(s.board,std.json.Writer.finish(move out))?
     } else {
         let scope = if host.config.is_empty() { "@${host.root}" } else { host.config.clone() }
-        init_mcp(mut s,scope)
-        if op=="render_app" || op=="update_state" {
+        if op=="get_errors" {
+            let errors:Vec<str>=[]
+            for i in 0..s.board.widgets.len() {
+                let w=s.board.widgets[i]
+                if (!id.is_empty() && w.id!=id) || !named_page_program(w.program) { continue }
+                let probe=State { board:s.board.clone(),save_path:host.root.clone(),revision:s.revision,scripts:true,executable:host.exe.clone() }
+                let draft=s.board.clone()
+                stage_mount(mut probe,move draft,i)
+                probe.protect_draft_state=true
+                author_render(mut probe) catch { kit.InvalidBoard { message } => {
+                    errors.push("{\"id\":${std.json.encode(w.id)},\"message\":${std.json.encode(message)}}")
+                } }
+            }
+            return "{\"revision\":${s.revision},\"errors\":[${std.text.join(errors,",")}]}"
+        }
+        if op!="simulate_action" && op!="inspect_layout" { init_mcp(mut s,scope) }
+        if kit.one_of(op,["render_app","update_state","simulate_action","inspect_layout"]) {
             let i = index ?? fail kit.InvalidBoard {}
-            if op=="update_state" {
+            if op=="update_state" || (op=="simulate_action" && args.get_field("state")?.is_some()) {
                 let fields = raw(args.field("state")?)?
                 s.board=updated(s.board,"{\"update\":${std.json.encode(id)},\"state\":$fields}")?
             }
@@ -310,6 +337,35 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
             stage_source(mut s,program,defaults,replace,true)?
         } else { fail kit.InvalidBoard { message:"Unsupported operation: $op" } }
         if s.busy { author_render(mut s)? }
+        if op=="simulate_action" {
+            let i=index ?? fail kit.InvalidBoard {}
+            let action=args.field("action")?.as_str()?
+            if !(action.starts_with("onClick:") || action.starts_with("onChange:") || action.starts_with("onSubmit:")) ||
+                !widget_json(s.board.widgets[i]).contains("\"script\":${std.json.encode(action)}") {
+                fail kit.InvalidBoard { message:"Use a script callback from render_app." }
+            }
+            s.selected=.Some(i)
+            s.request=action.clone()
+            s.busy=true
+            author_render(mut s)?
+        }
+        if op=="inspect_layout" {
+            let i=index ?? fail kit.InvalidBoard {}
+            let (width,height)=viewport(args)?
+            let warnings:Vec<str>=[]
+            focus(mut s,i)
+            s.progress=1.0
+            let scene=ui.Scene.new<Msg>(width,height)
+            let shell=ui.Window.headless(.Dark)
+            let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
+            for issue in ui.lint_layout_frame(scene,shell.core.fb,ui.LayoutLintConfig { viewport:ui.Rect { x:0.0,y:0.0,w:width,h:height } }) {
+                if warnings.len()>=64 { break }
+                let r=issue.rect
+                warnings.push("${issue.detail} at (${r.x},${r.y}) size ${r.w} × ${r.h}")
+            }
+            layout_warnings(s.board.widgets[i].detail,"detail",width-64.0,mut warnings)
+            return "{\"revision\":${s.revision},\"width\":$width,\"height\":$height,\"warnings\":${std.json.encode(warnings)}}"
+        }
         if op=="create_app" || op=="duplicate_app" { author_layout(mut s.board,target,args)? }
         if !spec.write {
             let i = find_widget(s.board,target) ?? fail kit.InvalidBoard {}
@@ -317,12 +373,87 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
         }
     }
     let snapshot = board_json(s.board)
-    persist_workspace(mut s,move snapshot)?
+    persist_workspace(mut s,move snapshot,host.writer)?
     // Publish only after source, database and manifest are all committed.
     // A failed notification must never make an agent retry a committed write.
     let notified = try { write_document("${host.root}/.adria-revision","${s.revision}")?; true }
         catch { std.sys.IoError { .. } => false }
     "{\"revision\":${s.revision},\"id\":${std.json.encode(target)},\"saved\":true,\"notified\":$notified}"
+}
+
+priv fn viewport(args:std.json.Cursor) -> (f32,f32) fails { std.json.Bad,kit.InvalidBoard } {
+    let width=args.i64_or("width",1080)?
+    let height=args.i64_or("height",790)?
+    if width<360 || width>1600 || height<360 || height>1200 { fail kit.InvalidBoard { message:"Use width 360–1600 and height 360–1200." } }
+    (width.to_f32(),height.to_f32())
+}
+
+priv fn author_screenshot(host:AuthorHost,args:std.json.Cursor,app:bool) -> str
+    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture }
+    fails { std.sys.IoError,std.Malformed,std.json.Bad,bsqlite.Error,kit.InvalidBoard } {
+    let (width,height)=viewport(args)?
+    let s=State { board:Board { title:"",widgets:[] },save_path:host.root.clone(),revision:0,scripts:true,executable:host.exe.clone() }
+    read_workspace(mut s)?
+    s.camera.width=width
+    s.camera.height=height
+    if app {
+        let i=find_widget(s.board,args.field("id")?.as_str()?) ?? fail kit.InvalidBoard { message:"Unknown app." }
+        if named_page_program(s.board.widgets[i].program) {
+            let draft=s.board.clone()
+            stage_mount(mut s,move draft,i)
+            s.protect_draft_state=true
+            author_render(mut s)?
+        }
+        focus(mut s,i)
+        s.progress=1.0
+    } else {
+        if mount_workspace(mut s).is_some() { fail kit.InvalidBoard { message:"Canvas mount failed. Check get_errors." } }
+        fit(mut s)
+    }
+    let scene=ui.Scene.new<Msg>(width,height)
+    let total=width.to_u64()*height.to_u64()*4
+    let pixels:buf<u8>=std.buf.filled<u8>(total,0)
+    let bytes=std.buf.slice_u8_mut(mut pixels,0,total)
+    if std.os.macos() {
+        let window=ui.Window.open(width,height,"Adria",.Dark,.Headless { scale:.Scale1x })
+        if !window.is_open() { fail kit.InvalidBoard { message:"Headless renderer unavailable." } }
+        defer window.close()
+        let frame=scene.step_host_with(s,mut window,draw)
+        let _=window.present_offscreen(mut scene,frame,false)
+        if window.pixel_size().byte_len()!=total || window.read_pixels(mut bytes)!=total { fail kit.InvalidBoard { message:"Could not read rendered pixels." } }
+    } else {
+        let shell=ui.Window.headless(.Dark)
+        let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
+        let fb=shell.core.fb
+        let text=if fb.text.is_empty() { scene.slab.v.decl.bytes.view_of() } else { fb.text.view_of() }
+        if Capture.paint(width.to_i32(),height.to_i32(),fb.quads.view_of(),fb.runs.view_of(),text,fb.clips.view_of(),fb.strokes.view_of(),mut bytes)!=1 {
+            fail kit.InvalidBoard { message:"Software capture unavailable." }
+        }
+    }
+    let rgba=std.bytes.Bytes.with_capacity(total)
+    for i in 0..total/4 {
+        rgba.push_byte(bytes[i*4+2])
+        rgba.push_byte(bytes[i*4+1])
+        rgba.push_byte(bytes[i*4])
+        rgba.push_byte(255)
+    }
+    let png=image.png_encode(image.Image { w:width.to_u32(),h:height.to_u32(),pixels:std.bytes.Bytes.into_vec(move rgba) }) ?? fail kit.InvalidBoard { message:"PNG encoding failed." }
+    std.enc.base64_str(png.view_of(),.Standard)
+}
+
+priv fn layout_warnings(node:kit.Node,path:str,width:f32,mut warnings:Vec<str>) {
+    if warnings.len()>=64 { return }
+    let child_width=width
+    if !node.kids.is_empty() && (node.kind=="row" || node.kind=="grid") {
+        let count=if node.kind=="grid" { std.num.min(node.columns,node.kids.len()) } else { node.kids.len() }
+        let fit=std.num.max(1u64,((width+node.gap)/(node.min_width+node.gap)).to_u64())
+        if fit<count { warnings.push("$path: ${node.kind} may wrap ($fit of $count columns fit).") }
+        child_width=(width+node.gap)/std.num.min(count,fit).to_f32()-node.gap
+    }
+    if node.kind=="table" && !node.rows.is_empty() && node.rows[0].len().to_f32()*88.0>width {
+        warnings.push("$path: narrow table; check column clipping or horizontal scrolling.")
+    }
+    for i in 0..node.kids.len() { layout_warnings(node.kids[i],"$path.${node.kind}[$i]",child_width,mut warnings) }
 }
 
 priv fn author_layout(mut board:Board,id:str,item:std.json.Cursor) fails { kit.InvalidBoard,std.json.Bad } {

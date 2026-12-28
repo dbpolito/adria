@@ -78,7 +78,7 @@ async function collect(wait){
     if(page.pending.get(key)!==ticket) continue
     page.pending.delete(key)
     if(page.cache.size>=16) page.cache.delete([...page.cache.keys()][0])
-    page.cache.set(key,item)
+    page.cache.set(key,{...item,received:Number(await io("now"))})
   }
 }
 async function render(line){
@@ -109,6 +109,16 @@ async function render(line){
   for(const key of out.refresh){p.cache.delete(key);p.pending.delete(key)}
   check(out.keys.length<=8,"Use at most eight queries per page")
   let loading=r.defer && out.searched
+  let delay=0
+  const now=out.intervals.length?Number(await io("now")):0
+  for(const [key,every] of out.intervals){
+    check(Number.isInteger(every) && every>=10 && every<=86400,"Invalid query interval")
+    const item=p.cache.get(key)
+    if(!item) continue
+    const remaining=Math.min(every,item.received+every-now)
+    if(remaining<=0) p.cache.delete(key)
+    else delay=delay?Math.min(remaining,delay):remaining
+  }
   for(const key of out.keys){
     if(p.cache.has(key)) continue
     loading=true
@@ -125,7 +135,7 @@ async function render(line){
   }
   if(out.request) return "@"+JSON.stringify(out.request)
   const reply=await runPage("",{inputJSON:line,outputJSON:JSON.stringify(out.patches)},null)
-  return (loading?"~":"")+reply
+  return (loading?"~":delay && !r.wait?"^"+delay+":":"")+reply
 }
 
 if(mode==="--manage"){

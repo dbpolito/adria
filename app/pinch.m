@@ -3,6 +3,40 @@
 #import <PDFKit/PDFKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <MapKit/MapKit.h>
+#import <Security/Security.h>
+
+int32_t adria_vault(int32_t op, const uint8_t *key, size_t n, const uint8_t *value, size_t len,
+                    uint8_t *out, size_t cap) {
+    @autoreleasepool {
+        if (n != 64 || len > cap) return -1;
+        NSString *account = [[NSString alloc] initWithBytes:key length:n encoding:NSASCIIStringEncoding];
+        NSMutableDictionary *q = [@{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,
+            (__bridge id)kSecAttrService:@"org.adria.mcp", (__bridge id)kSecAttrAccount:account} mutableCopy];
+        OSStatus status;
+        if (op == 0) {
+            q[(__bridge id)kSecReturnData] = @YES;
+            CFTypeRef result = NULL;
+            status = SecItemCopyMatching((__bridge CFDictionaryRef)q, &result);
+            if (status == errSecItemNotFound) return 0;
+            if (status != errSecSuccess) return -1;
+            NSData *data = CFBridgingRelease(result);
+            if (data.length > cap) return -1;
+            memcpy(out, data.bytes, data.length);
+            return (int32_t)data.length;
+        }
+        if (op == 2) {
+            status = SecItemDelete((__bridge CFDictionaryRef)q);
+            return status == errSecSuccess || status == errSecItemNotFound ? 0 : -1;
+        }
+        NSDictionary *fields = @{(__bridge id)kSecValueData:[NSData dataWithBytes:value length:len]};
+        status = SecItemUpdate((__bridge CFDictionaryRef)q, (__bridge CFDictionaryRef)fields);
+        if (status == errSecItemNotFound) {
+            [q addEntriesFromDictionary:fields];
+            status = SecItemAdd((__bridge CFDictionaryRef)q, NULL);
+        }
+        return status == errSecSuccess ? 0 : -1;
+    }
+}
 
 // Resolve this executable for worker launches and gallery pages, even when a
 // snapshot was opened from a different working directory.

@@ -13,6 +13,22 @@ priv struct Assistant {
     model:str = ""
     permission:str = ""
     decision:str = ""
+    messages:Vec<ChatLine> = []
+    changes:str = ""
+    backup:str = ""
+    undo_revision:i64 = 0
+    writer:str = ""
+    undo:bool = false
+    expanded:bool = false
+    minimized:bool = false
+    readonly:bool = false
+}
+
+priv struct ChatLine { role:str,text:str }
+
+priv fn chat(mut ai:Assistant,role:str,text:str) {
+    if ai.messages.len()>=80 { let _=ai.messages.remove(0) ?? ChatLine { role:"",text:"" } }
+    ai.messages.push(ChatLine { role:role.clone(),text:text.clone() })
 }
 
 priv struct State {
@@ -128,6 +144,12 @@ priv enum Msg {
     PickAgent(u64)
     PickModel(u64)
     NewChat
+    ToggleChat
+    ToggleAccess
+    SelectElement(str)
+    ToggleChanges
+    UndoTurn
+    RetryTurn
     Permission(bool)
     Inspect
     InspectPart(str)
@@ -149,6 +171,9 @@ priv fn reset_chat(mut s:State) {
     s.ai.picker=""
     s.ai.models.clear()
     s.ai.model=""
+    s.ai.messages.clear()
+    s.ai.changes=""
+    s.ai.undo_revision=0
     s.session=""
     s.notice=""
     s.feedback=""
@@ -156,6 +181,8 @@ priv fn reset_chat(mut s:State) {
 
 priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     if s.busy && s.stage is .GenerateBoard {
+        if msg is .ToggleChat || msg is .Palette { s.ai.minimized=!s.ai.minimized }
+        if msg is .ToggleChanges { s.ai.expanded=!s.ai.expanded }
         if msg is .Back { s.cancel_agent=true }
         if msg is .Permission(allow) && !s.ai.permission.is_empty() {
             s.ai.decision=if allow { "allow" } else { "deny" }
@@ -406,6 +433,24 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             }
         }
         .NewChat => reset_chat(mut s)
+        .ToggleChat => s.palette=false
+        .ToggleAccess => {
+            s.ai.readonly=!s.ai.readonly
+            reset_chat(mut s)
+        }
+        .SelectElement(path) => {
+            s.ai.picker=""
+            s.prompt="For $path: ${s.prompt}"
+            cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
+        }
+        .ToggleChanges => s.ai.expanded=!s.ai.expanded
+        .UndoTurn => s.ai.undo=true
+        .RetryTurn => {
+            for j in 0..s.ai.messages.len() {
+                let line=s.ai.messages[s.ai.messages.len()-1-j]
+                if line.role=="You" { s.prompt=line.text.clone(); break }
+            }
+        }
         .PickModel(i) => {
             s.ai.picker=""
             if i<s.ai.models.len() { s.ai.model=s.ai.models[i].clone() }
@@ -458,6 +503,9 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 return move cmds
             }
             s.request = move request
+            s.ai.minimized=false
+            s.ai.expanded=false
+            chat(mut s.ai,"You",s.request)
             s.palette = false
             s.cancel_agent = false
             s.feedback = ""
@@ -483,9 +531,10 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, std.sys.Host, std.sys.Threads.Live, Trackpad } {
+    provide { ui.WindowHost, std.sys.Host, std.sys.Threads.Live, Trackpad, Vault, Capture } {
         let args = std.os.args()
         if !args.is_empty() && args[0]=="guide" { return guide_main(args) }
+        if !args.is_empty() && kit.one_of(args[0],["--backup-workspace","--restore-workspace","--export-template"]) { return archive_command(args) }
         if args.len() == 1 && args[0] == "--worker" {
             return worker.serve() catch { std.sys.IoError { .. } => 1 }
         }
@@ -677,6 +726,13 @@ pub fn main() -> u8 {
                 state.busy = true
             }
             let changed = false
+            if state.ai.undo && !state.busy {
+                state.ai.undo=false
+                let old=std.mem.replace(mut pending,.None)
+                if move old is .Some(child) { std.sys.IoChild.abort(move child) }
+                undo_turn(mut state)
+                scene.invalidate()
+            }
             if state.ai.reset {
                 let old=std.mem.replace(mut generation,.None)
                 if move old is .Some(child) { std.sys.IoChild.abort(move child) }

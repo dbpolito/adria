@@ -82,7 +82,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                 }
             }
         }
-        if s.palette { composer(s, width, mut v) }
+        if s.palette || (s.busy && s.stage is .GenerateBoard && !s.ai.minimized) { composer(s, width, mut v) }
         if !s.ai.permission.is_empty() {
             let shade=v.style(ui.Style { overlay:true,bg:.Some(ui.Color.from_rgb(0x040713,0.8)) })
             v.col("agent-permission",ui.Box { style:shade,h:.Fill,align:.Center,justify:.Center }) { mut v =>
@@ -338,21 +338,37 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     }
 }
 
+priv fn element_choices(node:kit.Node,path:str,mut v:ui.View<Msg>) {
+    let label=if node.key.is_empty() { node.kind.clone() } else { "${node.kind} · ${node.key}" }
+    v.row(path,ui.Box { align:.Center,gap:8.0 }) { mut v =>
+        kit.toolbar_button(mut v,"choose",label,false,.SelectElement("$path ($label)"))
+        v.text_box("path",path,.Fill,.Hug,kit.font(mut v,12.0,kit.MUTED,false))
+    }
+    for i in 0..node.kids.len() { element_choices(node.kids[i],"$path.${node.kind}[$i]",mut v) }
+}
+
 priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
-    let shade = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0x040713, 0.64)) })
-    v.col("shade", ui.Box { style: shade, h: .Fill, justify: .Center, align: .Center }) { mut v =>
+    let shade = v.style(ui.Style { overlay: true })
+    v.col("shade", ui.Box { style: shade, h: .Fill, align: .End }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
         let panel = v.style(ui.Style { fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0), ..kit.surface(kit.Theme {},12.0) })
-        v.col("palette", ui.Box { w: .Fixed(std.num.min(620.0, width - 44.0)), gap: 16.0, style: panel }) { mut v =>
+        v.col("palette", ui.Box { w: .Fixed(std.num.min(460.0,width)), h:.Fill,gap:12.0, style: panel }) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 v.text("title","Ask AI",kit.font(mut v,19.0,kit.INK,true))
                 kit.toolbar_button(mut v,"agent","${s.ai.names[s.ai.index]}  ›",false,.AgentPicker("agent"))
-                if !s.session.is_empty() { kit.toolbar_button(mut v,"new","New chat",false,.NewChat) }
+                if !s.busy && !s.ai.messages.is_empty() { kit.toolbar_button(mut v,"new","New chat",false,.NewChat) }
                 v.space()
-                kit.toolbar_button(mut v, "close", if s.ai.picker.is_empty() { "Esc   ×" } else { "Back" }, false, .Back)
+                if s.busy { kit.toolbar_button(mut v,"hide","Hide",false,.ToggleChat) }
+                else { kit.toolbar_button(mut v, "close", if s.ai.picker.is_empty() { "Esc   ×" } else { "Back" }, false, .Back) }
             }
             if !s.ai.picker.is_empty() {
+                if s.ai.picker=="element" && s.selected is .Some(i) {
+                    v.scroll("elements",ui.Box { h:.Fill,gap:6.0 }) { mut v =>
+                        element_choices(s.board.widgets[i].detail,"detail",mut v)
+                    }
+                    return
+                }
                 let agents=s.ai.picker=="agent"
                 v.text("choose",if agents { "Switching agents starts a new chat." } else { "Choose a model for your next message." },kit.font(mut v,13.0,kit.MUTED,false))
                 v.scroll("choices",ui.Box { h:.Fixed(230.0),gap:6.0 }) { mut v =>
@@ -377,12 +393,35 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                     if s.ai.models.len()>1 { kit.toolbar_button(mut v,"next","Change model",false,.AgentPicker("model")) }
                 }
             }
+            v.scroll("thread",ui.Box { h:.Fill,gap:8.0 }) { mut v =>
+                if s.ai.expanded && !s.ai.changes.is_empty() {
+                    v.text_box("changes",s.ai.changes,.Fill,.Hug,kit.font(mut v,12.0,kit.INK,false))
+                }
+                for j in 0..s.ai.messages.len() {
+                    let line=s.ai.messages[s.ai.messages.len()-1-j]
+                    if line.role=="Tool" && !s.ai.expanded { continue }
+                    v.text("role-$j",line.role,kit.font(mut v,12.0,kit.LILAC,true))
+                    v.text_box("body-$j",line.text,.Fill,.Hug,kit.font(mut v,14.0,kit.INK,false))
+                }
+            }
+            if !s.ai.messages.is_empty() {
+                v.row("history",ui.Box { gap:6.0 }) { mut v =>
+                    kit.toolbar_button(mut v,"details",if s.ai.expanded { "Hide details" } else { "Tools & changes" },false,.ToggleChanges)
+                    if s.busy { kit.toolbar_button(mut v,"stop","Stop",false,.Back) }
+                    else {
+                        kit.toolbar_button(mut v,"retry","Retry",false,.RetryTurn)
+                        if s.ai.undo_revision>0 && s.ai.undo_revision==s.revision { kit.toolbar_button(mut v,"undo","Undo turn",false,.UndoTurn) }
+                    }
+                }
+            }
+            if s.busy { return }
             let field = v.style(ui.Style { bg: .Some(kit.ink(0x1b1d21)), radius: 8.0, color: .Some(kit.field_ink(kit.Theme {},s.prompt)), pad: ui.Insets.xy(14.0, 8.0) })
             v.field("prompt", if s.selected.is_some() { "Change this page…" } else { "Build a new page…" }, s.prompt, ui.FieldSpec { style: field, h: .Fixed(46.0) },
                 { move text => .Edit(move text) })
             if !s.busy && s.selected is .Some(index) {
                 v.row("context",ui.Box { gap:8.0 }) { mut v =>
-                    kit.toolbar_button(mut v,"remix","Remix ${s.board.widgets[index].title}",false,.Remix)
+                    kit.toolbar_button(mut v,"element","Select element",false,.AgentPicker("element"))
+                    kit.toolbar_button(mut v,"remix","Remix",false,.Remix)
                     if s.scripts { kit.toolbar_button(mut v,"local",if std.os.macos() { "Edit code   ⌘E" } else { "Edit code   Ctrl+E" },false,.EditPage) }
                 }
             }
@@ -390,12 +429,13 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 if std.os.macos() { "⌘I   Inspect page      ⌘L   Switch appearance" } else { "Ctrl+I   Inspect page      Ctrl+L   Switch appearance" }
             } else { "Try: Build an interactive savings goal with a slider and a progress ring." }
             v.text_box("hint", hint, .Fill, .Hug, kit.font(mut v, 13.0, kit.MUTED, false))
-            v.text_box("scope", "${s.ai.names[s.ai.index]} can read and edit the whole workspace. Saves are immediate. The agent’s own tools and permissions also apply.", .Fill, .Hug, kit.font(mut v, 12.0, kit.MUTED, false))
+            v.text_box("scope", if s.ai.readonly { "Adria tools are read-only. The agent’s own permissions still apply." } else { "Edits save immediately. The agent’s own permissions also apply." }, .Fill, .Hug, kit.font(mut v, 12.0, kit.MUTED, false))
             v.row("actions", ui.Box { align: .Center }) { mut v =>
                 if !s.busy {
                     if !s.external || s.toolkit { kit.toolbar_button(mut v, "reset", "Reset demo", false, .Reset) }
+                    kit.toolbar_button(mut v,"access",if s.ai.readonly { "Read only" } else { "Allow edits" },false,.ToggleAccess)
                     v.space()
-                    kit.toolbar_button(mut v, "send", "Generate   ↵", true, .Generate)
+                    kit.toolbar_button(mut v, "send", "Send   ↵", true, .Generate)
                 }
             }
             v.key(.Enter, ui.Mods {}, .Generate)

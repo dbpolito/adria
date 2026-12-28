@@ -149,14 +149,14 @@ priv fn close_pipe(move pipe:ToolPipe) {
 
 priv linear struct Loader { boot:ToolBoot,dir:str,pipe:ToolPipe,environment:std.sys.EnvMap }
 
-priv fn load_tools(move loader:Loader) -> u8 needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Net,std.sys.Poll,std.sys.Random,std.sys.TlsRoots,std.sys.Dns } {
+priv fn load_tools(move loader:Loader) -> u8 needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Net,std.sys.Poll,std.sys.Random,std.sys.TlsRoots,std.sys.Dns,Vault } {
     let Loader { boot,dir,pipe,environment } = move loader
     let code = tools_loop(boot,dir,pipe,environment)
     close_pipe(move pipe)
     code
 }
 
-priv fn tools_main(args:Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Net,std.sys.Poll,std.sys.Random,std.sys.TlsRoots,std.sys.Dns,std.sys.Env,std.sys.Threads } {
+priv fn tools_main(args:Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Net,std.sys.Poll,std.sys.Random,std.sys.TlsRoots,std.sys.Dns,std.sys.Env,std.sys.Threads,Vault } {
     let home = std.sys.Env.var(if std.os.windows() { "USERPROFILE" } else { "HOME" }) ?? ""
     let dir = "$home/.adria"
     let scoped = args[0] == "--manage" && args[1].starts_with("@")
@@ -211,7 +211,7 @@ priv fn tools_main(args:Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Process,std.s
     }
 }
 
-priv fn tools_loop(boot:ToolBoot,dir:str,pipe:ToolPipe,environment:std.sys.EnvMap) -> u8 needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Net,std.sys.Poll,std.sys.Random,std.sys.TlsRoots,std.sys.Dns } {
+priv fn tools_loop(boot:ToolBoot,dir:str,pipe:ToolPipe,environment:std.sys.EnvMap) -> u8 needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Net,std.sys.Poll,std.sys.Random,std.sys.TlsRoots,std.sys.Dns,Vault } {
     let file = boot.file.clone()
     let root = std.path.parent(file.replace("\\","/")) ?? "."
     let vm = worker.bridge()
@@ -285,7 +285,12 @@ priv fn tools_loop(boot:ToolBoot,dir:str,pipe:ToolPipe,environment:std.sys.EnvMa
         } else if op == "env" {
             value = environment.get(input) ?? ""
         } else if op == "auth" && dir!="/.adria" {
-            value = auth_store(dir,input) catch { _ => { failed=true; std.sys.Stdio.eprintln("MCP credential storage failed"); "Cannot access ~/.adria/auth.sqlite." } }
+            value = try {
+                let store=environment.get("ADRIA_CREDENTIAL_STORE") ?? "sqlite"
+                if store=="system" { system_auth(input)? }
+                else if store=="sqlite" { auth_store(dir,input)? }
+                else { fail kit.InvalidBoard {} }
+            } catch { _ => { failed=true; std.sys.Stdio.eprintln("MCP credential storage failed"); "Cannot access the selected OAuth credential store." } }
         } else if op == "now" {
             value = "${std.sys.Clock.wall().ns / 1_000_000_000}"
         } else if op == "random" {

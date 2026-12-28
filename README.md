@@ -165,6 +165,34 @@ The executable includes a guide you can read offline, even outside a workspace:
 Use `./adria guide skill` to see the instructions available to agents.
 The [MCP guide tools](MCP.md#embedded-reference) use the same catalog.
 
+### Checkpoints and portable workspaces
+
+Ask AI saves a full checkpoint under `DIR/.adria-history/` before each
+turn. **Tools & changes** shows the latest source and layout differences.
+**Undo turn** restores source, layout and bindings if no other writer
+intervened. Applied migrations, database records and removed app directories
+stay on disk. Remote actions cannot be undone. To recover records, open a
+separate restored copy:
+
+```sh
+./adria --backup-workspace Team Team-backup
+./adria --restore-workspace Team-backup Team-recovered
+./adria --workspace Team-recovered
+./adria --export-template Team Team.json
+./adria --import-workspace NewTeam Team.json
+```
+
+Use a new destination each time. Backups include SQLite, `apps`, `assets`
+and the canvas manifest. They can contain personal data. Keep them private
+and remove old checkpoints when no longer needed. They exclude connection
+profiles and nested history. JavaScript templates include source, linked
+pages, migrations, defaults and layout. Review code and seed data before
+sharing. Live drafts, assets and existing database rows stay local.
+
+Reopening a workspace completes interrupted file publication using
+`.adria-pending` and the committed SQLite revision. Preserve that file
+if recovery reports a conflicting manual edit.
+
 ### Let an agent edit the canvas
 
 Run `./adria --mcp --workspace /absolute/path/to/team` as a local stdio

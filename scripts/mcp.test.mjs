@@ -16,7 +16,7 @@ async function manager(t,config={}){
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const file=join(dir,'tools.json')
   await writeFile(file,JSON.stringify(config))
-  const env={...process.env,PATH:dir,HOME:dir,USERPROFILE:dir}
+  const env={...process.env,PATH:dir,HOME:dir,USERPROFILE:dir,ADRIA_CREDENTIAL_STORE:process.env.ADRIA_TEST_VAULT?'system':'sqlite'}
   const run=async(op,options={})=>{
     const {stdout}=await promisify(execFile)(app,['--manage',file,JSON.stringify({op,name:'demo',...options})],{env,timeout:15000})
     return JSON.parse(stdout)
@@ -109,6 +109,12 @@ test('native OAuth discovery, PKCE, SQLite refresh and sign-out',{skip:process.p
   assert.equal((await run('connect')).ok,true)
   assert.equal(refreshes,1)
   const path=join(dir,'.adria','auth.sqlite')
+  if(process.env.ADRIA_TEST_VAULT){
+    assert.equal((await run('logout')).rows[0].signed,false)
+    await assert.rejects(stat(path),{code:'ENOENT'})
+    assert.match((await run('connect')).message,/Sign in required/)
+    return
+  }
   assert.equal((await stat(path)).mode&0o077,0)
   const db=new DatabaseSync(path)
   t.after(()=>db.close())

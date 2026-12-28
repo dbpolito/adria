@@ -48,6 +48,53 @@ async function client(t,root,...flags){
   return {call,tools,request}
 }
 
+test('private backup retains bindings while template starts from defaults',async t=>{
+  const root=await workspace(t)
+  const {call}=await client(t,root)
+  const {revision}=await call('get_canvas')
+  const source=`export default function Notes({ui,state}) { return ui.text(state.note) }
+export const defaults = {"note":"start"}`
+  const created=await call('create_app',{source,revision})
+  await call('update_state',{revision:created.revision,id:'notes',state:{note:'private'}})
+  const backup=root+'-backup', copy=root+'-copy', template=root+'.json'
+  execFileSync(app,['--backup-workspace',root,backup])
+  execFileSync(app,['--export-template',root,template])
+  assert.doesNotMatch(await readFile(template,'utf8'),/private/)
+  execFileSync(app,['--import-workspace',copy,template])
+  for(const [dir,note] of [[copy,'start'],[backup,'private']]){
+    assert.equal(JSON.parse(execFileSync(app,['--compile-workspace',dir])).widgets[0].state.note,note)
+  }
+})
+
+test('simulate saved callbacks in isolation and diagnose render errors',async t=>{
+  const root=await workspace(t)
+  const {call,request}=await client(t,root)
+  const source=`export default function Count({ui,state}) {
+    return ui.column(ui.text(state.n),ui.button("Add").key("add").onClick(()=>state.n++))
+  }
+export const defaults = {"n":1}`
+  const {id,revision}=await call('create_app',{revision:1,source})
+  const result=await call('simulate_action',{id,action:'onClick:add',state:{n:9}})
+  assert.equal(result.widget.state.n,10)
+  assert.equal((await call('get_state',{id})).state.n,1)
+  assert.equal((await call('get_canvas')).revision,revision)
+  assert.deepEqual((await call('get_errors')).errors,[])
+  assert.equal((await call('inspect_layout',{id,width:420})).width,420)
+  await assert.rejects(call('screenshot_app',{id,width:1}),/width/)
+  if(process.env.ADRIA_TEST_CAPTURE){
+    for(const name of ['screenshot_app','screenshot_canvas']){
+      const result=await request('tools/call',{name,arguments:{...(name==='screenshot_app'?{id}:{}),width:640,height:480}})
+      assert.equal(result.content[0].type,'image',result.content[0].text)
+      const png=Buffer.from(result.content[0].data,'base64')
+      assert.equal(png.toString('ascii',1,4),'PNG')
+      assert.equal(png.readUInt32BE(16),640)
+      assert.equal(png.readUInt32BE(20),480)
+    }
+  }
+  await writeFile(join(root,'apps/count/index.js'),source.replace('ui.text','ui.invalid'))
+  assert.equal((await call('get_errors')).errors[0].id,id)
+})
+
 test('desktop agent cannot discover or invoke deletion',{timeout:30000},async t=>{
   const root=await workspace(t)
   const {call,tools}=await client(t,root,'--agent')

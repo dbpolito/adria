@@ -34,3 +34,13 @@ quality, exercise all callbacks or estimate a pass rate across repeated runs.
 
 The adapter reports failed tool events, including intentional diagnostics
 against a broken app. A failed call does not necessarily mean a retry.
+
+## Replay checks
+
+Reimporting the five compiled snapshots into separate workspaces allowed
+additional testing without another model request. `inspect_layout` reported
+no warnings at 420 px. The 640 × 780 Linux software previews showed the
+CRM form and the budget chart with their labels. With `simulate_action`,
+Reset returned 37 to zero, Add increased 37 to 38, a new contact appeared
+in the table, and a $12.25 expense appeared with a receipt. The issue
+service was offline during replay, so the refresh callback was unverified.

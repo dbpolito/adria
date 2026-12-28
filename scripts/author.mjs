@@ -34,6 +34,12 @@ tool("update_state","Patch live UI bindings and validate the resulting widget.",
 tool("database_schema","Read the app's SQLite table definitions and applied migration filenames.",{id},["id"])
 tool("validate_app","Test a proposed create or update in memory. Omit id for a new page. Returns the rendered widget without saving.",{id,source,files})
 tool("render_app","Mount a saved app and inspect its component tree and state. External queries are deferred.",{id},["id"])
+const viewport={width:{type:"integer",minimum:360,maximum:1600},height:{type:"integer",minimum:360,maximum:1200}}
+tool("simulate_action","Run a script callback from render_app with optional temporary bindings. No saves, external tools or confirmed writes.",{id,action:string,state:object},["id","action"])
+tool("get_errors","Mount each saved page in isolation and report current render errors without external tools.",{id})
+tool("inspect_layout","Estimate wrapping and width constraints for a saved page at a viewport size.",{id,...viewport},["id"])
+tool("screenshot_app","Render a saved app as a PNG with external tools disabled. May include private bindings.",{id,...viewport},["id"])
+tool("screenshot_canvas","Render the workspace as a PNG with external tools disabled. May include private bindings.",viewport)
 tool("list_connections","List configured connection names, status and effective tool grants for an app; omit id for a new app.",{id})
 tool("describe_tool","Discover the schema of one granted tool, e.g. linear.list_issues. Contacts its server without calling the tool.",{id,path:string},["path"])
 tool("get_guide","Omit topic for the authoring skill and topic index. Use a topic ID (database, integrations, traps), list, or ui.NAME for a builder reference.",{topic:string})

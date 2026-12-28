@@ -47,6 +47,17 @@ async function page(t,program,tools){
   return options=>run({id:'sample',action:'mount',widgets:[{id:'sample',program,state:{}}],...options})
 }
 
+test('a connected page can schedule a refresh without discarding fresh rows',async t=>{
+  let calls=0
+  const run=await page(t,`export default function Sample({ui,tools,query}) {
+    const entry=query("data",()=>tools.demo.list(),{every:60})
+    return ui.text(entry.data?.name??"Loading")
+  }`,[{path:'demo.list',kind:'read',call:()=>({name:'Row '+ ++calls})}])
+  assert.match(await run({wait:true}),/Row 1/)
+  assert.match(await run({}),/^\^(60|59):.*Row 1/)
+  assert.equal(calls,1)
+})
+
 test('queries compose async tools, discover paths and refresh explicitly',async t=>{
   const calls=[]
   const run=await page(t,`export default function Sample({ui,tools,query,search}) {

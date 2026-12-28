@@ -1,5 +1,56 @@
 namespace adria
 
+test "undo restores two changes from one writer and rejects mixed revisions" {
+    provide { std.sys.Host } {
+        std.test.with_temp_dir("adria-undo",{ dir =>
+            let root="$dir/team"
+            let s=State { board:Board { title:"",widgets:[] } }
+            assert workspace_command(["--init-workspace",root.clone()],mut s)==.Some(0)
+            s.ai.backup=checkpoint(s)?
+            s.ai.writer="test"
+            for title in ["One","Two"] {
+                s.board.title=title.clone()
+                let snapshot=board_json(s.board)
+                persist_workspace(mut s,move snapshot,"test")?
+            }
+            s.ai.undo_revision=s.revision
+            assert turn_changes(s,s.ai.backup)?.contains("Two")
+            restore_turn(mut s)?
+            assert s.board.title=="Adria" && s.revision==4
+            s.ai.backup=checkpoint(s)?
+            s.board.title="Other"
+            let snapshot=board_json(s.board)
+            persist_workspace(mut s,move snapshot,"other")?
+            s.ai.undo_revision=s.revision
+            undo_turn(mut s)
+            assert s.notice.contains("Another writer") && s.board.title=="Other"
+        })?
+    }
+}
+
+test "backups restore separately and interrupted publication follows the committed revision" {
+    provide { std.sys.Host } {
+        std.test.with_temp_dir("adria-recovery",{ dir =>
+            let root="$dir/team"
+            let s=State { board:Board { title:"Demo",widgets:[] } }
+            assert workspace_command(["--init-workspace",root.clone()],mut s)==.Some(0)
+            let backup=checkpoint(s)?
+            copy_workspace(backup,"$dir/restored",1)?
+            let file=Publication { app:"",name:"workspace.json",before:s.manifest.clone(),after:"{\"title\":\"After\",\"widgets\":[]}" }
+            let journal="$root/.adria-pending"
+            write_document(journal,std.json.encode(SaveIntent { revision:2,files:[file.clone()] }))?
+            read_workspace(mut s)?
+            assert s.board.title=="Adria" && !std.sys.Fs.exists(journal)?
+            write_document(journal,std.json.encode(SaveIntent { revision:1,files:[file.clone()] }))?
+            read_workspace(mut s)?
+            assert s.board.title=="After" && !std.sys.Fs.exists(journal)?
+            let original=State { board:Board { title:"",widgets:[] },save_path:"$dir/restored" }
+            read_workspace(mut original)?
+            assert original.board.title=="Adria"
+        })?
+    }
+}
+
 priv fn finish_database_action(mut s:State,mut worker:Option<std.sys.IoChild>) -> u64
     needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } {
     let queries = 0u64

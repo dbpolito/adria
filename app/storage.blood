@@ -21,6 +21,61 @@ priv fn write_document(path:str,text:str) needs { std.sys.Fs } fails { std.sys.I
     std.sys.Fs.write_atomic(path,bytes.view_of())?
 }
 
+// A committed revision is the decision to publish. The intent is written
+// under SQLite's writer lock before COMMIT, and replayed under that same
+// lock afterwards or on the next open. Never accept raw paths from disk.
+@derive(std.Json)
+priv struct Publication { app:str, name:str, before:str, after:str }
+@derive(std.Json)
+priv struct SaveIntent { revision:i64, files:Vec<Publication> }
+
+priv fn finish_publication(root:str,mut db:bsqlite.Database)
+    needs { std.sys.Fs } fails { std.sys.IoError,std.Malformed,std.json.Bad,bsqlite.Error,kit.InvalidBoard } {
+    let journal="$root/.adria-pending"
+    if !std.sys.Fs.exists(journal)? { return }
+    if std.sys.Fs.lstat(journal)?.kind!=.File { fail kit.InvalidBoard {} }
+    let bytes=std.sys.Fs.read_regular_bounded(journal,8*MAX_JSON)?
+    let intent=std.json.decode<SaveIntent>(bytes.to_str()?)?
+    let current=database_revision(mut db)?
+    if intent.revision==current+1 { std.sys.Fs.remove(journal)?; return }
+    if intent.revision!=current { fail kit.InvalidBoard { message:"Recovery revision mismatch. Preserve .adria-pending and restore a backup." } }
+    for item in intent.files {
+        let path="$root/workspace.json"
+        if !item.app.is_empty() {
+            let dir=app_directory(root,item.app)?
+            if !std.sys.Fs.exists(dir)? { std.sys.Fs.create_dir_mode(dir,448u32)? }
+            require_directory(dir)?
+            if item.name.is_empty() { continue }
+            path="$dir/index.js"
+            if item.name!="index.js" {
+                let stem=module_function(item.name)
+                if !(identifier(item.name) || (item.name=="migrations/$stem" && migration_stem(stem))) { fail kit.InvalidBoard {} }
+                let folder="$dir/${module_folder(item.name)}"
+                if !std.sys.Fs.exists(folder)? { std.sys.Fs.create_dir_mode(folder,448u32)? }
+                require_directory(folder)?
+                path="$folder/$stem.js"
+            }
+        } else if item.name!="workspace.json" { fail kit.InvalidBoard {} }
+        let existing=if std.sys.Fs.exists(path)? { workspace_file(path)? } else { "" }
+        if existing==item.after { continue }
+        if existing!=item.before { fail kit.InvalidBoard { message:"Recovery conflict in $path. Preserve the external edit before retrying." } }
+        write_document(path,item.after)?
+    }
+    std.sys.Fs.remove(journal)?
+}
+
+priv fn recover_workspace(root:str) needs { std.sys.Fs }
+    fails { std.sys.IoError,std.Malformed,std.json.Bad,bsqlite.Error,kit.InvalidBoard } {
+    if !std.sys.Fs.exists("$root/.adria-pending")? { return }
+    let path="$root/state.sqlite"
+    if std.sys.Fs.lstat(path)?.kind!=.File { fail kit.InvalidBoard {} }
+    let db=bsqlite.Database.open_rw(path)?
+    defer bsqlite.Database.close(move db)
+    let _=db.exec("BEGIN IMMEDIATE")?
+    finish_publication(root,mut db)?
+    let _=db.exec("COMMIT")?
+}
+
 priv fn read_live(path:str,mut revision:i64) -> Map<str,str> needs { std.sys.Fs }
     fails { std.sys.IoError,bsqlite.Error,std.Malformed,kit.InvalidBoard } {
     let data = Map.new<str,str>()
@@ -49,6 +104,7 @@ priv fn read_workspace(mut s:State) needs { std.sys.Fs }
     let root = s.save_path.clone()
     require_directory(root)?
     require_directory("$root/apps")?
+    recover_workspace(root)?
     s.manifest = workspace_file("$root/workspace.json")?
     let bytes = std.bytes.of_str(s.manifest)
     let docs = std.json.Cursor.new(bytes.view_of())
@@ -100,10 +156,13 @@ priv fn read_workspace(mut s:State) needs { std.sys.Fs }
     }
     if docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
     check_canvas(board_json(board))?
+    if std.sys.Fs.exists("$root/.adria-pending")? || s.manifest!=workspace_file("$root/workspace.json")? {
+        fail kit.InvalidBoard { message:"Workspace changed during load. Retry." }
+    }
     s.board = move board
 }
 
-priv fn persist_workspace(mut s:State,move snapshot:str) needs { std.sys.Fs }
+priv fn persist_workspace(mut s:State,move snapshot:str,writer:str="") needs { std.sys.Fs }
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
     check_canvas(snapshot)?
     let root = s.save_path.clone()
@@ -123,6 +182,8 @@ priv fn persist_workspace(mut s:State,move snapshot:str) needs { std.sys.Fs }
     let db = bsqlite.Database.open_rw(path)?
     defer bsqlite.Database.close(move db)
     let _ = db.exec("PRAGMA foreign_keys=ON; BEGIN IMMEDIATE")?
+    let writes:Vec<Publication>=[]
+    if std.sys.Fs.exists("$root/.adria-pending")? { fail kit.InvalidBoard { message:"Reopen the workspace to finish a pending save." } }
     if s.revision == 0 {
         let _ = db.exec("CREATE TABLE workspace(revision INTEGER NOT NULL); INSERT INTO workspace VALUES(1); CREATE TABLE app_state(id TEXT PRIMARY KEY, state TEXT NOT NULL)")?
     } else {
@@ -130,6 +191,10 @@ priv fn persist_workspace(mut s:State,move snapshot:str) needs { std.sys.Fs }
         let _ = db.exec("UPDATE workspace SET revision = revision + 1")?
     }
     db_catalog(mut db)?
+    if !writer.is_empty() {
+        let _=db.exec("CREATE TABLE IF NOT EXISTS adria_turn(revision INTEGER PRIMARY KEY,writer TEXT NOT NULL)")?
+        let _=db.exec_params("INSERT INTO adria_turn VALUES(${s.revision+1},?)",[db_text(writer)])?
+    }
     for item in s.pending_db {
         let changed_db = false
         let _ = db_query(mut db,item.app,item.query,mut changed_db)?
@@ -156,7 +221,8 @@ priv fn persist_workspace(mut s:State,move snapshot:str) needs { std.sys.Fs }
                 }
             }
         } else {
-            std.sys.Fs.create_dir_mode(dir,448u32)?
+            if std.sys.Fs.exists(dir)? { fail kit.InvalidBoard { message:"$dir already exists." } }
+            writes.push(Publication { app:w.id.clone(),name:"",before:"",after:"" })
         }
         if (code_changed || defaults_changed) && !w.program.is_empty() {
             let files = page_files(w.program)?
@@ -165,8 +231,7 @@ priv fn persist_workspace(mut s:State,move snapshot:str) needs { std.sys.Fs }
                 // Check all destinations before replacing any linked source.
                 for name in files.names {
                     let folder = "$dir/${module_folder(name)}"
-                    if !std.sys.Fs.exists(folder)? { std.sys.Fs.create_dir_mode(folder,448u32)? }
-                    require_directory(folder)?
+                    if std.sys.Fs.exists(folder)? { require_directory(folder)? }
                     let file = "$folder/${module_function(name)}.js"
                     if !before.names.contains(name) && std.sys.Fs.exists(file)? { fail kit.InvalidBoard { message:"$file already exists." } }
                 }
@@ -177,10 +242,16 @@ priv fn persist_workspace(mut s:State,move snapshot:str) needs { std.sys.Fs }
                     for k in 0..before.names.len() {
                         if before.names[k] == name && before.pages[k] == files.pages[j] { same = true }
                     }
-                    if !same { write_document(file,"${files.pages[j]}\n")? }
+                    if !same {
+                        let prior=if before.names.contains(name) { workspace_file(file)? } else { "" }
+                        writes.push(Publication { app:w.id.clone(),name:name.clone(),before:move prior,after:"${files.pages[j]}\n" })
+                    }
                 }
             }
-            if defaults_changed || before.entry != files.entry { write_document("$dir/index.js","${page_source(files.entry,w.initial_state)}\n")? }
+            if defaults_changed || before.entry != files.entry {
+                let prior=if before.entry.is_empty() { "" } else { workspace_file("$dir/index.js")? }
+                writes.push(Publication { app:w.id.clone(),name:"index.js",before:move prior,after:"${page_source(files.entry,w.initial_state)}\n" })
+            }
         }
         let state = stored_state(mut db,w,previous)?
         let params:Vec<bsqlite.OwnedVal> = [.Text(std.bytes.of_str(w.id)),.Text(std.bytes.of_str(state))]
@@ -192,11 +263,22 @@ priv fn persist_workspace(mut s:State,move snapshot:str) needs { std.sys.Fs }
             let _ = db.exec_params("DELETE FROM app_state WHERE id=?",params.view_of())?
         }
     }
+    if changed { writes.push(Publication { app:"",name:"workspace.json",before:s.manifest.clone(),after:layout.clone() }) }
+    let publishing=!writes.is_empty()
+    if publishing {
+        let intent=std.json.encode(SaveIntent { revision:s.revision+1,files:move writes })
+        if intent.len()>8*MAX_JSON { fail kit.InvalidBoard { message:"Save exceeds recovery limit." } }
+        write_document("$root/.adria-pending",intent)?
+    }
     let _ = db.exec("COMMIT")?
+    if publishing {
+        let _=db.exec("BEGIN IMMEDIATE")?
+        finish_publication(root,mut db)?
+        let _=db.exec("COMMIT")?
+    }
     s.pending_db.clear()
     s.revision += 1
     if changed {
-        write_document("$root/workspace.json",layout)?
         s.manifest = move layout
     }
     s.saved = move snapshot
