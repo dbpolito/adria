@@ -60,6 +60,14 @@ pub struct TableColumn {
 }
 
 pub struct Node {
+    horizontal:bool = false
+    preferred_width:f32 = 0.0
+    max_width:f32 = 1800.0
+    fixed_height:bool = false
+    item_height:f32 = 0.0
+    headers:Vec<Node> = []
+    drag_groups:Vec<str> = []
+    sortable:Vec<bool> = []
     column_defs: Vec<TableColumn> = []
     trail: Vec<str> = []
     dialog_title: str = ""

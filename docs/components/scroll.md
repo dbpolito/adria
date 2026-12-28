@@ -3,7 +3,7 @@ title: scroll
 ---
 # scroll
 
-Constrain children to a scroll area with `.height(130)`. Previews fall back to a column.
+Constrain children with `.height(130)`. Use `.horizontal().width(260)` for side-by-side panels. Group `ui.sortable(items, render).id(id).group("jobs").onMove(move)` children to drag between independently scrolling lists. See the layouts guide and Planner.
 
 <iframe title="Interactive scroll playground" src="../../assets/live/preview.html?scroll" loading="lazy" style="display:block;width:100%;height:678px;border:0;border-radius:12px"></iframe>
 
@@ -27,6 +27,8 @@ Type a dot after `ui.scroll(…)` in the editor for suggestions.
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
 | `.gap(points)` | Space between children, from 0 to 40. |
 | `.height(points)` | Set the height in points (48–1000). |
+| `.horizontal()` | Scroll children sideways, keeping their widths. Use .width(points) for the default child width. |
+| `.width(points)` | Preferred column width, or the default child width in a horizontal scroll (40–1800). |
 
 ## Snapshot schema
 

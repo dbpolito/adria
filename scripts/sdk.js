@@ -61,7 +61,7 @@ function renderPage(Page, context) {
             throw Error("rowActions needs one button, icon button, button group or dropdown per record")
           this.node.rowActions=value
         } else if(field==="confirmDiscard") this.node[field]=value ?? "Discard changes?"
-        else if(["clearable","copyable","readOnly"].includes(field)) this.node[field]=value ?? true
+        else if(["clearable","copyable","readOnly","horizontal"].includes(field)) this.node[field]=value ?? true
         else this.node[field] = value
         return this
       }
@@ -99,6 +99,7 @@ function renderPage(Page, context) {
   }
   const invalidProps = kind => {throw Error("ui."+kind+" does not accept props; use fluent modifiers")}
   // The build embeds the same component list used by OpenCode and the docs.
+  let boundList
   for (const kind of Object.keys(modifiers)) {
     let proto
     const create = value => {
@@ -109,7 +110,10 @@ function renderPage(Page, context) {
       if(proto.onClick || proto.onChange || proto.onSubmit || proto.onHover) pending.push(builder)
       return builder
     }
-    if(containers.includes(kind)) {
+    if(kind==="kanban") {
+      // The sortable recipe keeps the compact binding format for saved boards.
+      boundList=create
+    } else if(containers.includes(kind)) {
       ui[kind] = (...children) => {
         const nodes = children.length===1 && Array.isArray(children[0]) ? children[0] : children
         for(const child of nodes) if(!isComponent(child)) invalidProps(kind)
@@ -126,8 +130,14 @@ function renderPage(Page, context) {
   // preview and compact nodes, without walking unrelated data in the tree.
   const register = () => {
     let serial = 0
+    for(const {node} of pending) {
+      if(node.horizontal && node.scroll.some(child=>child.list)) compileLists(node,node.scroll)
+    }
     for(const builder of pending) {
       const options = builder.node
+      if(builder.parentList) continue
+      if(builder.list) compileLists(options,[builder])
+      if(options.horizontal || options.lists) options.key ??= "scroll-"+serial++
       if(page.density && builder.size && options.text===undefined && options.code===undefined)
         options.size ??= page.density
       if(options.onRemove) {
@@ -150,7 +160,7 @@ function renderPage(Page, context) {
         if(builder.mountChange && !options.onChange) options.onChange = {script:"mount"}
         if(builder.mountSubmit && !options.onSubmit) options.onSubmit = {script:"mount"}
       }
-      for(const hook of ["onClick","onCardClick","onChange","onSubmit","onHover"]) {
+      for(const hook of ["onClick","onCardClick","onChange","onSubmit","onHover","onMove"]) {
         if(typeof options[hook]!=="function") continue
         const key = options.key ??= "auto-" + serial++
         const name = hook+":"+key
@@ -214,10 +224,10 @@ function renderPage(Page, context) {
   }
   const finish = detail => batch(update({...page,detail,state}),...writes)
   const cardEvent=event.startsWith("onCardClick:")
+  const moveEvent=event.startsWith("onMove:")
   const rerender = value => {
     handling=false
-    const panel=cardEvent && isComponent(value) ? value : undefined
-    if(panel && !panel.node.dialog) throw Error("Return ui.dialog(…) for Kanban card details")
+    const panel=(cardEvent || event.startsWith("onClick:")) && isComponent(value) && value.node.dialog ? value : undefined
     for(const name of Object.keys(handlers)) delete handlers[name]
     const result=finish(render())
     if(panel) result.cardDialog=panel
@@ -226,13 +236,14 @@ function renderPage(Page, context) {
   }
   const detail = render()
   if(event!=="mount") {
-    const parts=cardEvent ? event.split(":") : []
-    const action=cardEvent ? parts.slice(0,2).join(":") : event
+    const parts=cardEvent || moveEvent ? event.split(":") : []
+    const action=parts.length ? parts.slice(0,2).join(":") : event
     if(cardEvent && (parts.length!==3 || !/^\d+$/.test(parts[2]))) throw Error("Missing Kanban card index")
+    if(moveEvent && (parts.length!==6 || parts.slice(2).some(x=>!/^\d+$/.test(x)))) throw Error("Invalid move indices")
     if(!Object.hasOwn(handlers,action)) throw Error("Unknown component action")
     context.beforeAction?.()
     handling=true
-    const result=cardEvent ? handlers[action](Number(parts[2])) : handlers[action]()
+    const result=parts.length ? handlers[action](...parts.slice(2).map(Number)) : handlers[action]()
     if(result?.then) {
       if(!tools) throw Error("Async actions require a tools connection")
       return result.then(rerender)

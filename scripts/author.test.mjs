@@ -95,6 +95,22 @@ export const defaults = {"note":"start"}`
   }
 })
 
+test('simulate a custom list drop by index without saving changes',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const source=`export default function Queue({ui,state}){
+    return ui.scroll(
+      ui.dropZone("source",ui.draggable("job",ui.card(ui.text("Work")))).group("work"),
+      ui.dropZone("done").group("work").onDrop(({item,target})=>state.log=item+":"+target)
+    ).horizontal().key("jobs")
+  }
+export const defaults = {"log":""}`
+  const {id}=await call('create_app',{revision:1,source})
+  const result=await call('simulate_action',{id,action:'onMove:jobs:0:0:1:0'})
+  assert.equal(result.widget.state.log,'job:done')
+  assert.equal((await call('get_state',{id})).state.log,'')
+  await assert.rejects(call('simulate_action',{id,action:'onMove:jobs:0:8:1:0'}),/Invalid list move/)
+})
+
 test('simulate a Kanban click with a transient details dialog',async t=>{
   const {call}=await client(t,await workspace(t))
   const source=`export default function Tickets({ui,literal}) {

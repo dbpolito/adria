@@ -181,7 +181,8 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         if kit.one_of(name, ["key","pad","radius","height","breakpoint","minWidth","style","tone","color","gap","align","size","weight","label","columns","onClick","onChange","onSubmit","disabled","loading",
             "bind","options","filter","sort","page","limit","totalRows","show","equals","hint","description","error","prefix","suffix","min","max","step","confirm","year","month","required",
             "icon","trailingIcon","readOnly","clearable","copyable","panelWidth","descriptions","confirmDiscard","disabledDates","sundayFirst","shortcut","icons","badges","presence",
-            "selection","visible","widths","editable","expanded","rowActions","columnDefs","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","onCardClick","trail"]) { continue }
+            "selection","visible","widths","editable","expanded","rowActions","columnDefs","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","onCardClick","trail",
+            "width","maxWidth","horizontal","lists","itemHeight","onMove"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
     }
@@ -200,7 +201,7 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
     if c.opt_str("key")? is .Some(key) && !identifier(key,128) {
         fail kit.InvalidBoard { message:"Component key must use 1–128 ASCII letters, digits, _ or -." }
     }
-    let payload = c.field(kind)?
+    let payload=c.field(kind)?
     let n = kit.Node {
         kind: kind.clone(),key:c.str_or("key","")?, color: c.str_or("color", "ink")?, label: c.str_or("label", "")?,
         size: c.str_or("size", "")?, align: c.str_or("align", "start")?, weight: c.str_or("weight", "")?,
@@ -213,6 +214,25 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         pad:c.f64_or("pad",16.0)?.to_f32(),radius:c.f64_or("radius",10.0)?.to_f32(),
         height:c.f64_or("height",200.0)?.to_f32(),breakpoint:c.f64_or("breakpoint",540.0)?.to_f32()
         disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
+    }
+    if seen.contains("horizontal") || seen.contains("lists") || seen.contains("onMove") || seen.contains("itemHeight") {
+        if kind!="scroll" || (n.key.is_empty() && (c.bool_or("horizontal",false)? || seen.contains("lists"))) { fail kit.InvalidBoard {} }
+        n.horizontal=c.bool_or("horizontal",false)?
+        if !seen.contains("lists") && (seen.contains("onMove") || seen.contains("itemHeight")) { fail kit.InvalidBoard {} }
+        n.text="scroll-${n.key}"
+    }
+    if seen.contains("width") || seen.contains("maxWidth") {
+        if kind!="column" && kind!="scroll" { fail kit.InvalidBoard {} }
+        n.max_width=c.f64_or("maxWidth",1800.0)?.to_f32()
+        if seen.contains("width") {
+            n.preferred_width=c.field("width")?.as_f64()?.to_f32()
+            if !(n.preferred_width>=40.0 && n.preferred_width<=1800.0) { fail kit.InvalidBoard {} }
+        }
+        if !(n.max_width>=40.0 && n.max_width<=1800.0) { fail kit.InvalidBoard {} }
+    }
+    if kind=="column" {
+        n.min_width=0.0
+        n.fixed_height=seen.contains("height")
     }
     if (seen.contains("rowActions") || seen.contains("columnDefs")) && kind != "table" { fail kit.InvalidBoard {} }
     if seen.contains("totalRows") {
@@ -290,9 +310,10 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         if !seen.contains("color") { n.color = fallback }
     } else if seen.contains("tone") { fail kit.InvalidBoard {} }
     if c.get_field("minWidth")? is .Some(minimum) {
-        if kind != "row" && kind != "grid" { fail kit.InvalidBoard {} }
+        if kind != "row" && kind != "grid" && kind!="column" { fail kit.InvalidBoard {} }
         n.min_width = minimum.as_f64()?.to_f32()
         if !(n.min_width >= 40.0 && n.min_width <= 1800.0) { fail kit.InvalidBoard {} }
+        if n.min_width>n.max_width { fail kit.InvalidBoard {} }
     }
     if c.get_field("style")? is .Some(style) {
         n.list_style = style.as_str()?
@@ -396,7 +417,11 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         if kind!="kanban" { fail kit.InvalidBoard { message:"onCardClick requires a Kanban board." } }
         n.action=read_action(action,state)?
     }
-    if !clickable && (c.get_field("onClick")?.is_some() || c.get_field("required")?.is_some() || c.get_field("confirm")?.is_some() ||
+    if !clickable && c.get_field("onClick")? is .Some(click) {
+        if !kit.one_of(kind,["card","section","row","column"]) { fail kit.InvalidBoard {} }
+        n.action=read_action(click,state)?
+    }
+    if !clickable && (c.get_field("required")?.is_some() || c.get_field("confirm")?.is_some() ||
         (kind != "dropdown" && (!n.disabled.is_empty() || !n.loading.is_empty()))) { fail kit.InvalidBoard {} }
     for flag in [n.disabled.clone(),n.loading.clone()] { if !flag.is_empty() && !kit.numeric(state,flag) { fail kit.InvalidBoard {} } }
     if c.get_field("onChange")? is .Some(action) {
@@ -415,6 +440,9 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         if n.points.len() != (if kind == "line" { 4 } else { 3 }) { fail kit.InvalidBoard {} }
         for p in n.points { if !(p >= 0.0 && p <= 100.0) { fail kit.InvalidBoard {} } }
         if kind == "circle" && (n.points[2] <= 0.0 || n.points[2] > 50.0) { fail kit.InvalidBoard {} }
+    } else if seen.contains("lists") {
+        if raw(payload)?!="[]" { fail kit.InvalidBoard {} }
+        read_lists(mut n,c,state,depth,mut count)?
     } else if container_kind(kind) {
         if kind == "dropdown" && n.label.trim().is_empty() { fail kit.InvalidBoard {} }
         let has_action = false
@@ -439,7 +467,7 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         if kind == "tabs" && n.options.len() != n.kids.len() { fail kit.InvalidBoard {} }
         if kind == "split" && (n.kids.len() != 2 || !kit.numeric(state,n.bind)) { fail kit.InvalidBoard {} }
         if kind == "appShell" && n.kids.len() != 2 { fail kit.InvalidBoard {} }
-        if kind == "sticky" && n.kids.len() != 2 { fail kit.InvalidBoard {} }
+        if kind == "sticky" && n.kids.len()!=2 && n.kids.len()!=3 { fail kit.InvalidBoard {} }
         if kind == "sidebar" && (n.options.len() != n.kids.len() || !kit.numeric(state,n.bind)) { fail kit.InvalidBoard {} }
     } else if kit.one_of(kind,["multiLine","stackedBars","scatter","bubble","radar","funnel","treemap","candlestick","waterfall","gantt","network"]) {
         n.series = payload.decode<Vec<Vec<u64>>>()?

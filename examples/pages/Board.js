@@ -1,4 +1,4 @@
-export default function Board({ db, ui, state, route, go }) {
+export default function Board({ db, ui, state, route, go, literal }) {
   const tasks = db.table("tasks")
   const lanes = db.table("lanes")
   const done = tasks.where("column", "done").count()
@@ -9,6 +9,31 @@ export default function Board({ db, ui, state, route, go }) {
     state.notes = task ? task.description : ""
     state.lane = task ? lanes.get().findIndex(l => l.id === task.column) : 0
     go(route.board.task)
+  }
+  function board() {
+    // Keep large boards within the page's component budget.
+    if (count + state.lanes.length > 140) {
+      return ui.kanban("tasks").bind("lanes").key("board").onCardClick(edit)
+    }
+    // Bound arrays sync back to SQLite after a successful action.
+    const columns = state.lanes.map(lane => ({
+      ...lane, items: state.tasks.filter(task => task.column === lane.id)
+    }))
+    function move({ item, source, from, target, to }) {
+      columns.find(c => c.id === source).items.splice(from, 1)
+      item.column = target
+      columns.find(c => c.id === target).items.splice(to, 0, item)
+      state.tasks = columns.flatMap(c => c.items)
+    }
+    return ui.scroll(columns.map(lane =>
+      ui.sortable(lane.items, task =>
+        ui.card(
+          ui.text(literal(task.name)).weight("medium"),
+          ui.text(literal(task.description || "No notes")).size("small").color("muted")
+        ).pad(12).gap(5).key("task-" + task.id).onClick(() => edit(task))
+      ).id(lane.id).group("tasks").itemHeight(90).onMove(move)
+        .header(ui.row(ui.text(literal(lane.name)), ui.badge(String(lane.items.length))))
+    )).horizontal().width(248).height(294).key("board")
   }
   return ui.column(
     ui.row(ui.text("Product launch").size("title"), ui.space(true),
@@ -24,6 +49,6 @@ export default function Board({ db, ui, state, route, go }) {
       ], {
         bind: "row", sort: "sort", page: "page", limit: 5,
         rowActions: task => ui.button("Edit").size("sm").key("edit-" + task.id).onClick(() => edit(task))
-      }) : ui.kanban("tasks").bind("lanes").key("board").onCardClick(edit)
+      }) : board()
   ).gap(14)
 }

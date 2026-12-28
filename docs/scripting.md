@@ -713,6 +713,74 @@ under 49 bytes. On narrow layouts, include essential units in the label too.
 
 ### Reusable layouts
 
+#### Scrollable panels and sortable lists
+
+`ui.scroll(...panels).horizontal().width(260).height(400)` arranges panels
+side by side. Scroll sideways with a trackpad, Shift + wheel or the scrollbar.
+Give a `ui.column()` its own `.width()`, `.minWidth()` or `.maxWidth()` to
+override the default panel width. Set `.height()` on a column for independent
+vertical scrolling. `ui.sticky(header, body, footer)` keeps the optional
+footer and the header outside the scrolling body. Cards, sections, rows and
+columns accept `.onClick(fn)`.
+
+To build a board from scratch, initialize `state.lists` to
+`[{"id":"Inbox","items":["Read brief"]},{"id":"Done","items":[]}]`:
+
+```js
+const move = ({ item, source, from, target, to }) => {
+  state.lists
+    .find((list) => list.id === source)
+    .items.splice(from, 1)
+  state.lists
+    .find((list) => list.id === target)
+    .items.splice(to, 0, item)
+}
+return ui
+  .scroll(
+    state.lists.map((list) =>
+      ui
+        .sortable(list.items, (item) =>
+          ui
+            .card(ui.text(literal(item)))
+            .pad(10)
+            .onClick(() =>
+              ui
+                .dialog(ui.text(literal(item)))
+                .title("Details")
+                .secondary("Close"),
+            ),
+        )
+        .id(list.id)
+        .header(ui.text(literal(list.id)))
+        .group("jobs")
+        .itemHeight(64)
+        .onMove(move),
+    ),
+  )
+  .horizontal()
+  .width(260)
+  .height(320)
+  .key("jobs")
+```
+
+Each horizontal scroll is a drag scope. Use the same nonempty `.group()`
+to allow moves between lists. Within one list no group is needed. `source`
+and `target` are list IDs and `from` and `to` are zero-based indices, with
+`to` measured after removal. The callback owns the data change. For explicit
+drag sources and targets use `ui.dropZone(id, ...children)` with children
+created by `ui.draggable(record, component)`. A destination `.onDrop(fn)`
+receives the same event and takes precedence over the source `.onMove(fn)`.
+An empty zone accepts drops too. See `examples/pages/Board.js` for SQLite.
+
+For read-only component rows use `ui.virtualList(items, render).itemHeight(80).height(320)`.
+List renderers receive `(item, index)`. Rows have a fixed height (24–1000
+points) and grouped lists share dimensions. Only visible rows are mounted;
+the serialized components still count toward the 512-node page budget.
+For large datasets `ui.sortable("tasks").bind("columns")` uses the compact
+record format and has the same API as `ui.kanban("tasks").bind("columns")`.
+
+#### Layout helpers
+
 | Helper | Inputs and result |
 | --- | --- |
 | `ui.dashboard(metrics, ...sections)` | A row of metric nodes above the remaining sections. |

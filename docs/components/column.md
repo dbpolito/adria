@@ -26,6 +26,11 @@ Type a dot after `ui.column(…)` in the editor for suggestions.
 | `.equals(value)` | Change the value that makes show pass. |
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
 | `.gap(points)` | Space between children, from 0 to 40. |
+| `.width(points)` | Preferred column width, or the default child width in a horizontal scroll (40–1800). |
+| `.minWidth(points)` | Lower bound for the column width (40–1800). |
+| `.maxWidth(points)` | Upper bound for the column width (40–1800). |
+| `.height(points)` | Constrain the column and scroll overflowing children (48–1000). |
+| `.onClick(callback)` | Run an action on click. Return ui.dialog(…) to show temporary details. |
 
 ## Snapshot schema
 

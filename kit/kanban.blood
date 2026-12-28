@@ -17,6 +17,7 @@ pub struct CardDrag {
     pub x: f32 = 0.0
     pub y: f32 = 0.0
     pub moving: bool = false
+    pub view:Vec<Node> = []
     pub target: Option<u64> = .None
     pub slot: u64 = 0
 }
@@ -29,20 +30,37 @@ pub struct BoardWindow {
     pub max_x:f32
     pub pitch:f32
     pub stride:f32
+    pub body:f32
+    pub head:f32
+    pub gap:f32
 }
 
 pub fn board_window(w:Widget,n:Node,width:f32) -> BoardWindow {
     let count=std.num.min(n.columns,std.num.max(1u64,(width/135.0).to_u64()))
     let rows=std.num.clamp(n.lane_rows+1,3u64,5u64)
     let cw=card_width(width,count)
-    let pitch=cw+2.0*CARD_GAP+LANE_GAP
-    let max_x=(n.columns-count).to_f32()*pitch
+    let custom=n.item_height>0.0
+    let gap=if custom { n.gap } else { LANE_GAP }
+    let pitch=cw+2.0*CARD_GAP+gap
+    let stride=card_height(cw)+CARD_GAP
+    let body=rows.to_f32()*stride
+    let head=LANE_HEAD
+    if custom {
+        pitch=if n.preferred_width>0.0 { n.preferred_width+gap } else { width+gap }
+        count=std.num.min(n.columns,std.num.max(1u64,((width+gap)/pitch).to_u64()+1))
+        stride=n.item_height+CARD_GAP
+        body=n.height
+        rows=(body/stride).to_u64()+1
+        head=0.0
+        for header in n.headers { if !header.kind.is_empty() { head=LANE_HEAD; break } }
+    }
+    let max_x=std.num.max(0.0,n.columns.to_f32()*pitch-gap-width)
     let x=std.num.clamp(w.card_offsets.lookup(n.text) ?? 0.0,0.0,max_x)
-    BoardWindow { count,rows,max_x,x,pitch,stride:card_height(cw)+CARD_GAP }
+    BoardWindow { count,rows,max_x,x,pitch,stride,body,head,gap }
 }
 
 pub fn lane_at(n:Node,b:BoardWindow,x:f32) -> u64 {
-    std.num.min(n.columns-1,(std.num.max(0.0,x+b.x+LANE_GAP*0.5)/b.pitch).to_u64())
+    std.num.min(n.columns-1,(std.num.max(0.0,x+b.x+b.gap*0.5)/b.pitch).to_u64())
 }
 
 pub struct LaneScroll {
@@ -54,7 +72,7 @@ pub struct LaneScroll {
 // Keep the offset attached to the lane across column reorders.
 pub fn lane_scroll(w:Widget,n:Node,b:BoardWindow,col:u64) -> LaneScroll {
     let key="${n.text}:${n.lane_ids[col]}"
-    let limit=(std.num.max(b.rows,n.lanes[col].len())-b.rows).to_f32()*b.stride
+    let limit=std.num.max(0.0,n.lanes[col].len().to_f32()*b.stride-b.body)
     LaneScroll { key:key.clone(),limit,y:std.num.clamp(w.card_offsets.lookup(key) ?? 0.0,0.0,limit) }
 }
 
@@ -97,15 +115,39 @@ pub fn task_card<Msg>(key: str,title: str,description: str,width: f32,height: f3
     }
 }
 
-priv fn kanban(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.View<Msg>) {
+priv fn list_header(w:Widget,n:Node,i:u64,col:u64,shown:u64,width:f32,live:bool,mut v:ui.View<Msg>) {
+    if n.item_height>0.0 {
+        if !n.headers[col].kind.is_empty() { render(w,n.headers[col],i,"header",width,1.0,live,mut v) }
+        return
+    }
+    let t=w.theme
+    let color=if col==0 { t.muted } else if col+1==n.columns { tone(t,"mint") } else { t.accent }
+    let title=if col<n.lane_names.len() && !n.lane_names[col].is_empty() { n.lane_names[col].clone() } else { "Stage ${col+1}" }
+    v.rect("dot",ui.Box { w:.Fixed(7.0),h:.Fixed(7.0),style:v.style(ui.Style { bg:.Some(ink(color)),radius:4.0 }) })
+    v.text_box("name",title,.Fill,.Hug,font(mut v,13.0,t.text,true))
+    v.text("count","$shown",font(mut v,12.0,t.muted,false))
+}
+
+priv fn list_item(w:Widget,n:Node,i:u64,id:u64,cw:f32,ch:f32,live:bool,clip:ui.StyleId,mut v:ui.View<Msg>) {
+    if n.item_height==0.0 {
+        task_card("task$id",n.options[id],n.descriptions[id],cw,ch,w.theme,false,mut v)
+        return
+    }
+    v.col("task$id",ui.Box { w:.Fixed(cw),h:.Fixed(ch),style:clip }) { mut v =>
+        // The drag handler resolves root clicks only after a stationary release.
+        if n.change.is_none() { render(w,n.kids[id],i,"view",cw,1.0,live,mut v) }
+        else { render_content(w,n.kids[id],i,"view",cw,1.0,live,mut v) }
+    }
+}
+
+priv fn scroll_lists(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.View<Msg>) {
     let b=board_window(w,n,width)
-    let first=std.num.min(n.columns-b.count,(b.x/b.pitch).to_u64())
+    let first=std.num.min(n.columns-1,(b.x/b.pitch).to_u64())
     let shift=std.num.max(0.0,b.x-first.to_f32()*b.pitch)
-    let cw = card_width(width,b.count)
-    let ch = card_height(cw)
-    let body=b.rows.to_f32()*b.stride
-    let height = LANE_HEAD + body
-    let names = n.lane_names
+    let cw = b.pitch-b.gap-2.0*CARD_GAP
+    let ch = b.stride-CARD_GAP
+    let body=b.body
+    let height = b.head + body
     let t = w.theme
     let active = w.card_drag is .Some(d) && d.field == n.text && d.moving
     let field=n.text.clone()
@@ -118,8 +160,8 @@ priv fn kanban(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.View<Msg
     // The end-aligned strip and card stacks extend past their clips by the
     // fractional scroll distance. Only intersecting rows/columns are mounted.
     v.col("lanes",ui.Box { w:.Fixed(width),h:.Fixed(height),align:.End,style:clip }) { mut v =>
-        if live { v.on_drag { ev => .Some(.Cards(i,n.clone(),ev)) } }
-        v.row("strip",ui.Box { w:.Fixed(width+shift),h:.Fixed(height),gap:LANE_GAP }) { mut v =>
+        if live && (n.item_height==0.0 || n.change.is_some()) { v.on_drag { ev => .Some(.Cards(i,n.clone(),ev)) } }
+        v.row("strip",ui.Box { w:.Fixed(width+shift),h:.Fixed(height),gap:b.gap }) { mut v =>
         for col in first..end {
             let target = active && w.card_drag is .Some(drag) && drag.target == .Some(col)
             let source=active && w.card_drag is .Some(drag) && drag.target.is_some() && drag.source==col
@@ -130,16 +172,14 @@ priv fn kanban(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.View<Msg
             let shown=length
             if source { shown-=1 }
             if target { shown+=1 }
-            let color = if col == 0 { t.muted } else if col + 1 == n.columns { tone(t,"mint") } else { t.accent }
             let style = v.style(ui.Style { radius:10.0,bg:.Some(ui.Color.from_rgb(if target { t.accent } else { t.text },
                 if target { 0.09 } else if t.light { 0.06 } else { 0.008 })),
                 border_w:1.0,border:.Some(ui.Color.from_rgb(t.accent,if target { 0.6 } else { 0.0 })) })
             v.col("lane$col",ui.Box { w:.Fixed(cw + 2.0 * CARD_GAP),h:.Fixed(height),style }) { mut v =>
-                let title = if col < names.len() && !names[col].is_empty() { names[col].clone() } else { "Stage ${col + 1}" }
-                v.row("head",ui.Box { h:.Fixed(LANE_HEAD),align:.Center,gap:6.0,pad:ui.Insets.xy(CARD_GAP,0.0),style:clip }) { mut v =>
-                    v.rect("dot",ui.Box { w:.Fixed(7.0),h:.Fixed(7.0),style:v.style(ui.Style { bg:.Some(ink(color)),radius:4.0 }) })
-                    v.text_box("name",title,.Fill,.Hug,font(mut v,13.0,t.text,true))
-                    v.text("count","$shown",font(mut v,12.0,t.muted,false))
+                if b.head>0.0 {
+                    v.row("head",ui.Box { h:.Fixed(b.head),align:.Center,gap:6.0,pad:ui.Insets.xy(CARD_GAP,0.0),style:clip }) { mut v =>
+                        list_header(w,n,i,col,shown,cw,live,mut v)
+                    }
                 }
                 v.row("viewport",ui.Box { h:.Fixed(body),align:.End,pad:ui.Insets { left:CARD_GAP },style:clip }) { mut v =>
                 v.col("cards",ui.Box { w:.Fixed(cw),h:.Fixed(body+partial),gap:CARD_GAP }) { mut v =>
@@ -153,11 +193,10 @@ priv fn kanban(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.View<Msg
                             let j=row
                             if target && w.card_drag is .Some(drag) && j>drag.slot { j-=1 }
                             if source && w.card_drag is .Some(drag) && j>=drag.row { j+=1 }
-                            let id=n.lanes[col][j]
-                            task_card("task$id",n.options[id],n.descriptions[id],cw,ch,t,false,mut v)
+                            list_item(w,n,i,n.lanes[col][j],cw,ch,live,clip,mut v)
                         }
                     }
-                    if shown==0 { v.text_box("empty","Drop here",.Fill,.Hug,centered(mut v,12.0,t.muted)) }
+                    if shown==0 && (n.item_height==0.0 || n.sortable[col]) { v.text_box("empty","Drop here",.Fill,.Hug,centered(mut v,12.0,t.muted)) }
                 }
                 if scroll.limit>0.0 {
                     let size=std.num.max(24.0,body*body/(body+scroll.limit))
@@ -180,7 +219,7 @@ priv fn kanban(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.View<Msg
         }
         }
     }
-    if live && (b.max_x>0.0 || n.lane_rows>b.rows) {
+    if live && (b.max_x>0.0 || n.lane_rows.to_f32()*b.stride>b.body) {
         v.on_input { move ev =>
             match ev.kind {
                 .Wheel { dx,dy,.. } => {
@@ -189,7 +228,7 @@ priv fn kanban(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.View<Msg
                         let x=std.num.clamp(b.x+delta,0.0,b.max_x)
                         if x==b.x { .Pass } else { .Send(.PanCards(i,field.clone(),x)) }
                     } else {
-                        let local=(std.num.max(0.0,ev.x-ev.rect.x+shift+LANE_GAP*0.5)/b.pitch).to_u64()
+                        let local=(std.num.max(0.0,ev.x-ev.rect.x+shift+b.gap*0.5)/b.pitch).to_u64()
                         let scroll=visible[std.num.min(local,visible.len()-1)]
                         let y=std.num.clamp(scroll.y+dy,0.0,scroll.limit)
                         if y==scroll.y { .Pass } else { .Send(.PanCards(i,scroll.key.clone(),y)) }
@@ -200,17 +239,65 @@ priv fn kanban(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.View<Msg
         }
     }
     if live && b.max_x>0.0 {
-        let size=std.num.min(width,std.num.max(32.0,width*width/(width+b.max_x)))
-        let left=(width-size)*b.x/b.max_x
+        horizontal_bar(i,n.text,width,b.x,b.max_x,thumb,mut v)
+    }
+}
+
+priv fn horizontal_bar(i:u64,field:str,width:f32,offset:f32,limit:f32,thumb:ui.StyleId,mut v:ui.View<Msg>) {
+        let size=std.num.min(width,std.num.max(32.0,width*width/(width+limit)))
+        let left=(width-size)*offset/limit
         v.row("horizontal",ui.Box { w:.Fixed(width),h:.Fixed(14.0),align:.Center,pad:ui.Insets { left } }) { mut v =>
             v.on_drag { ev =>
                 if ev.kind is .Cancel || width<=size { .None }
                 else {
                     let x=std.num.clamp(ev.x-ev.rect.x-size*0.5,0.0,width-size)
-                    .Some(.PanCards(i,n.text.clone(),b.max_x*x/(width-size)))
+                    .Some(.PanCards(i,field.clone(),limit*x/(width-size)))
                 }
             }
             v.rect("thumb",ui.Box { w:.Fixed(size),h:.Fixed(6.0),style:thumb })
+        }
+}
+
+priv fn column_width(n:Node,available:f32) -> f32 {
+    let preferred=if n.preferred_width>0.0 { n.preferred_width } else { available }
+    std.num.clamp(preferred,n.min_width,n.max_width)
+}
+
+priv fn horizontal_scroll(w:Widget,n:Node,i:u64,key:str,width:f32,scale:f32,live:bool,mut v:ui.View<Msg>) {
+    let widths:Vec<f32>=[]
+    let total=0.0f32
+    let gap=n.gap*scale
+    let base=if n.preferred_width>0.0 { n.preferred_width } else { 260.0f32 }
+    for child in n.kids {
+        let cw=if child.kind=="column" { column_width(child,base) } else { base }
+        widths.push(cw)
+        total+=cw+gap
+    }
+    let limit=std.num.max(0.0,total-gap-width)
+    let field=n.text.clone()
+    let offset=std.num.clamp(w.card_offsets.lookup(field) ?? 0.0,0.0,limit)
+    let clip=v.style(ui.Style { clip_children:true })
+    v.col(key,ui.Box { w:.Fixed(width) }) { mut v =>
+        v.col("viewport",ui.Box { w:.Fixed(width),h:.Fixed(n.height),align:.End,style:clip }) { mut v =>
+            v.row("strip",ui.Box { w:.Fixed(width+offset),gap }) { mut v =>
+                for j in 0..n.kids.len() {
+                    render(w,n.kids[j],i,"n$j",widths[j],scale,live,mut v)
+                }
+            }
+        }
+        if live && limit>0.0 {
+            v.on_input { move ev =>
+                match ev.kind {
+                    .Wheel { dx,dy,.. } => {
+                        let delta=if ev.mods.shift && dx==0.0 { dy } else { dx }
+                        let x=std.num.clamp(offset+delta,0.0,limit)
+                        if x==offset { .Pass } else { .Send(.PanCards(i,field.clone(),x)) }
+                    }
+                    _ => .Pass
+                }
+            }
+            let thumb=v.style(ui.Style { radius:4.0,bg:.Some(ui.Color.from_rgb(w.theme.muted,0.55)) })
+            horizontal_bar(i,n.text,width,offset,limit,thumb,mut v)
         }
     }
 }

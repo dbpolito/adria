@@ -22,7 +22,7 @@ for (const [key,description] of Object.entries({
   grid:'Request 1–6 equal columns with `.columns(3)` (default 2). Set `.minWidth(120)` (40–1,800, default 88) to control when columns wrap.',
   section:'Group related content under a heading with `.label("Workspace")`.',
   card:'Put related values on a surface. Adjust spacing and corners with `.pad(12).radius(8)`. For an empty collection, `ui.emptyState(title, description, ...actions)` returns a card with optional centered actions. Try creating a project, then removing it.',
-  scroll:'Constrain children to a scroll area with `.height(130)`. Previews fall back to a column.'
+  scroll:'Constrain children with `.height(130)`. Use `.horizontal().width(260)` for side-by-side panels. Group `ui.sortable(items, render).id(id).group("jobs").onMove(move)` children to drag between independently scrolling lists. See the layouts guide and Planner.'
 })) {
   if(key==='card'){
     entries.push({section,key,schema:children,behavior:description,state:{created:0},
@@ -41,7 +41,7 @@ for (const [key,description] of Object.entries({
 add('stack',[{ring:'72',color:'mint'},{text:'72% complete',size:'small'}],children,'Overlay children in source order. Later children paint above earlier ones.')
 add('appShell',[{text:'Account',size:'title'},{text:'Profile and preferences'}],'Exactly two nodes','Place a narrow leading pane beside the main content. Below `breakpoint` they stack.')
 add('split',kids,'Two nodes and numeric `bind`','Drag the divider to set the left pane percentage (20–80). Below `breakpoint` both panes stack.',{bind:'ratio'},{ratio:40})
-add('sticky',[{text:'Teams',size:'title'},{column:Array(4).fill(kids).flat()}],'Two nodes: header and body','Keep the header visible above a scrollable body. Adjust `height` for the scroll area.',{height:140})
+add('sticky',[{text:'Teams',size:'title'},{column:Array(4).fill(kids).flat()}],'Header, body and optional footer','Keep the header and optional footer visible around a scrollable body. Adjust `height` for the scroll area.',{height:140})
 for (const key of ['space','divider'])
   add(key,true,'Literal `true`',key==='space'?'Insert flexible space. It can collapse when the parent hugs its content.':'Separate adjacent groups with a one-point rule.',{},{},{column:[kids[0],{[key]:true},kids[1]]})
 
@@ -213,7 +213,7 @@ for (const [key,rows,description] of [
   ['diff',[['-','Old title'],['+','New title']],'Prefix removed lines with - and added lines with + to color the changes.'],
   ['feed',[['Ana','Published the report'],['Sam','Added a comment']],'Pair each author with an update. Supply new rows through a patch.']
 ]) add(key,rows,'Array of 1–101 string pairs',description)
-add('virtualList',Array.from({length:12},(_,i)=>`Record ${i+1}`),'1–1,000 strings and `page` naming a string offset','Scroll through a window of `limit` rows. All records are local.',{page:'offset',limit:4},{offset:'0'})
+add('virtualList',Array.from({length:12},(_,i)=>`Record ${i+1}`),'1–1,000 strings and `page` naming a string offset','Scroll through a window of `limit` strings. For component rows use `ui.virtualList(items, render).itemHeight(80).height(320)` without `.page()`. See the layouts guide for draggable rows.',{page:'offset',limit:4},{offset:'0'})
 add('sheet','cells',`${str}. Required \`options\`: 1–6 column headings. \`columns\`: 2–6.`,
   'Edit cells stored in row order separated by pipes. `limit` sets initial rows. Up to 96 cells share 1,024 bytes. Use actions for calculations.',{options:['Item','Units','Cost'],columns:3,limit:2},{cells:'Paper|2|15|Ink|1|34'})
 add('kanban','tasks','State array of tasks with `id`, `name`, optional `description` and `column` matching a column ID exactly. `bind` names an array of one or more columns with `id` and `name`. Use unique nonblank string IDs within each array. External IDs can include spaces, punctuation and Unicode. Scroll to see additional cards and columns.',

@@ -18,7 +18,7 @@ const sections = [
   ["actions", "Native action protocol", "Snapshot actions and validated updates"],
   ["patterns", "Common patterns", "Filtering a table from a search field"],
   ["forms", "Field feedback", "Validation and feedback for inputs"],
-  ["layouts", "Reusable layouts", "Composing pages with SDK helpers"],
+  ["layouts", "Reusable layouts", "Horizontal panels, sortable lists, draggable items, drop zones and page helpers"],
   ["psychoscript", "Trust boundary", "Worker isolation, host capabilities and execution limits"],
   ["controls", "Layout, controls and events", "Native control bindings, events and layout rules"],
   ["records", "Records, planning and charts", "Table, board, chart and planning data"],
@@ -107,7 +107,7 @@ Append --json for structured output. MCP accepts the same IDs via get_guide({top
   add("skill","Adria authoring skill","Inspect, validate, save and verify workspace edits",skill)
   topics.skill.text=skill
   add("components","Component signatures","Builders grouped by purpose; inspect one with ui.NAME",
-    `Use adria guide ui.NAME or describe_component({name:"NAME"}) for modifiers and an example.\n\n${page.signature}\n\n`+
+    `Use adria guide ui.NAME or describe_component({name:"NAME"}) for modifiers and an example.\nFor ui.sortable(items, render), ui.draggable(item, component) and ui.dropZone(id, ...children), see the layouts guide.\n\n${page.signature}\n\n`+
     [...groups].map(([section,items])=>`## ${section}\n${items.join("\n")}`).join("\n\n"))
   add("ui.page","Page builder","Canvas metadata, density and page views",
     [page.signature,page.behavior,...page.modifiers.map(m=>`${m.signature}  ${m.description}`)].join("\n"))

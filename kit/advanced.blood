@@ -101,6 +101,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
             v.scroll("scroll",ui.Box { h:.Fixed(n.height) }) { mut v =>
                 render(w,n.kids[1],i,"contents",width - 8.0,scale,live,mut v)
             }
+            if n.kids.len()==3 { render(w,n.kids[2],i,"footer",width,scale,live,mut v) }
         }
     } else if k == "contextMenu" {
         let trigger = v.scope_id().child(key)
@@ -198,7 +199,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
             }
         }
     } else if k == "combo" || k == "command" || k == "multiSelect" || k == "transfer" || k == "colorPicker" ||
-        is_date_picker(k) || k == "timePicker" || k == "kanban" || k == "reorder" || k == "sheet" {
+        is_date_picker(k) || k == "timePicker" || k == "reorder" || k == "sheet" {
         let current = string_value(w,n.text)
         let error = bound(n.error,w.state)
         v.col(key,ui.Box { w:.Fixed(width),gap:9.0 }) { mut v =>
@@ -241,7 +242,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                         }
                     }
                 }
-            } else if k == "kanban" || k == "reorder" || k == "sheet" {
+            } else if k == "reorder" || k == "sheet" {
                 records(w,n,i,current,width,live,mut v)
             } else {
                 let selected = parts(current,44)

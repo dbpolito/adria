@@ -58,9 +58,7 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
             }
         }
         if w.card_drag is .Some(d) && d.moving {
-            v.col("lift",ui.Box { w:.Fixed(d.x+d.width),h:.Fixed(d.y+d.height),align:.End,justify:.End }) { mut v =>
-                kit.task_card("floating",d.title,d.description,d.width,d.height,t,true,mut v)
-            }
+            lifted_item(w,0,d,mut v)
         }
     }
 }

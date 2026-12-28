@@ -54,6 +54,82 @@ test('Lucide paths render on controls and the icon button has an accessible acti
   step(2,EV.down)
   assert.equal(run(widget,step(3,EV.up).snapshot.action).state.query,'saved')
 })
+test('virtual component rows scroll under a fixed header and preserve row actions',async t=>{
+  const w=await openWindow(ui,480,480,true)
+  t.after(()=>w.close())
+  const program=`export default function Inbox({ui,state}){
+    return ui.virtualList(state.items,item=>ui.card(ui.text(item)).pad(8).key(item)
+      .onClick(()=>state.chosen=item)).header(ui.text("Inbox")).height(160).itemHeight(56)
+  }`
+  const state={items:Array.from({length:30},(_,i)=>"Row"+i),chosen:""}
+  const widget=run({...catalog.card.widgets[0],program,state,initialState:state})
+  w.scene(JSON.stringify({title:'List',widgets:[widget]}),false)
+  const before=w.step(1).runs.find(r=>r.text==='Inbox')
+  w.step(2,EV.move,0,70*16,80*16)
+  const after=w.step(3,EV.scroll,0,0,-64*16)
+  assert.equal(after.runs.find(r=>r.text==='Inbox').y,before.y)
+  assert.ok(!after.runs.some(r=>r.text==='Row0' || r.text==='Row29'))
+  w.step(4,EV.down,0,70*16,80*16)
+  assert.equal(w.step(5,EV.up,0,70*16,80*16).snapshot.action,'onClick:Row1')
+})
+test('horizontal panels keep their widths and allow clicks after scrolling',async t=>{
+  const w=await openWindow(ui,480,420,true)
+  t.after(()=>w.close())
+  const program=`export default function Panels({ui,state}){
+    return ui.scroll(
+      ui.column(ui.text("First")).width(300),
+      ui.column(ui.card(ui.text("Second")).key("choose").onClick(()=>state.chosen=1)).minWidth(260).maxWidth(320),
+      ui.column(ui.text("Last")).width(300)
+    ).key("panels").horizontal().height(200)
+  }`
+  const state={chosen:0}
+  const widget=run({...catalog.card.widgets[0],program,state,initialState:state})
+  w.scene(JSON.stringify({title:'Panels',widgets:[widget]}),false)
+  const initial=w.step(1).runs.find(r=>r.text==='Second')
+  w.step(2,EV.move,0,90*16,45*16)
+  const visible=w.step(3,EV.scroll,0,-260*16,0).runs.find(r=>r.text==='Second')
+  assert.ok(Math.abs(initial.x-visible.x-260)<1)
+  w.step(4,EV.down,0,100*16,40*16)
+  assert.equal(w.step(5,EV.up,0,100*16,40*16).snapshot.action,'onClick:choose')
+})
+test('custom sortable cards scroll, open dialogs, and drop into empty columns',async t=>{
+  const w=await openWindow(ui,640,600,true)
+  t.after(()=>w.close())
+  const program=`export default function Flow({ui,state}){
+    return ui.scroll(["left","right"].map(id=>
+      ui.sortable(state[id],item=>ui.card(ui.text(item)).key(item)
+        .onClick(()=>ui.dialog(ui.text(item)).title("Details").secondary("Close")))
+        .id(id).group("jobs").header(ui.text(id)).itemHeight(72)
+        .onMove(({item,source,from,target,to})=>{
+          state[source].splice(from,1)
+          state[target].splice(to,0,item)
+        })
+    )).key("flow").horizontal().width(280).height(240)
+  }`
+  const state={left:Array.from({length:10},(_,i)=>"Job"+i),right:[]}
+  const widget=run({...catalog.kanban.widgets[0],program,state,initialState:state})
+  w.scene(JSON.stringify({title:'Flow',widgets:[widget]}),false)
+  const frame=w.step(1)
+  assert.ok(frame.runs.some(r=>r.text==="Job0") && !frame.runs.some(r=>r.text==="Job9"))
+  const pointer=(t,kind,x)=>w.step(t,kind,0,x*16,85*16)
+  pointer(2,EV.move,80)
+  w.step(3,EV.scroll,0,0,-80*16)
+  pointer(4,EV.down,80)
+  const click=pointer(5,EV.up,80).snapshot.action
+  assert.equal(click,'onClick:Job1')
+  const e=new WebAssembly.Instance(script).exports
+  e.__wasm_call_ctors?.()
+  let panel
+  runPage(e,widget,click,'',undefined,undefined,value=>panel=value)
+  assert.equal(panel.dialog[0].text,'Job1')
+  w.scene(JSON.stringify({title:'Flow',widgets:[widget]}),false)
+  w.step(6)
+  pointer(7,EV.down,80)
+  pointer(8,EV.move,360)
+  const action=pointer(9,EV.up,360).snapshot.action
+  assert.equal(action,'onMove:flow:0:1:1:0')
+  assert.deepEqual(run(widget,action).state.right,['Job1'])
+})
 test('Kanban wheel scroll stays in one column and clicks follow the scrolled cards',async t=>{
   const w=await openWindow(ui,640,720,true)
   t.after(()=>w.close())
@@ -313,7 +389,10 @@ test('Wasm / related contacts, task edits and regional sales update their views'
   page=act(page,'onClick:new')
   page=act(page,'onClick:save',{company:'Studio',amount:'4000'})
   assert.equal(rows(page,'companies').at(-1).amount,4000)
-  page=act(recipes.planner.widgets[0],'onClick:new')
+  page=act(recipes.planner.widgets[0],'onMove:board:0:0:1:0')
+  assert.equal(rows(page,'tasks').find(t=>t.id==='task1').column,'doing')
+  page=act(page,'onMove:board:1:0:0:0')
+  page=act(page,'onClick:new')
   page=act(page,'onClick:save',{name:'Test task',lane:2})
   assert.equal(page.state.tasks.at(-1).column,'done')
   page=act(page,'onClick:edit-task5',{view:1})

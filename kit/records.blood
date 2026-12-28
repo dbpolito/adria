@@ -41,7 +41,6 @@ priv fn records(w: Widget,n: Node,i: u64,current: str,width: f32,live: bool,mut 
         }
         return
     }
-    if n.kind == "kanban" { kanban(w,n,i,width,live,mut v); return }
     let tokens = parts(current,44)
     let positions: Vec<str> = []
     for j in 0..n.options.len() {

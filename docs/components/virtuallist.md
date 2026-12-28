@@ -3,7 +3,7 @@ title: virtualList
 ---
 # virtualList
 
-Scroll through a window of `limit` rows. All records are local.
+Scroll through a window of `limit` strings. For component rows use `ui.virtualList(items, render).itemHeight(80).height(320)` without `.page()`. See the layouts guide for draggable rows.
 
 <iframe title="Interactive virtualList playground" src="../../assets/live/preview.html?virtuallist" loading="lazy" style="display:block;width:100%;height:732px;border:0;border-radius:12px"></iframe>
 

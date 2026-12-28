@@ -399,7 +399,11 @@ pub fn Node.searchable(move n: Node,value: bool) -> Node { n.searchable = value;
 pub fn Node.gap(move n: Node,value: f32) -> Node { n.gap = std.num.clamp(value,0.0,40.0); move n }
 pub fn Node.pad(move n: Node,value: f32) -> Node { n.pad = std.num.clamp(value,0.0,64.0); move n }
 pub fn Node.radius(move n: Node,value: f32) -> Node { n.radius = std.num.clamp(value,0.0,60.0); move n }
-pub fn Node.height(move n: Node,value: f32) -> Node { n.height = std.num.clamp(value,48.0,1000.0); move n }
+pub fn Node.height(move n: Node,value: f32) -> Node {
+    n.height = std.num.clamp(value,48.0,1000.0)
+    n.fixed_height=n.kind=="column"
+    move n
+}
 pub fn Node.min_width(move n: Node,value: f32) -> Node { n.min_width = std.num.clamp(value,40.0,1800.0); move n }
 pub fn Node.breakpoint(move n: Node,value: f32) -> Node { n.breakpoint = std.num.clamp(value,200.0,1800.0); move n }
 pub fn Node.limit(move n: Node,value: u64) -> Node { n.limit = std.num.clamp(value,1,24); move n }
@@ -433,7 +437,7 @@ pub fn Node.hover_popover(move n: Node,move panel: Node) -> Node {
     move n
 }
 pub fn Node.on_click(move n: Node,move action: Action) -> Node {
-    if n.kind == "button" || n.kind == "iconButton" {
+    if one_of(n.kind,["button","iconButton","card","column","row","section"]) {
         if !n.action.confirm.is_empty() { action.confirm = n.action.confirm.clone() }
         if !n.action.required.is_empty() { action.required = n.action.required.clone() }
         n.action = move action

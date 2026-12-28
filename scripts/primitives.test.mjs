@@ -67,7 +67,7 @@ test("catalog covers native kinds and the worker SDK fits the source budget", ()
     for(const [name,kinds] of Object.entries({
       onChange:change, onSubmit:submit, description:feedback, error:feedback, prefix:entries, suffix:entries
     })) assert.equal(fields.includes(name),kinds.includes(kind),kind+"."+name)
-    assert.equal(fields.includes("onClick"),["button","iconButton"].includes(kind),kind)
+    assert.equal(fields.includes("onClick"),["button","iconButton","column","row","card","section"].includes(kind),kind)
   }
 })
 
@@ -220,7 +220,28 @@ test("emptyState composes existing controls and retains callback keys",()=>{
   assert.equal(run(Page,"onClick:create").detail.text,"Created")
 })
 
+test("sortable lists resolve records and zones in the worker, including empty destinations",()=>{
+  const Page=({ui,state})=>ui.scroll(
+    ui.sortable(state.items,item=>ui.card(ui.text(item.name)).key("item").onClick(()=>state.open=item.id))
+      .id("Incoming / A").group("g").header(ui.text("Inbox")).onMove(move=>state.move=move),
+    ui.dropZone("Review").group("g").onDrop(move=>state.received=move),
+    ui.dropZone("Other",ui.draggable(42,ui.text("Test"))).group("other")
+  ).horizontal().key("flow")
+  const state={items:[{id:"α:1",name:"Issue"}]}
+  const view=run(Page,"mount",state).detail
+  assert.equal(view.onMove.script,"onMove:flow")
+  assert.equal(view.lists[0].items[0].onClick.script,"onClick:item")
+  run(Page,"onClick:item",state)
+  assert.equal(state.open,"α:1")
+  run(Page,"onMove:flow:0:0:1:0",state)
+  assert.deepEqual(state.received,{item:state.items[0],source:"Incoming / A",from:0,target:"Review",to:0})
+  assert.throws(()=>run(Page,"onMove:flow:0:0:2:0",state),/Invalid list move/)
+  assert.throws(()=>run(Page,"onMove:flow:0:2:1:0",state),/Invalid list move/)
+})
+
 test("Kanban clicks receive the full task and its array index independently of drops",()=>{
+  const [compact,recipe]=render(({ui})=>[ui.sortable("tasks").bind("columns"),ui.kanban("tasks").bind("columns")])
+  assert.deepEqual(compact,recipe)
   const state={tasks:[{id:'two',owner:'Jo'},{id:'one',owner:'Ana'}]}
   const Page=({ui,state})=>ui.kanban("tasks").bind("columns").key("board")
     .onCardClick((task,index)=>{state.selected=[task.owner,index]})
@@ -369,7 +390,7 @@ test("deferred handlers use final keys, preserve auto order and rerender", () =>
 test("modifier methods are shared by kind and duplicate final handlers fail", () => {
   run(({ui})=>{
     assert.equal(ui.text("x").color,ui.text("y").color)
-    assert.equal(ui.column().minWidth,undefined)
+    assert.equal(ui.column().minWidth,ui.column().minWidth)
     assert.equal(ui.text("x").onClick,undefined)
     assert.equal(ui.button("x").onSubmit,undefined)
     return ui.text("ok")

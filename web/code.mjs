@@ -21,6 +21,8 @@ export const colors=HighlightStyle.define([
 ])
 
 const methods={...modifiers,component:[],records:[],page:pageModifiers,accordionGroup:modifiers.column,emptyState:modifiers.card,
+  draggable:[],sortable:['key','id','group','header','width','height','itemHeight','onMove'],
+  dropZone:['key','id','group','header','width','height','itemHeight','onDrop'],
   form:[...modifiers.column,'onSubmit'],decimal:modifiers.number,breadcrumbs:modifiers.row,kbd:modifiers.badge,
   descriptionList:modifiers.keyValue,avatarGroup:modifiers.row,tree:modifiers.column,panels:modifiers.split,
   verticalTabs:modifiers.sidebar,notifications:[],wizard:modifiers.column,repeater:modifiers.column,
@@ -48,10 +50,13 @@ export function completeModifier(context) {
     const member=call.firstChild
     if(member?.name!=='MemberExpression' || member.lastChild.name!=='PropertyName') return null
     const name=state.sliceDoc(member.lastChild.from,member.lastChild.to)
+    const renderer=call.lastChild?.getChild(',')!=null
     call=member.firstChild
     if(call.name==='VariableName' && state.sliceDoc(call.from,call.to)==='ui'){
       if(!Object.hasOwn(methods,name)) return null
-      const options=methods[name].filter(key=>!used.has(key) || name==='route' && key==='child').map(label=>({
+      const fields=name==='virtualList' && renderer ? ['key','header','height','itemHeight'] :
+        name==='sortable' && !renderer ? modifiers.kanban : methods[name]
+      const options=fields.filter(key=>!used.has(key) || name==='route' && key==='child').map(label=>({
         label,type:'method',detail:`ui.${name}`,info:modifierHelp(name,label)?.[1],apply:snippet(label+'(${})')
       }))
       return {from:word.from+1,options,validFor:/^\w*$/}

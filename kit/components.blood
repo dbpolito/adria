@@ -118,6 +118,17 @@ priv fn spaced_row(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,mut v
 pub fn render(w: Widget, n: Node, i: u64, fallback: str, width: f32, scale: f32, interactive: bool, mut v: ui.View<Msg>) {
     if !n.show.is_empty() && number(w.state,n.show) != n.equals { return }
     let key = if n.key.is_empty() { fallback.clone() } else { "key-${n.key}" }
+    if interactive && !n.action.kind.is_empty() && one_of(n.kind,["column","card","section","row"]) {
+        v.col(key,ui.Box { w:.Hug }) { mut v =>
+            v.on_click(.Act(i,n.action.clone()))
+            render_content(w,n,i,"target",width,scale,true,mut v)
+        }
+        if has_hover(n) {
+            let trigger=v.scope_id().child(key)
+            hover_input(n,i,trigger,mut v)
+        }
+        return
+    }
     if interactive && has_hover(n) {
         let trigger = v.scope_id().child(key)
         v.col(key,ui.Box { w:.Hug }) { mut v =>
@@ -149,6 +160,17 @@ priv fn hover_input(n: Node,i: u64,trigger: ui.Id,mut v: ui.View<Msg>) {
 
 priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,interactive: bool,mut v: ui.View<Msg>) {
     let k = n.kind
+    if !n.lanes.is_empty() {
+        v.col(key,ui.Box { w:.Fixed(width),gap:9.0 }) { mut v =>
+            if !n.label.is_empty() { v.text_box("label",bound(n.label,w.state),.Fill,.Hug,font(mut v,14.0,w.theme.muted,true)) }
+            scroll_lists(w,n,i,width,interactive,mut v)
+        }
+        return
+    }
+    if k=="scroll" && n.horizontal {
+        horizontal_scroll(w,n,i,key,width,scale,interactive,mut v)
+        return
+    }
     if k == "button" || k == "iconButton" || k == "toggle" || k == "dropdown" || k == "popover" {
         render_button(w,n,button_state(w,n),i,key,width,scale,interactive,false,mut v)
         return
@@ -191,18 +213,19 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
             }
         }
     } else if k == "column" || k == "scroll" || k == "stack" {
-        let box = ui.Box { w: .Fixed(width), gap }
+        let available=if k=="column" { column_width(n,width) } else { width }
+        let box = ui.Box { w: .Fixed(available), gap }
         if k == "stack" {
             v.stack(key, box) { mut v =>
                 for j in 0..count { render(w, n.kids[j], i, "n$j", width, scale, interactive, mut v) }
             }
-        } else if k == "scroll" && interactive {
+        } else if (k == "scroll" || n.fixed_height) && interactive {
             v.scroll(key, ui.Box { h: .Fixed(n.height), ..box }) { mut v =>
-                for j in 0..count { render(w, n.kids[j], i, "n$j", width, scale, interactive, mut v) }
+                for j in 0..count { render(w, n.kids[j], i, "n$j", available, scale, interactive, mut v) }
             }
         } else {
             v.col(key, box) { mut v =>
-                for j in 0..count { render(w, n.kids[j], i, "n$j", width, scale, interactive, mut v) }
+                for j in 0..count { render(w, n.kids[j], i, "n$j", available, scale, interactive, mut v) }
             }
         }
     } else if k == "space" { v.space() }

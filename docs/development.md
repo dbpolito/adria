@@ -20,6 +20,30 @@ Retain `w` in application state. Draw with `w.view(width,mut v)` and handle `.Ac
 3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. `app/components.blood` maps Kit events into Adria messages. `kit/components.blood` dispatches to specialized renderers. `kit/design.blood` holds appearance tokens. `app/package.blood` selects the platform bridge for window geometry, native panels and gallery launching: `pinch.m`, `linux.c` or `windows.c`.
 4. Input updates local bindings or dispatches an action. `scripts.blood` exchanges JSON with a separate `adria --worker` process for script actions. The host validates returned updates before installing them. See [runtime boundaries](scripting.md).
 
+## Choosing between Kit and a JavaScript recipe
+
+The catalog has 113 native names. Keep existing document formats readable.
+For a new control, check whether its interaction already exists in Kit before
+adding another native name. These are the boundaries for each family:
+
+| Family | Keep in Kit | Compose in the SDK |
+| --- | --- | --- |
+| Layout | Measurement, wrapping, clipping, scrolling, split grips, sticky regions | Dashboards, master/detail pages, settings and toolbars |
+| Text and indicators | Text shaping, symbols, color, progress and image drawing | KPI panels, status summaries, avatar groups and notices |
+| Actions and navigation | Focus, menus, shortcuts, overlays, dismissal, selection | Wizards, breadcrumbs, routes and command palettes |
+| Inputs and pickers | Editing, selection, keyboard input, date grids and range gestures | Form rules, date presets, search fields and repeated inputs |
+| Documents and media | Host file access, playback, editor selection, maps and attachments | Document browsers, upload panels and comparison workflows |
+| Tables and lists | Row virtualization, cell sizing, resizing, drag capture and hit testing | Resource tables, row actions, card layouts, filtering and move policies |
+| Charts and drawing | Paths, scales, clipping, pointer interaction and animation | Legends, metric selectors, chart panels and report layouts |
+
+For example, Planner builds a board with `ui.scroll`, `ui.sortable` and
+clickable cards. Roadmap uses `ui.kanban`, the compact bound-list recipe.
+Both use `scroll_lists` for layout and `drag_card` for clicks and drops.
+The compact format avoids creating one component per task. For custom lists,
+JavaScript resolves the four positions sent on drop against the rendered
+records. A handler can reorder a bound array or run a database operation.
+Scroll offsets and drag previews stay local to the client.
+
 ## ACP sessions
 
 Keep the example in `server.blood` and the playground sources aligned with the fluent API for all components. Page code chains modifiers on builders, passes children directly or as one array, and returns a component or `ui.page().detail(node)`. The SDK converts the result into snapshot JSON for validation and rendering. Keep fixtures and native patches in that [snapshot format](schema.md).

@@ -1,5 +1,11 @@
 // Shared by the component reference and the editor's completion popup.
 const help = {
+  itemHeight: ['points','Fixed height for each virtual row (24–1000).'],
+  header: ['component','Keep this component above the scrolling rows.'],
+  id: ['string','Identify a list across moves and column reorders.'],
+  group: ['string','Allow drops between lists sharing this group in one horizontal scroll.'],
+  onMove: ['callback','Update the source and destination using {item, source, from, target, to}.'],
+  onDrop: ['callback','Handle drops into this zone in place of the source move callback.'],
   preview: ['node','Set the tile shown on the canvas.'],
   compact: ['node','Set the smaller canvas view.'],
   detail: ['node','Set the focused page content.'],
@@ -14,6 +20,9 @@ const help = {
   equals: ['value','Change the value that makes show pass.'],
   onHover: ['contentOrAction','Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry.'],
   gap: ['points','Space between children, from 0 to 40.'],
+  horizontal: ['','Scroll children sideways, keeping their widths. Use .width(points) for the default child width.'],
+  width: ['points','Preferred column width, or the default child width in a horizontal scroll (40–1800).'],
+  maxWidth: ['points','Upper bound for the column width (40–1800).'],
   minWidth: ['points','Wrap children when each would get less than this width (40–1800).'],
   align: ['position','Choose start, center or end.'],
   columns: ['count','Use 1–6 columns.'],
@@ -86,6 +95,9 @@ const help = {
 }
 
 export function modifierHelp(kind, name) {
+  if(name==='minWidth' && kind==='column') return ['points','Lower bound for the column width (40–1800).']
+  if(name==='onClick' && ['column','row','section','card'].includes(kind)) return ['callback','Run an action on click. Return ui.dialog(…) to show temporary details.']
+  if(name==='height' && kind==='column') return ['points','Constrain the column and scroll overflowing children (48–1000).']
   if(kind==='route' && name==='title') return ['text','Set the breadcrumb title for this page.']
   if(kind==='route' && name==='child') return ['routes','Nest one or more ui.route() definitions under this page.']
   if(kind==='route' && name==='onLeave') return ['callback','Run when leaving this branch, including through a breadcrumb.']

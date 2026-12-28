@@ -72,7 +72,7 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "scroll",
-          hint: "Constrain children to a scroll area with .height(130).",
+          hint: "Constrain children with .height(130).",
           view: () =>
             ui
               .scroll(
@@ -110,7 +110,7 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "sticky",
-          hint: "Keep the header visible above a scrollable body.",
+          hint: "Keep the header and optional footer visible around a scrollable body.",
           view: () =>
             ui
               .sticky(
@@ -665,7 +665,7 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "virtualList",
-          hint: "Scroll through a window of limit rows.",
+          hint: "Scroll through a window of limit strings.",
           view: () =>
             ui
               .virtualList([

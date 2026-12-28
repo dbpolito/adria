@@ -24,6 +24,10 @@ test('the editor offers every component and its registered modifiers',()=>{
     assert.deepEqual(names(`ui.${key}(value).`),modifiers[key],key)
   }
   assert.ok(constructors.includes('page'))
+  assert.ok(names('ui.sortable(tasks, render).').includes('onMove'))
+  assert.ok(names('ui.sortable("tasks").').includes('bind'))
+  assert.ok(names('ui.virtualList(tasks, task => ui.text(task.name)).').includes('itemHeight'))
+  assert.ok(names('ui.dropZone("done").').includes('onDrop'))
   assert.ok(names('ui.page().title("Sales").').includes('detail'))
   assert.ok(constructors.includes('routes'))
   assert.deepEqual(names('ui.route("accounts", Accounts).'),['title','onLeave','child'])

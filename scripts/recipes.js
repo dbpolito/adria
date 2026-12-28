@@ -1,6 +1,65 @@
 // Embedded inside renderPage. These helpers return ordinary Kit nodes.
 const safe = value => literal ? literal(value) : String(value)
 const listOf = items => items.length===1 && Array.isArray(items[0]) ? items[0] : items
+// Keep records and callbacks in the VM. Only the component trees and integer
+// positions cross the worker boundary. A horizontal scroll owns one drag scope.
+const componentList=(items,render,sortable)=>{
+  if(!Array.isArray(items) || typeof render!=="function") throw Error("Expected an array and a row renderer")
+  const views=items.map((item,index)=>render(item,index))
+  if(!views.every(isComponent)) throw Error("Return a component for every list item")
+  const builder=ui.scroll()
+  builder.list={items,views,sortable}
+  for(const prop of ["id","group","header","itemHeight","onMove","onDrop"])
+    builder[prop]=value=>{builder.list[prop]=value;return builder}
+  return builder
+}
+const stringsList=ui.virtualList
+ui.virtualList=(items,...args)=>typeof args[0]==="function" ?
+  componentList(items,args[0],false) : stringsList(items,...args)
+ui.sortable=(items,render)=>typeof items==="string" && render===undefined ?
+  boundList(items) : componentList(items,render,true)
+ui.kanban=(field,...extra)=>{
+  if(extra.length) invalidProps("kanban")
+  return typeof field==="string" ? ui.sortable(field) : boundList(field)
+}
+ui.draggable=(item,view)=>{
+  if(!isComponent(view)) throw Error("Expected a draggable component")
+  return {item,view}
+}
+ui.dropZone=(id,...children)=>{
+  const rows=listOf(children)
+  return ui.sortable(rows.map(row=>row.item),(_,i)=>rows[i].view).id(id)
+}
+function compileLists(node,children) {
+  const ids=new Set()
+  const lists=children.map((child,i)=>{
+    if(!child.list) throw Error("Use only lists inside a sortable horizontal scroll")
+    const l=child.list
+    if(node!==child.node) child.parentList=true
+    const id=l.id ?? child.node.key ?? String(i)
+    if(typeof id!=="string" || !id.trim() || ids.has(id)) throw Error("Use a unique string ID per list")
+    ids.add(id)
+    if(l.header!==undefined && !isComponent(l.header)) throw Error("Expected a list header component")
+    if(l.group!==undefined && (typeof l.group!=="string" || !l.group.trim())) throw Error("Expected a nonempty group")
+    for(const fn of [l.onMove,l.onDrop]) if(fn!==undefined && typeof fn!=="function") throw Error("Expected a move callback")
+    return {...l,id}
+  })
+  for(const [prop,fallback] of [["itemHeight",88],["height",360],["width",260]]) {
+    const values=children.map(c=>prop==="itemHeight"?c.list.itemHeight:c.node[prop]).filter(v=>v!==undefined)
+    if(values.some(v=>v!==values[0])) throw Error("Use the same "+prop+" for grouped lists")
+    if(prop!=="width" || children.length>1 || node.horizontal) node[prop] ??= values[0] ?? fallback
+  }
+  node.scroll=[]
+  node.lists=lists.map(l=>({id:l.id,header:l.header,items:l.views,group:l.group??"",sortable:l.sortable}))
+  if(lists.some(l=>l.onMove || l.onDrop)) node.onMove=(source,from,target,to)=>{
+    const a=lists[source],b=lists[target]
+    if(!a?.sortable || !b?.sortable || (a!==b && (!a.group || a.group!==b.group)) ||
+       !Object.hasOwn(a.items,from) || to>b.items.length-(a===b?1:0)) throw Error("Invalid list move")
+    const move=b.onDrop ?? a.onMove
+    if(!move) throw Error("Register onMove on the source or onDrop on the destination")
+    return move({item:a.items[from],source:a.id,from,target:b.id,to})
+  }
+}
 // Only build the active view. Each ancestor unwinds the same callbacks as Back.
 ui.pages = root => {
   const path=[]

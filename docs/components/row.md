@@ -28,6 +28,7 @@ Type a dot after `ui.row(…)` in the editor for suggestions.
 | `.gap(points)` | Space between children, from 0 to 40. |
 | `.minWidth(points)` | Wrap children when each would get less than this width (40–1800). |
 | `.align(position)` | Choose start, center or end. |
+| `.onClick(callback)` | Run an action on click. Return ui.dialog(…) to show temporary details. |
 
 ## Snapshot schema
 

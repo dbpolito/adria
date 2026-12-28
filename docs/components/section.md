@@ -28,6 +28,7 @@ Type a dot after `ui.section(…)` in the editor for suggestions.
 | `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
 | `.label(text)` | Visible label. Use {field} to include a state value. |
 | `.gap(points)` | Space between children, from 0 to 40. |
+| `.onClick(callback)` | Run an action on click. Return ui.dialog(…) to show temporary details. |
 
 ## Snapshot schema
 

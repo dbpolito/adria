@@ -26,12 +26,12 @@ const plot = [...color, "height"]
 const series = [...common, "height", "bind", "options"]
 
 export const modifiers = {
-  column: layout,
-  row: [...layout, "minWidth", "align"],
+  column: [...layout, "width", "minWidth", "maxWidth", "height", "onClick"],
+  row: [...layout, "minWidth", "align", "onClick"],
   grid: [...layout, "columns", "minWidth", "align"],
-  section: [...labeled, "gap"],
-  card: [...labeled, "gap", "pad", "radius"],
-  scroll: [...layout, "height"],
+  section: [...labeled, "gap", "onClick"],
+  card: [...labeled, "gap", "pad", "radius", "onClick"],
+  scroll: [...layout, "height", "horizontal", "width"],
   stack: common,
   appShell: [...layout, "breakpoint"],
   split: [...layout, "bind", "breakpoint", "height", "color"],

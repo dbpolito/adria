@@ -62,9 +62,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
         show_layer(s,width,height,mut v)
         if s.selected is .Some(i) && s.board.widgets[i].card_drag is .Some(drag) && drag.moving {
             let w = s.board.widgets[i]
-            v.col("lift",ui.Box { w:.Fixed(drag.x + drag.width),h:.Fixed(drag.y + drag.height),align:.End,justify:.End }) { mut v =>
-                kit.task_card("floating",drag.title,drag.description,drag.width,drag.height,w.theme,true,mut v)
-            }
+            lifted_item(w,i,drag,mut v)
         }
         if !s.toasts.is_empty() || (s.selected.is_some() && !s.feedback.is_empty()) {
             let t = if s.selected is .Some(i) { s.board.widgets[i].theme } else { kit.Theme {} }

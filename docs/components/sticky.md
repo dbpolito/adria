@@ -3,7 +3,7 @@ title: sticky
 ---
 # sticky
 
-Keep the header visible above a scrollable body. Adjust `height` for the scroll area.
+Keep the header and optional footer visible around a scrollable body. Adjust `height` for the scroll area.
 
 <iframe title="Interactive sticky playground" src="../../assets/live/preview.html?sticky" loading="lazy" style="display:block;width:100%;height:755px;border:0;border-radius:12px"></iframe>
 
@@ -30,7 +30,7 @@ Type a dot after `ui.sticky(…)` in the editor for suggestions.
 
 ## Snapshot schema
 
-**sticky** · Two nodes: header and body
+**sticky** · Header, body and optional footer
 
 ### Detail
 

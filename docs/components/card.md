@@ -30,6 +30,7 @@ Type a dot after `ui.card(…)` in the editor for suggestions.
 | `.gap(points)` | Space between children, from 0 to 40. |
 | `.pad(points)` | Inside spacing, from 0 to 64. |
 | `.radius(points)` | Corner radius, from 0 to 60. |
+| `.onClick(callback)` | Run an action on click. Return ui.dialog(…) to show temporary details. |
 
 ## Snapshot schema
 
