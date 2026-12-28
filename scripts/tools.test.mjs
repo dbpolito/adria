@@ -37,9 +37,11 @@ async function page(t,program,tools){
   await once(server,'listening')
   t.after(()=>server.close())
   const file=join(dir,'tools.json')
-  const config={api:{demo:{}},apps:{sample:{read:[],write:[]}}}
-  for(const {path,kind} of tools){
-    config.api.demo[path.split('.')[1]]={url:`http://127.0.0.1:${server.address().port}/${path}`,method:kind==='read'?'GET':'POST'}
+  const config={api:{},apps:{sample:{read:[],write:[]}}}
+  for(const {path,kind,inputSchema} of tools){
+    const [service,name]=path.split('.')
+    config.api[service]??={}
+    config.api[service][name]={url:`http://127.0.0.1:${server.address().port}/${path}`,method:kind==='read'?'GET':'POST',inputSchema}
     config.apps.sample[kind].push(path)
   }
   await writeFile(file,JSON.stringify(config))
@@ -206,6 +208,69 @@ test('queries compose async tools, discover paths and refresh explicitly',async 
   assert.match(await run({action:'onClick:refresh'}),/^~/)
   await run({wait:true})
   assert.deepEqual([...calls].sort(),[1,1,2,2])
+})
+
+test('an abandoned pending query cannot overwrite a replacement with the same key',{timeout:12000},async t=>{
+  const started=Promise.withResolvers(),release=Promise.withResolvers()
+  let calls=0
+  const program=`export default function Sample({ui,query,tools,state}){
+    if(!state.show) return ui.text("Hidden")
+    const info=query("current",()=>tools.demo.lookup({id:state.show}))
+    return ui.text(info.data??"Waiting")
+  }`
+  const run=await page(t,program,[{path:'demo.lookup',kind:'read',call:async({id})=>{
+    calls++
+    started.resolve()
+    await release.promise
+    return "Record "+id
+  }}])
+  const show=(show,wait=false)=>run({wait,widgets:[{id:'sample',program,state:{show}}]})
+  try{
+    assert.match(await show(1),/Waiting/)
+    await started.promise
+    assert.match(await show(0),/Hidden/)
+  }finally{release.resolve()}
+  assert.match(await show(2,true),/Record 2/)
+  assert.equal(calls,2)
+})
+
+test('two services resolve a related read and rejected writes roll back a local move',async t=>{
+  const writes=[]
+  const program=`export default function Sample({ui,query,tools,state}){
+    const data=query("orders",async()=>{
+      const order=await tools.sales.order()
+      const owner=await tools.people.find({id:order.owner})
+      return owner.name
+    })
+    return ui.column(ui.text(data.data??"Loading"),
+      ui.button("Move").key("move").confirm("Move?").onClick(async()=>{
+        const old=state.stage
+        state.stage="Done"
+        try{await tools.sales.move({id:state.id,version:state.version})}
+        catch(e){state.stage=old;state.error=String(e)}
+      }))
+  }`
+  const run=await page(t,program,[
+    {path:"sales.order",kind:"read",call:()=>({owner:"α/1"})},
+    {path:"people.find",kind:"read",call:({id})=>({name:id==="α/1"?"Lee":"Unknown"})},
+    {path:"sales.move",kind:"write",inputSchema:{type:"object",required:["version"],properties:{version:{type:"integer"}}},
+      call:(body,res)=>{writes.push(body);res.writeHead(409);return {}}}
+  ])
+  const request=version=>({widgets:[{id:"sample",program,state:{id:"order:1",version,stage:"Open",error:""}}]})
+  assert.match(await run({...request(1),wait:true}),/Lee/)
+  const move=async version=>{
+    const input=request(version)
+    const {patches}=JSON.parse(await run({...input,action:"onClick:move",confirmed:true}))
+    return {...input.widgets[0].state,...patches[0].state}
+  }
+  const invalid=await move("old")
+  assert.equal(invalid.stage,"Open")
+  assert.match(invalid.error,/Invalid arguments/)
+  assert.deepEqual(writes,[])
+  const conflict=await move(1)
+  assert.equal(conflict.stage,"Open")
+  assert.match(conflict.error,/409/)
+  assert.deepEqual(writes,[{id:"order:1",version:1}])
 })
 
 test('a slow query does not block input and a page cannot invoke native host operations',{timeout:12000},async t=>{

@@ -555,6 +555,22 @@ test('Wasm / composed controls render through the native parser',async t=>{
   }
 })
 
+test('Wasm / canvas search focuses the field and opens a matching app at both widths',async t=>{
+  for(const width of [360,1024]){
+    const w=await openWindow(ui,width,680,true)
+    t.after(()=>w.close())
+    const workspace={title:"Test",widgets:[{...catalog.card.widgets[0],title:"Research"}]}
+    w.scene(JSON.stringify({workspace,showcase:workspace,samples:{}}),false)
+    w.step(1)
+    const frame=w.step(2,EV.key,1,102,0)
+    const search=frame.controls.find(c=>c.name==="Search title, ID or group…")
+    assert.ok(search)
+    assert.equal(frame.focus,search.id)
+    assert.ok(frame.controls.some(c=>c.name.startsWith("Research ·")))
+    w.step(3,EV.key,0,13,0)
+    assert.ok(w.step(1000).runs.some(r=>r.text==="Research"))
+  }
+})
 test('Wasm / command shortcut focuses search and Return runs the first match',async t=>{
   const w=await openWindow(ui,420,380,true)
   t.after(()=>w.close())
