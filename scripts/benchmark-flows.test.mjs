@@ -7,6 +7,45 @@ import {join} from "node:path"
 import {tmpdir} from "node:os"
 import {dashboard,summarize} from "./benchmark-dashboard.mjs"
 import {app} from "./native.mjs"
+import {studio,studioNames} from "./benchmark-studio.mjs"
+
+test("studio replay catches a broken filter while preserving SQLite notes and drafts",async t=>{
+  assert.equal(studioNames.length,10)
+  for(const name of studioNames){
+    const {records,prompts}=studio(name)
+    assert.equal(new Set(records.map(r=>r.id)).size,32)
+    assert.ok(prompts.length>=16)
+  }
+  const dir=await mkdtemp(join(tmpdir(),"adria-studio-"))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const source=`export default function Support({ui,state,query,tools,db}){
+    const feed=tools?.support?.list?query("feed",()=>tools.support.list()):null
+    const rows=(feed?.data?.records??[]).filter(r=>r.name.toLowerCase().includes(state.term.toLowerCase()))
+    const notes=db.table("notes")
+    return ui.column(ui.input("term"),ui.button("Clear").key("clearSearch").onClick(()=>state.term=""),
+      ...(rows.length?rows.map(r=>ui.text(r.name)):[ui.text("No matches")]),
+      ui.input("draft"),ui.button("Save").key("saveNote").onClick(()=>{
+        notes.insert({body:state.draft,owner:"Ana"});state.draft=""
+      }),...notes.get().map(n=>ui.text(n.body)))
+  }
+export const defaults = {"term":"","draft":""}`
+  const files=[{path:"migrations/20261010000000_notes.js",content:`export default function Notes({schema}){
+    schema.create("notes",t=>{t.id();t.string("body");t.string("owner")})
+  }`}]
+  const save=(i,source)=>writeFile(join(dir,`studio-support-${i}.json`),JSON.stringify({source,files}))
+  await save(1,source)
+  for(const broken of [false,true]){
+    await save(2,broken?source.replace("state.term.toLowerCase()",`""`):source)
+    const {stdout}=await promisify(execFile)(process.execPath,["scripts/benchmark-agents.mjs","studio-support"],{
+      env:{...process.env,ADRIA_BENCH_REPLAY:dir,ADRIA_STUDIO_TURNS:"2",ADRIA_BENCH_OUT:""},timeout:30000
+    }).catch(error=>{if(error.code===1 && error.stdout) return error;throw error})
+    const report=JSON.parse(stdout)
+    assert.equal(report.passed,!broken,stdout)
+    const checks=report.turns[1].checks
+    assert.equal(checks.empty,!broken)
+    assert.ok(checks.draft && checks.records && checks.rollback)
+  }
+})
 
 test("benchmark dashboard separates missing costs from zero and aggregates each turn once",async t=>{
   const turn={checks:{draft:true,rollback:true},usage:{outputTokens:500},layouts:{420:{warnings:["private"],detailNodes:8}}}

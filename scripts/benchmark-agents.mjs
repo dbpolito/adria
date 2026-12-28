@@ -10,6 +10,7 @@ import {DatabaseSync} from "node:sqlite"
 import {app} from "./native.mjs"
 import {flows,fixture,checkFlow,withReviewer} from "./benchmark-flows.mjs"
 import {journey,checkTurn} from "./benchmark-journey.mjs"
+import {studioNames,studio,reviewStudio} from "./benchmark-studio.mjs"
 
 const run=promisify(execFile)
 const replay=process.env.ADRIA_BENCH_REPLAY
@@ -26,6 +27,7 @@ const draft=`export default function Draft({ui,state}) {
 export const defaults = {"text":"","saved":"","untouched":0}`
 const board="Build a Linear issue board (id board) using the granted linear.issues read tool. Its response is {issues:[{id,title,status,assignee,priority}]}. Show all issues on opening, searchable, grouped by status, with details on click, continuous scrolling, draggable cards and draggable column headers. Keep moves local. "
 const tasks={
+  ...Object.fromEntries(studioNames.map(name=>[name,studio(name).prompts])),
   journey,
   ...flows,
   kanban:board+"Use ui.kanban.",
@@ -38,7 +40,7 @@ const tasks={
 }
 const selected=process.argv.slice(2)
 const passed=checks=>Object.keys(checks).length>0 && Object.values(checks).every(Boolean)
-if(!model || !selected.length || selected.some(k=>!Object.hasOwn(tasks,k) || replay && !["kanban","custom","journey"].includes(k) && !Object.hasOwn(flows,k))) {
+if(!model || !selected.length || selected.some(k=>!Object.hasOwn(tasks,k) || replay && !["kanban","custom","journey",...studioNames].includes(k) && !Object.hasOwn(flows,k))) {
   console.error("ADRIA_MODEL=provider/model node scripts/benchmark-agents.mjs "+Object.keys(tasks).join(" "))
   process.exit(2)
 }
@@ -106,13 +108,16 @@ async function turn(cwd,root,config,prompt,stats,verify) {
     for(const [index,text] of [prompt].flat().entries()){
       timer.refresh()
       const start=Date.now(),callsBefore=stats.calls,failedBefore=stats.failures
-      const reply=await request("session/prompt",{sessionId,prompt:[{type:"text",text:
-        "Use only the supplied Adria MCP tools. Read get_guide and get_canvas, validate_app before saving, and verify with render_app. Work directly on this disposable test workspace. "+text}]})
+      const context=studioNames.includes(stats.name)?
+        `Work on the disposable ${stats.name.slice(7)} app using only Adria MCP. ${index?"Keep earlier workflows and unsaved data.":"Read get_guide and get_canvas."} Validate, save and check your change. The read tool returns {records:[{id,name,owner,score}]}, query key feed; IDs can include spaces, slashes and Unicode. Keep the final reply short. `:
+        "Use only the supplied Adria MCP tools. Read get_guide and get_canvas, validate_app before saving, and verify with render_app. Work directly on this disposable test workspace. "
+      const reply=await request("session/prompt",{sessionId,prompt:[{type:"text",text:context+text}]})
       stats.stop=reply.stopReason
       stats.usage=reply.usage??null
       if(verify){
         stats.turns.push({usage:stats.usage,seconds:(Date.now()-start)/1000,calls:stats.calls-callsBefore,failures:stats.failures-failedBefore})
         await verify(index)
+        if(out) await writeFile(join(out,stats.name+".report.json"),JSON.stringify(stats,null,2)+"\n")
       }
     }
   } finally {
@@ -190,7 +195,7 @@ async function benchmark(name) {
   const stats={name,model,harness:replay?"offline":basename(command[0]),started:new Date().toISOString(),
     calls:0,failures:0,failedCalls:[],fixtureCalls:[],passed:false,trace:[]}
   const isBoard=name==="kanban" || name==="custom"
-  const flow=name==="journey"?fixture("recovery"):Object.hasOwn(flows,name)?fixture(name):null
+  const flow=studioNames.includes(name)?studio(name):name==="journey"?fixture("recovery"):Object.hasOwn(flows,name)?fixture(name):null
   const issues=Array.from({length:180},(_,i)=>({id:`LIN-${i+1}`,title:`Sync issue ${i+1}`,status:["Inbox","Doing","Done"][i%3],assignee:"Ana",priority:"High"}))
   const start=Date.now()
   const server=createServer((req,res)=>{
@@ -219,6 +224,27 @@ async function benchmark(name) {
       try{db.prepare("UPDATE app_state SET state=? WHERE id=?").run(JSON.stringify(state),name==="draft"?"draft":"counter")}
       finally{db.close()}
       if(name==="repair") await writeFile(join(root,"apps/counter/index.js"),seed.replace("state.count),","state.count).missingModifier(true),"))
+    }
+    if(studioNames.includes(name)){
+      const length=Number(process.env.ADRIA_STUDIO_TURNS??flow.prompts.length)
+      if(!Number.isInteger(length)||length<1||length>flow.prompts.length) throw Error("Invalid studio turn count")
+      stats.turns=[]
+      stats.checks={}
+      const options={root,config,stats,replay,out,name,flow}
+      if(replay) for(let index=0;index<length;index++){stats.turns.push({});await reviewStudio(options,index)}
+      else {
+        const base=process.env.ADRIA_STUDIO_BASE
+        if(base){
+          stats.turns.push({restored:true})
+          options.replay=base
+          await reviewStudio(options,0)
+          options.replay=null
+        }
+        const start=stats.turns.length
+        await turn(cwd,root,config,flow.prompts.slice(start,length),stats,index=>reviewStudio(options,index+start))
+      }
+      stats.passed=stats.turns.length===length && passed(stats.checks)
+      return stats
     }
     if(name==="journey"){
       stats.turns=[]
