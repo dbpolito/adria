@@ -167,7 +167,9 @@ test('REST grants validate arguments, keep headers private and report failures',
 
 test('Learn showcase waits for submit and displays copyable article URLs',async t=>{
   const {widgets:[learn]}=JSON.parse(execFileSync(app,['--compile-page','examples/learn.js']))
-  assert.match(JSON.stringify(learn.preview),/Sample/)
+  assert.match(JSON.stringify(learn.preview),/"badge":"MCP"/)
+  // The worker sends only changed fields; request a fresh preview.
+  delete learn.preview
   const builtIn=worker(t,'--learn')
   const request={id:'learn',action:'mount',widgets:[learn]}
   assert.match(await builtIn({...request,defer:true}),/"badge":"MCP"/)
@@ -190,12 +192,14 @@ test('Learn showcase waits for submit and displays copyable article URLs',async 
     apps:{learn:{read:['learn.microsoft_docs_search']}}
   }))
   const run=worker(t,file)
-  learn.state.search='.NET'
+  learn.state.search='Kubernetes node pools'
   await run({...request,wait:true})
   assert.deepEqual(queries,[])
   const loading=await run({...request,action:'onClick:search-docs'})
   assert.match(loading,/^~.*Searching Microsoft Learn/)
   Object.assign(learn.state,JSON.parse(loading.slice(1)).patches[0].state)
+  // The desktop starts a pending loader on its next nonblocking mount.
+  assert.match(await run(request),/^~.*Searching Microsoft Learn/)
   const result=JSON.parse(await run({...request,wait:true})).patches[0]
   const [title,excerpt,button]=result.detail.column.at(-1).column[0].card
   assert.equal(title.text,'.NET guide')
@@ -203,5 +207,5 @@ test('Learn showcase waits for submit and displays copyable article URLs',async 
   const opened=JSON.parse(await run({...request,action:button.onClick.script})).patches[0]
   assert.equal(opened.state.source,url)
   assert.ok(opened.detail.column.some(node=>node.input==='source' && node.copyable))
-  assert.deepEqual(queries,['.NET'])
+  assert.deepEqual(queries,['Kubernetes node pools'])
 })

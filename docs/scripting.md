@@ -201,8 +201,11 @@ Search or select a suggested topic to send a query to the
 No credentials are required. The built-in grant in tools/learn.json (`tools/learn.json`)
 allows only `microsoft_docs_search` for this page. Use **Article URL** to copy
 a result's address. Browser previews and installations without the helper use
-three local samples. An explicit `--tools` configuration replaces the showcase
-grant. To enable live search in a workspace that includes the `learn` app, run
+three local samples. The unmodified Learn example also gets live search in
+the default desktop workspace and when opened directly. Keep `examples/`
+beside the executable so Adria can verify the page and its linked source.
+An existing MCP profile or explicit `--tools` file takes precedence. For
+edited copies, grant the search tool in **MCP** or run
 `./adria --tools tools/learn.json --workspace Adria.workspace`.
 
 Build the optional `adria-tools` helper with Go 1.25+ and keep it beside

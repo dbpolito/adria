@@ -85,6 +85,13 @@ test('every showcase app opens from editable local files with the current exampl
   assert.equal(reopened.status,0,reopened.stderr)
   const {widgets}=JSON.parse(reopened.stdout)
   assert.equal(widgets.length,30)
+  const learn=widgets.find(w=>w.id==='learn')
+  assert.equal(learn.preview.column[0].badge,'MCP')
+  const entry=join(root,'apps','learn','index.js')
+  writeFileSync(entry,readFileSync(entry,'utf8').replace('Search the docs','Custom search'))
+  const edited=call('--compile-workspace')
+  assert.equal(edited.status,0,edited.stderr)
+  assert.equal(JSON.parse(edited.stdout).widgets.find(w=>w.id==='learn').preview.column[0].badge,'Sample')
   for(const w of widgets) {
     const path=join(root,'apps',w.id)
     assert.equal(existsSync(join(path,'index.state.json')),false)

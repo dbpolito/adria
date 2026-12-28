@@ -23,6 +23,7 @@ priv struct McpReport {
 
 @derive(std.Json)
 priv struct McpRequest {
+    learn:bool = false
     op:str = ""
     name:str = ""
     kind:str = "remote"
@@ -48,9 +49,25 @@ priv fn mcp_job(s:State) -> std.sys.IoChild needs { std.sys.Process } fails { st
     let cmd = std.sys.command(tool_executable(s.executable))
     std.sys.arg(mut cmd,"--manage")
     std.sys.arg(mut cmd,s.mcp.scope)
-    std.sys.arg(mut cmd,std.json.encode(s.mcp.form))
+    let request = s.mcp.form.clone()
+    request.learn = s.tool_config == "--learn"
+    std.sys.arg(mut cmd,std.json.encode(request))
     std.sys.timeout(mut cmd,if s.mcp.form.op == "init" { 3_000_000_000u64 } else { 190_000_000_000u64 })
     std.sys.spawn_io(cmd,std.sys.SpawnOptions { stdin:.Null,..std.sys.SpawnOptions.piped() })?
+}
+
+// A copied example has the same linked source as the bundled page. Never
+// grant network access on the strength of a workspace's app ID alone.
+priv fn enable_learn_example(mut s:State,source:str) needs { std.sys.Process,std.sys.Fs } {
+    if !s.tool_config.is_empty() || !s.mcp.report.ok || !s.mcp.scope.starts_with("@") { return }
+    let root = std.path.parent(s.executable.replace("\\","/")) ?? return
+    let path = "$root/examples/learn.js"
+    let (entry,_) = split_page(load_document(path) ?? return) ?? return
+    let bundled = linked_source(path,entry) ?? return
+    if source.trim() != bundled.trim() { return }
+    s.tool_config = "--learn"
+    let scope = s.mcp.scope.clone()
+    init_mcp(mut s,scope)
 }
 
 // Resolve the private profile before the first page mount. The init operation

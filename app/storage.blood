@@ -237,6 +237,10 @@ priv fn workspace_command(args:Vec<str>,mut s:State) -> Option<u8>
             kit.InvalidBoard { message } => { std.sys.Stdio.eprintln("$root: invalid workspace. $message"); return .Some(2) }
             _ => { std.sys.Stdio.eprintln("Cannot read $root. For a legacy JSON file use --import-workspace NEW_DIR FILE.json."); return .Some(2) }
         }
+        if find_widget(s.board,"learn") is .Some(i) {
+            let source = s.board.widgets[i].program.clone()
+            enable_learn_example(mut s,source)
+        }
         if mount_workspace(mut s) is .Some(status) { return .Some(status) }
         s.saved = board_json(s.board)
         if s.revision > 0 && !s.pending_db.is_empty() {

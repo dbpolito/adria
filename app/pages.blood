@@ -232,6 +232,9 @@ priv fn load_pages(mut s: State,paths: Vec<str>,title: str,emit: bool) -> Option
             std.sys.Stdio.eprintln("$path: cannot link page. Check page imports, migrations and the $MAX_PROGRAM byte limit.")
             return .Some(2)
         } }
+        if source.starts_with("export default function Learn(") {
+            enable_learn_example(mut s,source)
+        }
         let inputs = page_inputs(path,defaults) catch { _ => {
             std.sys.Stdio.eprintln("$path: expected a valid JSON object in the companion schema file.")
             return .Some(2)

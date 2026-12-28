@@ -18,7 +18,10 @@ import (
 
 // Separate control protocol: only the native UI can invoke it. Never
 // serialize headers, env, command arguments or credentials into the view.
-type operation struct{ Op, Name, Kind, Address, Client, App, Tool, Access string }
+type operation struct {
+	Op, Name, Kind, Address, Client, App, Tool, Access string
+	Learn                                              bool
+}
 type row struct {
 	Name     string `json:"name"`
 	Kind     string `json:"kind"`
@@ -125,7 +128,7 @@ func manage(scope string, req operation) (report, error) {
 	data, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) && strings.HasPrefix(scope, "@") {
 		data = []byte("{}")
-		if scope == "@showcase" {
+		if scope == "@showcase" || req.Learn {
 			data = showcaseConfig
 			r.Config = "--learn"
 		}
