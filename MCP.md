@@ -243,7 +243,9 @@ stay deferred. Additional checks run with external tools disabled:
 - `get_errors({})` checks current mounts. Supply `id` to isolate one page.
 - `inspect_layout({id,width:420})` returns `warnings` for layout risks such
   as repeated headings, wrapping and table width, plus cosmetic `hints`
-  for pill padding. Check the screenshot: icon placement can be intentional.
+  for pill padding, likely intentional stacking, nested surfaces and
+  crowded actions. Split checks use the visible pane and its actual width.
+  Check the screenshot before adjusting the layout.
 - `screenshot_app({id})` and `screenshot_canvas({})` return PNG image content
   from the Metal renderer on macOS and a software preview on Linux and
   Windows. The software preview draws shapes, strokes and text; gradients,
@@ -275,6 +277,8 @@ For responsive panes see `describe_component` for `row` (`tracks`),
 stacking threshold with `audit_app` and `screenshot_app`.
 Inspect `row` for measured `.wrap()` groups and `card` for `.variant()`
 and `.selected()` on interactive list items.
+See `toolbar` for `.overflow("menu")`, `grid` for `.columns({sm:1,md:2,lg:4})`
+and `masterDetail` for `.sidebarWidth(280).mobile("pane")`.
 For CSV and literal source inspect `code`. Its `.copyable()` modifier
 previews the first 2048 UTF-8 bytes and copies up to 32768 bytes on click.
 For CRUD see `get_guide({topic:"layouts"})` and `describe_component` for

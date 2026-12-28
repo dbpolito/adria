@@ -29,6 +29,8 @@ test('the editor offers every component and its registered modifiers',()=>{
   assert.ok(names('ui.virtualList(tasks, task => ui.text(task.name)).').includes('itemHeight'))
   assert.ok(names('ui.dropZone("done").').includes('onDrop'))
   assert.ok(names('ui.page().title("Sales").').includes('detail'))
+  assert.ok(names('ui.toolbar("Orders", ui.button("Add")).').includes('overflow'))
+  assert.ok(names('ui.masterDetail(list, detail, "ratio").sidebarWidth(300).').includes('mobile'))
   assert.ok(constructors.includes('routes'))
   assert.deepEqual(names('ui.route("accounts", Accounts).'),['title','onLeave','child'])
   assert.deepEqual(names('ui.route("accounts", Accounts).title("List").child(ui.route("edit", Edit)).'),['onLeave','child'])

@@ -95,6 +95,80 @@ test('wrapped actions use natural widths, omit hidden items and change the selec
     assert.equal(run(widget,action).detail.selected,true)
   }
 })
+test('toolbar preserves action identity in More and shows all actions on a desktop',async t=>{
+  const program=`export default function Orders({ui,state}){
+    return ui.pageHeader("Orders",{actions:[
+      ui.button("Create").variant("primary").onClick(()=>state.count++),
+      ui.button("Download transactions").key("download").onClick(()=>state.count=2),
+      ui.button("Hidden").show("count").onClick(()=>{}),
+      ui.button("Archive orders").key("archive").onClick(()=>state.count=3)
+    ]})
+  }`
+  for(const width of [390,1280]){
+    const w=await openWindow(ui,width,560,true)
+    t.after(()=>w.close())
+    const state={count:0}
+    const widget=run({...catalog.card.widgets[0],program,state,initialState:state})
+    w.scene(JSON.stringify({title:"Test",widgets:[widget]}),false)
+    let now=0,frame=w.step(++now)
+    const find=name=>frame.runs.find(r=>r.text===name)
+    function click(name){
+      const r=find(name)
+      assert.ok(r,frame.runs.map(r=>r.text).join('/'))
+      const point=[0,(r.x+r.w/2)*16,(r.y+r.h/2)*16]
+      w.step(++now,EV.down,...point)
+      frame=w.step(++now,EV.up,...point)
+    }
+    assert.ok(find("Create"))
+    assert.equal(!!find("More"),width===390)
+    if(width===390){
+      assert.ok(!find("Archive orders"))
+      click("More")
+    }
+    assert.ok(!find("Hidden"))
+    click("Archive orders")
+    assert.equal(frame.snapshot.action,"onClick:archive")
+    assert.equal(run(widget,frame.snapshot.action).state.count,3)
+  }
+})
+test('master detail drilldown has a local Back action and a fixed initial desktop rail',async t=>{
+  for(const width of [390,1280]){
+    const w=await openWindow(ui,width,560,true)
+    t.after(()=>w.close())
+    const state={ratio:0,pane:0}
+    const program=`export default function Directory({ui,state}){
+      return ui.masterDetail(ui.button("Open").onClick(()=>state.pane=1),
+        ui.button("Edit").onClick(()=>{}),"ratio").sidebarWidth(280).mobile("pane")
+    }`
+    let widget=run({...catalog.card.widgets[0],program,state,initialState:state})
+    let frame,now=0
+    function load(){
+      w.scene(JSON.stringify({title:"Test",widgets:[widget]}),false)
+      frame=w.step(++now)
+    }
+    const rect=name=>frame.controls.find(c=>c.name.includes(name))?.rect
+    function click(name){
+      const [x,y,bw,bh]=rect(name)
+      const point=[0,(x+bw/2)*16,(y+bh/2)*16]
+      w.step(++now,EV.down,...point)
+      frame=w.step(++now,EV.up,...point)
+    }
+    load()
+    if(width===1280){
+      assert.equal(rect("Open")[2],280)
+      assert.equal(rect("Edit")[0]-rect("Open")[0],298)
+    }else{
+      assert.ok(!rect("Edit"))
+      click("Open")
+      widget=run(widget,frame.snapshot.action)
+      load()
+      assert.ok(rect("Edit") && !rect("Open"))
+      click("Back")
+      assert.equal(frame.snapshot.state.pane,0)
+      assert.ok(!rect("Edit") && rect("Open"))
+    }
+  }
+})
 test('responsive row tracks keep actions reachable when panes stack',async t=>{
   const program=`export default function Pane({ui,state}){
     return ui.row(

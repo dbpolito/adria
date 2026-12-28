@@ -58,7 +58,7 @@ values only. Tool names satisfy presence checks; loaders and remote calls
 are disabled. Omit fixtures on writes. Check wrapping at 420 and 1080 pixels
 before changing a layout based on a warning.
 The shell already shows the page title. Use a record count or status in
-the toolbar. `inspect_layout` separates cosmetic padding `hints` from
+the toolbar. `inspect_layout` separates padding and stacking `hints` from
 `warnings` about repeated headings and layout risks.
 
 On a revision conflict, reread the canvas and affected files, merge and
@@ -173,7 +173,11 @@ and `ui.tokens()`. For simple text CRUD use `ui.resource` with distinct
 draft bindings, mode and selected ID. For custom behavior combine `ui.dataGrid`,
 `ui.filters`, `ui.recordForm`, `ui.recordDetail`, `ui.action`, `ui.bulkActions`
 and `ui.timeline`. Read `layouts` and the specific builder before coding.
-Use `ui.toolbar(titleOrBadge, ...buttons)` for compact actions. Inside
+Use `ui.toolbar(titleOrBadge, ...buttons).overflow("menu")` for labeled
+buttons. Keep the most frequent action first. For a list and inspector
+use `ui.masterDetail(list,detail,"ratio").sidebarWidth(280).mobile("pane")`.
+Initialize both bindings to 0; set `pane` to 1 on selection. For grids use
+`.columns({sm:1,md:2,lg:4})` based on container width. Inside
 `ui.form`, put fields in `ui.formGrid(...fields)` and actions below in a
 `ui.buttonGroup`. For invoices use `ui.toCents(rate, hours)`, then
 `ui.percentCents(subtotal, "8.25")` and `ui.formatCents(total)`. Check for

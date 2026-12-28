@@ -29,6 +29,7 @@ Type a dot after `ui.row(…)` in the editor for suggestions.
 | `.minWidth(points)` | Wrap children when each would get less than this width (40–1800). |
 | `.tracks(sizes)` | One size per row child: fixed points (40–1800) or flexible weights ("1fr"–"100fr"). Stack at full width if a fixed track cannot fit or a flexible track falls below minWidth. |
 | `.wrap(boolean = true)` | Pack text, badges, buttons, toggles and menu or panel triggers by measured width, wrapping onto new lines. Incompatible with tracks. |
+| `.overflow(mode)` | Use "menu" on ui.toolbar with a text, badge or input followed by labeled buttons. Actions that do not fit move into More, last first. |
 | `.align(position)` | Choose start, center or end. |
 | `.onClick(callback)` | Run an action on click. Return ui.dialog(…) to show temporary details. |
 

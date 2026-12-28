@@ -26,7 +26,7 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "grid",
-          hint: "Request 1–6 equal columns with .columns(3) (default 2).",
+          hint: "Request 1–6 equal columns with .columns(3) (default 2) or .columns({sm:1,md:2,lg:4}) for available widths below 560, from 560 and from 900 points.",
           view: () =>
             ui
               .grid(
@@ -35,7 +35,7 @@ export default function Showcase({ ui, initialState, state }) {
                 ui.text("Product").size("title"),
                 ui.text("Release notes").color("muted"),
               )
-              .gap(10),
+              .columns({ sm: 1, md: 2, lg: 4 }),
         },
         {
           name: "section",
@@ -112,7 +112,8 @@ export default function Showcase({ ui, initialState, state }) {
           view: () =>
             ui
               .split(ui.text("Product").size("title"), ui.text("Release notes").color("muted"))
-              .bind("ratio"),
+              .bind("ratio")
+              .sidebarWidth(280),
         },
         {
           name: "sticky",
@@ -1041,7 +1042,7 @@ export const defaults = {
     "stack": {},
     "appShell": {},
     "split": {
-      "ratio": 40
+      "ratio": 0
     },
     "sticky": {},
     "space": {},

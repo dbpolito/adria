@@ -11,9 +11,9 @@
       ],
       "wide": true,
       "state": {
-        "ratio": 40
+        "ratio": 0
       },
-      "program": "export default function Split({ ui, state }) {\n  return ui\n    .split(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"ratio\")\n}",
+      "program": "export default function Split({ ui, state }) {\n  return ui\n    .split(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"ratio\")\n    .sidebarWidth(280)\n}",
       "preview": {
         "text": "Split",
         "size": "title"
@@ -29,7 +29,8 @@
             "color": "muted"
           }
         ],
-        "bind": "ratio"
+        "bind": "ratio",
+        "sidebarWidth": 280
       }
     }
   ]

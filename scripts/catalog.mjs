@@ -19,7 +19,7 @@ section = 'Layout'
 for (const [key,description] of Object.entries({
   column:'Lay out children vertically in source order. Pass children directly or as one array: `ui.column(first, second).gap(8)` or `ui.column(children).gap(8)`. Use `.fillHeight(220)` for an independent scrolling pane. Width is capped by the parent outside a horizontal scroll. Containers skip null and false children.',
   row:'Arrange controls in equal cells or set `.tracks([240,"1fr"])` for a fixed rail and flexible content. `.minWidth(120)` sets when equal cells wrap or explicit tracks stack (40–1,800, default 88). Use `.align("center")` to center them vertically. In a toolbar without explicit tracks, insert `ui.space(true)` to separate two compact groups. The second group moves below the first on narrow pages.',
-  grid:'Request 1–6 equal columns with `.columns(3)` (default 2). Set `.minWidth(120)` (40–1,800, default 88) to control when columns wrap.',
+  grid:'Request 1–6 equal columns with `.columns(3)` (default 2) or `.columns({sm:1,md:2,lg:4})` for available widths below 560, from 560 and from 900 points. Include sm. Missing larger counts inherit the previous count. `.minWidth(120)` (40–1,800, default 88) can reduce the count.',
   section:'Group related content under a heading with `.label("Workspace")`.',
   card:'Group related content. Choose `.variant("surface")`, `"outline"`, `"plain"` or `"tinted"`. Highlight the current record with `.selected(record.id === state.current)` and update the selection in `.onClick`. Adjust spacing with `.pad(12).radius(8)`. For an empty collection use `ui.emptyState(title, description, ...actions)`. Try creating a project, then removing it.',
   scroll:'Constrain children with `.height(130)` or `.fillHeight(180)`. Use `.horizontal().width(260)` for side-by-side panels. Group `ui.sortable(items, render).id(id).group("jobs").onMove(move)` children to drag between independently scrolling lists. For large boards use `.virtual(fields)` on each list and `.onColumnMove(({from,to})=>ui.moveItem(columns,from,columns,to))` on the scroll. See the layouts guide and Planner.'
@@ -34,13 +34,13 @@ for (const [key,description] of Object.entries({
       )`})
     continue
   }
-  const props = {section:{label:'Workspace'},scroll:{height:130},row:{minWidth:120,tracks:["1fr",108]}}
+  const props = {section:{label:'Workspace'},scroll:{height:130},row:{minWidth:120,tracks:["1fr",108]},grid:{columns:{sm:1,md:2,lg:4}}}
   const content = {scroll:Array(5).fill(kids).flat(),row:pair,grid:[...kids,...kids]}
   add(key,content[key]??kids,children,description,props[key]??{gap:10})
 }
 add('stack',[{ring:'72',color:'mint'},{text:'72% complete',size:'small'}],children,'Overlay children in source order. Later children paint above earlier ones.')
 add('appShell',[{text:'Account',size:'title'},{text:'Profile and preferences'}],'Exactly two nodes','Place a narrow leading pane beside the main content. Below `breakpoint` they stack.')
-add('split',kids,'Two nodes and numeric `bind`','Drag the divider to set the left pane percentage (20–80). Below `breakpoint` both panes stack.',{bind:'ratio'},{ratio:40})
+add('split',kids,'Two nodes and numeric `bind`','Drag the divider to set the left pane percentage (20–80). With a zero binding, `.sidebarWidth(280)` sets the initial width. Below `breakpoint` panes stack unless `.mobile("pane")` selects a single pane. See `ui.masterDetail` for navigation.',{bind:'ratio',sidebarWidth:280},{ratio:0})
 add('sticky',[{text:'Teams',size:'title'},{column:Array(4).fill(kids).flat()}],'Header, body and optional footer','Keep the header and optional footer visible around a scrollable body. Adjust `height` for the scroll area.',{height:140})
 for (const key of ['space','divider'])
   add(key,true,'Literal `true`',key==='space'?'Insert flexible space. It can collapse when the parent hugs its content.':'Separate adjacent groups with a one-point rule.',{},{},{column:[kids[0],{[key]:true},kids[1]]})

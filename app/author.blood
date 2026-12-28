@@ -440,7 +440,8 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
                 if issue.detail.contains("horizontal padding in rounded pill") { hints.push(move message) }
                 else { warnings.push(move message) }
             }
-            layout_warnings(s.board.widgets[i].detail,"detail",detail_width(width,1120.0)-8.0,mut warnings)
+            let mounted=s.board.widgets[i]
+            layout_warnings(mounted.detail,"detail",detail_width(width,1120.0)-8.0,mounted.state,mut warnings,mut hints)
             let extra=if op=="audit_app" { ",${app_metrics(s.board.widgets[i],elapsed)}" } else { "" }
             return "{\"revision\":${s.revision},\"width\":$width,\"height\":$height,\"warnings\":${std.json.encode(warnings)},\"hints\":${std.json.encode(hints)}$extra}"
         }
@@ -584,8 +585,21 @@ priv fn repeats_heading(node:kit.Node,title:str) -> bool {
     !node.kids.is_empty() && kit.one_of(node.kind,["column","row"]) && repeats_heading(node.kids[0],title)
 }
 
-priv fn layout_warnings(node:kit.Node,path:str,width:f32,mut warnings:Vec<str>) {
-    if warnings.len()>=64 { return }
+priv fn layout_warnings(node:kit.Node,path:str,width:f32,state:Vec<kit.Binding>,mut warnings:Vec<str>,mut hints:Vec<str>,cards:u64=0) {
+    if warnings.len()>=64 || (!node.show.is_empty() && kit.number(state,node.show)!=node.equals) { return }
+    let nested=cards+if node.kind=="card" && !kit.one_of(node.variant,["plain"]) { 1u64 } else { 0u64 }
+    if nested==3 && cards<3 && hints.len()<64 { hints.push("$path: three nested card surfaces. Try a section or a plain inner card.") }
+    if node.kind=="split" {
+        let stacked=width<node.breakpoint
+        let left=kit.split_left(node,width,kit.number(state,node.bind))
+        for j in 0..2 {
+            if stacked && !node.mobile_pane.is_empty() && (j==1)!=(kit.number(state,node.mobile_pane)>0) { continue }
+            let pane=if stacked { width } else if j==0 { left } else { width-left-18.0 }
+            layout_warnings(node.kids[j],"$path.split[$j]",pane,state,mut warnings,mut hints,nested)
+        }
+        return
+    }
+    if node.menu_overflow { return }
     let child_width=if node.kind=="card" { width-2.0*std.num.min(width*0.12,node.pad) } else { width }
     if node.kind=="column" {
         child_width=std.num.min(width,std.num.clamp(if node.preferred_width>0.0 { node.preferred_width } else { width },node.min_width,node.max_width))
@@ -593,28 +607,37 @@ priv fn layout_warnings(node:kit.Node,path:str,width:f32,mut warnings:Vec<str>) 
     if !node.tracks.is_empty() {
         let sizes=kit.row_tracks(node,width,1.0)
         for i in 0..node.kids.len() {
-            layout_warnings(node.kids[i],"$path.row[$i]",if sizes.is_empty() { width } else { sizes[i] },mut warnings)
+            layout_warnings(node.kids[i],"$path.row[$i]",if sizes.is_empty() { width } else { sizes[i] },state,mut warnings,mut hints,nested)
         }
         return
     }
     // Spaced rows measure their children by label, not equal-width cells.
     let spaced=false
     if node.kind=="row" {
+        let actions=0u64
         for child in node.kids {
             if child.kind=="space" { spaced=true }
-            if !kit.one_of(child.kind,["space","text","badge","button","iconButton","select","drawer","dialog"]) { spaced=false; break }
+            if child.kind=="button" && (child.show.is_empty() || kit.number(state,child.show)==child.equals) { actions+=1 }
+            if !kit.wrap_item(child.kind) && !kit.one_of(child.kind,["space","select"]) { spaced=false; break }
         }
+        if actions>=4 && width<560.0 && hints.len()<64 { hints.push("$path: $actions competing actions. Keep the frequent action first and move the rest into a More menu.") }
     }
     if !node.wrap && !spaced && !node.kids.is_empty() && (node.kind=="row" || node.kind=="grid") {
-        let count=if node.kind=="grid" { std.num.min(node.columns,node.kids.len()) } else { node.kids.len() }
+        let want=if node.kind=="grid" { kit.grid_columns(node,width) } else { node.kids.len() }
+        let count=std.num.min(want,node.kids.len())
         let fit=std.num.max(1u64,((width+node.gap)/(node.min_width+node.gap)).to_u64())
-        if fit<count { warnings.push("$path: ${node.kind} may wrap ($fit of $count columns fit).") }
-        child_width=(width+node.gap)/std.num.min(count,fit).to_f32()-node.gap
+        if fit<count {
+            let message="$path: ${node.kind} may wrap ($fit of $count columns fit)."
+            if node.medium_columns==0 && node.min_width>88.0 && ((width<560.0 && count==2) || fit>=2) {
+                if hints.len()<64 { hints.push("$message Check the stacked layout at this width.") }
+            } else { warnings.push(move message) }
+        }
+        child_width=(width+node.gap)/std.num.min(want,fit).to_f32()-node.gap
     }
     if node.kind=="table" && !node.rows.is_empty() && node.rows[0].len().to_f32()*88.0>width {
         warnings.push("$path: narrow table; check column clipping or horizontal scrolling.")
     }
-    for i in 0..node.kids.len() { layout_warnings(node.kids[i],"$path.${node.kind}[$i]",child_width,mut warnings) }
+    for i in 0..node.kids.len() { layout_warnings(node.kids[i],"$path.${node.kind}[$i]",child_width,state,mut warnings,mut hints,nested) }
 }
 
 priv fn author_layout(mut board:Board,id:str,item:std.json.Cursor) fails { kit.InvalidBoard,std.json.Bad } {

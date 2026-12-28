@@ -8,7 +8,7 @@
     "fields": []
   },
   "grid": {
-    "source": "export default function Grid({ ui, state }) {\n  return ui\n    .grid(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .gap(10)\n}",
+    "source": "export default function Grid({ ui, state }) {\n  return ui\n    .grid(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .columns({ sm: 1, md: 2, lg: 4 })\n}",
     "fields": []
   },
   "section": {
@@ -34,7 +34,7 @@
     "fields": []
   },
   "split": {
-    "source": "export default function Split({ ui, state }) {\n  return ui\n    .split(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"ratio\")\n}",
+    "source": "export default function Split({ ui, state }) {\n  return ui\n    .split(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .bind(\"ratio\")\n    .sidebarWidth(280)\n}",
     "fields": [
       "ratio"
     ]

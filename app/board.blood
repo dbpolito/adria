@@ -183,7 +183,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
             "icon","trailingIcon","readOnly","clearable","copyable","panelWidth","descriptions","confirmDiscard","disabledDates","sundayFirst","shortcut","icons","badges","presence",
             "selection","visible","widths","editable","expanded","rowActions","columnDefs","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","onCardClick","trail",
             "width","maxWidth","horizontal","lists","itemHeight","onMove","onCardMove","confirmMove",
-            "onColumnMove","onItemClick","fillHeight","tracks","wrap","selected"]) { continue }
+            "onColumnMove","onItemClick","fillHeight","tracks","wrap","selected","overflow","sidebarWidth","mobile"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
     }
@@ -212,10 +212,11 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
     }
     let payload=c.field(kind)?
     if seen.contains("tracks") && kind!="row" { fail kit.InvalidBoard { message:"Use .tracks() on a row." } }
+    let responsive=kind=="grid" && seen.contains("columns") && c.field("columns")?.raw()?[0]==123
     let n = kit.Node {
         kind: kind.clone(),key:c.str_or("key","")?, color: c.str_or("color", "ink")?, label: c.str_or("label", "")?,
         size: c.str_or("size", "")?, align: c.str_or("align", "start")?, weight: c.str_or("weight", "")?,
-        gap: c.f64_or("gap", 12.0)?.to_f32(), columns: c.u64_or("columns", 2)?
+        gap: c.f64_or("gap", 12.0)?.to_f32(), columns: if responsive { 1 } else { c.u64_or("columns", 2)? }
         bind: c.str_or("bind","")?, filter: c.str_or("filter","")?, sort: c.str_or("sort","")?,
         page: c.str_or("page","")?, limit: c.u64_or("limit",8)?, hint: c.str_or("hint","")?,
         show: c.str_or("show","")?, equals: c.i64_or("equals",1)?,
@@ -224,6 +225,35 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         pad:c.f64_or("pad",16.0)?.to_f32(),radius:c.f64_or("radius",10.0)?.to_f32(),
         height:c.f64_or("height",200.0)?.to_f32(),breakpoint:c.f64_or("breakpoint",540.0)?.to_f32()
         disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
+    }
+    if responsive {
+        let cols=c.field("columns")?
+        keys(cols,["sm","md","lg"])?
+        n.columns=cols.u64_or("sm",0)?
+        n.medium_columns=cols.u64_or("md",n.columns)?
+        n.large_columns=cols.u64_or("lg",n.medium_columns)?
+        if n.medium_columns<1 || n.medium_columns>6 || n.large_columns<1 || n.large_columns>6 {
+            fail kit.InvalidBoard { message:"Use .columns({sm:1,md:2,lg:3}) with counts from 1 to 6." }
+        }
+    }
+    if seen.contains("sidebarWidth") || seen.contains("mobile") {
+        if kind!="split" { fail kit.InvalidBoard {} }
+        if seen.contains("sidebarWidth") {
+            n.sidebar_width=c.field("sidebarWidth")?.as_f64()?.to_f32()
+            if !(n.sidebar_width>=120.0 && n.sidebar_width<=900.0) { fail kit.InvalidBoard { message:"Use .sidebarWidth(120–900)." } }
+        }
+        if seen.contains("mobile") {
+            n.mobile_pane=c.field("mobile")?.as_str()?
+            if !kit.numeric(state,n.mobile_pane) || n.mobile_pane==n.bind {
+                fail kit.InvalidBoard { message:"Use .mobile(\"pane\") with a separate numeric binding, 0 for list or 1 for detail." }
+            }
+        }
+    }
+    if seen.contains("overflow") {
+        if kind!="row" || c.field("overflow")?.as_str()?!="menu" || seen.contains("tracks") || seen.contains("wrap") {
+            fail kit.InvalidBoard { message:"Use .overflow(\"menu\") on a toolbar without tracks or wrap." }
+        }
+        n.menu_overflow=true
     }
     if seen.contains("horizontal") || seen.contains("lists") || seen.contains("onMove") || seen.contains("itemHeight") {
         if kind!="scroll" || (n.key.is_empty() && (c.bool_or("horizontal",false)? || seen.contains("lists"))) { fail kit.InvalidBoard {} }
@@ -515,6 +545,9 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
             n.kids.push(move item)
         }
         if n.kids.is_empty() || (kind == "dropdown" && !has_action) { fail kit.InvalidBoard {} }
+        if n.menu_overflow && !kit.menu_toolbar(n) {
+            fail kit.InvalidBoard { message:"Use ui.toolbar(title, ...buttons).overflow(\"menu\") with a text, badge or input and labeled buttons." }
+        }
         if seen.contains("tracks") {
             let tracks=c.field("tracks")?
             while tracks.next_elem()? is .Some(track) {

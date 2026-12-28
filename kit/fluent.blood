@@ -395,6 +395,15 @@ pub fn Node.variant(move n: Node,value: str) -> Node {
 }
 pub fn Node.selected(move n:Node,value:bool) -> Node { n.selected=value; move n }
 pub fn Node.wrap(move n:Node,value:bool=true) -> Node { n.wrap=value; move n }
+pub fn Node.responsive_columns(move n:Node,sm:u64,md:u64,lg:u64) -> Node {
+    n.columns=std.num.clamp(sm,1,6)
+    n.medium_columns=std.num.clamp(md,1,6)
+    n.large_columns=std.num.clamp(lg,1,6)
+    move n
+}
+pub fn Node.overflow_menu(move n:Node) -> Node { n.menu_overflow=true; move n }
+pub fn Node.sidebar_width(move n:Node,points:f32) -> Node { n.sidebar_width=std.num.clamp(points,120.0,900.0); move n }
+pub fn Node.mobile(move n:Node,pane:str) -> Node { n.mobile_pane=pane.clone(); move n }
 pub fn Node.primary(move n: Node) -> Node { n.variant = "primary"; move n }
 pub fn Node.dismissible(move n: Node,value: bool) -> Node { n.dismissible = value; move n }
 pub fn Node.searchable(move n: Node,value: bool) -> Node { n.searchable = value; move n }

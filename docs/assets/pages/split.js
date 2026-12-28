@@ -5,8 +5,9 @@ export default function Split({ ui, state }) {
       ui.text("Release notes").color("muted"),
     )
     .bind("ratio")
+    .sidebarWidth(280)
 }
 
 export const defaults = {
-  "ratio": 40
+  "ratio": 0
 }

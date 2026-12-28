@@ -27,14 +27,14 @@ const series = [...common, "height", "bind", "options"]
 
 export const modifiers = {
   column: [...layout, "width", "minWidth", "maxWidth", "height", "fillHeight", "onClick"],
-  row: [...layout, "minWidth", "tracks", "wrap", "align", "onClick"],
+  row: [...layout, "minWidth", "tracks", "wrap", "overflow", "align", "onClick"],
   grid: [...layout, "columns", "minWidth", "align"],
   section: [...labeled, "gap", "onClick"],
   card: [...labeled, "gap", "pad", "radius", "variant", "selected", "onClick"],
   scroll: [...layout, "height", "horizontal", "width","fillHeight","onColumnMove","confirmMove"],
   stack: common,
   appShell: [...layout, "breakpoint"],
-  split: [...layout, "bind", "breakpoint", "height", "fillHeight", "color"],
+  split: [...layout, "bind", "breakpoint", "height", "fillHeight", "sidebarWidth", "mobile", "color"],
   sticky: [...layout, "height", "fillHeight"],
   space: common,
   divider: labeled,

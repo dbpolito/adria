@@ -1,5 +1,8 @@
 // Shared by the component reference and the editor's completion popup.
 const help = {
+  overflow: ['mode','Use "menu" on ui.toolbar with a text, badge or input followed by labeled buttons. Actions that do not fit move into More, last first.'],
+  sidebarWidth: ['points','Initial left pane width (120–900 points) while the split binding is 0. Dragging stores a percentage, clamped to 20–80.'],
+  mobile: ['pane','Use a separate numeric state binding below the split breakpoint. Zero displays the list. Set to 1 on selection to show detail with a Back button that resets it to zero.'],
   selected: ['boolean = true','Highlight this card with an accent border and background. Derive the boolean from state; update state in onClick.'],
   wrap: ['boolean = true','Pack text, badges, buttons, toggles and menu or panel triggers by measured width, wrapping onto new lines. Incompatible with tracks.'],
   tracks: ['sizes','One size per row child: fixed points (40–1800) or flexible weights ("1fr"–"100fr"). Stack at full width if a fixed track cannot fit or a flexible track falls below minWidth.'],
@@ -105,6 +108,7 @@ const help = {
 }
 
 export function modifierHelp(kind, name) {
+  if(['grid','statGrid','formGrid'].includes(kind) && name==='columns') return ['countOrSizes','Use 1–6 or {sm:1,md:2,lg:3}. Container thresholds are 560 and 900 points. sm is required; omitted sizes inherit. minWidth can reduce the count.']
   if(kind==='code' && name==='copyable') return ['boolean = true','Copy the complete literal text on click. Show a shortened preview above 2048 UTF-8 bytes; maximum 32768 bytes.']
   if(kind==='card' && name==='variant') return ['style','Use surface (default), outline, plain or tinted. Use color to choose the tint.']
   if(kind==='kanban' && name==='bind') return ['fieldOrColumns','Pair a task field with a column field, or pair query-derived tasks with an array of columns.']

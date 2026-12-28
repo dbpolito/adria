@@ -3,9 +3,9 @@ title: split
 ---
 # split
 
-Drag the divider to set the left pane percentage (20–80). Below `breakpoint` both panes stack.
+Drag the divider to set the left pane percentage (20–80). With a zero binding, `.sidebarWidth(280)` sets the initial width. Below `breakpoint` panes stack unless `.mobile("pane")` selects a single pane. See `ui.masterDetail` for navigation.
 
-<iframe title="Interactive split playground" src="../../assets/live/preview.html?split" loading="lazy" style="display:block;width:100%;height:580px;border:0;border-radius:12px"></iframe>
+<iframe title="Interactive split playground" src="../../assets/live/preview.html?split" loading="lazy" style="display:block;width:100%;height:594px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
 
@@ -30,6 +30,8 @@ Type a dot after `ui.split(…)` in the editor for suggestions.
 | `.breakpoint(points)` | Switch to the narrow layout below this width (200–1800). |
 | `.height(points)` | Set the height in points (48–1000). |
 | `.fillHeight(reserved = 180)` | Use window height minus reserved points (0–4096), at least 48. Overrides height. Scroll a column or sticky body independently. On split this sizes only the divider. |
+| `.sidebarWidth(points)` | Initial left pane width (120–900 points) while the split binding is 0. Dragging stores a percentage, clamped to 20–80. |
+| `.mobile(pane)` | Use a separate numeric state binding below the split breakpoint. Zero displays the list. Set to 1 on selection to show detail with a Back button that resets it to zero. |
 | `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
 
 ## Snapshot schema
@@ -40,7 +42,7 @@ Type a dot after `ui.split(…)` in the editor for suggestions.
 
 ```json
 {
-  "ratio": 40
+  "ratio": 0
 }
 ```
 
@@ -58,7 +60,8 @@ Type a dot after `ui.split(…)` in the editor for suggestions.
       "color": "muted"
     }
   ],
-  "bind": "ratio"
+  "bind": "ratio",
+  "sidebarWidth": 280
 }
 ```
 

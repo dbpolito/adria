@@ -7,11 +7,11 @@ ui.tokens=()=>JSON.parse(JSON.stringify(design))
 ui.container=(...children)=>ui.column(...children).maxWidth(960).gap(design.space.lg)
 ui.pageHeader=(title,{description,breadcrumbs,actions=[]}={})=>ui.column(
   breadcrumbs?.length?ui.breadcrumbs(breadcrumbs):null,
-  actions.length?ui.toolbar(title,actions):ui.text(title).size(design.type.heading),
+  actions.length?ui.toolbar(title,actions).overflow((typeof title==="string"||title.node?.text||title.node?.badge||title.node?.input)&&actions.every(a=>!a||a.node?.button)?"menu":undefined):ui.text(title).size(design.type.heading),
   description?ui.text(description).color(design.color.secondary):null
 ).gap(design.space.sm)
 ui.statGrid=(...metrics)=>ui.grid(listOf(metrics).map(item=>isComponent(item)?item:
-  ui.kpi(safe(item[1])).label(safe(item[0])))).columns(Math.min(4,listOf(metrics).length)).minWidth(160).gap(design.space.md)
+  ui.kpi(safe(item[1])).label(safe(item[0])))).columns(Math.min(4,listOf(metrics).length)).minWidth(136).gap(design.space.md)
 ui.action=(label,run,options={})=>{
   const button=ui.button(label).onClick(run)
   for(const field of ["key","variant","icon","disabled","loading","confirm","shortcut"])

@@ -75,13 +75,13 @@ export const defaults = {
 
 `ui.statGrid(...metrics)`
 
-Wrap up to four dashboard metrics per row, minimum width 160. Pass an array of [label,value] pairs or KPI components.
+Wrap up to four metrics per row, minimum width 136. Pass an array of [label,value] pairs or KPI components. KPI text shrinks to fit the available width.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.columns(count)`, `.minWidth(points)`, `.align(position)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.columns(countOrSizes)`, `.minWidth(points)`, `.align(position)`.
 
 ```js
 export default function StatGridExample({ui, state, literal}) {
-  return ui.statGrid([["Orders",12],["Customers",8]])
+  return ui.statGrid([["Orders",12],["Customers",8]]).columns({sm:2,md:2})
 }
 ```
 
@@ -242,7 +242,7 @@ export const defaults = {
 
 Responsive grid of two fields per row when each fits 200 points. Override with .columns(1–6) and .minWidth(points). Put actions in a separate buttonGroup below the grid.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.columns(count)`, `.minWidth(points)`, `.align(position)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.columns(countOrSizes)`, `.minWidth(points)`, `.align(position)`.
 
 ```js
 export default function FormGridExample({ui, state, literal}) {
@@ -260,13 +260,13 @@ export const defaults = {
 
 `ui.toolbar(title, ...actions)`
 
-Place a string, text or badge on the left and compact buttons on the right. Wrap on narrow screens. Use literal for external titles.
+Place a string, text, input or badge on the left and compact buttons on the right. With .overflow('menu'), the last labeled buttons move into More as space runs out. Put the primary action first. Use literal for external titles.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.overflow(mode)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function ToolbarExample({ui, state, literal}) {
-  return ui.toolbar(ui.badge("8 tickets"), ui.button("Refresh").onClick(()=>state.count++))
+  return ui.toolbar("Tickets",ui.button("New").variant("primary").onClick(()=>state.count++),ui.button("Refresh").onClick(()=>state.count++),ui.button("Reset count").onClick(()=>state.count=0)).overflow("menu")
 }
 
 export const defaults = {
@@ -558,7 +558,7 @@ export const defaults = {
 
 Separate strings or components with chevrons.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.overflow(mode)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function BreadcrumbsExample({ui, state, literal}) {
@@ -600,7 +600,7 @@ export default function DescriptionListExample({ui, state, literal}) {
 
 Display initials for a list of names.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.overflow(mode)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function AvatarGroupExample({ui, state, literal}) {
@@ -632,7 +632,7 @@ export const defaults = {
 
 Split two panels using a numeric percentage binding.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.bind(field)`, `.breakpoint(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.color(name)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.bind(field)`, `.breakpoint(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.sidebarWidth(points)`, `.mobile(pane)`, `.color(name)`.
 
 ```js
 export default function PanelsExample({ui, state, literal}) {
@@ -932,7 +932,7 @@ export default function DashboardExample({ui, state, literal}) {
 
 Wrap a row when each child would get less than the minimum width.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.overflow(mode)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function ResponsiveExample({ui, state, literal}) {
@@ -994,17 +994,18 @@ export const defaults = {
 
 `ui.masterDetail(list, body, bind)`
 
-Place a list and detail view in a resizable split.
+Resizable split. Set the percentage binding to zero to start at sidebarWidth. Below breakpoint, .mobile('pane') shows only the list until its selection sets pane to 1. Back resets pane to 0. Without mobile both panes stack.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.bind(field)`, `.breakpoint(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.color(name)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.bind(field)`, `.breakpoint(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.sidebarWidth(points)`, `.mobile(pane)`, `.color(name)`.
 
 ```js
 export default function MasterDetailExample({ui, state, literal}) {
-  return ui.masterDetail(ui.text("Projects"), ui.text("Launch"), "split")
+  return ui.masterDetail(ui.button("Open Launch").onClick(()=>state.pane=1),ui.text("Launch details"),"split").sidebarWidth(280).mobile("pane")
 }
 
 export const defaults = {
-  "split": 40
+  "split": 0,
+  "pane": 0
 }
 ```
 

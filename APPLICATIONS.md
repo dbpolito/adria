@@ -757,6 +757,41 @@ responsive metrics. `ui.tokens()` returns fresh `space`, `type` and `color`
 objects. The defaults use 4/8/12/20/28-point gaps, small/body/title/display
 type and semantic colors. Use `.maxWidth()` for shorter reading lines.
 
+Choose columns by **available container width**:
+`ui.grid(...cards).columns({sm:1,md:2,lg:4}).minWidth(180)`. `sm` is
+required; `md` starts at 560 points and `lg` at 900. Omitted counts inherit
+the smaller size. Counts are 1–6. The minimum cell width still applies.
+The same rules work on `ui.formGrid` and `ui.statGrid`.
+
+For a long toolbar, put the frequent action first. With `.overflow("menu")`,
+trailing labeled buttons that do not fit move into **More** in source
+order. Their existing callbacks and confirmations still apply. The
+leading control can be text, a badge or a search input. `ui.pageHeader`
+uses this behavior for labeled buttons. Use `.wrap()` for a separate
+row of chips or toggles.
+
+```js
+return ui.toolbar(ui.input("term").label("Search orders"),
+  ui.button("Create").variant("primary").onClick(create),
+  ui.button("Export").onClick(exportRows),
+  ui.button("Archive").confirm("Archive selected orders?").onClick(archive)
+).overflow("menu")
+```
+
+For a list and inspector, initialize `ratio` and `pane` to zero. The
+optional `.sidebarWidth(280)` starts the left pane at 280 points (120–900,
+clamped to 20–80% of available space). Dragging saves a percentage in
+`ratio`. Below the breakpoint, `.mobile("pane")` shows only the list.
+Set `pane` to 1 on selection. Back resets it to 0 without clearing the
+selected record. Without `.mobile()` both panes stack.
+
+```js
+return ui.masterDetail(
+  ui.button("Open order").onClick(()=>state.pane=1),
+  ui.text("Order details"), "ratio"
+).sidebarWidth(280).mobile("pane").breakpoint(660)
+```
+
 `ui.resource` supplies create, read, edit, cancel and confirmed delete for
 text records. Initialize `mode`, each draft field and the search binding
 to `""`, and `selected` (integer ID), `sort` and `page` to `0`. Use an

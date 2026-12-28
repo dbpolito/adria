@@ -517,8 +517,27 @@ test('validation explains binding and layout errors and uses measured toolbar wi
   const {warnings,hints}=await call('inspect_layout',{id,width:420})
   assert.ok(Array.isArray(hints))
   assert.ok(warnings.some(w=>w.includes('already shows its title')))
-  assert.ok(warnings.some(w=>w.includes('grid may wrap')))
+  assert.ok(hints.some(w=>w.includes('grid may wrap')))
   assert.ok(!warnings.some(w=>w.includes('row may wrap')))
+})
+
+test('responsive layout audits follow the visible pane and explicit grid counts',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const source=`export default function Directory({ui,state}){
+    return ui.masterDetail(ui.grid(ui.text("A"),ui.text("B")).columns({sm:1,md:2}).minWidth(220),
+      ui.grid(ui.text("A"),ui.text("B")).columns({sm:2,md:2}).minWidth(220),
+      "ratio").sidebarWidth(300).mobile("pane")
+  }
+export const defaults = {"ratio":0,"pane":0}`
+  const {id,revision}=await call("create_app",{revision:1,source})
+  const inspect=async width=>(await call("audit_app",{id,width})).warnings.filter(s=>s.includes("may wrap"))
+  assert.deepEqual(await inspect(390),[])
+  assert.deepEqual(await inspect(1280),[])
+  await call("update_state",{id,state:{pane:1},revision})
+  assert.match((await inspect(390))[0],/split\[1\].*grid may wrap/)
+  for(const bad of ['{sm:0}','{md:3}','{sm:2,xl:4}','{sm:1,lg:7}'])
+    await assert.rejects(call('validate_app',{id,source:source.replace('{sm:1,md:2}',bad)}))
+  await assert.rejects(call('validate_app',{id,source:source.replace('.mobile("pane")','.mobile("ratio")')}),/separate numeric/)
 })
 
 test('standalone guide and MCP return the same topics, skill and component APIs',{timeout:30000},async t=>{

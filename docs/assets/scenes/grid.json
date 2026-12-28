@@ -10,7 +10,7 @@
         0.5
       ],
       "wide": true,
-      "program": "export default function Grid({ ui, state }) {\n  return ui\n    .grid(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .gap(10)\n}",
+      "program": "export default function Grid({ ui, state }) {\n  return ui\n    .grid(\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n      ui.text(\"Product\").size(\"title\"),\n      ui.text(\"Release notes\").color(\"muted\"),\n    )\n    .columns({ sm: 1, md: 2, lg: 4 })\n}",
       "preview": {
         "text": "Grid",
         "size": "title"
@@ -34,7 +34,11 @@
             "color": "muted"
           }
         ],
-        "gap": 10
+        "columns": {
+          "sm": 1,
+          "md": 2,
+          "lg": 4
+        }
       },
       "state": {}
     }

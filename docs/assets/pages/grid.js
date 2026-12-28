@@ -6,5 +6,5 @@ export default function Grid({ ui, state }) {
       ui.text("Product").size("title"),
       ui.text("Release notes").color("muted"),
     )
-    .gap(10)
+    .columns({ sm: 1, md: 2, lg: 4 })
 }
