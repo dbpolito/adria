@@ -113,6 +113,11 @@ async function render(line){
   const discover=out.searched && !r.defer && !r.background
   if(discover) out=await evaluate(true)
   if(out.request) return "@"+JSON.stringify(out.request)
+  // A conditional query can disappear while its host request is in flight.
+  // Release its ticket so a late completion cannot populate the new view.
+  if(!r.background) for(const key of [...p.pending.keys()]){
+    if(!out.keys.includes(key)) p.pending.delete(key)
+  }
   if(!r.background) for(const key of out.refresh){p.cache.delete(key);p.pending.delete(key)}
   check(out.keys.length<=8,"Use at most eight queries per page")
   let loading=r.defer && out.searched

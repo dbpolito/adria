@@ -89,6 +89,7 @@ priv struct ToolHttp {
 @derive(std.Json)
 priv struct ToolResponse {
     status:u16
+    retryAfter:str
     body:str
     session:str
     challenge:str
@@ -123,7 +124,7 @@ priv fn tool_http(input:str) -> str needs { std.sys.Net,std.sys.Poll,std.sys.Clo
                 if json.get_field("id")? is .Some(id) && id.as_u64()? == req.id { body = event.data.clone(); break }
             }
         } else { body = stream.read_all_text()? }
-        std.json.encode(ToolResponse { status:stream.status(),body:move body,
+        std.json.encode(ToolResponse { status:stream.status(),body:move body,retryAfter:stream.header("retry-after") ?? "",
             session:stream.header("mcp-session-id") ?? "",challenge:stream.header("www-authenticate") ?? "" })
     }
 }

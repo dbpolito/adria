@@ -28,6 +28,23 @@ async function http(url,method="GET",headers={},body="",id=0){
   endpoint(url)
   return JSON.parse(await io("http",{url,method,headers,body,id}))
 }
+// Keep throttling in the host. Never replay a write after an ambiguous reply.
+const cooldowns=new Map()
+async function limited(resource,send){
+  const until=cooldowns.get(resource)
+  if(until){
+    const remaining=until-Number(await io("now"))
+    check(remaining<=0,"HTTP 429: retry in "+remaining+"s")
+    cooldowns.delete(resource)
+  }
+  const response=await send()
+  if(response.status===429){
+    const seconds=/^\d+$/.test(response.retryAfter)?Math.max(1,Math.min(86400,Number(response.retryAfter))):60
+    cooldowns.set(resource,Number(await io("now"))+seconds)
+    throw Error("HTTP 429: retry in "+seconds+"s")
+  }
+  return response
+}
 async function rest(e,args){
   const method=e.method||"GET",headers=await expand(e.headers)
   let url=e.url,body=""
@@ -38,7 +55,7 @@ async function rest(e,args){
     headers["Content-Type"]="application/json"
     body=JSON.stringify(args)
   }
-  const response=await http(url,method,headers,body)
+  const response=await limited(e.url,()=>http(url,method,headers,body))
   check(response.status>=200 && response.status<300,"HTTP "+response.status)
   return response.body?JSON.parse(response.body):null
 }
@@ -69,12 +86,13 @@ async function connect(name,login=false){
     else{
       if(version) headers["MCP-Protocol-Version"]=version
       if(token) headers.Authorization="Bearer "+(await accessToken(name,token))
-      let response=await http(s.url,"POST",headers,text,id)
+      const send=()=>limited(s.url,()=>http(s.url,"POST",headers,text,id))
+      let response=await send()
       if([401,403].includes(response.status) && oauth(s)){
         check(login && !token,"Sign in required")
         token=await authorize(name,response.challenge)
         headers.Authorization="Bearer "+token.access_token
-        response=await http(s.url,"POST",headers,text,id)
+        response=await send()
       }
       check(response.status>=200 && response.status<300,"MCP HTTP "+response.status)
       if(response.session) headers["Mcp-Session-Id"]=response.session

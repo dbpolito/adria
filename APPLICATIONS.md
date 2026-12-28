@@ -379,6 +379,12 @@ Refresh waits while editing or another action is running. Results and errors are
 memory per app and source until refresh, eviction or worker restart. Keep
 SQLite operations outside loaders. Desktop opens with a deferred render;
 `--compile-page` and `--compile-workspace` wait for the initial queries.
+When a conditional query disappears, its pending result is ignored on the
+next foreground render. The underlying request may still finish. HTTP 429
+pauses requests to that configured URL in the same worker thread for the
+numeric Retry-After interval (1–86400 seconds, default 60 for other values).
+Refresh after the cooldown or wait for the next scheduled read. Writes
+are never automatically retried. Use independent queries for partial results.
 
 Writes require a confirmed click, submit or card/list move. Confirmation authorizes the
 handler, which may call several granted tools. SQLite replay reuses tool

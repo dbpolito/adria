@@ -31,7 +31,7 @@ async function page(t,program,tools){
     const tool=tools.find(t=>t.path===url.pathname.slice(1))
     let body=''
     for await(const chunk of req) body+=chunk
-    res.end(JSON.stringify(await tool.call(body?JSON.parse(body):Object.fromEntries(url.searchParams))))
+    res.end(JSON.stringify(await tool.call(body?JSON.parse(body):Object.fromEntries(url.searchParams),res)))
   })
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
@@ -46,6 +46,33 @@ async function page(t,program,tools){
   const run=worker(t,file)
   return options=>run({id:'sample',action:'mount',widgets:[{id:'sample',program,state:{}}],...options})
 }
+
+test('a throttled related read preserves cursor results and suppresses immediate retries',async t=>{
+  const cursors=[]
+  let attempts=0
+  const run=await page(t,`export default function Sample({ui,tools,query}){
+    const list=query("list",async()=>{
+      const first=await tools.demo.list()
+      const next=await tools.demo.list({cursor:first.next})
+      return first.name+" "+next.name
+    })
+    const info=query("info",()=>tools.demo.info())
+    return ui.column(ui.text(list.data??"pending"),ui.text(String(info.error??"pending")),
+      ui.button("Retry").key("retry").onClick(()=>info.refresh()))
+  }`,[{path:"demo.list",kind:"read",call:({cursor})=>{
+    cursors.push(cursor)
+    return cursor?{name:"Second"}:{name:"First",next:"α +/="}
+  }},{path:"demo.info",kind:"read",call:(_,res)=>{
+    attempts++
+    res.writeHead(429,{"Retry-After":"120"})
+    return {}
+  }}])
+  assert.match(await run({wait:true}),/First Second.*429: retry in 120s/)
+  await run({action:"onClick:retry"})
+  assert.match(await run({wait:true}),/First Second.*429/)
+  assert.deepEqual(cursors,[undefined,"α +/="])
+  assert.equal(attempts,1)
+})
 
 test('custom list updates require confirmation and keep original record IDs',async t=>{
   const calls=[]
