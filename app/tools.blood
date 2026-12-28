@@ -161,8 +161,9 @@ priv fn tools_main(args:Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Process,std.s
     let dir = "$home/.adria"
     let scoped = args[0] == "--manage" && args[1].starts_with("@")
     if scoped && home.is_empty() { return 1 }
-    let file = if scoped { "$dir/mcp/${tool_hash(args[1])}.json" }
+    let file = if scoped { std.path.join(std.path.join(dir,"mcp"),"${tool_hash(args[1])}.json") }
         else if args[1] == "--learn" { "--learn" } else { std.sys.Fs.resolve(args[1]) ?? return 1 }
+    if std.os.windows() && scoped { file = file.replace("/","\\") }
     let exists = file != "--learn" && (std.sys.Fs.exists(file) ?? false)
     if !exists && !scoped && file != "--learn" { return 1 }
     // Most pages have no connections. Don't start the protocol VM just to

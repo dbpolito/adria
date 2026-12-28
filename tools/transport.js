@@ -1,9 +1,9 @@
 // Blood validates the URL again before opening the socket. No redirects:
 // credentials are scoped to a single configured resource.
 function endpoint(url){
-  const match=/^(https?):\/\/([^/?#@\s\\]+)([^#\s\\]*)$/.exec(url)
+  const match=/^(https?):\/\/([^/?#@\s\\]+)([/?][^#\s\\]*)?$/.exec(url)
   check(match && (match[1]==="https" || /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(match[2])),"Use HTTPS or loopback HTTP")
-  return {host:match[2],origin:match[1]+"://"+match[2],path:match[3].split("?")[0]}
+  return {host:match[2],origin:match[1]+"://"+match[2],path:(match[3]??"").split("?")[0]}
 }
 function form(params){
   return Object.entries(params).map(([k,v])=>encodeURIComponent(k)+"="+encodeURIComponent(String(v))).join("&")

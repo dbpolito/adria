@@ -27,6 +27,11 @@ async function manager(t,config={}){
 test('built-in manager preserves unrelated REST grants and hides private settings',async t=>{
   const {run,file}=await manager(t,{api:{existing:{list:{url:'https://example.org',headers:{Authorization:'private'}}}},
     apps:{sample:{read:['existing.list']}}})
+  for(const address of ['https://user:private@example.org/mcp','https://example.org/mcp?token=private','http://example.org']){
+    const rejected=await run('add',{kind:'remote',address})
+    assert.equal(rejected.ok,false)
+    assert.doesNotMatch(JSON.stringify(rejected),/private/)
+  }
   const added=await run('add',{kind:'local',address:'["demo","private argument"]'})
   assert.equal(added.ok,true,added.message)
   if(process.platform!=='win32') assert.equal((await stat(file)).mode&0o077,0)

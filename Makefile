@@ -32,12 +32,12 @@ counter: $(wildcard examples/counter/*.blood kit/*.blood) workspace.blood packag
 app_sources := $(wildcard app/*.blood kit/*.blood) workspace.blood package.lock app/pinch.m app/linux.c app/windows.c scripts/linux-cc scripts/linux-wgpu
 worker_sources := workspace.blood kit/primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/recipes.js scripts/database.js scripts/normalize.js
 
-# Check the output too: a copied binary can be newer than its sources.
 worker_sources += package-lock.json $(wildcard tools/*.js tools/*.json)
 
-node_modules/@cfworker/json-schema/package.json: package-lock.json
+node_modules/@cfworker/json-schema/package.json:
 	npm ci
-	touch $@
+
+# Check the output too: a copied binary can be newer than its sources.
 # Only save a new fingerprint after the build succeeds.
 define build_if_changed
 	@set -eu; \

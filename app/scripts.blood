@@ -162,7 +162,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         if s.exchange.answers.is_empty() { s.exchange.started = now }
         s.exchange.request = move bytes
     }
-    let connected = tools_enabled(s,s.exchange.app)
+    let connected = s.result_field.is_empty() && tools_enabled(s,s.exchange.app)
     if connected != s.tool_worker {
         let previous = std.mem.replace(mut worker,.None)
         if move previous is .Some(stale) { std.sys.IoChild.abort(move stale) }
