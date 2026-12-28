@@ -3,7 +3,7 @@ import {chooseAttachment} from './attachment.js'
 
 const code=location.hash.slice(1)
 history.replaceState(null,'','/')
-let token=sessionStorage.getItem('adria'),load,current,pending=false,latest=0,draft,timer,selected,wakeup
+let token=sessionStorage.getItem('adria'),load,current,pending=false,latest=0,draft,timer,selected,wakeup,deferred
 const surface=document.querySelector('#surface')
 const error=document.querySelector('#error')
 let hide
@@ -77,21 +77,31 @@ async function commit(change){
   }catch(e){
     notice(e.message)
     // Never repeat an action whose response was lost.
+    deferred=null
     install(await api('workspace').catch(()=>current))
   }finally{
     pending=false
+    // An edit or click can arrive while a debounced field save is in flight.
+    // Compare that frame with the new revision, even if the UI is now idle.
+    const frame=deferred
+    deferred=null
+    if(frame && !change.action) changes(frame)
     refresh().catch(e=>notice(e.message))
   }
 }
 function update(frame){
-  const {action,resultField,confirmed,bindings,layout,copySource,corner,panel,light}=frame
+  const {copySource,corner,panel,light}=frame
   document.body.classList.toggle('light',!!light)
   document.querySelector('#loading')?.remove()
   if(panel==='attachment') chooseAttachment(name=>load('+'+name,false))
   surface.style.cursor=corner?'nwse-resize':''
   if(copySource) navigator.clipboard.writeText(copySource).catch(()=>prompt('Copy source',copySource))
   if(selected!==frame.selected){ selected=frame.selected; schedule() }
-  if(pending) return
+  if(pending){ deferred=frame; return }
+  changes(frame)
+}
+function changes(frame){
+  const {action,resultField,confirmed,bindings,layout}=frame
   const widgets=current.connected.widgets
   let change
   if(selected){

@@ -12,6 +12,7 @@ priv struct Remote {
     prompting:bool = false
     managing:bool = false
     dirty:bool = false
+    saving:bool = false
 }
 
 priv fn remote_transport(move pipe:ToolPipe) -> u8
@@ -141,7 +142,14 @@ priv fn remote_result(mut s:State,mut client:Remote,path:str,reply:str) fails { 
     let bytes=std.bytes.of_str(response.body)
     let data=std.json.Cursor.new(bytes.view_of())
     if response.status>=300 { fail kit.InvalidBoard { message:data.str_or("error","Server rejected the request.")? } }
-    if path=="workspace" || path=="POST actions" {
+    if path=="POST actions" && client.saving {
+        // A binding or layout save has no script result to install. Preserve
+        // any input received since dispatch, including a new button action.
+        s.revision=data.field("revision")?.as_i64()?
+        s.saved=board_json(parse_board(raw(data.field("connected")?)?,true)?)
+        client.saving=false
+        client.dirty=true
+    } else if path=="workspace" || path=="POST actions" {
         remote_board(mut s,data,false)?
         client.fetch=false
     } else if path=="status" {
@@ -191,15 +199,16 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
             std.json.Bad { .. } => .Some("Connection lost. Reloading from server.")
         }
         if error is .Some(message) {
-                s.busy=false
-                s.source="Disconnected"
-                s.feedback=message.clone()
-                s.notice=message.clone()
-                if s.mcp.open { let _=mcp_failure(mut s,message) }
-                client.prompting=false
-                client.managing=false
-                client.fetch=true
-                client.next=now+1_000_000_000
+            s.busy=false
+            s.source="Disconnected"
+            s.feedback=message.clone()
+            s.notice=message.clone()
+            if s.mcp.open { let _=mcp_failure(mut s,message) }
+            client.prompting=false
+            client.managing=false
+            client.saving=false
+            client.fetch=true
+            client.next=now+1_000_000_000
         }
         return path!="status" || client.fetch
     }
@@ -253,7 +262,10 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
         client.dirty=false
         if s.busy || board_json(s.board)!=s.saved {
             let change=remote_change(s) ?? ""
-            if !change.is_empty() { return remote_send(mut client,pipe,"actions",change) }
+            if !change.is_empty() {
+                client.saving=!s.busy
+                return remote_send(mut client,pipe,"actions",change)
+            }
         }
     }
     if now>=client.next { client.next=now+750_000_000; let _=remote_send(mut client,pipe,"status") }
