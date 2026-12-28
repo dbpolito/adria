@@ -1,4 +1,5 @@
 import {entries} from './catalog.mjs'
+import {helperCards} from './guide.mjs'
 import {pageSource,splitPage} from './page-source.mjs'
 import {modifierHelp} from './modifier-help.js'
 import {components,change,submit,modifiers} from './primitives.js'
@@ -82,6 +83,21 @@ for(const [title,group] of Object.entries(sections)){
   index+=`\n## ${title}\n\n${group.map(e=>link(e.key)).join(' · ')}\n`
   nav.push({title,collapsible:true,collapsed:true,children:group.map(({key})=>({title:key,path:'/components/'+key.toLowerCase()}))})
 }
+const helpers=helperCards()
+index+=`\n## JavaScript helpers\n\nThese helpers compose native components. [Browse all helper examples](helpers.md).\n\n`+
+  helpers.map(({key})=>`[${key}](helpers.md#javascript-helpers-${key.toLowerCase()})`).join(' · ')+'\n'
+nav.push({title:'JavaScript helpers',path:'/components/helpers'})
+let helperDoc=`# JavaScript helpers
+
+These examples are also available through \`adria guide ui.NAME\` and MCP \`describe_component\`.
+See [the layout guide](../scripting.md#psychoscript-page-functions-reusable-layouts-scrollable-panels-and-sortable-lists) for how to combine scrolling and drag-and-drop.
+`
+for(const {key,signature,behavior,source,modifiers} of helpers){
+  helperDoc+=`\n## ${key}\n\n\`${signature}\`\n\n${behavior}\n\n`
+  if(modifiers.length) helperDoc+='Methods: '+modifiers.map(m=>'`'+m.signature+'`').join(', ')+'.\n\n'
+  helperDoc+='```js\n'+source.trim()+'\n```\n'
+}
+write('components/helpers.md',helperDoc)
 write('components/index.md',index)
 write('gallery.md',gallery)
 // Page exports are runnable PsychoScript: minification changes their IDs.
@@ -230,4 +246,4 @@ The JSON actions below are for snapshots.
   `\n${names(change)} accept one \`onChange\` action. The slider fires it on release.\n`+
   `${names(submit)} accept one \`onSubmit\` action (Return).\n`+
   '\nUse `{"script":"save"}` to invoke a [PsychoScript handler](scripting.md). A script receives the updated state.\n')
-console.log(`${keys.size} components, ${Object.keys(sections).length} sections`)
+console.log(`${keys.size} components, ${helpers.length} JavaScript helpers, ${Object.keys(sections).length} gallery sections`)

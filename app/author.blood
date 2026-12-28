@@ -231,7 +231,8 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
             }
             fail kit.InvalidBoard { message:"Unknown component: $name. Use search_components to find supported names." }
         }
-        let query = std.text.lower(args.str_or("query","")?)
+        let query = std.text.lower(args.str_or("query","")?.trim())
+        if query.starts_with("ui.") { query=query[3..query.len()].clone() }
         let names:Vec<str> = []
         while items.next_field()? is .Some(f) {
             let name = f.key_str()?

@@ -2,6 +2,8 @@ import {entries} from "./catalog.mjs"
 import {components, containers, modifiers, pageModifiers} from "./primitives.js"
 import {modifierHelp} from "./modifier-help.js"
 import {pageSource} from "./page-source.mjs"
+import {helperModifiers} from "./modifiers.js"
+import {helpers} from "./helpers.mjs"
 
 // IDs are public. Display headings may change independently of saved tool calls.
 const sections = [
@@ -52,8 +54,7 @@ function constructor(key,schema) {
   return `ui.${key}(${argument})`
 }
 
-function reference({key,section,schema,behavior},methods) {
-  const signature=constructor(key,schema)
+function reference({key,section,schema,behavior,signature=constructor(key,schema)},methods) {
   const api=methods.map(name=>{
     const info=modifierHelp(key,name)
     if(!info) throw Error(`Missing modifier help: ${key}.${name}`)
@@ -61,6 +62,17 @@ function reference({key,section,schema,behavior},methods) {
     return {name,signature:`.${name}(${argument})`,description}
   })
   return {signature,section,schema,behavior,modifiers:api}
+}
+
+export function helperCards(){
+  return Object.entries(helpers).map(([key,[args,behavior,expression,state={}]])=>{
+    const section="JavaScript helpers"
+    const signature=`ui.${key}(${args})`
+    const schema=`Arguments: ${args}`
+    const program=`export default function ${key[0].toUpperCase()+key.slice(1)}Example({ui, state, literal}) {\n  return ${expression}\n}`
+    return {key,fields:Object.keys(state),source:pageSource(program,state),
+      ...reference({key,section,schema,behavior,signature},helperModifiers[key])}
+  })
 }
 
 export function buildGuide(read) {
@@ -80,6 +92,13 @@ export function buildGuide(read) {
   }
   if(components.some(key=>!cards[key]) || components.length!==entries.length)
     throw Error("Guide and native component catalogs differ")
+  for(const {key,...card} of helperCards()){
+    if(cards[key]) throw Error(`Duplicate builder: ${key}`)
+    cards[key]=card
+    if(!groups.has(card.section)) groups.set(card.section,[])
+    groups.get(card.section).push(card.signature)
+  }
+  for(const key of Object.keys(helperModifiers)) if(!cards[key]) throw Error(`Missing helper: ${key}`)
   const page=reference({key:"page",section:"Page",schema:"No arguments",
     behavior:"Return a page builder with a detail view. Preview and compact views are optional."},pageModifiers)
   const topics={}
@@ -107,11 +126,14 @@ Append --json for structured output. MCP accepts the same IDs via get_guide({top
   add("skill","Adria authoring skill","Inspect, validate, save and verify workspace edits",skill)
   topics.skill.text=skill
   add("components","Component signatures","Builders grouped by purpose; inspect one with ui.NAME",
-    `Use adria guide ui.NAME or describe_component({name:"NAME"}) for modifiers and an example.\nFor ui.sortable(items, render), ui.draggable(item, component) and ui.dropZone(id, ...children), see the layouts guide.\n\n${page.signature}\n\n`+
+    `Use adria guide ui.NAME or describe_component({name:"NAME"}) for modifiers and an example.\n\n${page.signature}\n\n`+
     [...groups].map(([section,items])=>`## ${section}\n${items.join("\n")}`).join("\n\n"))
   add("ui.page","Page builder","Canvas metadata, density and page views",
     [page.signature,page.behavior,...page.modifiers.map(m=>`${m.signature}  ${m.description}`)].join("\n"))
-  Object.assign(topics["ui.page"],page)
+  Object.assign(topics["ui.page"],page,{fields:[],source:`export default function PageExample({ui}) {
+  return ui.page().title("Home").detail(ui.text("Hello"))
+}`})
+  cards.page=topics["ui.page"]
   for(const [id,title,summary] of sections) {
     const body=id==="pages" ? recipes.get(title) : manual.get(title)
     add(id,title,summary,body)

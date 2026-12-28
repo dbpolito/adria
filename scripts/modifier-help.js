@@ -97,6 +97,23 @@ const help = {
 }
 
 export function modifierHelp(kind, name) {
+  if(kind==='records') return {
+    get:['id','Find a record by ID.'],where:['field, value','Find rows with a matching field.'],
+    add:['row','Append a record with a unique ID.'],edit:['id, values','Update fields other than the ID.'],
+    remove:['id','Remove a record by ID.']
+  }[name]
+  if(kind==='tableColumn') {
+    const field={
+      value:['callback','Compute a cell value from (row, index).'],
+      width:['points','Set the cell width from 40 to 300 points.'],
+      sortable:['boolean','Allow sorting by this column.'],searchable:['boolean','Include this column in searches.'],
+      render:['callback','Return a component from (value, row, index).'],
+      badge:['color','Show a badge using a color or a function of (value, row, index).'],
+      format:['format','Set the native table column format, such as text or usd.']
+    }[name]
+    if(field) return field
+  }
+  if(kind==='form' && name==='onSubmit') return ['callback','Validate visible fields before running the callback.']
   if(name==='minWidth' && kind==='column') return ['points','Lower bound for the column width (40–1800).']
   if(name==='onClick' && ['column','row','section','card'].includes(kind)) return ['callback','Run an action on click. Return ui.dialog(…) to show temporary details.']
   if(name==='height' && kind==='column') return ['points','Constrain the column and scroll overflowing children (48–1000).']

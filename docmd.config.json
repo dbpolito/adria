@@ -558,6 +558,10 @@
           "path": "/components/workflow"
         }
       ]
+    },
+    {
+      "title": "JavaScript helpers",
+      "path": "/components/helpers"
     }
   ],
   "plugins": {

@@ -6,7 +6,8 @@ import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {app} from './native.mjs'
-import {components,modifiers,pageModifiers} from './primitives.js'
+import {modifiers,pageModifiers,embedSdk} from './primitives.js'
+import {helperModifiers} from './modifiers.js'
 import {buildGuide} from './guide.mjs'
 import {readFileSync} from 'node:fs'
 
@@ -212,17 +213,51 @@ export const defaults = {"n":4}`
   assert.equal((await call('get_canvas')).canvas.widgets.at(-1).title,'World')
 })
 
-test('guide covers every native builder and uses the SDK modifier lists',()=>{
+test('guide covers the actual runtime UI namespace and uses the editor modifier lists',()=>{
   const guide=buildGuide(path=>readFileSync(new URL('../'+path,import.meta.url),'utf8'))
-  assert.deepEqual(Object.keys(guide.components).sort(),[...components].sort())
-  for(const [key,card] of Object.entries({...guide.components,page:guide.topics['ui.page']})){
+  const sdk=embedSdk(readFileSync(new URL('./sdk.js',import.meta.url),'utf8'))
+  const render=Function(`${sdk}\nreturn renderPage`)()
+  let names
+  render(({ui})=>{names=Object.keys(ui);return ui.text("OK")},{
+    state:{},event:"mount",update:page=>page,batch:page=>page
+  })
+  assert.deepEqual(Object.keys(guide.components).sort(),names.sort())
+  const methods={...modifiers,...helperModifiers,page:pageModifiers}
+  const docs=readFileSync(new URL('../docs/components/helpers.md',import.meta.url),'utf8').replaceAll('\r\n','\n')
+  for(const [key,card] of Object.entries(guide.components)){
+    if(helperModifiers[key]) assert.ok(docs.includes(card.source.trim()),`Regenerate docs for ${key}`)
     assert.ok(card.signature.startsWith(`ui.${key}(`))
-    assert.deepEqual(card.modifiers.map(m=>m.name),key==='page'?pageModifiers:modifiers[key])
+    assert.deepEqual(card.modifiers.map(m=>m.name),methods[key])
     assert.ok(card.modifiers.every(m=>m.description && m.signature.startsWith(`.${m.name}(`)))
   }
   assert.ok(!guide.topics.actions.text.includes('function Budget'))
   assert.match(guide.topics.state.text,/function Budget/)
   assert.match(guide.topics.pages.text,/ui\.routes/)
+})
+
+test('the sortable MCP example moves a card into the empty column',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const {source}=await call('describe_component',{name:'sortable'})
+  const {id}=await call('create_app',{source,revision:1})
+  const {widget}=await call('simulate_action',{id,action:'onMove:jobs:0:0:1:0'})
+  assert.deepEqual(widget.state.lists.map(list=>list.items),[['Plan launch'],['Read brief']])
+})
+
+test('MCP finds JavaScript helpers and validates every helper example',{timeout:60000},async t=>{
+  const {call}=await client(t,await workspace(t),'--read-only')
+  const {names}=await call('search_components')
+  assert.deepEqual((await call('search_components',{query:'ui.Sortable'})).names,['sortable'])
+  for(const key of ['page',...Object.keys(helperModifiers)]){
+    assert.ok(names.includes(key),key)
+    const card=await call('describe_component',{name:key})
+    assert.equal(card.signature.startsWith(`ui.${key}(`),true,key)
+    try { await call('validate_app',{source:card.source}) }
+    catch(error){ throw Error(`${key}: ${error.message}`,{cause:error}) }
+  }
+  const sortable=await call('describe_component',{name:'ui.Sortable'})
+  assert.deepEqual(await call('get_guide',{topic:'ui.sortable'}),sortable)
+  assert.match(sortable.source,/\.onMove\(/)
+  assert.match(sortable.behavior,/cross-column/)
 })
 
 test('standalone guide and MCP return the same topics, skill and component APIs',{timeout:30000},async t=>{

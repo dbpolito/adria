@@ -2,10 +2,12 @@ import {existsSync,readFileSync,globSync} from 'node:fs'
 import {isDeepStrictEqual} from 'node:util'
 import {dirname,resolve} from 'node:path'
 import {entries} from './catalog.mjs'
+import {helpers} from './helpers.mjs'
 import {splitPage} from './page-source.mjs'
 
 const search = JSON.parse(readFileSync('site-web/_docmd-search/search-index.json'))
 const documents = new Set(Object.values(search.documentIds))
+if(!documents.has('components/helpers/')) throw Error('Missing JavaScript helpers in search')
 for (const {key} of entries) {
   const path = `components/${key.toLowerCase()}/`
   if (!documents.has(path)) throw Error(`Missing search entry: ${path}`)
@@ -24,7 +26,12 @@ for (const site of ['site','site-web']) {
   const gallery=JSON.parse(readFileSync(`${live}/gallery.json`))
   if(!isDeepStrictEqual(gallery,JSON.parse(readFileSync('docs/assets/live/gallery.json'))))
     throw Error(`${site}: stale embedded gallery`)
-  if(globSync(`${site}/components/*/index.html`).length!==entries.length ||
+  const reference=readFileSync(`${site}/components/helpers/index.html`,'utf8')
+  for(const key of Object.keys(helpers)){
+    if(!reference.includes(`id="javascript-helpers-${key.toLowerCase()}"`)) throw Error(`${site}: missing helper ${key}`)
+  }
+  // Each gallery component has its own page; SDK helpers share one reference.
+  if(globSync(`${site}/components/*/index.html`).length!==entries.length+1 ||
      Object.keys(catalog).length!==entries.length) throw Error(`${site}: unexpected component count`)
   for(const {key} of entries){
     const slug=key.toLowerCase()

@@ -4,7 +4,7 @@ import {defaultKeymap,history,historyKeymap} from '@codemirror/commands'
 import {javascript} from '@codemirror/lang-javascript'
 import {HighlightStyle,syntaxHighlighting,bracketMatching,syntaxTree} from '@codemirror/language'
 import {autocompletion,snippet} from '@codemirror/autocomplete'
-import {modifiers,pageModifiers} from '../scripts/modifiers.js'
+import {modifiers,pageModifiers,helperModifiers} from '../scripts/modifiers.js'
 import {modifierHelp} from '../scripts/modifier-help.js'
 import {tags as t} from '@lezer/highlight'
 import {formatScript} from './format.mjs'
@@ -20,16 +20,7 @@ export const colors=HighlightStyle.define([
   {tag:t.punctuation,color:'var(--muted)'}
 ])
 
-const methods={...modifiers,component:[],records:[],page:pageModifiers,accordionGroup:modifiers.column,emptyState:modifiers.card,
-  draggable:[],sortable:['key','id','group','header','width','height','itemHeight','onMove'],
-  dropZone:['key','id','group','header','width','height','itemHeight','onDrop'],
-  form:[...modifiers.column,'onSubmit'],decimal:modifiers.number,breadcrumbs:modifiers.row,kbd:modifiers.badge,
-  descriptionList:modifiers.keyValue,avatarGroup:modifiers.row,tree:modifiers.column,panels:modifiers.split,
-  verticalTabs:modifiers.sidebar,notifications:[],wizard:modifiers.column,repeater:modifiers.column,
-  tagsInput:modifiers.column,commandPalette:modifiers.column,resourceTable:[],pages:[],routes:[],route:['title','onLeave','child'],
-  searchSelect:modifiers.column,notice:modifiers.card,datePresets:modifiers.buttonGroup,
-  dashboard:modifiers.column,resourceList:modifiers.column,resourceDetail:modifiers.column,settings:modifiers.column,
-  masterDetail:modifiers.split,editor:modifiers.column,workspace:modifiers.sidebar}
+const methods={...modifiers,...helperModifiers,page:pageModifiers}
 const constructors=Object.keys(methods).map(label=>({
   label,type:'function',detail:'ui',apply:snippet(label==='page'?'page()':label+'(${})')
 }))

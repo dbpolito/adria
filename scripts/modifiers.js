@@ -146,3 +146,23 @@ export const modifiers = {
   drawing: plot,
   workflow: [...plot, "options", "bind"],
 }
+
+// JavaScript helpers share the editor and guide catalog, but have no new
+// native wire kinds. Keep their fluent methods separate from the worker map.
+const listMethods=["key","id","group","header","width","height","itemHeight","onMove","onDrop"]
+export const helperModifiers={
+  sortable:listMethods,dropZone:listMethods,draggable:[],
+  component:[],records:["get","where","add","edit","remove"],
+  accordionGroup:modifiers.column,emptyState:modifiers.card,
+  form:[...modifiers.column,"onSubmit"],decimal:modifiers.number,
+  breadcrumbs:modifiers.row,kbd:modifiers.badge,descriptionList:modifiers.keyValue,
+  avatarGroup:modifiers.row,tree:modifiers.column,panels:modifiers.split,
+  verticalTabs:modifiers.sidebar,notifications:[],wizard:modifiers.column,repeater:modifiers.column,
+  tagsInput:modifiers.column,commandPalette:modifiers.column,resourceTable:[],
+  tableColumn:["label","format","value","width","align","sortable","searchable","render","badge"],
+  pages:[],routes:[],route:["title","onLeave","child"],
+  searchSelect:modifiers.column,notice:modifiers.card,datePresets:modifiers.buttonGroup,
+  dashboard:modifiers.column,responsive:modifiers.row,resourceList:modifiers.column,
+  resourceDetail:modifiers.column,settings:modifiers.column,masterDetail:modifiers.split,
+  editor:modifiers.column,workspace:modifiers.sidebar
+}
