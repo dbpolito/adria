@@ -196,7 +196,7 @@ return await tools.adria.render_app({id: saved.id})
 | Inspect SQLite tables and migration history | `database_schema` |
 | Test a proposed change or inspect a saved view | `validate_app`, `render_app` |
 | Discover available integrations and schemas | `list_connections`, `describe_tool` |
-| Learn the API and find working code | `get_guide`, `search_components`, `describe_component`, `list_examples`, `get_example` |
+| Learn the API and find working code | `get_guide`, `search_components`, `suggest_components`, `describe_component`, `get_patterns`, `list_examples`, `get_example` |
 
 `get_app` returns the entry as `source` and linked files as `files` with
 `path` and `content`. Submit a new import and its page in one `update_app`.
@@ -217,6 +217,25 @@ stay deferred. Additional checks run with external tools disabled:
   callback from the rendered tree. Bindings and SQLite changes are temporary.
   If the callback calls `notify()`, the result includes a `notification`
   field such as `"count: Total: 10"`. Simulation never sends a desktop alert.
+- `test_workflow({id,steps,fixtures})` runs 1–16 `simulate_action` callbacks
+  against one temporary snapshot. Each step takes `action`, optional `state`
+  and an optional literal `expectText` substring of the resulting detail JSON.
+  SQLite writes are visible to later steps. Failure aborts the run. Success
+  returns `completed` and the final `widget`. Neither path persists changes.
+  No confirmation bypass or external calls are available.
+- `preview_changes({id,source,files,position,dimensions,wide})` validates an
+  edit offline and returns a source and layout diff (12,000 bytes maximum),
+  `truncated` and the proposed layout. Layout changes use `update_canvas`.
+- `inspect_component({id,key})` returns a rendered detail node as `node`;
+  omit `key` for the whole detail. Like `render_app`, it can expose private data.
+- `measure_app({id})` returns `mountMicros` including worker startup,
+  `widgetBytes`, `detailNodes`, `depth`, `actions` and `accessibility`
+  label suggestions. Counts cover the main detail tree, headers and footers;
+  virtual rows and custom cell contents are not expanded.
+- `audit_app({id,width,height})` combines those metrics with `inspect_layout`.
+  These offline tools accept query `fixtures`. Check action behavior separately.
+- `get_patterns({})` lists pattern names; pass `name` for a complete example.
+  `suggest_components({query:"invoice"})` ranks up to eight builder names.
 - `get_errors({})` checks current mounts. Supply `id` to isolate one page.
 - `inspect_layout({id,width:420})` returns `warnings` for layout risks such
   as repeated headings, wrapping and table width, plus cosmetic `hints`

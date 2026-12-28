@@ -49,6 +49,46 @@ async function client(t,root,...flags){
   return {call,tools,request}
 }
 
+test('workflow carries SQLite and bindings across actions without saving; audits and diffs stay private',async t=>{
+  const root=await workspace(t)
+  const {call}=await client(t,root)
+  const source=`export default function Notes({ui,db,state}){
+    const notes=db.table("notes")
+    return ui.column(ui.input("draft").key("field"),
+      ui.button("Add").key("add").onClick(()=>{notes.insert({name:state.draft});state.draft=""}),
+      ui.text("Count "+notes.count()))
+  }
+export const defaults = {"draft":""}`
+  const files=[{path:'migrations/2026_12_28_000001_notes.js',content:`export default function NotesTable({schema}){
+    schema.create("notes",t=>{t.id();t.string("name")})
+  }`}]
+  const {id,revision}=await call("create_app",{source,files,revision:1})
+  const reader=(await client(t,root,'--read-only')).call
+  const steps=["First","Second"].map((draft,i)=>({state:{draft},action:"onClick:add",expectText:"Count "+(i+1)}))
+  const result=await reader("test_workflow",{id,steps})
+  assert.equal(result.completed,2)
+  assert.equal(result.widget.state.draft,"")
+  await assert.rejects(reader("test_workflow",{id,steps:[steps[1]]}),/step 1/)
+  await assert.rejects(reader("test_workflow",{id,steps:[]}))
+  await assert.rejects(reader("test_workflow",{id,steps:[{action:"onClick:add",confirmed:true}]}))
+  assert.equal((await reader("render_app",{id})).widget.detail.column[2].text,"Count 0")
+  assert.equal((await reader("inspect_component",{id,key:"field"})).node.input,"draft")
+  for(const name of ["audit_app","measure_app"]){
+    const audit=await reader(name,{id})
+    assert.equal(audit.detailNodes,4)
+    assert.ok(audit.widgetBytes>source.length && audit.mountMicros>0 && audit.actions>0)
+    assert.match(audit.accessibility[0],/label/)
+  }
+  const preview=await reader("preview_changes",{id,source:source.replace('"Add"','"Create"'),wide:true})
+  assert.match(preview.diff,/Create/)
+  assert.equal(preview.layout.wide,true)
+  assert.equal((await reader("get_canvas")).revision,revision)
+  assert.ok((await reader("suggest_components",{query:"invoice"})).names.includes("toCents"))
+  for(const name of Object.keys((await reader("get_patterns")).patterns)){
+    assert.ok((await reader("get_patterns",{name})).source)
+  }
+})
+
 test('related records require an explicit grant and support read-only lookups',async t=>{
   const root=await workspace(t)
   const {call}=await client(t,root)

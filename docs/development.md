@@ -191,6 +191,13 @@ a server event without issuing a page action. It does not test desktop OS
 notification delivery. Replay of draft applies the saved code to a fresh
 copy of the starting draft; only live generation checks the original edit.
 
+`journey` sends six consecutive prompts in one ACP session. Each turn
+checks a CRM against an unsaved draft, an extra database row, an unrelated
+Counter and the previous migrations. The sequence adds contacts, imports
+companies, changes layout, adds a fixture integration and requests a
+source-level revert. This last turn tests the agent's edit, not desktop
+checkpoint restore. Replay re-applies each saved source through MCP.
+
 Reports include individual checks, timings and layout warnings at 420 and
 1080 pixels. Review PNGs separately. Screenshots disable external tools.
 For the inbox, the evaluator tries synthetic `tickets` query results and

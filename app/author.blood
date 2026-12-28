@@ -212,6 +212,16 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
     needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio }
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
     let op = spec.name.clone()
+    if op=="get_patterns" {
+        let patterns="{\"crud\":\"crm\",\"board\":\"planner\",\"dashboard\":\"insights\",\"form\":\"billing\",\"integration\":\"learn\",\"directory\":\"directory\"}"
+        let .Some(name)=args.opt_str("name")? else { return "{\"patterns\":$patterns}" }
+        let data=std.bytes.of_str(patterns)
+        let key=std.json.Cursor.new(data.view_of()).str_or(name,"")?
+        let examples=std.bytes.of_str(worker.author_examples())
+        let .Some(example)=std.json.Cursor.new(examples.view_of()).get_field(key)? else { fail kit.InvalidBoard { message:"Call get_patterns without a name to list patterns." } }
+        return raw(example)?
+    }
+    if op=="suggest_components" { return component_suggestions(args.field("query")?.as_str()?)? }
     if op == "get_guide" {
         let topic = args.str_or("topic","")?
         if topic.is_empty() { return worker.author_guide() }
@@ -335,8 +345,9 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
             return "{\"revision\":${s.revision},\"errors\":[${std.text.join(errors,",")}]}"
         }
         s.query_fixtures=author_fixtures(args)?
-        if s.query_fixtures.is_empty() && op!="simulate_action" && op!="inspect_layout" { init_mcp(mut s,scope) }
-        if kit.one_of(op,["render_app","update_state","simulate_action","inspect_layout"]) {
+        let started=std.perf.now_ns()
+        if s.query_fixtures.is_empty() && !kit.one_of(op,["simulate_action","test_workflow","inspect_layout","audit_app","measure_app","inspect_component","preview_changes"]) { init_mcp(mut s,scope) }
+        if kit.one_of(op,["render_app","update_state","simulate_action","test_workflow","inspect_layout","audit_app","measure_app","inspect_component"]) {
             let i = index ?? fail kit.InvalidBoard {}
             if op=="update_state" || (op=="simulate_action" && args.get_field("state")?.is_some()) {
                 let fields = raw(args.field("state")?)?
@@ -347,43 +358,58 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
                 stage_mount(mut s,move draft,i)
                 s.protect_draft_state=true
             }
-        } else if kit.one_of(op,["validate_app","create_app","update_app","duplicate_app","edit_file"]) {
+        } else if kit.one_of(op,["validate_app","create_app","update_app","duplicate_app","edit_file","preview_changes"]) {
             let (program,defaults) = author_program(s.board,index,op,args)?
             let replace:Option<u64> = if op=="duplicate_app" { .None } else { index }
             if replace.is_none() { target=std.text.lower(page_name(program)?) }
+            if op=="preview_changes" {
+                let i=index ?? fail kit.InvalidBoard {}
+                let previous=s.board.widgets[i].clone()
+                stage_source(mut s,program,defaults,replace,true)?
+                author_render(mut s)?
+                author_layout(mut s.board,target,args)?
+                return preview_diff(previous,s.board.widgets[i],s.revision)?
+            }
             stage_source(mut s,program,defaults,replace,true)?
         } else { fail kit.InvalidBoard { message:"Unsupported operation: $op" } }
         if s.busy { author_render(mut s)? }
-        if op=="simulate_action" {
+        let elapsed=(std.perf.now_ns()-started)/1000
+        if op=="inspect_component" {
             let i=index ?? fail kit.InvalidBoard {}
-            let action=args.field("action")?.as_str()?
-            let name=action.clone()
-            if action.starts_with("onMove:") || action.starts_with("onCardMove:") {
-                let parts=action.split(":")
-                if parts.len()!=6 { fail kit.InvalidBoard { message:"Append :source:from:target:to with zero-based indices." } }
-                name="${parts[0]}:${parts[1]}"
-            }
-            if action.starts_with("onCardClick:") {
-                let parts=action.split(":")
-                if parts.len()!=3 { fail kit.InvalidBoard { message:"Append :index to the onCardClick callback, starting at 0." } }
-                name="onCardClick:${parts[1]}"
-            }
-            let pair=action.starts_with("onColumnMove:") || action.starts_with("onItemClick:")
-            if pair {
-                let parts=action.split(":")
-                if parts.len()!=4 { fail kit.InvalidBoard { message:"Append :from:to or :column:row, starting at 0." } }
-                name="${parts[0]}:${parts[1]}"
-            }
-            if !(pair || action.starts_with("onClick:") || action.starts_with("onMove:") || action.starts_with("onCardMove:") || action.starts_with("onCardClick:") || action.starts_with("onChange:") || action.starts_with("onSubmit:")) ||
-                !widget_json(s.board.widgets[i]).contains("\"script\":${std.json.encode(name)}") {
-                fail kit.InvalidBoard { message:"Use a script callback from render_app." }
-            }
-            s.selected=.Some(i)
-            s.request=action.clone()
-            s.busy=true
-            author_render(mut s)?
+            let data=std.bytes.of_str(widget_json(s.board.widgets[i]))
+            let root=std.json.Cursor.new(data.view_of()).field("detail")?
+            let key=args.str_or("key","")?
+            let node=if key.is_empty() { raw(root)? } else { find_component_json(root,key,0)? }
+            if node.is_empty() { fail kit.InvalidBoard { message:"No rendered component with this key." } }
+            return "{\"revision\":${s.revision},\"node\":$node}"
         }
-        if op=="inspect_layout" {
+        if op=="measure_app" {
+            let i=index ?? fail kit.InvalidBoard {}
+            return "{\"revision\":${s.revision},${app_metrics(s.board.widgets[i],elapsed)}}"
+        }
+        if op=="simulate_action" || op=="test_workflow" {
+            let i=index ?? fail kit.InvalidBoard {}
+            if op=="simulate_action" { simulate_script(mut s,i,args.field("action")?.as_str()?)? }
+            else {
+                let steps=args.field("steps")?
+                let completed=0u64
+                while steps.next_elem()? is .Some(step) {
+                    if completed>=16 { fail kit.InvalidBoard { message:"Use at most 16 workflow steps." } }
+                    keys(step,["action","state","expectText"])?
+                    if step.get_field("state")? is .Some(patch) {
+                        s.board=updated(s.board,"{\"update\":${std.json.encode(id)},\"state\":${raw(patch)?}}")?
+                    }
+                    completed+=1
+                    simulate_script(mut s,i,step.field("action")?.as_str()?)?
+                    if step.opt_str("expectText")? is .Some(expected) && !s.board.widgets[i].sources[2].contains(expected) {
+                        fail kit.InvalidBoard { message:"Workflow step $completed: expected text missing from detail." }
+                    }
+                }
+                if completed==0 { fail kit.InvalidBoard { message:"Supply at least one workflow step." } }
+                return "{\"revision\":${s.revision},\"completed\":$completed,\"widget\":${widget_json(s.board.widgets[i])}}"
+            }
+        }
+        if op=="inspect_layout" || op=="audit_app" {
             let i=index ?? fail kit.InvalidBoard {}
             let (width,height)=viewport(args)?
             let warnings:Vec<str>=[]
@@ -407,7 +433,8 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
                 else { warnings.push(move message) }
             }
             layout_warnings(s.board.widgets[i].detail,"detail",detail_width(width,1120.0)-8.0,mut warnings)
-            return "{\"revision\":${s.revision},\"width\":$width,\"height\":$height,\"warnings\":${std.json.encode(warnings)},\"hints\":${std.json.encode(hints)}}"
+            let extra=if op=="audit_app" { ",${app_metrics(s.board.widgets[i],elapsed)}" } else { "" }
+            return "{\"revision\":${s.revision},\"width\":$width,\"height\":$height,\"warnings\":${std.json.encode(warnings)},\"hints\":${std.json.encode(hints)}$extra}"
         }
         if op=="create_app" || op=="duplicate_app" {
             author_layout(mut s.board,target,args)?

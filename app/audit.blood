@@ -1,0 +1,122 @@
+namespace adria
+
+priv fn simulate_script(mut s:State,i:u64,action:str) needs { std.sys.Process,std.sys.Stdio,std.sys.Fs,std.sys.Clock } fails { kit.InvalidBoard } {
+    let parts=action.split(":")
+    let event=parts[0]
+    let count=if kit.one_of(event,["onMove","onCardMove"]) { 6u64 }
+        else if event=="onCardClick" { 3u64 }
+        else if kit.one_of(event,["onColumnMove","onItemClick"]) { 4u64 }
+        else if kit.one_of(event,["onClick","onChange","onSubmit"]) { 2u64 }
+        else { fail kit.InvalidBoard { message:"Use a script callback from render_app." } }
+    if parts.len()!=count { fail kit.InvalidBoard { message:"Check the callback key and zero-based indices in simulate_action." } }
+    let name="$event:${parts[1]}"
+    if !widget_json(s.board.widgets[i]).contains("\"script\":${std.json.encode(name)}") {
+        fail kit.InvalidBoard { message:"Use a script callback from render_app." }
+    }
+    s.selected=.Some(i)
+    s.request=action.clone()
+    s.busy=true
+    author_render(mut s)?
+}
+
+// Only traverse the rendered detail, never bindings or application source.
+priv fn find_component_json(node:std.json.Cursor,key:str,depth:u64) -> str fails { std.json.Bad } {
+    if depth>48 { return "" }
+    let items=node
+    let first=node.raw()?[0]
+    if first==123 {
+        if node.opt_str("key")?==.Some(key.clone()) { return raw(node)? }
+        while items.next_field()? is .Some(field) {
+            let found=find_component_json(field.value,key,depth+1)?
+            if !found.is_empty() { return move found }
+        }
+    } else if first==91 {
+        while items.next_elem()? is .Some(item) {
+            let found=find_component_json(item,key,depth+1)?
+            if !found.is_empty() { return move found }
+        }
+    }
+    ""
+}
+
+priv struct DetailMetrics {
+    nodes:u64=0
+    depth:u64=0
+    actions:u64=0
+    accessibility:Vec<str>=[]
+}
+
+priv fn count_detail(node:kit.Node,level:u64,mut metrics:DetailMetrics) {
+    metrics.nodes+=1
+    metrics.depth=std.num.max(metrics.depth,level)
+    if !node.action.kind.is_empty() { metrics.actions+=1 }
+    if node.change.is_some() { metrics.actions+=1 }
+    if node.submit.is_some() { metrics.actions+=1 }
+    if node.card_move.is_some() { metrics.actions+=1 }
+    if node.column_move.is_some() { metrics.actions+=1 }
+    if kit.one_of(node.kind,["input","textarea","number","select","iconButton"]) && node.label.trim().is_empty() && metrics.accessibility.len()<32 {
+        metrics.accessibility.push("Detail node ${metrics.nodes} (${node.kind}): provide a persistent label.")
+    }
+    for child in node.kids { count_detail(child,level+1,mut metrics) }
+    for child in node.footer { count_detail(child,level+1,mut metrics) }
+    for child in node.headers { count_detail(child,level+1,mut metrics) }
+}
+
+priv fn app_metrics(w:kit.Widget,elapsed:u64) -> str {
+    let m=DetailMetrics {}
+    count_detail(w.detail,1,mut m)
+    "\"mountMicros\":$elapsed,\"widgetBytes\":${widget_json(w).len()},\"detailNodes\":${m.nodes},\"depth\":${m.depth},\"actions\":${m.actions},\"accessibility\":${std.json.encode(m.accessibility)}"
+}
+
+priv fn preview_diff(old:kit.Widget,next:kit.Widget,revision:i64) -> str fails { kit.InvalidBoard,std.json.Bad } {
+    let diff=""
+    diff_source(mut diff,"index.js",inspect_text(old,"Script"),inspect_text(next,"Script"))
+    diff_source(mut diff,"layout",widget_json(old,true),widget_json(next,true))
+    let before=author_files(old)?
+    let after=author_files(next)?
+    for file in after {
+        let prior=for f in before { if f.path==file.path { break f.content.clone() } } else { "" }
+        diff_source(mut diff,file.path,prior,file.content)
+    }
+    for file in before {
+        let removed=true
+        for f in after { if f.path==file.path { removed=false; break } }
+        if removed { diff_source(mut diff,file.path,file.content,"") }
+    }
+    let truncated=diff.len()>12000
+    if truncated { diff=diff[0..diff.floor_char_boundary(12000)].clone() }
+    "{\"revision\":$revision,\"diff\":${std.json.encode(diff)},\"truncated\":$truncated,\"layout\":${widget_json(next,true)}}"
+}
+
+priv fn component_suggestions(input:str) -> str fails { std.json.Bad,kit.InvalidBoard } {
+    let query=std.text.lower(input.trim())
+    if query.is_empty() || query.len()>120 { fail kit.InvalidBoard { message:"Use a short component intent." } }
+    let words=query.split(" ")
+    let data=std.bytes.of_str(worker.author_components())
+    let entries=std.json.Cursor.new(data.view_of())
+    let scores:Vec<u64>=[]
+    let names:Vec<str>=[]
+    while entries.next_field()? is .Some(item) {
+        let name=item.key_str()?
+        let label=std.text.lower(name)
+        let behavior=item.value.str_or("behavior","")?
+        let signature=item.value.str_or("signature","")?
+        let body=std.text.lower("$behavior $signature")
+        let score=0u64
+        for word in words {
+            if word.len()<2 { continue }
+            if label.contains(word) { score+=5 }
+            if body.contains(word) { score+=1 }
+            if word=="invoice" && kit.one_of(name,["toCents","percentCents","formatCents","formGrid"]) { score+=3 }
+        }
+        if score>0 { names.push(move name); scores.push(score) }
+    }
+    let matches:Vec<str>=[]
+    for _ in 0..std.num.min(names.len(),8u64) {
+        let best=0u64
+        for i in 0..scores.len() { if scores[i]>scores[best] { best=i } }
+        matches.push(names[best].clone())
+        scores[best]=0
+    }
+    "{\"names\":${std.json.encode(matches)}}"
+}

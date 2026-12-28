@@ -72,9 +72,7 @@ async function close(child){
   await done
 }
 
-// Recreate from source, never from model-provided state or an old database.
-// MCP validates app-relative paths and runs migrations in a fresh workspace.
-async function review({root,config,name,replay,out,stats,flow}){
+export async function withReviewer({root,config},review){
   const child=spawn(app,["--mcp","--workspace",root,"--tools",config],{stdio:["pipe","pipe","inherit"],timeout:30000})
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
   let seq=0
@@ -91,6 +89,14 @@ async function review({root,config,name,replay,out,stats,flow}){
   try{
     await request("initialize",{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"benchmark",version:"1"}})
     send({method:"notifications/initialized"})
+    return await review(call)
+  }finally{await close(child)}
+}
+
+// Recreate from source, never from model-provided state or an old database.
+// MCP validates app-relative paths and runs migrations in a fresh workspace.
+async function review({root,config,name,replay,out,stats,flow}){
+  return withReviewer({root,config},async call=>{
     if(replay){
       const sources=JSON.parse(await readFile(join(replay,name+".sources.json"),"utf8"))
       for(const id of name==="report"?["owner","report"]:[name]){
@@ -127,8 +133,8 @@ async function review({root,config,name,replay,out,stats,flow}){
     stats.layouts={}
     for(const width of [420,1080]){
       const args={id:name,width,height:760,fixtures}
-      const {warnings,hints}= (await call("inspect_layout",args)).structuredContent
-      stats.layouts[width]={warnings,hints}
+      const {revision,...audit}= (await call("audit_app",args)).structuredContent
+      stats.layouts[width]=audit
       if(out) {
         try{
           const {content}=await call("screenshot_app",args)
@@ -136,7 +142,7 @@ async function review({root,config,name,replay,out,stats,flow}){
         }catch(error){ stats.layouts[width].captureError=error.message }
       }
     }
-  }finally{await close(child)}
+  })
 }
 
 function nodes(root){

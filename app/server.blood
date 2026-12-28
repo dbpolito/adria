@@ -33,6 +33,7 @@ priv fn component_catalog() -> str {
         // @adria-main
         return NotesList({ui,db,literal})
         Verify connected pages with synthetic query fixtures on validate_app, render_app and simulate_action. See get_guide integrations. Omit fixtures on saves.
+        Find patterns with get_patterns and suggest_components. Review edits with preview_changes. Check saved pages with inspect_component, audit_app, measure_app and test_workflow for multi-step actions.
         Prefer ui.formGrid(...fields) with a separate buttonGroup, ui.toolbar(titleOrBadge,...buttons), and ui.queryView(result,render,empty) for read states with Retry. For price calculations use ui.toCents(price,quantity), ui.percentCents(cents,percent) and ui.formatCents(cents). Check for null on invalid amounts.
         Give each new migration a YYYY_MM_DD_HHMMSS_description filename stem in increasing order, with the auto suffix on its boundary. Insert optional starter rows inside migrations. Adria runs pending migrations automatically before the page. Never import or call them from the page.
         Choose names for the requested app. Use lowercase table and column names. Use t.string("id") for string IDs, .unique() and .references("parent") for constraints. Never modify applied definitions. Use .where("field",value), .orderBy("field","desc"), .limit(n), .offset(n), .get(), .find(id), .count(), .sum("field"). In page handlers: .insert(fields), .where("id",id).update(fields) or .where("id",id).delete().

@@ -8,7 +8,8 @@ import {createServer} from "node:http"
 import {promisify} from "node:util"
 import {DatabaseSync} from "node:sqlite"
 import {app} from "./native.mjs"
-import {flows,fixture,checkFlow} from "./benchmark-flows.mjs"
+import {flows,fixture,checkFlow,withReviewer} from "./benchmark-flows.mjs"
+import {journey,checkTurn} from "./benchmark-journey.mjs"
 
 const run=promisify(execFile)
 const replay=process.env.ADRIA_BENCH_REPLAY
@@ -25,6 +26,7 @@ const draft=`export default function Draft({ui,state}) {
 export const defaults = {"text":"","saved":"","untouched":0}`
 const board="Build a Linear issue board (id board) using the granted linear.issues read tool. Its response is {issues:[{id,title,status,assignee,priority}]}. Show all issues on opening, searchable, grouped by status, with details on click, continuous scrolling, draggable cards and draggable column headers. Keep moves local. "
 const tasks={
+  journey,
   ...flows,
   kanban:board+"Use ui.kanban.",
   custom:board+"Compose custom cards and columns without ui.kanban or its compact bound alias.",
@@ -36,12 +38,12 @@ const tasks={
 }
 const selected=process.argv.slice(2)
 const passed=checks=>Object.keys(checks).length>0 && Object.values(checks).every(Boolean)
-if(!model || !selected.length || selected.some(k=>!Object.hasOwn(tasks,k) || replay && !["kanban","custom"].includes(k) && !Object.hasOwn(flows,k))) {
+if(!model || !selected.length || selected.some(k=>!Object.hasOwn(tasks,k) || replay && !["kanban","custom","journey"].includes(k) && !Object.hasOwn(flows,k))) {
   console.error("ADRIA_MODEL=provider/model node scripts/benchmark-agents.mjs "+Object.keys(tasks).join(" "))
   process.exit(2)
 }
 
-async function turn(cwd,root,config,prompt,stats) {
+async function turn(cwd,root,config,prompt,stats,verify) {
   const policy=[{action:"*",resource:"*",effect:"deny"},{action:"adria_*",resource:"*",effect:"allow"}]
   if(command[0]==="opencode") await writeFile(join(cwd,"opencode.json"),JSON.stringify({
     model,default_agent:"adria",permissions:policy,agents:{adria:{mode:"primary",permissions:policy}}
@@ -101,10 +103,18 @@ async function turn(cwd,root,config,prompt,stats) {
       const reply=await request("session/set_config_option",{sessionId,configId:opt.id,value:model})
       if(!reply.configOptions.some(o=>o.id===opt.id && o.currentValue===model)) throw Error("Model unavailable")
     }
-    const reply=await request("session/prompt",{sessionId,prompt:[{type:"text",text:
-      "Use only the supplied Adria MCP tools. Read get_guide and get_canvas, validate_app before saving, and verify with render_app. Work directly on this disposable test workspace. "+prompt}]})
-    stats.stop=reply.stopReason
-    stats.usage=reply.usage??null
+    for(const [index,text] of [prompt].flat().entries()){
+      timer.refresh()
+      const start=Date.now(),callsBefore=stats.calls,failedBefore=stats.failures
+      const reply=await request("session/prompt",{sessionId,prompt:[{type:"text",text:
+        "Use only the supplied Adria MCP tools. Read get_guide and get_canvas, validate_app before saving, and verify with render_app. Work directly on this disposable test workspace. "+text}]})
+      stats.stop=reply.stopReason
+      stats.usage=reply.usage??null
+      if(verify){
+        stats.turns.push({usage:stats.usage,seconds:(Date.now()-start)/1000,calls:stats.calls-callsBefore,failures:stats.failures-failedBefore})
+        await verify(index)
+      }
+    }
   } finally {
     clearTimeout(timer)
     child.stdin.end()
@@ -179,7 +189,7 @@ async function benchmark(name) {
   const root=join(cwd,"team"), config=join(cwd,"tools.json"), initial=join(cwd,"initial.js")
   const stats={name,model,calls:0,failures:0,failedCalls:[],fixtureCalls:[],passed:false,trace:[]}
   const isBoard=name==="kanban" || name==="custom"
-  const flow=Object.hasOwn(flows,name)?fixture(name):null
+  const flow=name==="journey"?fixture("recovery"):Object.hasOwn(flows,name)?fixture(name):null
   const issues=Array.from({length:180},(_,i)=>({id:`LIN-${i+1}`,title:`Sync issue ${i+1}`,status:["Inbox","Doing","Done"][i%3],assignee:"Ana",priority:"High"}))
   const start=Date.now()
   const server=createServer((req,res)=>{
@@ -190,14 +200,16 @@ async function benchmark(name) {
   try {
     await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve))
     const api={linear:{issues:{url:`http://127.0.0.1:${server.address().port}/issues`,inputSchema:{type:"object",properties:{}}}}}
-    await writeFile(config,JSON.stringify(flow?.config(`http://127.0.0.1:${server.address().port}`)??(name==="issues"||isBoard?{api,apps:{"*":{read:["linear.issues"]},[isBoard?"board":"issues"]:{read:["linear.issues"]}}}:{apps:{}})))
+    const grants=flow?.config(`http://127.0.0.1:${server.address().port}`)??(name==="issues"||isBoard?{api,apps:{"*":{read:["linear.issues"]},[isBoard?"board":"issues"]:{read:["linear.issues"]}}}:{apps:{}})
+    if(name==="journey") grants.apps={crm:{read:["shipping.list"]},counter:{}}
+    await writeFile(config,JSON.stringify(grants))
     if(replay && isBoard) {
       const [widget]=JSON.parse(await readFile(join(replay,name+".json"),"utf8")).widgets
       await checkBoard(widget,config,issues,stats)
       stats.passed=passed(stats.checks)
       return stats
     }
-    const existing=["edit","repair","draft"].includes(name)
+    const existing=["edit","repair","draft","journey"].includes(name)
     if(existing) await writeFile(initial,name==="draft"?draft:seed)
     await run(app,["--init-workspace",root,...(existing?[initial]:[])],{cwd})
     if(existing) {
@@ -206,6 +218,16 @@ async function benchmark(name) {
       try{db.prepare("UPDATE app_state SET state=? WHERE id=?").run(JSON.stringify(state),name==="draft"?"draft":"counter")}
       finally{db.close()}
       if(name==="repair") await writeFile(join(root,"apps/counter/index.js"),seed.replace("state.count),","state.count).missingModifier(true),"))
+    }
+    if(name==="journey"){
+      stats.turns=[]
+      stats.checks={}
+      const counter=await withReviewer({root,config},async call=>(await call("get_app",{id:"counter"})).structuredContent.source)
+      const options={root,config,stats,replay,out,counter}
+      if(replay) for(const index of journey.keys()){stats.turns.push({});await checkTurn(options,index)}
+      else await turn(cwd,root,config,journey,stats,index=>checkTurn(options,index))
+      stats.passed=stats.turns.length===journey.length && passed(stats.checks)
+      return stats
     }
     if(replay) {
       await checkFlow({name,flow,root,config,replay,out,stats})

@@ -40,6 +40,13 @@ const fixtures={type:"object",additionalProperties:false,required:["queries"],
 tool("validate_app","Test a proposed create or update in memory. Omit id for a new page. Returns the rendered widget without saving.",{id,source,files,fixtures})
 tool("render_app","Mount a saved app and inspect its component tree and state. External queries are deferred. Use fixtures for populated, empty or failed reads.",{id,fixtures},["id"])
 const viewport={width:{type:"integer",minimum:360,maximum:1600},height:{type:"integer",minimum:360,maximum:1200}}
+tool("test_workflow","Simulate 1–16 rendered script actions in order with temporary state and SQLite changes. Optional expectText checks each resulting detail JSON. Same action syntax as simulate_action. Returns the final widget. No saves, external tools or confirmed writes.",{id,fixtures,steps:{type:"array",minItems:1,maxItems:16,items:{type:"object",additionalProperties:false,required:["action"],properties:{action:string,state:object,expectText:string}}}},["id","steps"])
+tool("audit_app","Mount offline, check layout, input labels and repeated headings, measure detail tree and snapshot, and report declared interactions. Use test_workflow to exercise them.",{id,fixtures,...viewport},["id"])
+tool("measure_app","Measure one offline mount in microseconds, serialized widget bytes, detail nodes and depth. Includes worker startup.",{id,fixtures},["id"])
+tool("inspect_component","Inspect a rendered detail node by its exact key, including bindings and callbacks. Omit key to inspect the root.",{id,key:string,fixtures},["id"])
+tool("preview_changes","Validate an app edit offline and preview source, linked file, migration and layout changes without saving.",{id,source,files,fixtures,...layout},["id"])
+tool("suggest_components","Match a short intent such as invoice, search or dashboard against component names, signatures and descriptions.",{query:string},["query"])
+tool("get_patterns","List application patterns or return the runnable example with linked pages and migrations for one pattern.",{name:string})
 tool("simulate_action","Run a script callback from render_app with optional temporary bindings. Append :index to onCardClick, :column:row to onItemClick, :from:to to onColumnMove or :source:from:target:to to onMove or onCardMove (zero-based indices). No saves, external tools or confirmed writes.",{id,action:string,state:object,fixtures},["id","action"])
 tool("get_errors","Mount each saved page in isolation and report current render errors without external tools.",{id})
 tool("inspect_layout","Check repeated headings and estimate wrapping and width constraints for a saved page. Review warnings and optional cosmetic padding hints against a screenshot.",{id,...viewport,fixtures},["id"])
