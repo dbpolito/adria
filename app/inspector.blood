@@ -12,9 +12,29 @@ priv fn js_word(b: u8) -> bool {
     (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 95 || b == 36 || b >= 128
 }
 
+// A slash inside a character class or after a backslash isn't the delimiter.
+// An unfinished pattern must never carry string state into the next line.
+priv fn js_regex_end(line:str,start:u64) -> u64 {
+    let i = start + 1
+    let in_class = false
+    while i < line.len() {
+        let c = line.byte(i)
+        i += 1
+        if c == 92 { if i < line.len() { i += 1 } }
+        else if c == 91 { in_class = true }
+        else if c == 93 { in_class = false }
+        else if c == 47 && !in_class {
+            while i < line.len() && js_word(line.byte(i)) { i += 1 }
+            return i
+        }
+    }
+    line.len()
+}
+
 priv fn highlight(line: str,t: kit.Theme,mut mode: u8) -> Vec<SourceSpan> {
     let spans: Vec<SourceSpan> = []
     let i: u64 = 0
+    let expression = true
     while i < line.len() {
         let start = i
         let b = line.byte(i)
@@ -30,6 +50,7 @@ priv fn highlight(line: str,t: kit.Theme,mut mode: u8) -> Vec<SourceSpan> {
                 i += 1
             }
         } else if mode != 0 || b == 34 || b == 39 || b == 96 {
+            expression = false
             if mode == 0 { mode = b; i += 1 }
             color = kit.tone(t,"mint")
             while i < line.len() {
@@ -42,15 +63,26 @@ priv fn highlight(line: str,t: kit.Theme,mut mode: u8) -> Vec<SourceSpan> {
         } else if b == 47 && next == 47 {
             color = t.muted
             i = line.len()
+        } else if b == 47 && expression {
+            i = js_regex_end(line,start)
+            color = kit.tone(t,"mint")
+            expression = false
         } else if js_word(b) {
             while i < line.len() && js_word(line.byte(i)) { i += 1 }
             let word = line[start..i].clone()
+            expression = kit.one_of(word,["return","throw","case","typeof","void","delete","in","of","yield","await"])
             if (b >= 48 && b <= 57) || kit.one_of(word,["true","false","null","undefined"]) { color = kit.tone(t,"amber") }
             else if kit.one_of(word,["export","default","function","const","let","var","return","if","else","throw","new","for","of","in","while","break","continue","try","catch","finally","switch","case","typeof","class","this","async","await"]) {
                 color = if t.light { 0x8934a6 } else { 0xd6a3ff }
             } else if i < line.len() && line.byte(i) == 40 { color = kit.tone(t,"blue") }
             else if i < line.len() && line.byte(i) == 58 { color = if t.light { 0x086877 } else { 0x87cfde } }
-        } else { i += 1 }
+        } else if (b == 43 || b == 45) && next == b {
+            i += 2
+        } else {
+            // After a value or closing delimiter, slash means division.
+            if b > 32 { expression = b != 41 && b != 93 && b != 125 && b != 46 }
+            i += 1
+        }
         if !spans.is_empty() && spans[spans.len() - 1].color == color {
             let last = spans.len() - 1
             spans[last].end = i

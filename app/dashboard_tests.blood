@@ -102,6 +102,21 @@ test "script highlighting keeps quoted comments and wrapped Unicode intact" {
     assert joined == line
 }
 
+test "JavaScript regex quotes stay inside the pattern in the Learn inspector" {
+    let t = kit.Theme {}
+    let mode: u8 = 0
+    let spans = highlight(".replace(/[*`]/g, \"\").trim()",t,mut mode)
+    assert mode == 0 && spans[3].color == kit.tone(t,"mint") && spans[3].end == 16
+    let more = highlight("if (text.length <= 220) return text",t,mut mode)
+    assert more[0].end == 2 && more[0].color != kit.tone(t,"mint")
+    let _ = highlight("return /a\\/[/'`]/gi.test(s) // `",t,mut mode)
+    assert mode == 0
+    let division = highlight("total / count / 2",t,mut mode)
+    assert division[0].color == t.text && division[0].end == 16
+    let _ = highlight("const message = `hello",t,mut mode)
+    assert mode == 96
+}
+
 test "Gallery opens as a page and returns to the same canvas" {
     for width in [470.0f32,1080.0f32] {
         let s = State { board:demo_board(),titlebar_left:96.0,prompt:"Unsaved draft" }
