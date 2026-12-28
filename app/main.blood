@@ -615,7 +615,26 @@ pub fn main() -> u8 {
             if check { std.sys.Stdio.write_out("Connected at revision ${state.revision}\n") ?? return 1; return 0 }
             args=[]
         }
-        if !args.is_empty() && state.tool_config.is_empty() && args[0] == "--showcase" { state.tool_config = "--learn" }
+        // Own only this launch's private directory, even if Gallery swaps
+        // the active state or startup fails before the window opens.
+        let showcase_dir=if args.len()==1 && args[0]=="--showcase" {
+            let nonce=std.Uuid.v4() ?? return 1
+            let dir=std.path.join(std.sys.temp_dir(),"adria-showcase-${nonce.text()}")
+            std.sys.Fs.create_dir_mode(dir,448u32) catch { _ => {
+                std.sys.Stdio.eprintln("Cannot create a temporary showcase directory.")
+                return 1
+            } }
+            move dir
+        } else { "" }
+        defer {
+            if !showcase_dir.is_empty() {
+                std.sys.Fs.remove_tree(showcase_dir) catch { _ => {
+                    std.sys.Stdio.eprintln("Could not remove the temporary showcase at $showcase_dir.")
+                } }
+            }
+        }
+        state.showcase=!showcase_dir.is_empty()
+        if state.showcase && state.tool_config.is_empty() { state.tool_config = "--learn" }
         if !args.is_empty() && kit.one_of(args[0],["--showcase","--workspace","--init-workspace","--init-examples","--import-workspace","--page","--playground","--compile-workspace","--compile-page"]) {
             let scope = if !state.tool_config.is_empty() && state.tool_config != "--learn" { state.tool_config.clone() }
                 else if args[0] == "--showcase" { "@showcase" }
@@ -629,11 +648,14 @@ pub fn main() -> u8 {
                 state.scripts = true
                 let _ = args.remove(0) ?? ""
             }
-            if args.len() >= 2 && kit.one_of(args[0],["--workspace","--init-workspace","--init-examples","--import-workspace","--compile-workspace"]) {
+            if state.showcase {
+                let root=std.path.join(showcase_dir,"Showcase.workspace")
+                if workspace_command(["--workspace",move root],mut state) is .Some(code) { return code }
+                args=[]
+            } else if args.len() >= 2 && kit.one_of(args[0],["--workspace","--init-workspace","--init-examples","--import-workspace","--compile-workspace"]) {
                 if workspace_command(args,mut state) is .Some(code) { return code }
                 args = []
-            } else if args.len() == 1 && kit.one_of(args[0],["--showcase","--compile-demo","--gallery"]) {
-                state.showcase = args[0] == "--showcase"
+            } else if args.len() == 1 && kit.one_of(args[0],["--compile-demo","--gallery"]) {
                 if load_demo(mut state) is .Some(status) { return status }
                 if args[0] == "--compile-demo" { return compile_demo(state) }
                 state.open_gallery = args[0] == "--gallery"

@@ -207,8 +207,9 @@ The owner keeps write access. Related queries support filters and aggregates;
 they do not add a SQLite foreign key across apps. Create and migrate the
 owner first. Give the reader a fallback for missing records.
 
-Desktop previews (`--showcase` and `--page`) and browser demos run SQLite
-in memory. Closing the preview discards its edits. Workspaces use `state.sqlite`.
+`--page` and standalone browser demos run SQLite in memory. Workspaces use
+`state.sqlite`. `--showcase` creates a fresh temporary workspace for Ask AI
+and removes it on close.
 Open the inspector with **⌘I** (**Ctrl+I** on Linux and Windows) and choose
 **Database** to browse the current application's tables. Select a table to
 see its columns and records. The viewer is read-only. **State** shows UI

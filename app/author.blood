@@ -24,6 +24,7 @@ priv struct AuthorHost {
     config:str
     readonly:bool
     agent:bool = false
+    showcase:bool = false
     writer:str = ""
 }
 
@@ -114,6 +115,7 @@ priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdi
     let config = ""
     let readonly = false
     let agent = false
+    let showcase = false
     let writer = ""
     let i = 1u64
     while i < args.len() {
@@ -121,6 +123,7 @@ priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdi
         else if args[i] == "--tools" && i+1 < args.len() { i+=1; config=std.sys.Fs.resolve(args[i]) ?? return 2 }
         else if args[i] == "--read-only" { readonly=true }
         else if args[i] == "--agent" { agent=true }
+        else if agent && args[i]=="--showcase" { showcase=true }
         else if args[i]=="--writer" && i+1<args.len() { i+=1; writer=args[i].clone() }
         else {
             std.sys.Stdio.eprintln("Usage: adria --mcp [--workspace DIR] [--tools FILE] [--read-only]")
@@ -133,7 +136,8 @@ priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdi
         std.sys.Stdio.eprintln("Open or initialize the workspace first: adria --init-workspace $root")
         return 2
     }
-    let host = AuthorHost { root:move path,exe:exe.clone(),config:move config,readonly,agent,writer:move writer }
+    if showcase && config.is_empty() { config="@showcase" }
+    let host = AuthorHost { root:move path,exe:exe.clone(),config:move config,readonly,agent,showcase,writer:move writer }
     try { author_stdio(host)?; 0u8 } catch {
         _ => { std.sys.Stdio.eprintln("Adria MCP: could not start or serve the stdio session."); 1u8 }
     }
@@ -366,7 +370,25 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
             layout_warnings(s.board.widgets[i].detail,"detail",width-64.0,mut warnings)
             return "{\"revision\":${s.revision},\"width\":$width,\"height\":$height,\"warnings\":${std.json.encode(warnings)}}"
         }
-        if op=="create_app" || op=="duplicate_app" { author_layout(mut s.board,target,args)? }
+        if op=="create_app" || op=="duplicate_app" {
+            author_layout(mut s.board,target,args)?
+            if host.showcase && args.get_field("position")?.is_none() {
+                // The ordinary two-column append position is several screens
+                // below the 30 examples. Place each new app below its column.
+                let i=find_widget(s.board,target) ?? fail kit.InvalidBoard {}
+                let x=s.board.widgets[i].x
+                let size=window_size(s.board.widgets[i],1.0)
+                let y=0.0f32
+                for w in s.board.widgets {
+                    if w.id==target { continue }
+                    let other=window_size(w,1.0)
+                    if std.f32.abs(w.x-x)<(size.width+other.width)*0.5+24.0 {
+                        y=std.num.max(y,w.y+(size.height+other.height)*0.5+84.0)
+                    }
+                }
+                s.board.widgets[i].y=std.num.min(y,50000.0)
+            }
+        }
         if !spec.write {
             let i = find_widget(s.board,target) ?? fail kit.InvalidBoard {}
             let notice=if op=="simulate_action" && !s.data_notice.is_empty() { ",\"notification\":${std.json.encode(s.data_notice)}" } else { "" }

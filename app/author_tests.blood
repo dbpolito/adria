@@ -73,6 +73,40 @@ test "ACP advertised model choices apply before the next prompt and switching re
     assert s.ai.reset && s.session.is_empty() && s.ai.models.is_empty() && s.ai.commands[s.ai.index][0]=="codex-acp"
 }
 
+test "showcase accepts Ask AI edits, keeps agent layout and restores the checkpoint" {
+    provide { std.sys.Host } {
+        if !std.sys.Fs.exists(worker_path())? { return }
+        std.test.with_temp_dir("adria-showcase",{ dir =>
+            let root="$dir/Showcase.workspace"
+            let s=State { board:demo_board(),showcase:true,executable:worker_path() }
+            assert workspace_command(["--workspace",root.clone()],mut s).is_none()
+            assert s.revision==1 && s.saved==board_json(s.board) && s.pending_db.is_empty()
+            assert s.board.widgets.len()==30 && s.board.widgets[0].group=="Sales"
+            s.prompt="Move Customers"
+            let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
+            assert s.busy && s.stage is .GenerateBoard
+            let run=AgentRun { revision:s.revision,writer:"fixture",backup:checkpoint(s)? }
+            let host=AuthorHost { exe:worker_path(),root:root.clone(),config:"@showcase",readonly:false,agent:true,showcase:true,writer:"fixture" }
+            let edit=AuthorTool { name:"update_canvas",description:"",schema:"",fields:[],required:[],write:true,destructive:false }
+            let data=std.bytes.of_str("""
+                {"revision":1,"widgets":[{"id":"customers","group":"","position":[123,456,0.5]}]}
+                """)
+            let _=author_call(host,edit,std.json.Cursor.new(data.view_of()))?
+            let create=AuthorTool { name:"create_app",..edit.clone() }
+            let source=std.bytes.of_str("""
+                {"revision":2,"source":"export default function Notes({ui}) { return ui.text('Ready') }"}
+                """)
+            let _=author_call(host,create,std.json.Cursor.new(source.view_of()))?
+            let feed=Feed {}
+            agent_done(mut s,mut feed,mut run)
+            assert s.revision==3 && s.board.widgets[0].x==123.0 && s.board.widgets[0].group.is_empty()
+            assert s.board.widgets[30].id=="notes" && s.camera.zoom>=0.28
+            restore_turn(mut s)?
+            assert s.revision==4 && s.board.widgets[0].group=="Sales" && s.board.widgets.len()==30
+        })?
+    }
+}
+
 test "MCP revisions refresh an open canvas without changing selection or losing dirty edits" {
     provide { std.sys.Host } {
         std.test.with_temp_dir("adria-live",{ dir =>

@@ -46,8 +46,9 @@ Routes, filters and draft values stay in `state`.
 
 Passing a query to `ui.resourceTable` with `page` lets SQLite search, sort
 and fetch only the requested page. Use an input change callback to reset
-the page when the filter changes. `--showcase`, `--page` and browser demos
-run SQLite in memory. In the showcase inspector, open **Database** to
+the page when the filter changes. `--page` and standalone browser demos
+run SQLite in memory. `--showcase` uses a temporary workspace that resets
+on each launch. In the showcase inspector, open **Database** to
 browse the current application's tables and records.
 `ui.records` remains available for ordinary state arrays.
 

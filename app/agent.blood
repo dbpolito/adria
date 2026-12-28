@@ -111,6 +111,7 @@ priv fn start_agent(s:State,mut run:AgentRun) -> std.sys.IoChild
     args.push("--writer")
     args.push(run.writer.clone())
     if s.ai.readonly { args.push("--read-only") }
+    if s.showcase { args.push("--showcase") }
     if !s.mcp.scope.is_empty() && !s.mcp.scope.starts_with("@") {
         args.push("--tools")
         args.push(s.mcp.scope.clone())

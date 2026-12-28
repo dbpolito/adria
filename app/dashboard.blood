@@ -216,7 +216,10 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 v.text("slash", "/", kit.font(mut v, 16.0, kit.MUTED, false))
                 v.text_box("title", s.board.title, .Fill, .Hug, kit.font(mut v, 15.0, kit.MUTED, false))
             } else { v.space() }
-            if width > 780.0 { v.text("source", s.source, kit.font(mut v, 12.0, kit.MINT, true)) }
+            if width > 780.0 {
+                let temporary=s.showcase && kit.one_of(s.source,["Workspace","Saved","Updated by MCP","Undone"])
+                v.text("source",if temporary { "Temporary showcase" } else { s.source.clone() },kit.font(mut v,12.0,kit.MINT,true))
+            }
             if !s.busy && !s.grouping.open {
                 let compact = width - inset < 540.0
                 let kit_label = if s.toolkit { if s.external || compact { "←  Canvas" } else { "←  Playground" } }
@@ -448,7 +451,9 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 if std.os.macos() { "⌘I   Inspect page      ⌘L   Switch appearance" } else { "Ctrl+I   Inspect page      Ctrl+L   Switch appearance" }
             } else { "Try: Build an interactive savings goal with a slider and a progress ring." }
             v.text_box("hint", hint, .Fill, .Hug, kit.font(mut v, 13.0, kit.MUTED, false))
-            v.text_box("scope", if s.ai.readonly { "Adria tools are read-only. The agent’s own permissions still apply." } else { "Edits save immediately. The agent’s own permissions also apply." }, .Fill, .Hug, kit.font(mut v, 12.0, kit.MUTED, false))
+            v.text_box("scope", if s.ai.readonly { "Adria tools are read-only. The agent’s own permissions still apply." }
+                else if s.showcase { "Showcase edits are discarded on close. The agent’s own permissions still apply." }
+                else { "Edits save immediately. The agent’s own permissions also apply." }, .Fill, .Hug, kit.font(mut v, 12.0, kit.MUTED, false))
             v.row("actions", ui.Box { align: .Center }) { mut v =>
                 if !s.busy {
                     if !s.external || s.toolkit { kit.toolbar_button(mut v, "reset", "Reset demo", false, .Reset) }

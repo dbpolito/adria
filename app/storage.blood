@@ -352,6 +352,8 @@ priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
     let inspect=s.inspect
     let notice=s.notice.clone()
     let part=s.code.part.clone()
+    // Once an agent edits the demo, Fit must preserve its layout and groups.
+    if s.showcase { s.demo_grid=false }
     install(mut s,std.mem.replace(mut next.board,Board { title:"",widgets:[] }),"Updated by MCP")
     if s.busy { s.notice=move notice }
     if inspect && s.selected is .Some(i) {
@@ -419,7 +421,7 @@ priv fn workspace_command(args:Vec<str>,mut s:State) -> Option<u8>
             if mount_workspace(mut s) is .Some(status) { return .Some(status) }
         } else if init && args.len() > 2 {
             if load_pages(mut s,args.slice(2,args.len()),"Adria",false) is .Some(status) { return .Some(status) }
-        } else if examples || (!init && root == "Adria.workspace") {
+        } else if examples || s.showcase || (!init && root == "Adria.workspace") {
             if load_demo(mut s) is .Some(status) { return .Some(status) }
         } else { s.board = Board { title:"Adria",widgets:[] } }
         try {
