@@ -17,7 +17,7 @@ const options = 'Required `options`: 1–20 strings.'
 
 section = 'Layout'
 for (const [key,description] of Object.entries({
-  column:'Lay out children vertically in source order. Pass children directly or as one array: `ui.column(first, second).gap(8)` or `ui.column(children).gap(8)`.',
+  column:'Lay out children vertically in source order. Pass children directly or as one array: `ui.column(first, second).gap(8)` or `ui.column(children).gap(8)`. Containers skip null and false children, e.g. `ui.column(result && toolbar, body)`.',
   row:'Arrange controls or content in equal cells. `.minWidth(120)` sets when they wrap (40–1,800, default 88). Use `.align("center")` to center them vertically. In a toolbar of text, buttons, icon buttons and selects, insert `ui.space(true)` to separate two compact groups. The second group moves below the first on narrow pages.',
   grid:'Request 1–6 equal columns with `.columns(3)` (default 2). Set `.minWidth(120)` (40–1,800, default 88) to control when columns wrap.',
   section:'Group related content under a heading with `.label("Workspace")`.',

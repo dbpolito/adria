@@ -307,9 +307,12 @@ test('MCP finds JavaScript helpers and validates every helper example',{timeout:
   const {call}=await client(t,await workspace(t),'--read-only')
   const {names}=await call('search_components')
   assert.deepEqual((await call('search_components',{query:'ui.Sortable'})).names,['sortable'])
+  assert.ok((await call('search_components',{query:'money'})).names.includes('toCents'))
+  assert.ok((await call('search_components',{query:'retry'})).names.includes('queryView'))
   for(const key of ['page',...Object.keys(helperModifiers)]){
     assert.ok(names.includes(key),key)
     const card=await call('describe_component',{name:key})
+    assert.deepEqual(await call('get_guide',{topic:'ui.'+key}),card)
     assert.equal(card.signature.startsWith(`ui.${key}(`),true,key)
     try { await call('validate_app',{source:card.source}) }
     catch(error){ throw Error(`${key}: ${error.message}`,{cause:error}) }
@@ -318,6 +321,26 @@ test('MCP finds JavaScript helpers and validates every helper example',{timeout:
   assert.deepEqual(await call('get_guide',{topic:'ui.sortable'}),sortable)
   assert.match(sortable.source,/\.onMove\(/)
   assert.match(sortable.behavior,/cross-column/)
+})
+
+test('validation explains binding and layout errors and uses measured toolbar widths',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const page=body=>`export default function Example({ui}){return ${body}}`
+  for(const [body,pattern] of [
+    ['ui.input("missing")',/string binding/],
+    ['ui.text("test").align("right")',/start, center or end/],
+    ['ui.grid(ui.text("test")).columns(7)',/columns/],
+    ['ui.column(ui.text("test")).gap(99)',/gap/]
+  ]) await assert.rejects(call('validate_app',{source:page(body)}),pattern)
+  const {id}=await call('create_app',{revision:1,source:page(`ui.page().title("Work").detail(ui.column(
+    ui.text("Work").size("title"),
+    ui.toolbar(ui.badge("Open"),ui.button("Add").onClick(()=>{})).minWidth(200),
+    ui.card(ui.formGrid(ui.text("A"),ui.text("B")).minWidth(180)).pad(24)))`)})
+  const {warnings,hints}=await call('inspect_layout',{id,width:420})
+  assert.ok(Array.isArray(hints))
+  assert.ok(warnings.some(w=>w.includes('already shows its title')))
+  assert.ok(warnings.some(w=>w.includes('grid may wrap')))
+  assert.ok(!warnings.some(w=>w.includes('row may wrap')))
 })
 
 test('standalone guide and MCP return the same topics, skill and component APIs',{timeout:30000},async t=>{

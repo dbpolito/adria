@@ -41,6 +41,9 @@ Check `data:[]`, an `error` string and a missing key (loading). Use synthetic
 values only. Tool names satisfy presence checks; loaders and remote calls
 are disabled. Omit fixtures on writes. Check wrapping at 420 and 1080 pixels
 before changing a layout based on a warning.
+The shell already shows the page title. Use a record count or status in
+the toolbar. `inspect_layout` separates cosmetic padding `hints` from
+`warnings` about repeated headings and layout risks.
 
 On a revision conflict, reread the canvas and affected files, merge and
 revalidate. If a write reports `saved: true, notified: false`, the change
@@ -74,6 +77,8 @@ export const defaults = {"count":0}
   data shape and working example. Use the exact spelling in the result.
 - `get_guide({topic:"components"})` groups constructors by purpose.
   `ui.page` covers the page builder. `layouts` covers composite helpers.
+  `search_components` also checks behavior descriptions when names miss.
+  Try `money` or `retry`; confirm the returned name before using it.
 - Use `get_example({name:"crm"})` for related records and routes, `projects`
   for a board, `learn` for a connected page and `fluent` for form controls.
 
@@ -97,7 +102,8 @@ and `.compact(node)` for a smaller view. See `preview` for a full example.
 | Filter rows | `ui.table([["Name"],["Ada"]]).filter("query")` |
 | Navigate to a widget | `ui.link("Orders").bind("orders")` |
 
-Containers take children directly or one array. Data components take one
+Containers take children directly or one array. They skip `null` and `false`
+children; `undefined` is an error. Data components take one
 value. Chain each modifier on a fresh builder. Reusing a builder shares
 its mutations. Pass external text through `literal` when braces are data.
 
@@ -135,6 +141,11 @@ To copy a linked component from another app, supply
 `{"path":"pages/Heading.js","fromApp":"directory"}`. Import it and call
 `ui.component(Heading)({name:"Teams"})`. Each copy is independently editable.
 For wrapping layouts use `ui.responsive(180, first, second)`.
+Use `ui.toolbar(titleOrBadge, ...buttons)` for compact actions. Inside
+`ui.form`, put fields in `ui.formGrid(...fields)` and actions below in a
+`ui.buttonGroup`. For invoices use `ui.toCents(rate, hours)`, then
+`ui.percentCents(subtotal, "8.25")` and `ui.formatCents(total)`. Check for
+`null` from the first two helpers before arithmetic. See `forms` for limits.
 
 For boards read `ui.kanban` or `ui.sortable` and `layouts`. Drag headers
 with `.onColumnMove(({from,to})=>ui.moveItem(state.columns,from,state.columns,to))`
@@ -167,6 +178,10 @@ to grant a specific app read access. In Report, use
 `db.related("crm","companies").find(id)` to look up an existing row.
 
 ## MCP and REST integrations
+
+Use `ui.queryView(result, data => view(data), "No records")` for missing
+connections (pass null), loading, empty arrays and failed reads with Retry.
+Extract the array in the loader. Keep manual refresh outside this helper.
 
 1. Read `integrations`. Call `list_connections({id})` for the target app.
    Omit `id` for a new app's default grants. Check each path and access kind.
@@ -211,4 +226,4 @@ Ask before removing an app or overwriting user data. Where available,
 | Linked file cannot load | Match import, filename and function name, including case. |
 | Table rejects rows | Include the header first and keep every row the same width. |
 | Query shows stale data | Include all filters in its key and refresh after a confirmed write. |
-| Live data absent in validation | Check grants and test the query in the desktop. |
+| Live data absent in validation | Pass synthetic `fixtures` matching the query key and loader result; check grants separately. |

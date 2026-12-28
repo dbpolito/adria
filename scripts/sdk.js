@@ -132,8 +132,12 @@ function renderPage(Page, context) {
     } else if(containers.includes(kind)) {
       ui[kind] = (...children) => {
         const nodes = children.length===1 && Array.isArray(children[0]) ? children[0] : children
-        for(const child of nodes) if(!isComponent(child)) invalidProps(kind)
-        return create(nodes)
+        const visible=nodes.filter(child=>child!==null && child!==false)
+        for(const child of visible) {
+          if(child===undefined) throw Error("Undefined child in ui."+kind+". Return a component or null.")
+          if(!isComponent(child)) invalidProps(kind)
+        }
+        return create(visible)
       }
     } else {
       ui[kind] = (value,...extra) => {

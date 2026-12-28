@@ -309,6 +309,45 @@ ui.form = (...children) => {
 }
 
 ui.decimal = (name,digits=2) => ui.number(name).precision(digits)
+ui.formGrid = (...fields) => ui.grid(...fields).columns(2).minWidth(200).gap(12)
+ui.toolbar = (title,...actions) => ui.row(isComponent(title)?title:ui.text(title).size("title"),
+  ui.space(true),...listOf(actions)).gap(8).minWidth(112)
+
+// Parse the original decimal digits. Keep intermediate products out of
+// floating point, and never send a BigInt across the JSON boundary.
+const decimalParts=(value,places)=>{
+  const text=String(value).trim()
+  if(text.length>24 || !/^(?:\d+|\d*\.\d+)$/.test(text)) return null
+  const [whole,fraction=""]=text.split(".")
+  if(fraction.length>places) return null
+  return [BigInt(whole+fraction),10n**BigInt(fraction.length)]
+}
+const roundedCents=(amount,scale)=>{
+  const n=Number((amount+scale/2n)/scale)
+  return Number.isSafeInteger(n)?n:null
+}
+ui.toCents=(price,quantity="1")=>{
+  const p=decimalParts(price,2),q=decimalParts(quantity,6)
+  return p && q ? roundedCents(p[0]*q[0]*100n,p[1]*q[1]) : null
+}
+ui.percentCents=(cents,percent)=>{
+  const p=decimalParts(percent,6)
+  return p && Number.isSafeInteger(cents) && cents>=0 ? roundedCents(BigInt(cents)*p[0],100n*p[1]) : null
+}
+ui.formatCents=(cents,symbol="$")=>{
+  if(!Number.isSafeInteger(cents)) throw Error("Expected integer cents")
+  const digits=String(Math.abs(cents)).padStart(3,"0")
+  return (cents<0?"-":"")+symbol+digits.slice(0,-2)+"."+digits.slice(-2)
+}
+ui.queryView=(result,render,empty="No records")=>{
+  if(!result) return ui.callout("Connection unavailable").tone("warning")
+  if(result.error) return ui.column(ui.callout(safe(result.error)).tone("error"),
+    ui.button("Retry").onClick(()=>result.refresh()))
+  if(result.loading && result.data===undefined) return ui.skeleton(true)
+  if(result.data==null || Array.isArray(result.data) && !result.data.length)
+    return isComponent(empty)?empty:ui.emptyState(empty,"")
+  return render(result.data)
+}
 ui.datePresets = (binding,items) => ui.buttonGroup(items.map(([title,value])=>
   ui.button(title).variant("filled").onClick(()=>state[binding]=value)))
 ui.notice = (message,undo,progress) => ui.card(

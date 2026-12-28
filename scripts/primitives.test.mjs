@@ -12,6 +12,37 @@ const run = (Page,event="mount",state={}) => JSON.parse(JSON.stringify(renderPag
 })))
 const render = children => run(({ui}) => ui.column(children({ui}))).detail.column
 
+test("money rounds decimal products and tax once, rejecting malformed and unsafe totals",()=>{
+  run(({ui})=>{
+    assert.equal(ui.toCents("19.98","1.5"),2997)
+    assert.equal(ui.toCents(".01",".5"),1)
+    assert.equal(ui.toCents("0"),0)
+    assert.equal(ui.percentCents(200,"8.25"),17)
+    assert.equal(ui.percentCents(2997,"8.25"),247)
+    assert.equal(ui.percentCents(-1,"5"),null)
+    assert.equal(ui.toCents("90071992547409.91"),Number.MAX_SAFE_INTEGER)
+    assert.equal(ui.toCents("90071992547409.92"),null)
+    for(const input of ["","-1","2oops","1.234","3e4",null]) assert.equal(ui.toCents(input),null)
+    assert.equal(ui.formatCents(-5,"€"),"-€0.05")
+    assert.throws(()=>ui.formatCents(null),/integer cents/)
+    return ui.text("ok")
+  })
+})
+
+test("query views retry failed reads and retain cached data on refresh",()=>{
+  const view=result=>({ui})=>ui.queryView(result,data=>ui.text(data[0]),"Nothing here")
+  assert.equal(run(view(null)).detail.callout,"Connection unavailable")
+  assert.equal(run(view({loading:true})).detail.skeleton,true)
+  assert.equal(run(view({loading:true,data:["Cached"]})).detail.text,"Cached")
+  assert.match(JSON.stringify(run(view({data:[]})).detail),/Nothing here/)
+  let retries=0
+  const page=view({error:"Offline",refresh:()=>{retries++}})
+  const retry=run(page).detail.column[1]
+  assert.equal(retries,0)
+  run(page,retry.onClick.script)
+  assert.equal(retries,1)
+})
+
 test("nested route references, strings and breadcrumbs share one path",()=>{
   const Page=({ui,state})=>{
     const home=({go,route})=>ui.button("Open").key("open").onClick(()=>go(route.home.team.edit))
@@ -69,6 +100,13 @@ test("catalog covers native kinds and the worker SDK fits the source budget", ()
     })) assert.equal(fields.includes(name),kinds.includes(kind),kind+"."+name)
     assert.equal(fields.includes("onClick"),["button","iconButton","column","row","card","section"].includes(kind),kind)
   }
+})
+
+test("conditional children skip only null and false without filtering data arrays",()=>{
+  const nodes=render(({ui})=>[null,ui.row([false,ui.text("Title")]),false,ui.table([[null,false]])])
+  assert.deepEqual(nodes,[{row:[{text:"Title"}]},{table:[[null,false]]}])
+  assert.throws(()=>render(()=>[undefined]),/Undefined child in ui.column/)
+  assert.throws(()=>render(()=>[0]),/fluent modifiers/)
 })
 
 test("every kind chains, preserves payload shape and rejects legacy props", () => {

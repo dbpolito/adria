@@ -192,9 +192,12 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         kit.InvalidBoard { message } => {
             if !message.is_empty() { fail kit.InvalidBoard { message:move message } }
             let component=if kit.one_of(kind,kit.component_keys()) { kind.clone() } else { "unknown" }
-            fail kit.InvalidBoard { message:"Invalid component properties or state bindings: $component at depth $depth." }
+            fail kit.InvalidBoard { message:"Invalid component properties or state bindings: $component at depth $depth. Check describe_component for ui.$component and initialize bindings in defaults." }
         }
-        std.json.Bad { .. } => { fail kit.InvalidBoard { message:"Missing or mistyped component data at depth $depth." } }
+        std.json.Bad { .. } => {
+            let component=if kit.one_of(kind,kit.component_keys()) { kind.clone() } else { "unknown" }
+            fail kit.InvalidBoard { message:"Missing or mistyped component data at depth $depth. Check the ui.$component signature and modifier types." }
+        }
     }
 }
 
@@ -313,17 +316,20 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
     if c.get_field("minWidth")? is .Some(minimum) {
         if kind != "row" && kind != "grid" && kind!="column" { fail kit.InvalidBoard {} }
         n.min_width = minimum.as_f64()?.to_f32()
-        if !(n.min_width >= 40.0 && n.min_width <= 1800.0) { fail kit.InvalidBoard {} }
-        if n.min_width>n.max_width { fail kit.InvalidBoard {} }
+        if !(n.min_width >= 40.0 && n.min_width <= 1800.0) { fail kit.InvalidBoard { message:"Use .minWidth(40–1800) in points." } }
+        if n.min_width>n.max_width { fail kit.InvalidBoard { message:".minWidth cannot exceed .maxWidth." } }
     }
     if c.get_field("style")? is .Some(style) {
         n.list_style = style.as_str()?
         if kind != "list" || !kit.one_of(n.list_style,["bullets","numbered","logs","chips"]) { fail kit.InvalidBoard {} }
         if (n.list_style == "chips") != !n.bind.is_empty() { fail kit.InvalidBoard {} }
     }
-    if !valid_color(n.color) || (!kit.one_of(n.size, ["","small","body","title","display"]) && !kit.control_size(n.size)) ||
-        !kit.one_of(n.align, ["start","center","end"]) || !kit.one_of(n.weight, ["","regular","medium"]) ||
-        !(n.gap >= 0.0 && n.gap <= 40.0) || n.columns < 1 || n.columns > 6 { fail kit.InvalidBoard {} }
+    if !valid_color(n.color) { fail kit.InvalidBoard { message:"Use a supported .color name or a six-digit hex color such as #2563EB." } }
+    if !kit.one_of(n.size, ["","small","body","title","display"]) && !kit.control_size(n.size) { fail kit.InvalidBoard { message:"Check .size: text uses small, body, title or display; controls use sm, md or lg." } }
+    if !kit.one_of(n.align, ["start","center","end"]) { fail kit.InvalidBoard { message:"Use .align with start, center or end." } }
+    if !kit.one_of(n.weight, ["","regular","medium"]) { fail kit.InvalidBoard { message:"Use .weight with regular or medium." } }
+    if !(n.gap >= 0.0 && n.gap <= 40.0) { fail kit.InvalidBoard { message:"Use .gap(0–40) in points." } }
+    if n.columns < 1 || n.columns > 6 { fail kit.InvalidBoard { message:"Use .columns(1–6)." } }
     validate_text(n.label, state)?
     if kind == "dialog" || kind == "drawer" {
         n.confirm_discard = c.str_or("confirmDiscard","")?
@@ -448,7 +454,7 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
     }
     if !clickable && (c.get_field("required")?.is_some() || c.get_field("confirm")?.is_some() ||
         (kind != "dropdown" && (!n.disabled.is_empty() || !n.loading.is_empty()))) { fail kit.InvalidBoard {} }
-    for flag in [n.disabled.clone(),n.loading.clone()] { if !flag.is_empty() && !kit.numeric(state,flag) { fail kit.InvalidBoard {} } }
+    for flag in [n.disabled.clone(),n.loading.clone()] { if !flag.is_empty() && !kit.numeric(state,flag) { fail kit.InvalidBoard { message:"Pass a numeric state binding name to .disabled or .loading. Initialize it with 0 or 1." } } }
     if c.get_field("onChange")? is .Some(action) {
         if !kit.supports_change(kind) { fail kit.InvalidBoard {} }
         let after = read_action(action,state)?
@@ -632,9 +638,11 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         if !n.bind.is_empty() && !kit.numeric(state,n.bind) { fail kit.InvalidBoard {} }
     } else if kit.one_of(kind, ["input","stepper","rating","radio","select","segmented","pagination","calendar","number","switch"]) {
         n.text = payload.as_str()?
-        let .Some(j) = kit.binding(state,n.text) else { fail kit.InvalidBoard {} }
-        if kit.numeric(state,n.text) == (kind == "input") || (n.groups.is_empty() && state[j].ceiling > 100) { fail kit.InvalidBoard {} }
-        if kit.one_of(kind, ["radio","select","segmented"]) && n.options.is_empty() { fail kit.InvalidBoard {} }
+        let expected=if kind=="input" { "string" } else { "numeric" }
+        let .Some(j) = kit.binding(state,n.text) else { fail kit.InvalidBoard { message:"ui.$kind needs a $expected binding. Initialize the named field in defaults." } }
+        if kit.numeric(state,n.text) == (kind == "input") { fail kit.InvalidBoard { message:"ui.$kind needs a $expected binding. Check the live state and defaults." } }
+        if n.groups.is_empty() && state[j].ceiling > 100 { fail kit.InvalidBoard {} }
+        if kit.one_of(kind, ["radio","select","segmented"]) && n.options.is_empty() { fail kit.InvalidBoard { message:"ui.$kind needs .options with a nonempty array of labels." } }
     } else if kit.one_of(kind, ["text","badge","code","button","iconButton","toggle","checkbox","slider","progress","ring",
         "avatar","status","symbol","gauge","callout","link","markdown"]) {
         n.text = payload.as_str()?

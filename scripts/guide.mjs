@@ -19,7 +19,7 @@ const sections = [
   ["preview", "Custom preview", "Compact, preview and detail views on the canvas"],
   ["actions", "Native action protocol", "Snapshot actions and validated updates"],
   ["patterns", "Common patterns", "Filtering a table from a search field"],
-  ["forms", "Field feedback", "Validation and feedback for inputs"],
+  ["forms", "Field feedback", "Responsive form grids, validation, decimal prices, integer cents and tax"],
   ["layouts", "Reusable layouts", "Horizontal panels, sortable lists, draggable items, drop zones and page helpers"],
   ["psychoscript", "Trust boundary", "Worker isolation, host capabilities and execution limits"],
   ["controls", "Layout, controls and events", "Native control bindings, events and layout rules"],
@@ -86,7 +86,9 @@ export function buildGuide(read) {
     const {key,section}=entry
     if(!gallery[key]?.source || cards[key]) throw Error(`Missing or duplicate gallery entry: ${key}`)
     const {source,fields}=gallery[key]
-    cards[key]={source:pageSource(source,entry.state),fields,...reference(entry,modifiers[key])}
+    const api=reference(entry,modifiers[key])
+    if(containers.includes(key)) api.schema+=". JavaScript skips null and false children before checking child counts."
+    cards[key]={source:pageSource(source,entry.state),fields,...api}
     if(!groups.has(section)) groups.set(section,[])
     groups.get(section).push(cards[key].signature)
   }

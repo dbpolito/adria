@@ -31,6 +31,12 @@ field name or data to the constructor and chain modifiers for configuration
 and callbacks. A second properties object is invalid. Return the last call
 in the chain; no finalizer is needed.
 
+Containers skip `null` and `false` children, including in child arrays.
+For example, `ui.column(result && toolbar, body)` omits the toolbar when
+`result` is null. Return `null` explicitly from conditional renderers:
+`undefined` is an error. Child counts, option counts and indices apply
+after filtering. Data arrays such as table rows are unchanged.
+
 Put starting values in the optional `defaults` export. Adria supplies them as
 `initialState` and gives the page a separate live `state`. Callbacks update
 `state`. End the file with `export const defaults = ` followed by a static
@@ -194,6 +200,20 @@ see its columns and records. The viewer is read-only. **State** shows UI
 values and explicitly bound collections.
 
 ### Connected pages (desktop)
+
+For read results use `ui.queryView(result, render, empty)`. Pass `null` if
+the grant is missing. The helper shows a skeleton before the first result,
+keeps cached data visible during refresh, and shows errors with a Retry
+button calling `result.refresh()`. It treats null data and empty arrays as
+empty. Supply custom empty text or a component. For example:
+
+```js
+const result = tools?.support?.list
+  ? query("tickets", async () => (await tools.support.list({})).tickets)
+  : null
+return ui.queryView(result, tickets => ui.column(tickets.map(t =>
+  ui.text(literal(t.subject)))), "No tickets")
+```
 
 #### Manage MCP servers
 
@@ -601,6 +621,25 @@ export const defaults = {"query": ""}
 
 ### Field feedback
 
+Use `ui.formGrid(...fields)` inside `ui.form`, followed by a separate
+`ui.buttonGroup` for actions. The default two columns stack when each would
+get less than 200 points. Set `.columns(3).minWidth(180)` for shorter fields.
+
+For invoices, keep text input as strings and calculate in integer cents.
+`ui.toCents(price, quantity = "1")` accepts nonnegative decimal prices with
+up to two fractional digits and quantities with up to six. `ui.percentCents`
+accepts nonnegative integer cents and a percentage with up to six fractional
+digits. Both round half up and return `null` on invalid input, more than
+24 characters per decimal, or unsafe integer results. Check for `null`
+explicitly so zero remains valid. `ui.formatCents(cents, symbol = "$")`
+requires signed safe integer cents and always prints two places.
+
+```js
+const subtotal = ui.toCents("19.98", "1.5")
+const tax = ui.percentCents(subtotal, "8.25")
+return ui.text(ui.formatCents(subtotal + tax)) // $32.44
+```
+
 Try `./adria --page examples/billing.js` for a complete validated form.
 `ui.form(...children).onSubmit(save)` connects Return and buttons marked
 `.submit()`. Use `.required()`, `.email()`, `.maxLength(120)` and
@@ -636,6 +675,14 @@ and `.suffix("kg")` are literal labels outside the stored value. Keep each
 under 49 bytes. On narrow layouts, include essential units in the label too.
 
 ### Reusable layouts
+
+`ui.toolbar(ui.badge("8 tickets"), ui.button("Refresh").onClick(refresh))`
+uses measured widths, with the title or badge on the left and actions on
+the right. A string title also works. The two groups wrap when needed.
+The shell displays the page title. Avoid repeating it in the toolbar.
+MCP `inspect_layout` reports repeated headings and likely wrapping under
+`warnings`, and cosmetic padding suggestions under `hints`.
+For forms use `ui.formGrid` and put submit actions below the fields.
 
 #### Scrollable panels and sortable lists
 

@@ -151,6 +151,8 @@ export const modifiers = {
 // native wire kinds. Keep their fluent methods separate from the worker map.
 const listMethods=["key","id","group","header","width","height","itemHeight","onMove","onDrop","confirmMove","dragHandle","fillHeight"]
 export const helperModifiers={
+  formGrid:modifiers.grid,toolbar:modifiers.row,queryView:[],
+  toCents:[],percentCents:[],formatCents:[],
   sortable:[...listMethods,"virtual","onItemClick","horizontal"],dropZone:listMethods,draggable:[],moveItem:[],
   component:[],records:["get","where","add","edit","remove"],
   accordionGroup:modifiers.column,emptyState:modifiers.card,

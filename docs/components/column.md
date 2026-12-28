@@ -3,7 +3,7 @@ title: column
 ---
 # column
 
-Lay out children vertically in source order. Pass children directly or as one array: `ui.column(first, second).gap(8)` or `ui.column(children).gap(8)`.
+Lay out children vertically in source order. Pass children directly or as one array: `ui.column(first, second).gap(8)` or `ui.column(children).gap(8)`. Containers skip null and false children, e.g. `ui.column(result && toolbar, body)`.
 
 <iframe title="Interactive column playground" src="../../assets/live/preview.html?column" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
 

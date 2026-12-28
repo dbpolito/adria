@@ -234,10 +234,15 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
         let query = std.text.lower(args.str_or("query","")?.trim())
         if query.starts_with("ui.") { query=query[3..query.len()].clone() }
         let names:Vec<str> = []
+        let descriptions:Vec<str> = []
         while items.next_field()? is .Some(f) {
             let name = f.key_str()?
             if std.text.lower(name).contains(query) { names.push(move name) }
+            else if !examples && names.is_empty() && std.text.lower(f.value.str_or("behavior","")?).contains(query) {
+                descriptions.push(move name)
+            }
         }
+        if names.is_empty() { names=move descriptions }
         return "{\"names\":${std.json.encode(names)}}"
     }
     let s = State { board:Board { title:"",widgets:[] },save_path:host.root.clone(),executable:host.exe.clone(),scripts:true }
@@ -382,18 +387,27 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
             let i=index ?? fail kit.InvalidBoard {}
             let (width,height)=viewport(args)?
             let warnings:Vec<str>=[]
+            let hints:Vec<str>=[]
+            let w=s.board.widgets[i]
+            let title=if w.detail.trail.is_empty() { w.title.clone() } else { w.detail.trail[w.detail.trail.len()-1].clone() }
+            if repeats_heading(w.detail,title) {
+                warnings.push("The page already shows its title. Use a count or status in the first heading instead.")
+            }
             focus(mut s,i)
             s.progress=1.0
             let scene=ui.Scene.new<Msg>(width,height)
             let shell=ui.Window.headless(.Dark)
             let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
             for issue in ui.lint_layout_frame(scene,shell.core.fb,ui.LayoutLintConfig { viewport:ui.Rect { x:0.0,y:0.0,w:width,h:height } }) {
-                if warnings.len()>=64 { break }
+                if warnings.len()+hints.len()>=64 { break }
                 let r=issue.rect
-                warnings.push("${issue.detail} at (${r.x},${r.y}) size ${r.w} × ${r.h}")
+                let message="${issue.detail} at (${r.x},${r.y}) size ${r.w} × ${r.h}"
+                // Icon and label groups often have intentionally unequal insets.
+                if issue.detail.contains("horizontal padding in rounded pill") { hints.push(move message) }
+                else { warnings.push(move message) }
             }
             layout_warnings(s.board.widgets[i].detail,"detail",detail_width(width,1120.0)-8.0,mut warnings)
-            return "{\"revision\":${s.revision},\"width\":$width,\"height\":$height,\"warnings\":${std.json.encode(warnings)}}"
+            return "{\"revision\":${s.revision},\"width\":$width,\"height\":$height,\"warnings\":${std.json.encode(warnings)},\"hints\":${std.json.encode(hints)}}"
         }
         if op=="create_app" || op=="duplicate_app" {
             author_layout(mut s.board,target,args)?
@@ -503,10 +517,24 @@ priv fn author_screenshot(host:AuthorHost,args:std.json.Cursor,app:bool) -> str
     std.enc.base64_str(png.view_of(),.Standard)
 }
 
+priv fn repeats_heading(node:kit.Node,title:str) -> bool {
+    if !node.show.is_empty() { return false }
+    if node.kind=="text" { return kit.one_of(node.size,["title","display"]) && node.text.trim()==title.trim() }
+    !node.kids.is_empty() && kit.one_of(node.kind,["column","row"]) && repeats_heading(node.kids[0],title)
+}
+
 priv fn layout_warnings(node:kit.Node,path:str,width:f32,mut warnings:Vec<str>) {
     if warnings.len()>=64 { return }
-    let child_width=width
-    if !node.kids.is_empty() && (node.kind=="row" || node.kind=="grid") {
+    let child_width=if node.kind=="card" { width-2.0*std.num.min(width*0.12,node.pad) } else { width }
+    // Spaced rows measure their children by label, not equal-width cells.
+    let spaced=false
+    if node.kind=="row" {
+        for child in node.kids {
+            if child.kind=="space" { spaced=true }
+            if !kit.one_of(child.kind,["space","text","badge","button","iconButton","select","drawer","dialog"]) { spaced=false; break }
+        }
+    }
+    if !spaced && !node.kids.is_empty() && (node.kind=="row" || node.kind=="grid") {
         let count=if node.kind=="grid" { std.num.min(node.columns,node.kids.len()) } else { node.kids.len() }
         let fit=std.num.max(1u64,((width+node.gap)/(node.min_width+node.gap)).to_u64())
         if fit<count { warnings.push("$path: ${node.kind} may wrap ($fit of $count columns fit).") }

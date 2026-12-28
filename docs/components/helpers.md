@@ -3,6 +3,102 @@
 These examples are also available through `adria guide ui.NAME` and MCP `describe_component`.
 See [the layout guide](../scripting.md#psychoscript-page-functions-reusable-layouts-scrollable-panels-and-sortable-lists) for how to combine scrolling and drag-and-drop.
 
+## formGrid
+
+`ui.formGrid(...fields)`
+
+Responsive grid of two fields per row when each fits 200 points. Override with .columns(1–6) and .minWidth(points). Put actions in a separate buttonGroup below the grid.
+
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.columns(count)`, `.minWidth(points)`, `.align(position)`.
+
+```js
+export default function FormGridExample({ui, state, literal}) {
+  return ui.form(ui.formGrid(ui.input("name").label("Name").required(), ui.input("email").label("Email").email()), ui.buttonGroup(ui.button("Save").submit())).onSubmit(()=>state.saved=state.name)
+}
+
+export const defaults = {
+  "name": "",
+  "email": "",
+  "saved": ""
+}
+```
+
+## toolbar
+
+`ui.toolbar(title, ...actions)`
+
+Place a string, text or badge on the left and compact buttons on the right. Wrap on narrow screens. Use literal for external titles.
+
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.align(position)`, `.onClick(action)`.
+
+```js
+export default function ToolbarExample({ui, state, literal}) {
+  return ui.toolbar(ui.badge("8 tickets"), ui.button("Refresh").onClick(()=>state.count++))
+}
+
+export const defaults = {
+  "count": 0
+}
+```
+
+## queryView
+
+`ui.queryView(result, render, empty = "No records")`
+
+Pass a query result or null for a missing connection. Shows loading, an error with Retry (result.refresh), or empty text/component for null data and empty arrays. Calls render(data) for populated results, including cached data during refresh. Extract arrays in the loader. Use granted reads only.
+
+```js
+export default function QueryViewExample({ui, state, literal}) {
+  return ui.queryView({data:state.rows}, rows=>ui.column(rows.map(row=>ui.text(literal(row.name)))), "No customers")
+}
+
+export const defaults = {
+  "rows": [
+    {
+      "id": 1,
+      "name": "Lee",
+      "status": "Active"
+    }
+  ]
+}
+```
+
+## toCents
+
+`ui.toCents(price, quantity = "1")`
+
+Money calculation: parse a nonnegative decimal price (up to two places) and multiply by optional fractional quantity (up to six places). Returns integer cents rounded half up, or null for invalid input or unsafe totals. Prefer decimal strings, at most 24 characters each. Zero is valid.
+
+```js
+export default function ToCentsExample({ui, state, literal}) {
+  return ui.text(ui.formatCents(ui.toCents("19.98", "1.5")))
+}
+```
+
+## percentCents
+
+`ui.percentCents(cents, percent)`
+
+Compute tax or discount on nonnegative safe integer cents. Percent is a nonnegative decimal with up to six places and 24 characters, e.g. "8.25". Round half up to integer cents; invalid or unsafe results return null.
+
+```js
+export default function PercentCentsExample({ui, state, literal}) {
+  return ui.text(ui.formatCents(ui.percentCents(200, "8.25")))
+}
+```
+
+## formatCents
+
+`ui.formatCents(cents, symbol = "$")`
+
+Format signed safe integer cents as a string with two decimal places. Invalid input throws; check toCents and percentCents for null first.
+
+```js
+export default function FormatCentsExample({ui, state, literal}) {
+  return ui.text(ui.formatCents(2997))
+}
+```
+
 ## moveItem
 
 `ui.moveItem(source, from, target, to)`

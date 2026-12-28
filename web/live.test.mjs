@@ -54,6 +54,28 @@ test('Lucide paths render on controls and the icon button has an accessible acti
   step(2,EV.down)
   assert.equal(run(widget,step(3,EV.up).snapshot.action).state.query,'saved')
 })
+test('responsive form grids stack at phone width and toolbar actions stay compact',async t=>{
+  const program=`export default function Bill({ui,state}){
+    return ui.column(ui.toolbar(ui.badge("Invoice").icon("inbox"),ui.button("Refresh").key("refresh").onClick(()=>{
+      state.total=ui.formatCents(ui.toCents(state.rate,state.hours))
+    })),ui.formGrid(ui.input("rate").label("Rate"),ui.input("hours").label("Hours")))
+  }`
+  const state={rate:"19.98",hours:"1.5",total:""}
+  const widget=run({...catalog.card.widgets[0],program,state,initialState:state})
+  for(const width of [360,980]){
+    const w=await openWindow(ui,width,580,true)
+    t.after(()=>w.close())
+    w.scene(JSON.stringify({title:'Bill',widgets:[widget]}),true)
+    const frame=w.step(1)
+    const top=name=>frame.runs.find(r=>r.text===name).y
+    assert.equal(top("Rate")===top("Hours"),width===980)
+    const [x,y,bw,bh]=frame.controls.find(c=>c.name==='Refresh').rect
+    assert.ok(bw<130 && x>width/2)
+    const click=(time,event)=>w.step(time,event,0,Math.round((x+bw/2)*16),Math.round((y+bh/2)*16))
+    click(2,EV.down)
+    assert.equal(run(widget,click(3,EV.up).snapshot.action).state.total,"$29.97")
+  }
+})
 test('virtual component rows scroll under a fixed header and preserve row actions',async t=>{
   const w=await openWindow(ui,480,480,true)
   t.after(()=>w.close())

@@ -1,5 +1,24 @@
 namespace adria
 
+test "badge toolbar keeps the refresh action compact and clickable" {
+    for width in [420.0f32,1080.0f32] {
+        let state=State { board:updated(toolkit_board(),"""
+            {"update":"orders","detail":{"row":[{"badge":"8 tickets","icon":"inbox"},{"space":true},
+            {"button":"Refresh","onClick":{"script":"onClick:refresh"}}],"minWidth":112,"gap":8}}
+            """)?,scripts:true }
+        focus(mut state,0)
+        state.progress=1.0
+        let scene=ui.Scene.open<Msg>(256,width,740.0)
+        let shell=ui.FakeShell {}
+        let _=scene.step_with(state,mut shell,ui.OutlineText {},draw)
+        let id=page_id().index(0).child("n2")
+        let .Some(button)=scene.rect_of(id) else { assert false; return }
+        assert button.w<130.0 && button.x>width*0.55
+        scene.input_with(mut state,.Activate { id },draw,on)
+        assert state.request=="onClick:refresh"
+    }
+}
+
 test "table money formatting preserves raw numeric sort values and non-integers" {
     assert kit.table_money("4200") == "$4,200"
     assert kit.table_money("1250000") == "$1,250,000"

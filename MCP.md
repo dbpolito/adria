@@ -218,8 +218,9 @@ stay deferred. Additional checks run with external tools disabled:
   If the callback calls `notify()`, the result includes a `notification`
   field such as `"count: Total: 10"`. Simulation never sends a desktop alert.
 - `get_errors({})` checks current mounts. Supply `id` to isolate one page.
-- `inspect_layout({id,width:420})` runs Blood's layout checks and estimates
-  wrapping and table width risks.
+- `inspect_layout({id,width:420})` returns `warnings` for layout risks such
+  as repeated headings, wrapping and table width, plus cosmetic `hints`
+  for pill padding. Check the screenshot: icon placement can be intentional.
 - `screenshot_app({id})` and `screenshot_canvas({})` return PNG image content
   from the Metal renderer on macOS and a software preview on Linux and
   Windows. The software preview draws shapes, strokes and text; gradients,
@@ -238,6 +239,13 @@ transformation. Use `{"error":"Offline"}` for failure or omit the key for
 loading. `queries` is required. Optional tool names satisfy presence checks
 only. The sandbox skips loaders and rejects tool calls. Fixtures expire after
 one call; they cannot grant access, confirm writes or be supplied on saves.
+
+`search_components` checks names first, then behavior descriptions if no
+names match. Try `money` or `retry`.
+Use `describe_component` or `get_guide` for `ui.queryView` (loading, empty,
+error and retry), `ui.toolbar`, `ui.formGrid`, `ui.toCents`, `ui.percentCents`
+and `ui.formatCents`. Field-specific validation errors include accepted
+values for alignment, color, spacing and grid columns.
 
 Check live services in the desktop. With `list_connections` and `describe_tool`,
 omit `id` to inspect default grants for a future app. Supply a saved ID to
