@@ -122,6 +122,14 @@ test "workspace search by group opens the app without editing chat" {
     let _=on(mut s,.FindApps,ui.Cmds.new<Msg>())
     let _=on(mut s,.SearchApps(" care "),ui.Cmds.new<Msg>())
     assert matching_apps(s)==[0u64]
+    for width in [360.0f32,1024.0f32] {
+        let scene=ui.Scene.open<Msg>(512,width,700.0)
+        let shell=ui.FakeShell {}
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let search=ui.key("root").child("shade").child("palette").child("app-search")
+        let .Some(rect)=scene.rect_of(search) else { assert false; return }
+        assert rect.x>=0.0 && rect.x+rect.w<=width
+    }
     let _=on(mut s,.ChooseApp(0),ui.Cmds.new<Msg>())
     assert !s.palette && s.prompt=="Draft" && s.selected==.Some(0)
 }

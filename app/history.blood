@@ -94,6 +94,9 @@ priv fn turn_changes(s:State,path:str) -> str needs { std.sys.Fs }
     read_workspace(mut old)?
     let out="Revision ${old.revision} → ${s.revision}\n"
     diff_source(mut out,"workspace.json",std.json.format_pretty(old.manifest)?,std.json.format_pretty(s.manifest)?)
+    for w in old.board.widgets {
+        if find_widget(s.board,w.id).is_none() { out.push("- ${w.id}\n") }
+    }
     for w in s.board.widgets {
         let before=if find_widget(old.board,w.id) is .Some(i) { old.board.widgets[i].clone() }
             else { out.push("+ ${w.id}\n"); continue }
@@ -101,6 +104,12 @@ priv fn turn_changes(s:State,path:str) -> str needs { std.sys.Fs }
             let prior=page_files(before.program)?
             let next=page_files(w.program)?
             diff_source(mut out,"${w.id}/index.js",page_source(prior.entry,before.initial_state),page_source(next.entry,w.initial_state))
+            for j in 0..prior.names.len() {
+                let name=prior.names[j]
+                if !kit.one_of(name,next.names) {
+                    diff_source(mut out,"${w.id}/${module_folder(name)}/${module_function(name)}.js",prior.pages[j],"")
+                }
+            }
             for j in 0..next.names.len() {
                 let name=next.names[j]
                 let previous=for k in 0..prior.names.len() { if prior.names[k]==name { break prior.pages[k].clone() } } else { "" }

@@ -415,6 +415,25 @@ priv fn matching_apps(s:State) -> Vec<u64> {
     move matches
 }
 
+// Group neighboring diff lines so a large paste stays a handful of text runs.
+priv fn change_summary(text:str,mut v:ui.View<Msg>) {
+    let block=""
+    let color=kit.INK
+    let index=0u64
+    for line in text.split("\n") {
+        let tone=if line.starts_with("+ ") { kit.MINT } else if line.starts_with("- ") { 0xff9299 } else { kit.INK }
+        if tone!=color && !block.is_empty() {
+            v.text_box("diff-$index",block,.Fill,.Hug,kit.font(mut v,12.0,color,false))
+            index+=1
+            block=""
+        }
+        color=tone
+        if !block.is_empty() { block.push("\n") }
+        block.push(line)
+    }
+    if !block.is_empty() { v.text_box("diff-$index",block,.Fill,.Hug,kit.font(mut v,12.0,color,false)) }
+}
+
 priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     let shade = v.style(ui.Style { overlay: true })
     v.col("shade", ui.Box { style: shade, h: .Fill, align: .End }) { mut v =>
@@ -537,7 +556,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                     } else { v.text_box("meta-$j",line.text,.Fill,.Hug,kit.font(mut v,12.0,kit.MUTED,false)) }
                 }
                 if s.ai.expanded && !s.ai.changes.is_empty() {
-                    v.text_box("changes",s.ai.changes,.Fill,.Hug,kit.font(mut v,12.0,kit.INK,false))
+                    change_summary(s.ai.changes,mut v)
                 }
                 if s.busy { v.text("working","Working…",kit.font(mut v,12.0,kit.LILAC,true)) }
                 v.rect("end",ui.Box { h:.Fixed(1.0) })
