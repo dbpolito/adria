@@ -98,8 +98,9 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
     } else if k == "sticky" {
         v.col(key,ui.Box { w:.Fixed(width),gap:n.gap }) { mut v =>
             render(w,n.kids[0],i,"header",width,scale,live,mut v)
-            v.scroll("scroll",ui.Box { h:.Fixed(n.height) }) { mut v =>
-                render(w,n.kids[1],i,"contents",width - 8.0,scale,live,mut v)
+            let height=if n.reserve>=0.0 { std.num.max(48.0,v.height()-n.reserve) } else { n.height }
+            v.scroll("scroll",ui.Box { h:.Fixed(height) }) { mut v =>
+                render(w,n.kids[1],i,"contents",std.num.max(1.0,width - 8.0),scale,live,mut v)
             }
             if n.kids.len()==3 { render(w,n.kids[2],i,"footer",width,scale,live,mut v) }
         }
@@ -168,7 +169,8 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                     }
                 } else { render(w,n.kids[0],i,"left",left,scale,live,mut v) }
                 if split {
-                    v.col("handle",ui.Box { w:.Fixed(gap),h:.Fixed(n.height),align:.Center }) { mut v =>
+                    let height=if n.reserve>=0.0 { std.num.max(48.0,v.height()-n.reserve) } else { n.height }
+                    v.col("handle",ui.Box { w:.Fixed(gap),h:.Fixed(height),align:.Center }) { mut v =>
                         if live {
                             v.on_drag { ev =>
                                 let x = std.num.clamp(value.to_f32() + ev.dx * 100.0 / (width - gap),20.0,80.0)

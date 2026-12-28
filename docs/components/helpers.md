@@ -45,7 +45,7 @@ export default function TokensExample({ui, state, literal}) {
 
 Responsive page content, capped at 960 points with 20 point section gaps. Override with maxWidth and gap.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function ContainerExample({ui, state, literal}) {
@@ -59,7 +59,7 @@ export default function ContainerExample({ui, state, literal}) {
 
 Section heading with optional description, breadcrumbs (array) and actions (array of buttons). Avoid repeating the page title.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function PageHeaderExample({ui, state, literal}) {
@@ -109,7 +109,7 @@ export const defaults = {
 
 Search field and removable chips. Choices are [binding,label,options] with zero meaning all. Resets the optional page index to zero on changes. Filter your data using the bound indices.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function FiltersExample({ui, state, literal}) {
@@ -129,7 +129,7 @@ export const defaults = {
 
 Searchable resourceTable with string keys or tableColumn definitions. Use search, sort, page, selection and rowActions options. Apply optional filters choices in your own query. SQLite paging requires page. Use an array for bulk actions.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function DataGridExample({ui, state, literal}) {
@@ -180,7 +180,7 @@ export const defaults = {
 
 Render a record with named property groups and optional header buttons.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function RecordDetailExample({ui, state, literal}) {
@@ -194,7 +194,7 @@ export default function RecordDetailExample({ui, state, literal}) {
 
 Responsive validated form capped at 760 points. Save runs on valid submission; optional cancel must reset your draft.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function RecordFormExample({ui, state, literal}) {
@@ -213,7 +213,7 @@ export const defaults = {
 
 CRUD with a table, required text inputs, Add, Edit, Cancel, Save and confirmed Delete. Pass db.table(name) with auto integer id and a page binding, or a state array field plus newId(rows). Map each record key to a separate string draft binding. Initialize mode (empty string) and selected (same type as id); options can rename those bindings and supply search, sort, page. Use a dedicated form for other types.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function ResourceExample({ui, state, literal}) {
@@ -262,7 +262,7 @@ export const defaults = {
 
 Place a string, text or badge on the left and compact buttons on the right. Wrap on narrow screens. Use literal for external titles.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function ToolbarExample({ui, state, literal}) {
@@ -488,7 +488,7 @@ export const defaults = {
 
 Stack accordion components separated by dividers.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function AccordionGroupExample({ui, state, literal}) {
@@ -520,7 +520,7 @@ export default function EmptyStateExample({ui, state, literal}) {
 
 Connect validated fields to Return and buttons marked submit.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`, `.onSubmit(callback)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`, `.onSubmit(callback)`.
 
 ```js
 export default function FormExample({ui, state, literal}) {
@@ -558,7 +558,7 @@ export const defaults = {
 
 Separate strings or components with chevrons.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function BreadcrumbsExample({ui, state, literal}) {
@@ -600,7 +600,7 @@ export default function DescriptionListExample({ui, state, literal}) {
 
 Display initials for a list of names.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function AvatarGroupExample({ui, state, literal}) {
@@ -614,7 +614,7 @@ export default function AvatarGroupExample({ui, state, literal}) {
 
 Use label, bind and children for branches. Leaves take label or content.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function TreeExample({ui, state, literal}) {
@@ -632,7 +632,7 @@ export const defaults = {
 
 Split two panels using a numeric percentage binding.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.bind(field)`, `.breakpoint(points)`, `.height(points)`, `.color(name)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.bind(field)`, `.breakpoint(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.color(name)`.
 
 ```js
 export default function PanelsExample({ui, state, literal}) {
@@ -680,7 +680,7 @@ export default function NotificationsExample({ui, state, literal}) {
 
 Use a zero-based step index and pairs of titles and components. Finish runs after validation.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function WizardExample({ui, state, literal}) {
@@ -700,7 +700,7 @@ export const defaults = {
 
 Render editable rows with move-up and remove controls. The add callback appends a row.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function RepeaterExample({ui, state, literal}) {
@@ -720,7 +720,7 @@ export const defaults = {
 
 Add or remove strings using an array binding and a string draft.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function TagsInputExample({ui, state, literal}) {
@@ -741,7 +741,7 @@ export const defaults = {
 
 Filter pairs of command names and callbacks. Return runs the first match.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function CommandPaletteExample({ui, state, literal}) {
@@ -863,7 +863,7 @@ export const defaults = {
 
 Return up to 20 visible [id, label] pairs from the search function.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function SearchSelectExample({ui, state, literal}) {
@@ -918,7 +918,7 @@ export const defaults = {
 
 Place a row of metrics above the remaining sections.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function DashboardExample({ui, state, literal}) {
@@ -932,7 +932,7 @@ export default function DashboardExample({ui, state, literal}) {
 
 Wrap a row when each child would get less than the minimum width.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function ResponsiveExample({ui, state, literal}) {
@@ -946,7 +946,7 @@ export default function ResponsiveExample({ui, state, literal}) {
 
 Place a filter toolbar above a grid with optional footer nodes.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function ResourceListExample({ui, state, literal}) {
@@ -964,7 +964,7 @@ export const defaults = {
 
 Combine a heading, key-value pairs and a related component.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function ResourceDetailExample({ui, state, literal}) {
@@ -978,7 +978,7 @@ export default function ResourceDetailExample({ui, state, literal}) {
 
 Each group is an array containing a label followed by components.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function SettingsExample({ui, state, literal}) {
@@ -996,7 +996,7 @@ export const defaults = {
 
 Place a list and detail view in a resizable split.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.bind(field)`, `.breakpoint(points)`, `.height(points)`, `.color(name)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.bind(field)`, `.breakpoint(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.color(name)`.
 
 ```js
 export default function MasterDetailExample({ui, state, literal}) {
@@ -1014,7 +1014,7 @@ export const defaults = {
 
 Place a toolbar above a resizable document and inspector.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function EditorExample({ui, state, literal}) {

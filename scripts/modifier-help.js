@@ -1,11 +1,12 @@
 // Shared by the component reference and the editor's completion popup.
 const help = {
+  tracks: ['sizes','One size per row child: fixed points (40–1800) or flexible weights ("1fr"–"100fr"). Stack at full width if a fixed track cannot fit or a flexible track falls below minWidth.'],
   itemHeight: ['points','Fixed height for each virtual row (24–1000).'],
   virtual: ['fields','Build one template per list. Use row fields directly in text, badge or avatar. Use onItemClick for the actual record.'],
   dragHandle: ['','Only start row drags from the grip on the left.'],
   onItemClick: ['callback','Receive (item, index) on a stationary click. Return a dialog or drawer for local details.'],
   onColumnMove: ['callback','Drag headers. Reorder your columns using {id, from, to}, zero-based after removal.'],
-  fillHeight: ['reserved = 180','Use the window height minus reserved points for surrounding controls. Overrides height.'],
+  fillHeight: ['reserved = 180','Use window height minus reserved points (0–4096), at least 48. Overrides height. Scroll a column or sticky body independently. On split this sizes only the divider.'],
   header: ['component','Keep this component above the scrolling rows.'],
   id: ['string','Identify a list across moves and column reorders.'],
   group: ['string','Allow drops between lists sharing this group in one horizontal scroll.'],

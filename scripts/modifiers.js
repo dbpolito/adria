@@ -26,16 +26,16 @@ const plot = [...color, "height"]
 const series = [...common, "height", "bind", "options"]
 
 export const modifiers = {
-  column: [...layout, "width", "minWidth", "maxWidth", "height", "onClick"],
-  row: [...layout, "minWidth", "align", "onClick"],
+  column: [...layout, "width", "minWidth", "maxWidth", "height", "fillHeight", "onClick"],
+  row: [...layout, "minWidth", "tracks", "align", "onClick"],
   grid: [...layout, "columns", "minWidth", "align"],
   section: [...labeled, "gap", "onClick"],
   card: [...labeled, "gap", "pad", "radius", "onClick"],
   scroll: [...layout, "height", "horizontal", "width","fillHeight","onColumnMove","confirmMove"],
   stack: common,
   appShell: [...layout, "breakpoint"],
-  split: [...layout, "bind", "breakpoint", "height", "color"],
-  sticky: [...layout, "height"],
+  split: [...layout, "bind", "breakpoint", "height", "fillHeight", "color"],
+  sticky: [...layout, "height", "fillHeight"],
   space: common,
   divider: labeled,
 

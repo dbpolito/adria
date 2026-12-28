@@ -4,7 +4,7 @@
     "fields": []
   },
   "row": {
-    "source": "export default function Row({ ui, state }) {\n  return ui\n    .row(\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n      ui\n        .button(\"Cancel\")\n        .variant(\"subtle\")\n        .onClick({ toast: \"Cancelled\" }),\n    )\n    .minWidth(135)\n}",
+    "source": "export default function Row({ ui, state }) {\n  return ui\n    .row(\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n      ui\n        .button(\"Cancel\")\n        .variant(\"subtle\")\n        .onClick({ toast: \"Cancelled\" }),\n    )\n    .minWidth(120)\n    .tracks([\"1fr\", 108])\n}",
     "fields": []
   },
   "grid": {

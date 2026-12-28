@@ -14,14 +14,15 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "row",
-          hint: "Arrange controls or content in equal cells.",
+          hint: 'Arrange controls in equal cells or set .tracks([240,"1fr"]) for a fixed rail and flexible content.',
           view: () =>
             ui
               .row(
                 ui.button("Save").variant("primary").onClick({ toast: "Saved" }),
                 ui.button("Cancel").variant("subtle").onClick({ toast: "Cancelled" }),
               )
-              .minWidth(135),
+              .minWidth(120)
+              .tracks(["1fr", 108]),
         },
         {
           name: "grid",

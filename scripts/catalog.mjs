@@ -17,8 +17,8 @@ const options = 'Required `options`: 1–20 strings.'
 
 section = 'Layout'
 for (const [key,description] of Object.entries({
-  column:'Lay out children vertically in source order. Pass children directly or as one array: `ui.column(first, second).gap(8)` or `ui.column(children).gap(8)`. Containers skip null and false children, e.g. `ui.column(result && toolbar, body)`.',
-  row:'Arrange controls or content in equal cells. `.minWidth(120)` sets when they wrap (40–1,800, default 88). Use `.align("center")` to center them vertically. In a toolbar of text, buttons, icon buttons and selects, insert `ui.space(true)` to separate two compact groups. The second group moves below the first on narrow pages.',
+  column:'Lay out children vertically in source order. Pass children directly or as one array: `ui.column(first, second).gap(8)` or `ui.column(children).gap(8)`. Use `.fillHeight(220)` for an independent scrolling pane. Width is capped by the parent outside a horizontal scroll. Containers skip null and false children.',
+  row:'Arrange controls in equal cells or set `.tracks([240,"1fr"])` for a fixed rail and flexible content. `.minWidth(120)` sets when equal cells wrap or explicit tracks stack (40–1,800, default 88). Use `.align("center")` to center them vertically. In a toolbar without explicit tracks, insert `ui.space(true)` to separate two compact groups. The second group moves below the first on narrow pages.',
   grid:'Request 1–6 equal columns with `.columns(3)` (default 2). Set `.minWidth(120)` (40–1,800, default 88) to control when columns wrap.',
   section:'Group related content under a heading with `.label("Workspace")`.',
   card:'Put related values on a surface. Adjust spacing and corners with `.pad(12).radius(8)`. For an empty collection, `ui.emptyState(title, description, ...actions)` returns a card with optional centered actions. Try creating a project, then removing it.',
@@ -34,7 +34,7 @@ for (const [key,description] of Object.entries({
       )`})
     continue
   }
-  const props = {section:{label:'Workspace'},scroll:{height:130},row:{minWidth:135}}
+  const props = {section:{label:'Workspace'},scroll:{height:130},row:{minWidth:120,tracks:["1fr",108]}}
   const content = {scroll:Array(5).fill(kids).flat(),row:pair,grid:[...kids,...kids]}
   add(key,content[key]??kids,children,description,props[key]??{gap:10})
 }

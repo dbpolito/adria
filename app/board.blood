@@ -183,7 +183,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
             "icon","trailingIcon","readOnly","clearable","copyable","panelWidth","descriptions","confirmDiscard","disabledDates","sundayFirst","shortcut","icons","badges","presence",
             "selection","visible","widths","editable","expanded","rowActions","columnDefs","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","onCardClick","trail",
             "width","maxWidth","horizontal","lists","itemHeight","onMove","onCardMove","confirmMove",
-            "onColumnMove","onItemClick","fillHeight"]) { continue }
+            "onColumnMove","onItemClick","fillHeight","tracks"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
     }
@@ -206,6 +206,7 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         fail kit.InvalidBoard { message:"Component key must use 1–128 ASCII letters, digits, _ or -." }
     }
     let payload=c.field(kind)?
+    if seen.contains("tracks") && kind!="row" { fail kit.InvalidBoard { message:"Use .tracks() on a row." } }
     let n = kit.Node {
         kind: kind.clone(),key:c.str_or("key","")?, color: c.str_or("color", "ink")?, label: c.str_or("label", "")?,
         size: c.str_or("size", "")?, align: c.str_or("align", "start")?, weight: c.str_or("weight", "")?,
@@ -422,7 +423,8 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
     let clickable = kind == "button" || kind == "iconButton"
     if seen.contains("fillHeight") {
         n.reserve=c.field("fillHeight")?.as_f64()?.to_f32()
-        if !(n.reserve>=0.0 && n.reserve<=4096.0) || (kind!="kanban" && kind!="scroll") { fail kit.InvalidBoard {} }
+        if !(n.reserve>=0.0 && n.reserve<=4096.0) || !kit.one_of(kind,["kanban","scroll","column","sticky","split"]) { fail kit.InvalidBoard {} }
+        if kind=="column" { n.fixed_height=true }
     }
     if seen.contains("onItemClick") && !seen.contains("lists") { fail kit.InvalidBoard {} }
     if c.get_field("onColumnMove")? is .Some(column_action) {
@@ -494,6 +496,23 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
             n.kids.push(move item)
         }
         if n.kids.is_empty() || (kind == "dropdown" && !has_action) { fail kit.InvalidBoard {} }
+        if seen.contains("tracks") {
+            let tracks=c.field("tracks")?
+            while tracks.next_elem()? is .Some(track) {
+                let size=if track.raw()?[0]==34 {
+                    let token=track.as_str()?
+                    let weight=if token.ends_with("fr") { std.num.parse_u64(token[0..token.len()-2]) ?? 0 } else { 0u64 }
+                    if weight<1 || weight>100 { fail kit.InvalidBoard { message:"Flexible row tracks use 1fr–100fr." } }
+                    -weight.to_f32()
+                } else {
+                    let points=track.as_f64()?.to_f32()
+                    if !(points>=40.0 && points<=1800.0) { fail kit.InvalidBoard { message:"Fixed row tracks use 40–1800 points." } }
+                    points
+                }
+                n.tracks.push(size)
+            }
+            if n.tracks.len()!=n.kids.len() { fail kit.InvalidBoard { message:"Provide one row track per child, excluding null and false." } }
+        }
         if kit.one_of(kind, ["accordion","tabs"]) && !kit.numeric(state,n.bind) { fail kit.InvalidBoard {} }
         if kind == "tabs" && n.options.len() != n.kids.len() { fail kit.InvalidBoard {} }
         if kind == "split" && (n.kids.len() != 2 || !kit.numeric(state,n.bind)) { fail kit.InvalidBoard {} }

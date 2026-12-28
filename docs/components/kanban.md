@@ -31,7 +31,7 @@ Type a dot after `ui.kanban(…)` in the editor for suggestions.
 | `.onCardMove(callback)` | Receive {task, fromColumn, toColumn, fromIndex, toIndex} on a changed drop. Column IDs are strings; positions are zero-based within each column. Bound moves commit on success. With array inputs save your own changes. |
 | `.confirmMove(message)` | Ask before running onCardMove, onMove or onDrop. Required for tool writes. Cancel leaves the board unchanged. |
 | `.onColumnMove(callback)` | Drag headers. Reorder your columns using {id, from, to}, zero-based after removal. |
-| `.fillHeight(reserved = 180)` | Use the window height minus reserved points for surrounding controls. Overrides height. |
+| `.fillHeight(reserved = 180)` | Use window height minus reserved points (0–4096), at least 48. Overrides height. Scroll a column or sticky body independently. On split this sizes only the divider. |
 | `.onChange(action)` | Run after the binding changes. |
 | `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 

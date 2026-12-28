@@ -10,7 +10,7 @@
         0.5
       ],
       "wide": true,
-      "program": "export default function Row({ ui, state }) {\n  return ui\n    .row(\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n      ui\n        .button(\"Cancel\")\n        .variant(\"subtle\")\n        .onClick({ toast: \"Cancelled\" }),\n    )\n    .minWidth(135)\n}",
+      "program": "export default function Row({ ui, state }) {\n  return ui\n    .row(\n      ui\n        .button(\"Save\")\n        .variant(\"primary\")\n        .onClick({ toast: \"Saved\" }),\n      ui\n        .button(\"Cancel\")\n        .variant(\"subtle\")\n        .onClick({ toast: \"Cancelled\" }),\n    )\n    .minWidth(120)\n    .tracks([\"1fr\", 108])\n}",
       "preview": {
         "text": "Row",
         "size": "title"
@@ -32,7 +32,11 @@
             }
           }
         ],
-        "minWidth": 135
+        "minWidth": 120,
+        "tracks": [
+          "1fr",
+          108
+        ]
       },
       "state": {}
     }

@@ -54,6 +54,35 @@ test('Lucide paths render on controls and the icon button has an accessible acti
   step(2,EV.down)
   assert.equal(run(widget,step(3,EV.up).snapshot.action).state.query,'saved')
 })
+test('responsive row tracks keep actions reachable when panes stack',async t=>{
+  const program=`export default function Pane({ui,state}){
+    return ui.row(
+      ui.column(ui.button("Rail").onClick(()=>state.selected=1)).fillHeight(460),
+      ui.sticky(ui.text("Inspector"),ui.button("Body").onClick(()=>state.selected=2)).fillHeight(300)
+    ).tracks([190,"1fr"]).gap(16).minWidth(300)
+  }`
+  for(const width of [390,1080]){
+    const w=await openWindow(ui,width,660,true)
+    t.after(()=>w.close())
+    const state={selected:0}
+    const widget=run({...catalog.card.widgets[0],program,state,initialState:state})
+    w.scene(JSON.stringify({title:"Test",widgets:[widget]}),false)
+    const controls=w.step(1).controls
+    const [x,y,bw,bh]=controls.find(c=>c.name==="Body").rect
+    const [left,top,rw]=controls.find(c=>c.name==="Rail").rect
+    if(width===390){
+      assert.equal(left,x)
+      assert.ok(y-top>=216 && rw>300)
+    }else{
+      assert.equal(rw,190)
+      assert.equal(x-left,206)
+    }
+    assert.ok(x+bw<=width)
+    const click=(time,event)=>w.step(time,event,0,(x+bw/2)*16,(y+bh/2)*16)
+    click(2,EV.down)
+    assert.equal(run(widget,click(3,EV.up).snapshot.action).state.selected,2)
+  }
+})
 test('resource forms create records at phone and desktop widths',async t=>{
   const program=`export default function Clients({ui,state}){
     return ui.container(ui.pageHeader("Directory",{description:"Manage contacts"}),

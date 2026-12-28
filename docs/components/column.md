@@ -3,7 +3,7 @@ title: column
 ---
 # column
 
-Lay out children vertically in source order. Pass children directly or as one array: `ui.column(first, second).gap(8)` or `ui.column(children).gap(8)`. Containers skip null and false children, e.g. `ui.column(result && toolbar, body)`.
+Lay out children vertically in source order. Pass children directly or as one array: `ui.column(first, second).gap(8)` or `ui.column(children).gap(8)`. Use `.fillHeight(220)` for an independent scrolling pane. Width is capped by the parent outside a horizontal scroll. Containers skip null and false children.
 
 <iframe title="Interactive column playground" src="../../assets/live/preview.html?column" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
 
@@ -30,6 +30,7 @@ Type a dot after `ui.column(…)` in the editor for suggestions.
 | `.minWidth(points)` | Lower bound for the column width (40–1800). |
 | `.maxWidth(points)` | Upper bound for the column width (40–1800). |
 | `.height(points)` | Constrain the column and scroll overflowing children (48–1000). |
+| `.fillHeight(reserved = 180)` | Use window height minus reserved points (0–4096), at least 48. Overrides height. Scroll a column or sticky body independently. On split this sizes only the divider. |
 | `.onClick(callback)` | Run an action on click. Return ui.dialog(…) to show temporary details. |
 
 ## Snapshot schema

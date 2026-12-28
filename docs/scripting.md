@@ -774,6 +774,29 @@ under 49 bytes. On narrow layouts, include essential units in the label too.
 
 ### Reusable layouts
 
+For a fixed sidebar and a flexible inspector, give `ui.row` one track per
+child after omitting null and false children:
+
+```js
+return ui
+  .row(
+    ui.sticky(ui.text("Accounts"), list).fillHeight(240),
+    ui.column(summary, details).fillHeight(200),
+  )
+  .tracks([260, "1fr"])
+  .minWidth(340)
+  .gap(20)
+```
+
+Numbers reserve 40–1800 points. Flexible tracks share the remaining width by
+weight, e.g. `["2fr","1fr"]` gives the first pane twice as much room. Weights
+are integers from 1 to 100. When fixed widths and gaps exceed the parent or
+any flexible pane falls below `.minWidth()` (default 88), all children stack
+at full width. Ordinary rows still wrap in equal cells. Use `ui.split` for
+a user-resizable pair. `.fillHeight(reserved)` sizes its divider, a column's
+scroll area or a sticky body's viewport to window height minus 0–4096 points
+(default 180, minimum result 48). Include headers and footers in the reserve.
+
 For pasted data, `ui.fromCSV(text)` returns rows of strings, including the
 header. `ui.toCSV(rows)` quotes text and finite numbers. Both require
 1–101 rectangular rows and 1–32 columns. Parsing accepts up to 32768

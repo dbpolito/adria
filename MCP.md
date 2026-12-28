@@ -261,6 +261,9 @@ one call; they cannot grant access, confirm writes or be supplied on saves.
 
 For CSV text exchange inspect `fromCSV` and `toCSV`. Named backups and diffs
 are host CLI commands (`--checkpoint` and `--diff-checkpoint`, see README).
+For responsive panes see `describe_component` for `row` (`tracks`),
+`column`, `sticky` and `split` (`fillHeight`). Audit both sides of the
+stacking threshold with `audit_app` and `screenshot_app`.
 For CRUD see `get_guide({topic:"layouts"})` and `describe_component` for
 `resource`, `dataGrid`, `filters`, `bulkActions`, `recordForm`, `recordDetail`
 and `action`. For page composition see `tokens`, `container`, `pageHeader`,

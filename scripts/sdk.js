@@ -75,6 +75,11 @@ function renderPage(Page, context) {
             !value.every(item=>isComponent(item) && ["button","iconButton","buttonGroup","dropdown"].some(k=>Object.hasOwn(item.node,k))))
             throw Error("rowActions needs one button, icon button, button group or dropdown per record")
           this.node.rowActions=value
+        } else if(field==="tracks") {
+          if(!Array.isArray(value) || value.length!==this.node.row.length ||
+            value.some(size=>typeof size==="string"?!/^([1-9]\d?|100)fr$/.test(size):!Number.isFinite(size)||size<40||size>1800))
+            throw Error('Use one row track per child: 40–1800 points or "1fr"–"100fr"')
+          this.node.tracks=value
         } else if(field==="confirmDiscard") this.node[field]=value ?? "Discard changes?"
         else if(field==="fillHeight") this.node[field]=value ?? 180
         else if(["clearable","copyable","readOnly","horizontal"].includes(field)) this.node[field]=value ?? true

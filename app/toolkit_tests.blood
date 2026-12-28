@@ -1,5 +1,16 @@
 namespace adria
 
+test "row tracks allocate after gaps and stack below a flexible pane minimum" {
+    let board=updated(toolkit_board(),"""
+        {"update":"orders","detail":{"row":[{"text":"Nav"},{"text":"Inbox"},{"text":"Summary"}],
+          "tracks":[180,"2fr","1fr"],"gap":10,"minWidth":120}}
+        """)?
+    let n=board.widgets[find_widget(board,"orders") ?? 0].detail
+    assert kit.row_tracks(n,560.0,1.0)==[180.0f32,240.0f32,120.0f32]
+    assert kit.row_tracks(n,559.0,1.0).is_empty()
+    assert kit.row_tracks(n,280.0,0.5)==[90.0f32,120.0f32,60.0f32]
+}
+
 test "badge toolbar keeps the refresh action compact and clickable" {
     for width in [420.0f32,1080.0f32] {
         let state=State { board:updated(toolkit_board(),"""

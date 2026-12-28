@@ -10,5 +10,6 @@ export default function Row({ ui, state }) {
         .variant("subtle")
         .onClick({ toast: "Cancelled" }),
     )
-    .minWidth(135)
+    .minWidth(120)
+    .tracks(["1fr", 108])
 }

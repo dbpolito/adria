@@ -553,6 +553,16 @@ priv fn repeats_heading(node:kit.Node,title:str) -> bool {
 priv fn layout_warnings(node:kit.Node,path:str,width:f32,mut warnings:Vec<str>) {
     if warnings.len()>=64 { return }
     let child_width=if node.kind=="card" { width-2.0*std.num.min(width*0.12,node.pad) } else { width }
+    if node.kind=="column" {
+        child_width=std.num.min(width,std.num.clamp(if node.preferred_width>0.0 { node.preferred_width } else { width },node.min_width,node.max_width))
+    }
+    if !node.tracks.is_empty() {
+        let sizes=kit.row_tracks(node,width,1.0)
+        for i in 0..node.kids.len() {
+            layout_warnings(node.kids[i],"$path.row[$i]",if sizes.is_empty() { width } else { sizes[i] },mut warnings)
+        }
+        return
+    }
     // Spaced rows measure their children by label, not equal-width cells.
     let spaced=false
     if node.kind=="row" {

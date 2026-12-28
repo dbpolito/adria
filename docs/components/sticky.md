@@ -27,6 +27,7 @@ Type a dot after `ui.sticky(…)` in the editor for suggestions.
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
 | `.gap(points)` | Space between children, from 0 to 40. |
 | `.height(points)` | Set the height in points (48–1000). |
+| `.fillHeight(reserved = 180)` | Use window height minus reserved points (0–4096), at least 48. Overrides height. Scroll a column or sticky body independently. On split this sizes only the divider. |
 
 ## Snapshot schema
 

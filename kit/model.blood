@@ -79,6 +79,8 @@ pub struct Node {
     footer: Vec<Node> = []
     actions_align: str = "right"
     min_width: f32 = 88.0
+    // Positive tracks are fixed points; negative tracks are flex weights.
+    tracks: Vec<f32> = []
     list_style: str = ""
     lane_ids: Vec<str> = []
     lane_names: Vec<str> = []

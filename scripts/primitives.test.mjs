@@ -12,6 +12,13 @@ const run = (Page,event="mount",state={}) => JSON.parse(JSON.stringify(renderPag
 })))
 const render = children => run(({ui}) => ui.column(children({ui}))).detail.column
 
+test("row tracks correspond to actual children and reject invalid weights",()=>{
+  const row=({ui})=>ui.row(ui.text("A"),false,null,ui.text("B"))
+  assert.deepEqual(run(ctx=>row(ctx).tracks([180,"2fr"])).detail.tracks,[180,"2fr"])
+  for(const tracks of [[],[100],["0fr",120],["1.5fr",42],["101fr",50],[39,100],[{},null]])
+    assert.throws(()=>run(ctx=>row(ctx).tracks(tracks)),/track/)
+})
+
 test("CSV exchanges preserve opaque text, embedded quotes and line endings",()=>{
   run(({ui})=>{
     const rows=[["ID","Notes"],["001","a,\r\n\"β\""],["",""]]

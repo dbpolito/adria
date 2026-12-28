@@ -29,7 +29,7 @@ Type a dot after `ui.scroll(…)` in the editor for suggestions.
 | `.height(points)` | Set the height in points (48–1000). |
 | `.horizontal()` | Scroll children sideways, keeping their widths. Use .width(points) for the default child width. |
 | `.width(points)` | Preferred column width, or the default child width in a horizontal scroll (40–1800). |
-| `.fillHeight(reserved = 180)` | Use the window height minus reserved points for surrounding controls. Overrides height. |
+| `.fillHeight(reserved = 180)` | Use window height minus reserved points (0–4096), at least 48. Overrides height. Scroll a column or sticky body independently. On split this sizes only the divider. |
 | `.onColumnMove(callback)` | Drag headers. Reorder your columns using {id, from, to}, zero-based after removal. |
 | `.confirmMove(message)` | Ask before running onCardMove, onMove or onDrop. Required for tool writes. Cancel leaves the board unchanged. |
 

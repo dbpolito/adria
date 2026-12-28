@@ -78,6 +78,27 @@ priv fn badge_size(n:Node,scale:f32) -> f32 {
     (if n.size == "sm" { 11.0 } else if n.size == "lg" { 15.0 } else { 13.0 }) * scale
 }
 
+// Empty means stack. The inspector uses this exact calculation at scale 1.
+pub fn row_tracks(n:Node,width:f32,scale:f32) -> Vec<f32> {
+    if n.tracks.is_empty() || n.tracks.len()!=n.kids.len() { return [] }
+    let available=width-(n.tracks.len()-1).to_f32()*n.gap*scale
+    let weight=0.0f32
+    for track in n.tracks {
+        if track>0.0 { available-=track*scale } else { weight-=track }
+    }
+    if available<0.0 { return [] }
+    let sizes:Vec<f32>=[]
+    for track in n.tracks {
+        if track>0.0 { sizes.push(track*scale) }
+        else {
+            let cell=available*(-track)/weight
+            if cell<n.min_width*scale { return [] }
+            sizes.push(cell)
+        }
+    }
+    move sizes
+}
+
 priv fn badge_width(n:Node,b:ButtonState,scale:f32,mut v:ui.View<Msg>) -> f32 {
     v.measure_text(b.label,ui.Font.sized(badge_size(n,scale),ui.FACE_SEMIBOLD)) + 20.0 * scale + icon_span(b,scale)
 }
@@ -208,6 +229,20 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
     if k == "buttonGroup" {
         button_group(w,n,i,key,width,scale,interactive,mut v)
     } else if k == "row" || k == "grid" {
+        if !n.tracks.is_empty() {
+            let sizes=row_tracks(n,width,scale)
+            if sizes.is_empty() {
+                v.col(key,ui.Box { w:.Fixed(width),gap }) { mut v =>
+                    for j in 0..count { render(w,n.kids[j],i,"n$j",width,scale,interactive,mut v) }
+                }
+            } else {
+                let align:ui.Align=if n.align=="end" { .End } else if n.align=="center" { .Center } else { .Start }
+                v.row(key,ui.Box { w:.Fixed(width),gap,align }) { mut v =>
+                    for j in 0..count { render(w,n.kids[j],i,"n$j",sizes[j],scale,interactive,mut v) }
+                }
+            }
+            return
+        }
         if k == "row" && interactive && spaced_row(w,n,i,key,width,scale,mut v) { return }
         let want = if k == "grid" { n.columns } else { count }
         let capacity = std.num.max(1u64, ((width + gap) / (n.min_width * scale + gap)).to_u64())
@@ -224,7 +259,7 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
             }
         }
     } else if k == "column" || k == "scroll" || k == "stack" {
-        let available=if k=="column" { column_width(n,width) } else { width }
+        let available=if k=="column" { std.num.min(width,column_width(n,width)) } else { width }
         let box = ui.Box { w: .Fixed(available), gap }
         if k == "stack" {
             v.stack(key, box) { mut v =>
