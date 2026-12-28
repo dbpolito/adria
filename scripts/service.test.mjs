@@ -65,6 +65,19 @@ test('headless workspace authenticates, streams changes, rejects stale actions a
   assert.equal(JSON.parse(execFileSync(app,['--compile-workspace',root],{env})).widgets[0].state.count,1)
 })
 
+test('a connected SQLite action commits once and survives a fresh process',async t=>{
+  const {request,link,root,env}=await launch(t,async()=>({page:'examples/customers.js'}))
+  const {token}=await (await request('pair',link.hash.slice(1),{})).json()
+  const client=adria(link.origin,token)
+  const {revision,connected}=await client.workspace()
+  const action={id:connected.widgets[0].id,revision,action:'onClick:add',state:{name:'New account from the browser'}}
+  const saved=await client.action(action)
+  assert.equal(saved.revision,revision+1)
+  await assert.rejects(client.action(action),/Workspace changed/)
+  const compiled=JSON.parse(execFileSync(app,['--compile-workspace',root],{env}))
+  assert.match(JSON.stringify(compiled.widgets[0].detail),/New account from the browser/)
+})
+
 test('server renders through a local MCP worker and drives a persistent ACP session',{timeout:30000},async t=>{
   const {request,link}=await launch(t,async dir=>{
     const page=join(dir,'sample.js'),config=join(dir,'tools.json'),script=join(dir,'fixture.mjs')
@@ -111,7 +124,7 @@ test('server renders through a local MCP worker and drives a persistent ACP sess
 
 test('embedded web client opens a paired workspace', {skip:!process.env.ADRIA_CHROMIUM,timeout:30000},async t=>{
   const {chromium}=await import('@playwright/test')
-  const {link}=await launch(t)
+  const {link,request}=await launch(t)
   const browser=await chromium.launch({executablePath:process.env.ADRIA_CHROMIUM,args:['--disable-gpu']})
   t.after(()=>browser.close())
   const page=await browser.newPage({reducedMotion:'reduce'})
@@ -121,13 +134,21 @@ test('embedded web client opens a paired workspace', {skip:!process.env.ADRIA_CH
   assert.equal(res.status(),200)
   await page.waitForSelector('#server, #error:not([hidden])',{timeout:10000})
   assert.equal(await page.locator('#error').textContent(),'')
+  const token=await page.evaluate(()=>sessionStorage.getItem('adria'))
+  const {code}=await (await request('pairing',token,{})).json()
+  const other=await browser.newPage({reducedMotion:'reduce'})
+  await other.goto(`${link.origin}/#${code}`)
+  await other.waitForSelector('#server')
+  const synced=other.waitForResponse(r=>r.url().endsWith('/workspace'),{timeout:8000})
   await page.mouse.click(430,228)
   const increment=page.getByRole('button',{name:'Increment'}).first()
   await increment.waitFor({timeout:4000})
   const action=page.waitForResponse(r=>r.url().endsWith('/actions'),{timeout:4000})
   await increment.evaluate(el=>el.click())
   assert.equal((await (await action).json()).connected.widgets[0].state.count,1)
+  assert.equal((await (await synced).json()).connected.widgets[0].state.count,1)
   await page.click('#server')
+  assert.equal(await page.getByText('Pair',{exact:true}).count(),1)
   await page.getByText('Jobs',{exact:true}).click()
   await page.getByText('Pause',{exact:true}).click()
   await page.getByText('Resume',{exact:true}).waitFor()
