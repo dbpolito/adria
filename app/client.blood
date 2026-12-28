@@ -202,7 +202,7 @@ priv fn remote_result(mut s:State,mut client:Remote,path:str,reply:str) fails { 
         s.ai.messages=data.field("messages")?.decode<Vec<ChatLine>>()?
         if !s.ai.messages.is_empty() { s.ai.serial=s.ai.messages[s.ai.messages.len()-1].serial }
         s.ai.permission=data.str_or("permission","")?
-        s.notice=data.str_or("status","")?
+        s.ai.status=data.str_or("status","")?
         s.busy=data.field("busy")?.as_bool()?
         if !s.busy { client.prompting=false; s.palette=true; s.prompt=""; s.cancel_agent=false }
     } else if path=="connections" && !data.field("pending")?.as_bool()? {
@@ -227,11 +227,12 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
         if error is .Some(message) {
             s.busy=false
             s.source="Disconnected"
-            s.feedback=message.clone()
-            s.notice=message.clone()
             if client.prompting {
                 chat(mut s.ai,"Error",message)
                 s.palette=!s.ai.minimized
+            } else {
+                s.feedback=message.clone()
+                s.notice=message.clone()
             }
             if s.mcp.open { let _=mcp_failure(mut s,message) }
             client.prompting=false

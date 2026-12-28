@@ -1,5 +1,20 @@
 namespace adria
 
+test "Ask AI answers stay in the thread with chat open or hidden" {
+    provide { std.sys.Host } {
+        for hidden in [false,true] {
+            let s=State { board:demo_board(),selected:.Some(0),busy:true }
+            s.ai.minimized=hidden
+            chat(mut s.ai,"Assistant","I used custom cards.")
+            let run=AgentRun { answer:"I used custom cards." }
+            let feed=Feed {}
+            agent_done(mut s,mut feed,mut run)
+            assert s.palette==!hidden && s.notice.is_empty() && s.feedback.is_empty()
+            assert s.ai.messages.len()==1 && s.ai.messages[0].role=="Assistant"
+        }
+    }
+}
+
 test "tool trees expand independently and update in place across replies" {
     let s=State { board:demo_board(),session:"abc",busy:true }
     let run=AgentRun { method:"session/prompt" }
@@ -133,10 +148,11 @@ test "Generate negotiates ACP and consumes split events" {
     assert run.method=="session/prompt" && run.output.to_str()?.contains("Add a chart")
     run.buffer.push_str("{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"abc\",\"update\":{\"sessionUpdate\":\"tool_call\",\"title\":\"get canvas\"}}}\n{\"jsonrpc\":\"2.")
     agent_output(mut s,mut run)
-    assert s.session=="abc" && s.notice.contains("get canvas")
+    assert s.session=="abc" && s.ai.status.contains("get canvas") && s.notice.is_empty()
     run.buffer.push_str("0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"abc\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"Saved ✓\"}}}}\n")
     agent_output(mut s,mut run)
     assert run.answer=="Saved ✓" && run.buffer.len()==0
+    assert s.notice.is_empty() && s.feedback.is_empty() && s.ai.messages[s.ai.messages.len()-1].text=="Saved ✓"
     let _=on(mut s,.Back,ui.Cmds.new<Msg>())
     assert s.cancel_agent
 }
@@ -219,6 +235,7 @@ test "showcase accepts Ask AI edits, keeps agent layout and restores the checkpo
             let _=author_call(host,create,std.json.Cursor.new(source.view_of()))?
             let feed=Feed {}
             agent_done(mut s,mut feed,mut run)
+            assert s.notice.is_empty() && s.ai.messages[s.ai.messages.len()-1].text=="Saved revision 3"
             assert s.revision==3 && s.board.widgets[0].x==123.0 && s.board.widgets[0].group.is_empty()
             assert s.board.widgets[30].id=="notes" && s.camera.zoom>=0.28
             restore_turn(mut s)?

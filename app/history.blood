@@ -183,7 +183,7 @@ priv fn undo_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,
         _ => { std.sys.Stdio.eprintln("Checkpoint restore failed."); "Undo failed. Check workspace files and database locks." }
     }
     chat(mut s.ai,"Undo",result)
-    s.notice=move result
+    s.ai.status=move result
     s.palette=true
 }
 

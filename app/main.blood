@@ -4,6 +4,8 @@ namespace adria
 priv enum RequestStage { GenerateBoard, Script }
 
 priv struct Assistant {
+    status:str = ""
+    hint:str = ""
     names:Vec<str> = ["OpenCode","Codex","Claude Code","Gemini"]
     commands:Vec<Vec<str>> = [["opencode","acp"],["codex-acp"],["claude-agent-acp"],["gemini","--acp"]]
     index:u64 = 0
@@ -204,6 +206,8 @@ priv enum Msg {
 
 priv fn reset_chat(mut s:State) {
     s.ai.reset=true
+    s.ai.status=""
+    s.ai.hint=""
     s.ai.picker=""
     s.ai.model_query=""
     s.ai.models.clear()
@@ -569,21 +573,22 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 s.selected = .None
             }
         }
-        .Edit(text) => { s.prompt = move text }
+        .Edit(text) => { s.prompt = move text; s.ai.hint="" }
         .Generate => {
             if s.busy { return move cmds }
             if (s.save_path.is_empty() && !s.connected) || s.toolkit {
-                s.notice = "Open a workspace to generate and save apps (adria --workspace DIR)."
+                s.ai.hint = "Open a workspace to generate and save apps (adria --workspace DIR)."
                 return move cmds
             }
             s.generation_target = s.selected
             let request = s.prompt.trim()
             if board_json(s.board).len() > MAX_JSON {
-                s.notice = "Canvas exceeds $MAX_JSON bytes. Shorten form text or remove a widget."
+                s.ai.hint = "Canvas exceeds $MAX_JSON bytes. Shorten form text or remove a widget."
                 return move cmds
             }
-            if request.is_empty() || request.len() > 2000 {
-                s.notice = "Enter a dashboard request (up to 2,000 bytes)."
+            if request.is_empty() { return move cmds }
+            if request.len() > 16384 {
+                s.ai.hint = "Message exceeds 16 KiB. Split it into smaller messages."
                 return move cmds
             }
             s.request = move request
@@ -596,7 +601,8 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.feedback = ""
             s.stage = .GenerateBoard
             s.busy = true
-            s.notice = "Starting ${s.ai.names[s.ai.index]}…"
+            s.ai.hint=""
+            s.ai.status = "Starting ${s.ai.names[s.ai.index]}…"
         }
         .Reset => {
             if s.busy { return move cmds }

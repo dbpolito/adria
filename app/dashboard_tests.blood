@@ -509,7 +509,7 @@ test "palette requires a workspace before Return starts generation" {
     scene.input_with(mut state, .Key { key: .Char { ch: 'a' } }, draw, on)
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
     scene.input_with(mut state, .Key { key: .Enter }, draw, on)
-    assert !state.busy && state.notice.contains("--workspace")
+    assert !state.busy && state.ai.hint.contains("--workspace") && state.notice.is_empty()
     state.save_path = "Test.workspace"
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
     scene.input_with(mut state, .Key { key: .Enter }, draw, on)

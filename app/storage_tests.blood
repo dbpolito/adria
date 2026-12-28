@@ -23,7 +23,7 @@ test "undo restores two changes from one writer and rejects mixed revisions" {
             persist_workspace(mut s,move snapshot,"other")?
             s.ai.undo_revision=s.revision
             undo_turn(mut s)
-            assert s.notice.contains("Another writer") && s.board.title=="Other"
+            assert s.ai.status.contains("Another writer") && s.notice.is_empty() && s.board.title=="Other"
         })?
     }
 }

@@ -57,7 +57,7 @@ priv fn save_agent(mut s:State) needs { std.sys.Env,std.sys.Fs } {
     try {
         if !std.sys.Fs.exists(dir)? { std.sys.Fs.create_dir_mode(dir,448u32)? }
         write_document("$dir/selected-agent",s.ai.names[s.ai.index])?
-    } catch { std.sys.IoError { .. } => { s.notice="Could not save the agent preference." } }
+    } catch { std.sys.IoError { .. } => { s.ai.hint="Could not save the agent preference." } }
 }
 
 // ACP does not disable the harness's own tools. Keep the OpenCode preset's
@@ -223,7 +223,7 @@ priv fn acp_update(mut s:State,mut run:AgentRun,update:std.json.Cursor) fails { 
         if content.str_or("type","")?!="text" { return }
         let text=content.field("text")?.as_str()?
         run.answer=agent_tail("${run.answer}$text",8000)
-        s.notice=agent_tail(run.answer,160)
+        run.activity+=1
         let n=s.ai.messages.len()
         if n>0 && s.ai.messages[n-1].role=="Assistant" { s.ai.messages[n-1].text=agent_tail("${s.ai.messages[n-1].text}$text",8000) }
         else { chat(mut s.ai,"Assistant",agent_tail(text,8000)) }
@@ -259,18 +259,16 @@ priv fn acp_update(mut s:State,mut run:AgentRun,update:std.json.Cursor) fails { 
         if status=="failed" {
             let reason=tool_diagnostic(update) ?? ""
             record_event(mut s,"ACP $tool failed: ${error_summary(reason)}")
-            s.notice=if reason.is_empty() { "$label: no error details returned." } else { "$label: $reason" }
             line.role="Tool failed"
-            line.text=s.notice.clone()
+            line.text=if reason.is_empty() { "$label: no error details returned." } else { "$label: $reason" }
         } else if status=="completed" { record_event(mut s,"ACP $tool completed") }
         else if kind=="tool_call" {
             record_event(mut s,"ACP $tool started")
-            s.notice=label.clone()
+            s.ai.status=label.clone()
         }
         s.ai.messages[index]=move line
         run.activity+=1
     }
-    if s.selected.is_some() { s.feedback=s.notice.clone() }
 }
 
 priv fn agent_event(mut s:State,mut run:AgentRun,line:str) fails { std.json.Bad } {
@@ -325,7 +323,7 @@ priv fn agent_event(mut s:State,mut run:AgentRun,line:str) fails { std.json.Bad 
         s.session=data.field("sessionId")?.as_str()?
         if s.session.is_empty() { run.error="Missing ACP session ID."; return }
         acp_models(mut s.ai,mut run,data)?
-        s.notice="${s.ai.names[s.ai.index]} is working…"
+        s.ai.status="${s.ai.names[s.ai.index]} is working…"
         acp_prompt(s,mut run)
     } else if run.method=="session/set_config_option" {
         run.model=s.ai.model.clone()
@@ -372,9 +370,7 @@ priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
     }
     let outcome=if !run.error.is_empty() { "failed: ${error_summary(run.error)}" } else if saved { "saved" } else { "no changes" }
     record_event(mut s,"ACP turn $outcome")
-    let summary=if !run.error.is_empty() { run.error.clone() } else if run.answer.is_empty() { "Agent finished." } else { run.answer.clone() }
-    let brief=agent_tail(summary,300)
-    s.notice=if saved { "Workspace updated. $brief" } else { "No changes saved. $brief" }
+    s.ai.status=if saved { "Saved revision ${s.revision}" } else { "No changes saved." }
     if saved && !run.backup.is_empty() {
         s.ai.backup=run.backup.clone()
         s.ai.writer=run.writer.clone()
@@ -382,9 +378,8 @@ priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
         s.ai.changes=turn_changes(s,run.backup) ?? "See the checkpoint for the previous workspace."
     }
     if !run.error.is_empty() { chat(mut s.ai,"Error",run.error) }
-    chat(mut s.ai,"Result",if saved { "Saved revision ${s.revision}" } else { "No changes saved." })
+    if saved || !run.error.is_empty() || run.answer.is_empty() { chat(mut s.ai,"Result",s.ai.status) }
     s.palette=!s.ai.minimized
-    if s.selected.is_some() { s.feedback=s.notice.clone() }
     s.prompt=""
     if !run.error.is_empty() {
         cleanup_agent(run)
@@ -399,7 +394,7 @@ priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
 priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChild>,mut feed:Feed) -> bool
     needs { std.sys.Process,std.sys.Fs,std.sys.Clock,std.sys.Stdio,std.sys.Random,std.sys.Env } {
     let now=std.perf.now_ns()
-    let notice=s.notice.clone()
+    let notice=s.ai.status.clone()
     let activity=run.activity
     let permission=s.ai.permission.clone()
     if run.started==0 {
@@ -414,9 +409,9 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
         if board_json(s.board)!=s.saved || !s.pending_db.is_empty() {
             s.busy=false
             run.started=0
-            s.notice="Save local edits before starting the agent."
+            s.ai.status="Save local edits before starting the agent."
             s.palette=true
-            chat(mut s.ai,"Error",s.notice)
+            chat(mut s.ai,"Error",s.ai.status)
             return true
         }
         run.backup=if s.ai.readonly { "" } else { checkpoint(s) catch { _ => {
@@ -424,8 +419,8 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
             s.busy=false
             run.started=0
             s.palette=true
-            s.notice="Cannot create a checkpoint. Check free space and workspace permissions."
-            chat(mut s.ai,"Error",s.notice)
+            s.ai.status="Cannot create a checkpoint. Check free space and workspace permissions."
+            chat(mut s.ai,"Error",s.ai.status)
             return true
         } } }
         if pending.is_some() { acp_prompt(s,mut run) }
@@ -449,7 +444,7 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
             run.error="Agent stopped."
         } else if run.cancelling==0 {
             run.cancelling=now
-            s.notice="Stopping…"
+            s.ai.status="Stopping…"
             acp_send(mut run,"{\"jsonrpc\":\"2.0\",\"method\":\"session/cancel\",\"params\":{\"sessionId\":${std.json.encode(s.session)}}}")
         }
     }
@@ -474,5 +469,5 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
         if move previous is .Some(other) { std.sys.IoChild.abort(move other) }
     }
     if run.done || !run.error.is_empty() { agent_done(mut s,mut feed,mut run) }
-    !s.busy || activity!=run.activity || notice!=s.notice || permission!=s.ai.permission
+    !s.busy || activity!=run.activity || notice!=s.ai.status || permission!=s.ai.permission
 }

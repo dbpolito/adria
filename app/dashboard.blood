@@ -237,7 +237,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
             v.space()
             v.col("dock-area", ui.Box { w: .Hug, gap: 10.0, align: .Center }) { mut v =>
                 if s.busy && s.stage is .GenerateBoard {
-                    v.text_box("busy",s.notice,.Fixed(340.0),.Hug,kit.font(mut v,13.0,kit.LILAC,true))
+                    if s.ai.minimized { v.text("busy","Ask AI is working…",kit.font(mut v,13.0,kit.LILAC,true)) }
                 } else if !s.notice.is_empty() {
                     v.text_box("notice", s.notice, .Fixed(310.0), .Hug, kit.font(mut v, 12.0, kit.AMBER, false))
                 }
@@ -533,10 +533,10 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                     if s.scripts && !s.connected { kit.toolbar_button(mut v,"local",if std.os.macos() { "Edit code   ⌘E" } else { "Edit code   Ctrl+E" },false,.EditPage) }
                 }
             }
-            let hint = if !s.notice.is_empty() { s.notice[0..s.notice.floor_char_boundary(std.num.min(s.notice.len(),160u64))].clone() } else if s.selected.is_some() {
+            let hint = if !s.ai.hint.is_empty() { s.ai.hint.clone() } else if s.selected.is_some() {
                 if std.os.macos() { "⌘I   Inspect page      ⌘L   Switch appearance" } else { "Ctrl+I   Inspect page      Ctrl+L   Switch appearance" }
             } else { "Try: Build an interactive savings goal with a slider and a progress ring." }
-            if s.ai.messages.is_empty() || (!s.notice.is_empty() && !s.notice.starts_with("Workspace updated.") && !s.notice.starts_with("No changes saved.")) {
+            if s.ai.messages.is_empty() || !s.ai.hint.is_empty() {
                 v.text_box("hint", hint, .Fill, .Hug, kit.font(mut v, 13.0, kit.MUTED, false))
             }
             v.text_box("scope", if s.ai.readonly { "Adria tools are read-only. The agent’s own permissions still apply." }
