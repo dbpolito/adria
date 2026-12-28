@@ -24,6 +24,7 @@ priv struct Assistant {
     readonly:bool = false
 }
 
+@derive(std.Json)
 priv struct ChatLine { role:str,text:str }
 
 priv fn chat(mut ai:Assistant,role:str,text:str) {
@@ -44,6 +45,7 @@ priv struct State {
     demo_grid: bool = false
     open_gallery: bool = false
     external: bool = false
+    connected:bool = false
     scripts: bool = false
     result_field: str = ""
     exchange: Exchange = Exchange {}
@@ -340,10 +342,10 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             if s.selected == .Some(i) && !s.busy { s.document = .Some((i,move kind,move name)) }
         }
         .Gallery => {
-            if !s.busy && s.flight.is_none() && !s.palette { s.open_gallery = true }
+            if !s.connected && !s.busy && s.flight.is_none() && !s.palette { s.open_gallery = true }
         }
         .Toolkit => {
-            if s.busy || s.flight.is_some() { return move cmds }
+            if s.connected || s.busy || s.flight.is_some() { return move cmds }
             let other = std.mem.replace(mut s.alternate, .None)
             let next = match move other { .Some(b) => move b, .None => if s.toolkit { demo_board() } else { toolkit_board() } }
             s.alternate = .Some(std.mem.replace(mut s.board, move next))
@@ -495,7 +497,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .Edit(text) => { s.prompt = move text }
         .Generate => {
             if s.busy { return move cmds }
-            if s.save_path.is_empty() || s.toolkit {
+            if (s.save_path.is_empty() && !s.connected) || s.toolkit {
                 s.notice = "Open a workspace to generate and save apps (adria --workspace DIR)."
                 return move cmds
             }
@@ -538,7 +540,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, std.sys.Host, std.sys.Threads.Live, Trackpad, Vault, Capture } {
+    provide { ui.WindowHost, std.sys.Host, std.sys.Threads.Live, Trackpad, Vault, Capture, WebAssets } {
         let args = std.os.args()
         if !args.is_empty() && args[0]=="guide" { return guide_main(args) }
         if !args.is_empty() && kit.one_of(args[0],["--backup-workspace","--restore-workspace","--export-template","--export-bundle","--add-asset","--extract-asset"]) { return archive_command(args) }
@@ -572,15 +574,46 @@ pub fn main() -> u8 {
         }
         if offset > 0 { args = args.slice(offset,args.len()) }
         if args.is_empty() { args = ["--workspace","Adria.workspace"] }
-        if state.tool_config.is_empty() && args[0] == "--showcase" { state.tool_config = "--learn" }
-        if kit.one_of(args[0],["--showcase","--workspace","--init-workspace","--init-examples","--import-workspace","--page","--playground","--compile-workspace","--compile-page"]) {
+        if kit.one_of(args[0],["serve","web"]) { return serve_workspace(mut state,args) }
+        let client=Remote {}
+        let service:Option<std.sys.IoChild>=.None
+        defer { if move service is .Some(process) { std.sys.IoChild.abort(move process) } }
+        if args[0]=="--connect" || args[0]=="desktop" || args[0]=="--check-connection" {
+            let check=args[0]=="--check-connection"
+            let url=if args[0]=="desktop" {
+                let cmd=std.sys.command(exe)
+                if !state.tool_config.is_empty() {
+                    std.sys.arg(mut cmd,"--tools")
+                    std.sys.arg(mut cmd,state.tool_config)
+                }
+                for part in ["serve","--port","0"] { std.sys.arg(mut cmd,part) }
+                for j in 1..args.len() { std.sys.arg(mut cmd,args[j]) }
+                let child=std.sys.spawn_io(cmd,std.sys.SpawnOptions { stderr:.Inherit,..std.sys.SpawnOptions.piped() }) ?? return 1
+                let bytes=std.bytes.Bytes.new()
+                while bytes.len()<4096 {
+                    if (child.read_stdout_within(mut bytes,60_000_000_000) ?? 0)==0 { break }
+                    if (bytes.to_str() ?? "").contains("\n") { break }
+                }
+                let old=std.mem.replace(mut service,.Some(move child))
+                if move old is .Some(previous) { std.sys.IoChild.abort(move previous) }
+                (bytes.to_str() ?? "").trim()
+            } else if args.len()==2 { args[1].clone() } else { return 2 }
+            if !connect_remote(mut state,mut client,url) {
+                std.sys.Stdio.eprintln("Could not connect. Use a fresh Adria pairing link or set ADRIA_TOKEN.")
+                return 1
+            }
+            if check { std.sys.Stdio.write_out("Connected at revision ${state.revision}\n") ?? return 1; return 0 }
+            args=[]
+        }
+        if !args.is_empty() && state.tool_config.is_empty() && args[0] == "--showcase" { state.tool_config = "--learn" }
+        if !args.is_empty() && kit.one_of(args[0],["--showcase","--workspace","--init-workspace","--init-examples","--import-workspace","--page","--playground","--compile-workspace","--compile-page"]) {
             let scope = if !state.tool_config.is_empty() && state.tool_config != "--learn" { state.tool_config.clone() }
                 else if args[0] == "--showcase" { "@showcase" }
                 else if args.len()>1 { "@${std.sys.Fs.resolve(args[1]) ?? args[1].clone()}" }
                 else { "@playground" }
             init_mcp(mut state,scope)
         }
-        state.tool_wait = kit.one_of(args[0],["--compile-page","--compile-workspace"])
+        state.tool_wait = !args.is_empty() && kit.one_of(args[0],["--compile-page","--compile-workspace"])
         if !args.is_empty() {
             if args[0] == "--scripts" {
                 state.scripts = true
@@ -621,13 +654,34 @@ pub fn main() -> u8 {
         let window = ui.Window.open(1080.0, 790.0, "Adria", .Dark, .Standard { unified_toolbar:true, min_w_pt: 470.0, min_h_pt: 480.0 })
         if !window.is_open() { return 2 }
         defer window.close()
+        let incoming=std.sync.Channel.new<str>(2)
+        let outgoing=std.sync.Channel.new<str>(2)
+        let send=incoming.sink()
+        let receive=outgoing.sink()
+        let pipe=ToolPipe { inbox:move incoming,outbox:move receive }
+        let back=ToolPipe { inbox:move outgoing,outbox:move send }
+        let transport:Option<std.sys.Thread<u8>>=.None
+        defer {
+            close_pipe(move pipe)
+            if move transport is .Some(thread) { let _=std.sys.Thread.join(move thread) }
+        }
+        if state.connected {
+            let start=std.sys.Thread.spawn(move back,std.sys.Thread.Options { stack_bytes:.Some(16777216) },remote_transport)
+            match move start {
+                .Ok(thread) => {
+                    let old=std.mem.replace(mut transport,.Some(move thread))
+                    if move old is .Some(t) { let _=std.sys.Thread.join(move t) }
+                }
+                .Err(e) => { let std.sys.Thread.SpawnError { arg,.. }=move e; close_pipe(move arg); return 1 }
+            }
+        } else { close_pipe(move back) }
         let scene = ui.Scene.new<Msg>(1080.0, 790.0)
         let events = [ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 }; 32]
         let pending: Option<std.sys.IoChild> = .None
         let local: Option<std.sys.IoChild> = .None
         let background: Option<State> = .None
         let agent = AgentRun {}
-        load_agents(mut state.ai)
+        if !state.connected { load_agents(mut state.ai) }
         let generation:Option<std.sys.IoChild> = .None
         let manager: Option<std.sys.IoChild> = .None
         let other: Option<State> = .None
@@ -714,6 +768,21 @@ pub fn main() -> u8 {
             if std.mem.replace(mut state.copy_source,.None) is .Some(text) {
                 state.feedback = if window.clipboard_write(text) { "Copied to clipboard" } else { "Could not copy source." }
                 scene.invalidate()
+            }
+            if state.connected && !state.toolkit {
+                state.edit_page=false
+                if state.document.is_some() { edit_document(mut state); scene.invalidate() }
+                if remote_step(mut state,mut client,pipe,now,n>0) { scene.invalidate() }
+                if !state.data_notice.is_empty() {
+                    let message=std.mem.replace(mut state.data_notice,"")
+                    show_toast(mut state,kit.toast(message))
+                    if state.desktop_alerts && now>=state.next_alert {
+                        state.next_alert=now+10_000_000_000
+                        Trackpad.notify(message)
+                    }
+                    scene.invalidate()
+                }
+                continue
             }
             if state.edit_page { edit_page(mut state); scene.invalidate() }
             if !state.mcp.form.op.is_empty() { background=.None }

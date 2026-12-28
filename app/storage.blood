@@ -142,10 +142,10 @@ priv fn read_workspace(mut s:State) needs { std.sys.Fs }
         }
         if source == "page" {
             out.field_raw("initialState",defaults)?
-            // Discarded after the worker renders the file with hydrated state.
+            // A page can omit its preview. Retain the title in that case.
             for name in ["preview","detail"] {
                 if item.get_field(name)?.is_some() { fail kit.InvalidBoard {} }
-                out.field_raw(name,"{\"text\":\"Loading\"}")?
+                out.field_raw(name,"{\"text\":${std.json.encode(item.field("title")?.as_str()?)},\"size\":\"title\"}")?
             }
         }
         let live = data.remove(id) ?? defaults.clone()
@@ -284,6 +284,12 @@ priv fn persist_workspace(mut s:State,move snapshot:str,writer:str="") needs { s
     s.saved = move snapshot
 }
 
+priv fn publish_revision(s:State) needs { std.sys.Fs,std.sys.Stdio } {
+    write_document("${s.save_path}/.adria-revision","${s.revision}") catch {
+        std.sys.IoError { .. } => std.sys.Stdio.eprintln("Saved, but could not signal other workspace clients.")
+    }
+}
+
 priv fn save_workspace(mut s:State) -> bool needs { std.sys.Fs,std.sys.Stdio } {
     if s.toolkit || s.held.is_some() || s.busy { return false }
     let snapshot = board_json(s.board)
@@ -297,6 +303,7 @@ priv fn save_workspace(mut s:State) -> bool needs { std.sys.Fs,std.sys.Stdio } {
             return true
         }
     }
+    publish_revision(s)
     s.source = "Saved"
     true
 }
@@ -318,7 +325,7 @@ priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
     // A failed local save must leave edits visible for recovery.
     if board_json(s.board)!=s.saved { return false }
     let next=State { board:Board { title:"",widgets:[] },save_path:s.save_path.clone(),
-        executable:s.executable.clone(),scripts:true,mcp:s.mcp.clone(),tool_config:s.tool_config.clone() }
+        executable:s.executable.clone(),scripts:true,mcp:s.mcp.clone(),tool_config:s.tool_config.clone(),connected:s.connected,tool_wait:s.tool_wait }
     read_workspace(mut next) ?? return false
     if next.revision!=revision { return false }
     let reuse:Vec<str>=[]

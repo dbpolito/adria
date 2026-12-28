@@ -1,0 +1,261 @@
+namespace adria
+
+// HTTP work runs off the window thread. At most one request is outstanding;
+// a lost action response always triggers a read, never a replay.
+priv struct Remote {
+    origin:str = ""
+    token:str = ""
+    pending:str = ""
+    next:u64 = 0
+    serial:u64 = 0
+    fetch:bool = false
+    prompting:bool = false
+    managing:bool = false
+    dirty:bool = false
+}
+
+priv fn remote_transport(move pipe:ToolPipe) -> u8
+    needs { std.sys.Net,std.sys.Poll,std.sys.Clock,std.sys.Random,std.sys.TlsRoots,std.sys.Dns } {
+    defer close_pipe(move pipe)
+    loop {
+        let input=pipe.inbox.recv() ?? return 0
+        let response=tool_http(input) ?? ""
+        if pipe.outbox.send(move response) is .Err(_) { return 0 }
+    }
+}
+
+priv fn remote_http(client:Remote,path:str,body:str="") -> str {
+    let req=ToolHttp { url:"${client.origin}/api/v1/$path",method:if body.is_empty() { "GET" } else { "POST" },body:body.clone() }
+    req.headers.insert("Authorization","Bearer ${client.token}")
+    req.headers.insert("Content-Type","application/json")
+    std.json.encode(req)
+}
+
+priv fn remote_board(mut s:State,data:std.json.Cursor,initial:bool) fails { std.json.Bad,kit.InvalidBoard } {
+    let revision=data.field("revision")?.as_i64()?
+    let text=raw(data.field("connected")?)?
+    let board=parse_board(text,true)?
+    if initial {
+        s.board=move board
+        s.external=true
+        s.connected=true
+        s.scripts=true
+        s.mcp.scope="server"
+        s.source="Connected"
+        fit(mut s)
+    } else {
+        s.busy=false
+        s.typing=""
+        s.tool_confirmed=false
+        install(mut s,move board,"Connected")
+    }
+    s.revision=revision
+    s.tool_due=Map.new()
+    if data.get_field("refresh")? is .Some(values) {
+        let delays=values
+        let now=std.perf.now_ns()
+        while delays.next_field()? is .Some(f) {
+            let ms=f.value.as_u64()?
+            if ms<=86401000 { s.tool_due.insert(f.key_str()?,now+ms*1_000_000) }
+        }
+    }
+    s.saved=board_json(s.board)
+}
+
+priv fn connect_remote(mut s:State,mut client:Remote,url:str) -> bool
+    needs { std.sys.Net,std.sys.Poll,std.sys.Clock,std.sys.Random,std.sys.TlsRoots,std.sys.Dns,std.sys.Env } {
+    let parts=url.split("#")
+    if parts.is_empty() || parts[0].is_empty() { return false }
+    let parsed=http.parse_url(parts[0]) ?? return false
+    if parsed.target!="/" || (parsed.scheme is .Http && parsed.host!="127.0.0.1") { return false }
+    client.origin=if parts[0].ends_with("/") { parts[0][0..parts[0].len()-1].clone() } else { parts[0].clone() }
+    if parts.len()==2 {
+        client.token=parts[1].clone()
+        let reply=tool_http(remote_http(client,"pair","{}")) ?? return false
+        let response=std.json.decode<ToolResponse>(reply) ?? return false
+        if response.status!=200 { return false }
+        let data=std.bytes.of_str(response.body)
+        client.token=std.json.Cursor.new(data.view_of()).str_or("token","") ?? return false
+    } else { client.token=std.sys.Env.var_non_empty("ADRIA_TOKEN") ?? return false }
+    if client.token.is_empty() { return false }
+    let reply=tool_http(remote_http(client,"workspace")) ?? return false
+    let response=std.json.decode<ToolResponse>(reply) ?? return false
+    if response.status!=200 { return false }
+    let bytes=std.bytes.of_str(response.body)
+    remote_board(mut s,std.json.Cursor.new(bytes.view_of()),true) ?? return false
+    let info=tool_http(remote_http(client,"session")) ?? return false
+    remote_result(mut s,mut client,"session",info) ?? return false
+    s.palette=false
+    client.prompting=s.busy
+    s.stage=.GenerateBoard
+    true
+}
+
+priv fn remote_send(mut client:Remote,pipe:ToolPipe,path:str,body:str="") -> bool {
+    if pipe.outbox.send(remote_http(client,path,body)) is .Err(_) { return false }
+    client.pending=if body.is_empty() { path.clone() } else { "POST $path" }
+    true
+}
+
+priv fn remote_change(s:State) -> str fails { std.json.Bad,kit.InvalidBoard } {
+    let previous=parse_board(s.saved,true)?
+    for i in 0..s.board.widgets.len() {
+        let w=s.board.widgets[i]
+        let j=find_widget(previous,w.id) ?? continue
+        let old=previous.widgets[j]
+        let action=s.busy && s.stage is .Script && s.selected==.Some(i)
+        if !action && kit.state_json(w.state)==kit.state_json(old.state) && w.x==old.x && w.y==old.y && w.depth==old.depth &&
+            std.json.encode(w.dimensions)==std.json.encode(old.dimensions) { continue }
+        let output=std.json.Writer.new()
+        output.begin_object()
+        output.field("revision",s.revision)
+        output.field_str("id",w.id)
+        if action {
+            output.field_str("action",s.request)
+            output.field_str("resultField",s.result_field)
+            output.field_bool("confirmed",s.tool_confirmed)
+        }
+        let pos:Vec<f32>=[w.x,w.y,w.depth]
+        output.field("position",pos)
+        output.field("dimensions",w.dimensions)
+        let before=std.bytes.of_str(kit.state_json(old.state))
+        let after=std.bytes.of_str(kit.state_json(w.state))
+        let fields=std.json.Cursor.new(after.view_of())
+        output.key("state")
+        output.begin_object()
+        while fields.next_field()? is .Some(f) {
+            let key=f.key_str()?
+            let value=raw(f.value)?
+            if std.json.Cursor.new(before.view_of()).get_field(key)? is .Some(v) && raw(v)?==value { continue }
+            output.field_raw(key,value)?
+        }
+        output.end_object()
+        output.end_object()
+        return std.json.Writer.finish(move output)
+    }
+    ""
+}
+
+priv fn remote_result(mut s:State,mut client:Remote,path:str,reply:str) fails { std.json.Bad,kit.InvalidBoard } {
+    let response=std.json.decode<ToolResponse>(reply)?
+    let bytes=std.bytes.of_str(response.body)
+    let data=std.json.Cursor.new(bytes.view_of())
+    if response.status>=300 { fail kit.InvalidBoard { message:data.str_or("error","Server rejected the request.")? } }
+    if path=="workspace" || path=="POST actions" {
+        remote_board(mut s,data,false)?
+        client.fetch=false
+    } else if path=="status" {
+        if data.field("revision")?.as_i64()?>s.revision { client.fetch=true }
+        let serial=data.field("serial")?.as_u64()?
+        let notice=data.str_or("notice","")?
+        if client.serial!=0 && serial!=client.serial && !notice.is_empty() { s.data_notice=notice.clone() }
+        client.serial=serial
+    } else if path=="POST pairing" {
+        let code=data.field("code")?.as_str()?
+        s.copy_source=.Some("${client.origin}/#$code")
+        s.mcp.form.op=""
+        s.mcp.notice="Pairing link copied. Valid for five minutes."
+    } else if path=="POST jobs" {
+        s.mcp.form.op=""
+    } else if path=="session" {
+        s.ai.names=data.field("agents")?.decode<Vec<str>>()?
+        let name=data.field("agent")?.as_str()?
+        s.ai.index=for i in 0..s.ai.names.len() { if s.ai.names[i]==name { break i } } else { fail kit.InvalidBoard {} }
+        s.ai.readonly=data.field("readonly")?.as_bool()?
+        s.ai.models=data.field("models")?.decode<Vec<str>>()?
+        s.ai.model=data.str_or("model","")?
+        s.ai.undo_revision=data.field("undo")?.as_i64()?
+        s.ai.changes=data.str_or("changes","")?
+        s.ai.messages=data.field("messages")?.decode<Vec<ChatLine>>()?
+        s.ai.permission=data.str_or("permission","")?
+        s.notice=data.str_or("status","")?
+        s.busy=data.field("busy")?.as_bool()?
+        if !s.busy { client.prompting=false; s.palette=true; s.prompt=""; s.cancel_agent=false }
+    } else if path=="connections" && !data.field("pending")?.as_bool()? {
+        s.mcp.report=data.field("report")?.decode<McpReport>()?
+        s.jobs_paused=data.field("paused")?.as_bool()?
+        s.mcp.notice=data.str_or("notice","")?
+        s.mcp.form.op=""
+        s.mcp.view="list"
+        client.managing=false
+    }
+}
+
+priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:bool) -> bool {
+    if edited { client.dirty=true }
+    if !client.pending.is_empty() {
+        let .Ok(reply)=pipe.inbox.try_recv() else { return false }
+        let path=std.mem.replace(mut client.pending,"")
+        let error:Option<str>=try { remote_result(mut s,mut client,path,reply)?; .None } catch {
+            kit.InvalidBoard { message } => .Some(message.clone())
+            std.json.Bad { .. } => .Some("Connection lost. Reloading from server.")
+        }
+        if error is .Some(message) {
+                s.busy=false
+                s.source="Disconnected"
+                s.feedback=message.clone()
+                s.notice=message.clone()
+                if s.mcp.open { let _=mcp_failure(mut s,message) }
+                client.prompting=false
+                client.managing=false
+                client.fetch=true
+                client.next=now+1_000_000_000
+        }
+        return path!="status" || client.fetch
+    }
+    if client.fetch {
+        if now>=client.next { return remote_send(mut client,pipe,"workspace") }
+        return false
+    }
+    if s.ai.undo {
+        s.ai.undo=false
+        client.fetch=true
+        return remote_send(mut client,pipe,"session/undo","{\"revision\":${s.revision}}")
+    }
+    if s.ai.reset {
+        s.ai.reset=false
+        return remote_send(mut client,pipe,"session/new","{\"revision\":${s.revision},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"readonly\":${s.ai.readonly}}")
+    }
+    if !s.mcp.form.op.is_empty() {
+        if s.mcp.form.op=="jobs" { return remote_send(mut client,pipe,"jobs","{\"paused\":${s.jobs_paused}}") }
+        if s.mcp.form.op=="pair" { return remote_send(mut client,pipe,"pairing","{}") }
+        if s.mcp.form.op=="list" { return remote_send(mut client,pipe,"connections") }
+        if !client.managing {
+            client.managing=true
+            return remote_send(mut client,pipe,"connections",std.json.encode(s.mcp.form))
+        }
+        if now>=client.next { client.next=now+250_000_000; return remote_send(mut client,pipe,"connections") }
+        return false
+    }
+    if s.busy && s.stage is .GenerateBoard {
+        if !client.prompting {
+            client.prompting=true
+            let id=if s.generation_target is .Some(i) { s.board.widgets[i].id.clone() } else { "" }
+            return remote_send(mut client,pipe,"session/prompt","{\"id\":${std.json.encode(id)},\"revision\":${s.revision},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"readonly\":${s.ai.readonly},\"model\":${std.json.encode(s.ai.model)},\"prompt\":${std.json.encode(s.request)}}")
+        }
+        if s.cancel_agent { s.cancel_agent=false; return remote_send(mut client,pipe,"session/cancel","{}") }
+        if !s.ai.decision.is_empty() {
+            let allow=std.mem.replace(mut s.ai.decision,"")=="allow"
+            return remote_send(mut client,pipe,"session/permission","{\"allow\":$allow}")
+        }
+        if now>=client.next { client.next=now+250_000_000; return remote_send(mut client,pipe,"session") }
+        return false
+    }
+    if s.held.is_some() || s.mcp.open || s.palette { return false }
+    if !s.busy && s.selected is .Some(i) && !s.inspect && s.overlay.is_none() && s.popovers.is_empty() &&
+        s.pending_action.is_none() && s.tool_due.lookup(s.board.widgets[i].id) is .Some(due) && now>=due {
+        s.stage=.Script
+        s.busy=true
+        s.request="mount"
+        s.result_field=""
+    }
+    if client.dirty || s.busy {
+        client.dirty=false
+        if s.busy || board_json(s.board)!=s.saved {
+            let change=remote_change(s) ?? ""
+            if !change.is_empty() { return remote_send(mut client,pipe,"actions",change) }
+        }
+    }
+    if now>=client.next { client.next=now+750_000_000; let _=remote_send(mut client,pipe,"status") }
+    false
+}

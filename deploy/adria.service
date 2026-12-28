@@ -1,0 +1,15 @@
+[Unit]
+Description=Adria workspace server
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/adria serve --workspace %h/Adria.workspace
+WorkingDirectory=%h
+UMask=0077
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

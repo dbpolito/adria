@@ -42,6 +42,22 @@ offline guide. Run `./run.sh` again to rebuild when inputs change, or
 
 Drag empty space to pan. Use the wheel, pinch or dock to zoom. Drag a widget to move it or its lower-right corner to resize. ⌘G toggles a 20-point grid. Fit recenters the view. Click a widget to open it. Escape goes back through linked pages and then to the canvas.
 
+## Connect a browser or desktop
+
+Build with `make web` using the [WebAssembly toolchain](development.md).
+Run `./adria web --workspace Team` to open the browser, or
+`./adria serve --workspace Team --port 4096` to print a one-time link.
+The server holds the workspace, SQLite records, MCP and REST connections,
+credentials, Ask AI session and background jobs. The public demo stays local
+to the browser.
+
+In the connected browser, open **Server** to manage MCP, ask an agent,
+pause schedules or pair another client. For a native client, run
+`./adria --connect 'PAIRING_URL'` with the full link. Only pair devices
+you trust with the entire workspace. Read the
+[server guide](https://github.com/dbpolito/adria/blob/main/SERVER.md) for
+HTTPS, self-hosting and API instructions.
+
 ## Explore the showcase
 
 Run `./adria --showcase` or open the [browser demo](https://adria-demo.dbpolito.dev/) to explore the same 30 widgets. Try Accounts CRM, Project planner or Microsoft Learn. Press Escape to return to the canvas. Zoom in to see live previews, or open Gallery for the 113 individual components.

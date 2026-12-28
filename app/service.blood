@@ -1,0 +1,433 @@
+namespace adria
+
+// A listener owns one workspace. Only the launcher chooses its filesystem
+// root, integration profile and ACP commands.
+priv struct Service {
+    host:str
+    token:str
+    pairing:str
+    expires:u64
+    serial:u64 = 1
+    message:str = ""
+    feed:Feed = Feed {}
+    public_origin:str = ""
+    action:Option<State> = .None
+}
+
+priv struct Peer {
+    input:std.bytes.Bytes = std.bytes.Bytes.new()
+    output:std.bytes.Bytes = std.bytes.Bytes.new()
+    scan:u64 = 0
+    sent:u64 = 0
+    deadline:u64
+    events:bool = false
+    waiting:bool = false
+    serial:u64 = 0
+}
+
+priv fn respond(mut p:Peer,status:u16,text:str) {
+    p.output.push_str("HTTP/1.1 $status Response\r\nConnection: close\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Length: ${text.len()}\r\n\r\n$text")
+}
+
+priv fn snapshot(s:State) -> str {
+    let delays=Map.new<str,u64>()
+    let now=std.perf.now_ns()
+    for key in s.tool_due.keys() {
+        let due=s.tool_due.lookup(key) ?? continue
+        delays.insert(key.clone(),if due>now { (due-now)/1_000_000+100 } else { 200 })
+    }
+    "{\"revision\":${s.revision},\"refresh\":${std.json.encode(delays)},\"connected\":${s.saved}}"
+}
+
+priv fn service_event(mut p:Peer,server:Service,s:State,now:u64) {
+    if p.serial!=server.serial {
+        let message=if p.serial==0 { "" } else { server.message.clone() }
+        p.output.push_str("id: ${server.serial}\ndata: {\"revision\":${s.revision},\"notice\":${std.json.encode(message)}}\n\n")
+        p.serial=server.serial
+    } else { p.output.push_str(": heartbeat\n\n") }
+    p.deadline=now+15_000_000_000
+}
+
+// Run against a private copy. Never accept program text, worker answers,
+// migration plans or other applications' bindings from a client.
+priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.InvalidBoard,std.json.Bad } {
+    keys(args,["id","action","revision","state","confirmed","resultField","position","dimensions"])?
+    let id=args.field("id")?.as_str()?
+    let i=find_widget(s.board,id) ?? fail kit.InvalidBoard {}
+    let action=args.str_or("action","")?
+    let job=State { board:s.board.clone(),selected:.Some(i),scripts:true,stage:.Script,request:action.clone(),
+        result_field:args.str_or("resultField","")?,tool_confirmed:args.opt_bool("confirmed")? ?? false,
+        tool_wait:action=="mount",connected:true,tool_config:s.tool_config.clone(),mcp:s.mcp.clone(),
+        executable:s.executable.clone(),save_path:s.save_path.clone(),revision:s.revision,manifest:s.manifest.clone(),saved:s.saved.clone(),
+        bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),tool_due:s.tool_due.clone(),
+        background_apps:s.background_apps.clone() }
+    let patch=std.json.Writer.new()
+    patch.begin_object()
+    patch.field_str("update",id)
+    for key in ["state","position","dimensions"] {
+        if args.get_field(key)? is .Some(value) {
+            if key=="state" {
+                for table in s.bound_tables {
+                    if table.app==id && value.get_field(table.name)?.is_some() { fail kit.InvalidBoard { message:"Use an app action to update database records." } }
+                }
+            }
+            patch.field_raw(key,raw(value)?)?
+        }
+    }
+    patch.end_object()
+    job.board=updated(s.board,std.json.Writer.finish(move patch))?
+    if !action.is_empty() {
+        if action.len()>4096 || job.board.widgets[i].program.is_empty() { fail kit.InvalidBoard {} }
+        job.busy=true
+        job.tool_worker=named_page_program(job.board.widgets[i].program) && job.result_field.is_empty() && tools_enabled(job,id)
+    }
+    move job
+}
+
+priv fn commit_action(mut s:State,mut job:State)
+    needs { std.sys.Fs,std.sys.Stdio }
+    fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,bsqlite.Error,std.Malformed } {
+    if !job.feedback.is_empty() { fail kit.InvalidBoard { message:job.feedback.clone() } }
+    let json=board_json(job.board)
+    if json!=s.saved || !job.pending_db.is_empty() {
+        persist_workspace(mut job,move json)?
+        publish_revision(job)
+        s.saved=job.saved.clone()
+        s.manifest=job.manifest.clone()
+        s.revision=job.revision
+        s.board=std.mem.replace(mut job.board,Board { title:"",widgets:[] })
+    }
+    s.bound_tables=job.bound_tables.clone()
+    s.read_plan=job.read_plan.clone()
+    s.background_apps=job.background_apps.clone()
+    s.tool_due=job.tool_due.clone()
+    s.data_notice=job.data_notice.clone()
+}
+
+priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8])
+    needs { std.sys.Process,std.sys.Fs,std.sys.Clock,std.sys.Stdio,std.sys.Random }
+    fails { kit.InvalidBoard,std.json.Bad } {
+    let docs=std.json.Cursor.new(body)
+    let args=docs.next_doc()? ?? fail kit.InvalidBoard {}
+    if docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
+    if path=="/api/v1/pairing" {
+        let code=std.sys.Random.bytes(32) ?? fail kit.InvalidBoard {}
+        server.pairing=std.enc.base64_str(code.view_of(),.UrlNoPad)
+        server.expires=std.perf.now_ns()+300_000_000_000
+        respond(mut p,200,"{\"code\":${std.json.encode(server.pairing)}}")
+        return
+    }
+    if path=="/api/v1/jobs" {
+        s.jobs_paused=args.field("paused")?.as_bool()?
+        respond(mut p,200,"{}")
+        return
+    }
+    if path=="/api/v1/session/cancel" { s.cancel_agent=s.busy; respond(mut p,200,"{}"); return }
+    if path=="/api/v1/session/permission" && !s.ai.permission.is_empty() {
+        s.ai.decision=if args.field("allow")?.as_bool()? { "allow" } else { "deny" }
+        respond(mut p,200,"{}")
+        return
+    }
+    if s.busy || server.action.is_some() || !s.mcp.form.op.is_empty() { respond(mut p,409,"{\"error\":\"Workspace busy\"}"); return }
+    if path=="/api/v1/connections" {
+        let form=args.decode<McpRequest>()?
+        if !kit.one_of(form.op,["list","login","logout","connect","grant","scope","add","remove","enable","disable"]) ||
+            (form.op=="add" && form.kind!="remote") { fail kit.InvalidBoard {} }
+        s.mcp.form=move form
+        s.mcp.notice=""
+        respond(mut p,202,"{}")
+        return
+    }
+    if args.field("revision")?.as_i64()?!=s.revision || (std.text.parse_i64(load_document("${s.save_path}/.adria-revision") ?? "") ?? s.revision)>s.revision {
+        respond(mut p,409,"{\"error\":\"Workspace changed. Review the latest revision before retrying.\"}")
+        return
+    }
+    if path=="/api/v1/session/undo" {
+        if s.ai.undo_revision!=s.revision { fail kit.InvalidBoard { message:"No matching checkpoint." } }
+        undo_turn(mut s)
+        s.palette=false
+        server.serial+=1
+        server.message=s.notice.clone()
+        respond(mut p,200,"{}")
+        return
+    }
+    if path=="/api/v1/session/prompt" || path=="/api/v1/session/new" {
+        let name=args.str_or("agent",s.ai.names[s.ai.index])?
+        let index=for j in 0..s.ai.names.len() { if s.ai.names[j]==name { break j } } else { fail kit.InvalidBoard {} }
+        let readonly=args.opt_bool("readonly")? ?? s.ai.readonly
+        if path=="/api/v1/session/new" || index!=s.ai.index || readonly!=s.ai.readonly {
+            reset_chat(mut s)
+            s.ai.index=index
+            s.ai.readonly=readonly
+        }
+        if path=="/api/v1/session/new" { respond(mut p,200,"{}"); return }
+        let model=args.str_or("model","")?
+        if !model.is_empty() {
+            if !s.ai.models.contains(model) { fail kit.InvalidBoard { message:"Unknown model." } }
+            s.ai.model=move model
+        }
+        let prompt=args.field("prompt")?.as_str()?
+        if prompt.trim().is_empty() || prompt.len()>16384 { fail kit.InvalidBoard {} }
+        s.generation_target=find_widget(s.board,args.str_or("id","")?)
+        s.request=prompt.clone()
+        chat(mut s.ai,"You",prompt)
+        s.stage=.GenerateBoard
+        s.busy=true
+        s.notice="Starting agent…"
+        respond(mut p,202,"{}")
+        return
+    }
+    if path!="/api/v1/actions" { respond(mut p,404,"{}"); return }
+    server.action=.Some(service_action(s,args)?)
+    p.waiting=true
+}
+
+priv fn span_text(rx:[u8],span:std.bytes.Span) -> str {
+    let start=span.off.to_u64()
+    std.bytes.to_str(rx[start..start+span.len.to_u64()]) ?? ""
+}
+
+priv fn route(mut p:Peer,req:http.WireRequest,rx:[u8],mut server:Service,mut s:State,now:u64)
+    needs { std.sys.Process,std.sys.Fs,std.sys.Clock,std.sys.Stdio,WebAssets,std.sys.Random } {
+    let path=span_text(rx,req.head.target)
+    let origin=http.request_header(req,rx,"origin") ?? ""
+    let host=http.request_header(req,rx,"host") ?? ""
+    let expected=if host==server.host { "http://$host" } else { "https://$host" }
+    if (host!=server.host && expected!=server.public_origin) || (!origin.is_empty() && origin!=expected) || req.head.chunked {
+        respond(mut p,403,"{}")
+        return
+    }
+    if req.head.method is .Get && !path.starts_with("/api/") {
+        web_asset(mut p,path)
+        return
+    }
+    if path=="/api/v1/pair" && req.head.method is .Post {
+        if now>=server.expires || server.pairing.is_empty() || (http.bearer_token(req,rx) ?? "")!=server.pairing {
+            respond(mut p,401,"{}")
+            return
+        }
+        server.pairing=""
+        respond(mut p,200,"{\"token\":${std.json.encode(server.token)}}")
+        return
+    }
+    if (http.bearer_token(req,rx) ?? "")!=server.token {
+        respond(mut p,401,"{\"error\":\"Open a fresh pairing link from Adria.\"}")
+        return
+    }
+    if req.head.method is .Post {
+        let start=req.body.off.to_u64()
+        service_post(mut p,mut server,mut s,path,rx[start..start+req.body.len.to_u64()]) catch {
+            kit.InvalidBoard { message } => respond(mut p,422,"{\"error\":${std.json.encode(message)}}")
+            std.json.Bad { .. } => respond(mut p,400,"{\"error\":\"Invalid request\"}")
+        }
+    } else if req.head.method is .Get {
+        if path=="/api/v1/workspace" { respond(mut p,200,snapshot(s)) }
+        else if path=="/api/v1/status" {
+            respond(mut p,200,"{\"revision\":${s.revision},\"serial\":${server.serial},\"notice\":${std.json.encode(server.message)}}")
+        }
+        else if path=="/api/v1/events" {
+            p.events=true
+            p.output.push_str("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n")
+            service_event(mut p,server,s,now)
+        } else if path=="/api/v1/jobs" {
+            respond(mut p,200,"{\"paused\":${s.jobs_paused},\"apps\":${std.json.encode(s.background_apps.keys())},\"status\":${std.json.encode(s.job_status)}}")
+        } else if path=="/api/v1/connections" {
+            let report=s.mcp.report.clone()
+            report.config=""
+            for row in mut report.rows { row.target="" }
+            respond(mut p,200,"{\"pending\":${!s.mcp.form.op.is_empty()},\"paused\":${s.jobs_paused},\"notice\":${std.json.encode(s.mcp.notice)},\"report\":${std.json.encode(report)}}")
+        } else if path=="/api/v1/session" {
+            respond(mut p,200,"{\"busy\":${s.busy},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"agents\":${std.json.encode(s.ai.names)},\"readonly\":${s.ai.readonly},\"model\":${std.json.encode(s.ai.model)},\"models\":${std.json.encode(s.ai.models)},\"undo\":${s.ai.undo_revision},\"changes\":${std.json.encode(s.ai.changes)},\"permission\":${std.json.encode(s.ai.permission)},\"messages\":${std.json.encode(s.ai.messages)},\"status\":${std.json.encode(s.notice)}}")
+        } else { respond(mut p,404,"{}") }
+    } else { respond(mut p,405,"{}") }
+}
+
+priv extern service WebAssets {
+    fn read(path:[u8],mut out:[u8]) -> i32 = "adria_web_asset"
+}
+
+priv fn web_asset(mut p:Peer,path:str) needs { WebAssets } {
+    let name=if path=="/" { "/index.html" } else { path.clone() }
+    let empty=[0u8;1]
+    let size=WebAssets.read(name,mut empty)
+    if size<=0 || size>16777216 { respond(mut p,404,"{\"error\":\"Web assets unavailable. Build with make web.\"}"); return }
+    let data=std.buf.filled<u8>(size.to_u64(),0)
+    let bytes=std.buf.slice_u8_mut(mut data,0,size.to_u64())
+    if WebAssets.read(name,mut bytes)!=size { respond(mut p,500,"{}"); return }
+    let mime=if name.ends_with(".js") { "text/javascript" } else if name.ends_with(".wasm") { "application/wasm" }
+        else if name.ends_with(".html") { "text/html; charset=utf-8" } else { "text/plain" }
+    p.output.push_str("HTTP/1.1 200 OK\r\nContent-Type: $mime\r\nContent-Encoding: gzip\r\nContent-Length: $size\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'\r\n\r\n")
+    p.output.push_bytes(bytes)
+}
+
+priv fn service_io(fd:std.os.Fd,mut p:Peer,mut server:Service,mut s:State,now:u64) -> bool
+    needs { std.sys.Net,std.sys.Process,std.sys.Fs,std.sys.Clock,std.sys.Stdio,WebAssets,std.sys.Random }
+    fails { std.sys.IoError } {
+    if p.waiting { return true }
+    if p.events && p.output.is_empty() {
+        if p.serial==server.serial && now<p.deadline { return true }
+        service_event(mut p,server,s,now)
+    } else if now>=p.deadline { return false }
+    if p.output.is_empty() {
+        let n=std.sys.Net.recv_upto(fd,mut p.input,65536) catch {
+            std.sys.IoError { kind:.WouldBlock,.. } => return true
+            e => fail e
+        }
+        if n==0 || p.input.len()>MAX_JSON+32768 { return false }
+        match http.next_request(p.input.view_of(),mut p.scan,MAX_JSON) {
+            .More => return true
+            .Refused { .. } => respond(mut p,400,"{}")
+            .Whole { req } => {
+                let input=std.mem.replace(mut p.input,std.bytes.Bytes.new())
+                route(mut p,req,input.view_of(),mut server,mut s,now)
+            }
+        }
+        if p.waiting { return true }
+        if !p.events { p.deadline=std.perf.now_ns()+30_000_000_000 }
+    }
+    let n=std.sys.Net.send_from(fd,p.output,p.sent) catch {
+        std.sys.IoError { kind:.WouldBlock,.. } => return true
+        e => fail e
+    }
+    p.sent+=n
+    if p.sent<p.output.len() { return true }
+    p.output.clear()
+    p.sent=0
+    p.events
+}
+
+priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
+    needs { std.sys.Net,std.sys.Process,std.sys.Fs,std.sys.Clock,std.sys.Stdio,std.sys.Random,std.sys.Env,WebAssets } {
+    let port=4096u16
+    let root="Adria.workspace"
+    let i=1u64
+    while i<args.len() {
+        if args[i]=="--port" && i+1<args.len() { port=std.json.decode<u16>(args[i+1]) ?? return 2 }
+        else if args[i]=="--workspace" && i+1<args.len() { root=args[i+1].clone() }
+        else { std.sys.Stdio.eprintln("Usage: adria serve|web [--workspace DIR] [--port PORT]"); return 2 }
+        i+=2
+    }
+    let listener=std.sys.Net.listen(std.sys.SocketAddr.localhost(port),std.sys.ListenOptions { reuse_addr:false }) catch {
+        std.sys.IoError { .. } => { std.sys.Stdio.eprintln("Cannot bind localhost:$port."); return 1 }
+    }
+    defer std.sys.Net.close_quiet(move listener)
+    std.sys.Net.set_nonblocking(listener,true) ?? return 1
+    port=std.sys.Net.local_port(listener) ?? return 1
+    let scope=if s.tool_config.is_empty() { "@${std.sys.Fs.resolve(root) ?? root.clone()}" } else { s.tool_config.clone() }
+    let probe=[0u8;1]
+    if WebAssets.read("/index.html",mut probe)==0 {
+        std.sys.Stdio.eprintln("Browser assets absent. Build with make web to enable the browser client.")
+        if args[0]=="web" { return 2 }
+    }
+    init_mcp(mut s,scope)
+    load_agents(mut s.ai)
+    s.tool_wait=true
+    s.connected=true
+    if root=="Adria.workspace" && !(std.sys.Fs.exists(root) ?? true) && !(std.sys.Fs.exists("examples/apps.json") ?? false) {
+        root="./Adria.workspace"
+    }
+    if workspace_command(["--workspace",root.clone()],mut s) is .Some(code) { return code }
+    let secret=std.sys.Random.bytes(32) ?? return 1
+    let code=std.sys.Random.bytes(32) ?? return 1
+    let server=Service { host:"127.0.0.1:$port",token:std.enc.base64_str(secret.view_of(),.UrlNoPad),
+        pairing:std.enc.base64_str(code.view_of(),.UrlNoPad),expires:std.perf.now_ns()+300_000_000_000 }
+    server.public_origin=std.sys.Env.var_non_empty("ADRIA_PUBLIC_ORIGIN") ?? ""
+    if !server.public_origin.is_empty() {
+        let public=http.parse_url(server.public_origin) ?? return 2
+        if !(public.scheme is .Https) || public.target!="/" || server.public_origin.ends_with("/") { return 2 }
+    }
+    let origin=if server.public_origin.is_empty() { "http://${server.host}" } else { server.public_origin.clone() }
+    let url="$origin/#${server.pairing}"
+    std.sys.Stdio.write_out("$url\n") ?? return 1
+    if args[0]=="web" {
+        let cmd=std.sys.command(if std.os.windows() { "rundll32.exe" } else if std.os.macos() { "open" } else { "xdg-open" })
+        if std.os.windows() { std.sys.arg(mut cmd,"url.dll,FileProtocolHandler") }
+        std.sys.arg(mut cmd,url)
+        std.sys.timeout(mut cmd,3_000_000_000)
+        try { let _=std.sys.Process.run(cmd)? } catch { _ => std.sys.Stdio.eprintln("Open the pairing URL in your browser.") }
+    }
+    let sockets:Vec<std.os.Fd>=[]
+    let peers:Vec<Peer>=[]
+    let worker:Option<std.sys.IoChild>=.None
+    let local:Option<std.sys.IoChild>=.None
+    let generation:Option<std.sys.IoChild>=.None
+    let management:Option<std.sys.IoChild>=.None
+    let agent=AgentRun {}
+    let background:Option<State>=.None
+    defer {
+        for socket in move sockets { std.sys.Net.close_quiet(move socket) }
+        if move worker is .Some(child) { std.sys.IoChild.abort(move child) }
+        if move local is .Some(child) { std.sys.IoChild.abort(move child) }
+        if move generation is .Some(child) { std.sys.IoChild.abort(move child) }
+        if move management is .Some(child) { std.sys.IoChild.abort(move child) }
+        cleanup_agent(agent)
+    }
+    while true {
+        let now=std.perf.now_ns()
+        while sockets.len()<64 {
+            let fd=std.sys.Net.accept_nonblocking(listener) catch {
+                std.sys.IoError { kind:.WouldBlock,.. } => break
+                std.sys.IoError { .. } => return 1
+            }
+            std.sys.Net.set_nonblocking(fd,true) catch { std.sys.IoError { .. } => { std.sys.Net.close_quiet(move fd); continue } }
+            sockets.push(move fd)
+            peers.push(Peer { deadline:now+5_000_000_000 })
+        }
+        let revision=s.revision
+        if s.ai.reset {
+            s.ai.reset=false
+            let old=std.mem.replace(mut generation,.None)
+            if move old is .Some(child) { std.sys.IoChild.abort(move child) }
+            cleanup_agent(agent)
+            agent=AgentRun {}
+        }
+        if background.is_some() {
+            let _=poll_background(mut s,mut background,mut worker,now)
+        } else if server.action.is_some() {
+            let .Some(job)=std.mem.replace(mut server.action,.None) else { return 1 }
+            if job.busy {
+                if job.tool_worker { let _=poll_script(mut job,mut worker) }
+                else { let _=poll_script(mut job,mut local) }
+            }
+            if job.busy { server.action=.Some(move job) }
+            else {
+                for p in mut peers {
+                    if !p.waiting { continue }
+                    p.waiting=false
+                    p.deadline=now+30_000_000_000
+                    try {
+                        commit_action(mut s,mut job)?
+                        respond(mut p,200,snapshot(s))
+                    } catch {
+                        kit.InvalidBoard { message } => respond(mut p,422,"{\"error\":${std.json.encode(message)}}")
+                        _ => { std.sys.Stdio.eprintln("Cannot commit action."); respond(mut p,500,"{\"error\":\"Cannot commit action\"}") }
+                    }
+                    break
+                }
+            }
+        } else if s.busy {
+            let _=poll_agent(mut s,mut agent,mut generation,mut server.feed)
+            if !s.busy { s.palette=false }
+        } else if !s.mcp.form.op.is_empty() {
+            let _=poll_mcp(mut s,mut management,mut worker)
+        } else {
+            let _=refresh_author(mut server.feed,mut s,now)
+            background=start_background(s,now)
+        }
+        if revision!=s.revision || !s.data_notice.is_empty() {
+            server.serial+=1
+            server.message=std.mem.replace(mut s.data_notice,"")
+        }
+        let j=sockets.len()
+        while j>0 {
+            j-=1
+            if !(service_io(sockets[j],mut peers[j],mut server,mut s,now) ?? false) {
+                let fd=sockets.remove(j) ?? return 1
+                std.sys.Net.close_quiet(move fd)
+                let _=peers.remove(j) ?? return 1
+            }
+        }
+        std.time.sleep(std.time.millis(5))
+    }
+    0
+}

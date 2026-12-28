@@ -147,12 +147,26 @@ in and manage access. New servers default to **All apps**. Choose **Selected
 apps** to restrict a server. Try `./run.sh --showcase` to search **Microsoft
 Learn** without an API key. Node is used at build time only.
 
+### Run a connected workspace
+
+```sh
+make web
+./adria web --workspace Team
+```
+
+This builds the WASM interface into the executable and opens a paired browser.
+Use `./adria serve --workspace Team --port 4096` for a headless server or
+`./adria desktop --workspace Team` for a native window with a managed server.
+The [server guide](SERVER.md) covers additional clients, HTTPS, Docker,
+systemd and the API. The public demo still runs entirely in the browser.
+
 Connected apps can refresh while you work elsewhere in the workspace.
 Use `{every:60, background:true, notify:true}` on a `query`, or set
 `{cron:"0 9 * * 1-5", notify:true}` for weekday mornings at 09:00 UTC.
 Use [`notify("Saved")`](APPLICATIONS.md#notifications) in a handler or
 query loader to show a custom message. Open **MCP** to pause background
-reads or enable desktop alerts for the session. Closing Adria stops the schedules.
+reads or enable desktop alerts for the session. In server mode schedules
+continue after the browser closes, until the server exits.
 
 `make test` checks both modes. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.

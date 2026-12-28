@@ -7,6 +7,7 @@ priv struct Preview {
     attachment: Option<(u64,str)> = .None
     last: u64 = 0
     reduced: bool
+    connected:bool = false
 }
 
 priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
@@ -110,6 +111,25 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
 
 @export("load_scene")
 pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
+    if bytes.len>0 && bytes[0]==58 {
+        let text=std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
+        let board=parse_board(text,true) ?? return 0
+        let p=std.hot.box_take<Preview>(id)
+        if p.connected {
+            p.app.busy=false
+            p.app.tool_confirmed=false
+            p.app.feedback=""
+            p.app.typing=""
+            install(mut p.app,move board,"Connected")
+        } else {
+            p.connected=true
+            p.app=State { board:move board,light:light!=0,scripts:true,external:true,connected:true,source:"Connected" }
+            fit(mut p.app)
+        }
+        p.surface.win.invalidate()
+        std.hot.box_put(id,move p)
+        return 1
+    }
     if bytes.len > 0 && bytes[0] == 43 {
         let name = std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
         let p = std.hot.box_take<Preview>(id)
@@ -204,7 +224,24 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
         if (p.app.selected.is_none() || p.app.progress < 1.0) && (!p.reduced || p.app.flight.is_some()) { json.field_bool("moving",true) }
         if p.app.resize_hover.is_some() { json.field_bool("corner",true) }
         if p.app.light { json.field_bool("light",true) }
-        if p.app.busy && p.app.selected is .Some(i) {
+        if p.connected && p.app.selected is .Some(i) {
+            let w=p.app.board.widgets[i]
+            json.field_str("selected",w.id)
+            json.field_raw("bindings",kit.state_json(w.state)) ?? ()
+            if p.app.busy { json.field_bool("confirmed",p.app.tool_confirmed) }
+        } else if p.connected && p.app.held.is_none() {
+            json.key("layout")
+            json.begin_array()
+            for w in p.app.board.widgets {
+                json.begin_object()
+                json.field_str("id",w.id)
+                let pos:Vec<f32>=[w.x,w.y,w.depth]
+                json.field("position",pos)
+                json.field("dimensions",w.dimensions)
+                json.end_object()
+            }
+            json.end_array()
+        } else if p.app.busy && p.app.selected is .Some(i) {
             let input = script_input(p.app.board,i,p.app.request,p.app.result_field,p.app.exchange.answers,p.app.bound_tables)
             json.field_raw("request",std.text.from_utf8_slice(input.view_of()) ?? "{}") ?? ()
         }

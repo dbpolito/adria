@@ -1,0 +1,137 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {execFileSync,spawn} from 'node:child_process'
+import {createInterface} from 'node:readline'
+import {mkdtemp,rm,writeFile,mkdir} from 'node:fs/promises'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {app} from './native.mjs'
+import {adria} from '../api/client.ts'
+
+async function launch(t,setup){
+  const dir=await mkdtemp(join(tmpdir(),'adria-server-'))
+  const root=join(dir,'test.workspace')
+  const env={...process.env,HOME:dir,USERPROFILE:dir}
+  const {page,flags=[]}=setup?await setup(dir):{page:'examples/counter.js'}
+  execFileSync(app,[...flags,'--init-workspace',root,page],{env})
+  const child=spawn(app,[...flags,'serve','--workspace',root,'--port','0'],{env,stdio:['ignore','pipe','inherit']})
+  t.after(async()=>{
+    if(child.exitCode===null && child.signalCode===null) await new Promise(resolve=>{child.once('exit',resolve);child.kill()})
+    await rm(dir,{recursive:true,force:true,maxRetries:5})
+  })
+  const {value}=await createInterface({input:child.stdout})[Symbol.asyncIterator]().next()
+  assert.ok(value,'server exited before listening')
+  const link=new URL(value)
+  const request=(path,token,data,extra={})=>fetch(link.origin+'/api/v1/'+path,{
+    headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',...extra},
+    method:data===undefined?'GET':'POST',body:JSON.stringify(data),signal:AbortSignal.timeout(10000)
+  })
+  return {request,link,root,env}
+}
+
+test('headless workspace authenticates, streams changes, rejects stale actions and persists', {timeout:30000},async t=>{
+  const {request,link,root,env}=await launch(t)
+  const code=link.hash.slice(1)
+  assert.equal((await request('workspace',code)).status,401)
+  const {token}=await (await request('pair',code,{})).json()
+  assert.ok(token)
+  assert.equal((await request('pair',code,{})).status,401)
+  assert.equal((await request('workspace',token,undefined,{Origin:'https://untrusted.invalid'})).status,403)
+  const call=(path,data)=>request(path,token,data)
+  const client=adria(link.origin,token)
+  const pairing=await client.pairing({})
+  assert.match(execFileSync(app,['--check-connection',`${link.origin}/#${pairing.code}`],{env,encoding:'utf8',timeout:10000}),/Connected at revision/)
+  const {revision,connected}=await (await call('workspace')).json()
+  assert.equal((await client.workspace()).revision,revision)
+  const [widget]=connected.widgets
+  const stream=(await call('events')).body.pipeThrough(new TextDecoderStream()).getReader()
+  assert.match((await stream.read()).value,/data: /)
+  const action=widget.detail.column[2].onClick.script
+  assert.ok(action,JSON.stringify(widget.detail))
+  const body={id:widget.id,revision,action}
+  assert.equal((await call('actions',{...body,program:'untrusted'})).status,422)
+  const next=await (await call('actions',body)).json()
+  assert.equal(next.revision,revision+1,JSON.stringify(next.error))
+  assert.equal(next.connected.widgets[0].state.count,1)
+  assert.match((await stream.read()).value,new RegExp(`"revision":${next.revision}`))
+  await stream.cancel()
+  assert.equal((await call('actions',body)).status,409)
+  const again=(await call('events')).body.getReader()
+  assert.match(new TextDecoder().decode((await again.read()).value),new RegExp(`"revision":${next.revision}`))
+  await again.cancel()
+  assert.equal((await call('jobs',{paused:true})).status,200)
+  assert.equal((await (await call('jobs')).json()).paused,true)
+  assert.equal((await call('connections',{op:'add',kind:'local',address:'no'})).status,422)
+  assert.equal(JSON.parse(execFileSync(app,['--compile-workspace',root],{env})).widgets[0].state.count,1)
+})
+
+test('server renders through a local MCP worker and drives a persistent ACP session',{timeout:30000},async t=>{
+  const {request,link}=await launch(t,async dir=>{
+    const page=join(dir,'sample.js'),config=join(dir,'tools.json'),script=join(dir,'fixture.mjs')
+    await writeFile(script,`
+      import {createInterface} from 'node:readline'
+      for await(const line of createInterface({input:process.stdin})){
+        const {id,method,params}=JSON.parse(line)
+        if(id==null) continue
+        const result=method==='initialize'?{protocolVersion:params.protocolVersion,capabilities:{tools:{}},serverInfo:{name:'test',version:'1'}}:
+          method==='session/new'?{sessionId:'fixture'}:
+          method==='session/prompt'?{stopReason:'end_turn'}:
+          method==='tools/list'?{tools:[{name:'list',annotations:{readOnlyHint:true},inputSchema:{type:'object'}}]}:
+          {content:[{type:'text',text:'[{"name":"Ada"}]'}]}
+        if(method==='session/prompt') console.log(JSON.stringify({jsonrpc:'2.0',method:'session/update',params:{sessionId:'fixture',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'Ready'}}}}))
+        console.log(JSON.stringify({jsonrpc:'2.0',id,result}))
+      }`)
+    await mkdir(join(dir,'.adria'))
+    await writeFile(join(dir,'.adria','agents.json'),JSON.stringify({Fixture:[process.execPath,script]}))
+    await writeFile(join(dir,'.adria','selected-agent'),'Fixture')
+    await writeFile(config,JSON.stringify({mcp:{servers:{demo:{type:'local',command:[process.execPath,script]}}},apps:{sample:{read:['demo.list']}}}))
+    await writeFile(page,`export default function Sample({ui,query,tools}) {
+      return ui.resourceTable(query("rows",()=>tools.demo.list({}),{every:60,background:true}),[ui.tableColumn("name")])
+    }`)
+    return {page,flags:['--tools',config]}
+  })
+  const {token}=await (await request('pair',link.hash.slice(1),{})).json()
+  const call=async(path,data)=>(await request(path,token,data)).json()
+  const {connected,revision}=await call('workspace')
+  assert.equal(connected.widgets[0].detail.table[1][0],'Ada')
+  assert.deepEqual((await call('jobs')).apps,['sample'])
+  assert.equal(JSON.stringify(await call('connections')).includes('fixture.mjs'),false)
+  for(const prompt of ['hello','again']){
+    assert.equal((await request('session/prompt',token,{revision,prompt})).status,202)
+    let session
+    for(let i=0;i<300;i++){
+      session=await call('session')
+      if(!session.busy) break
+    }
+    assert.equal(session.busy,false)
+    assert.equal(session.agent,'Fixture')
+    assert.equal(session.messages.filter(m=>m.text==='Ready').length,prompt==='hello'?1:2,session.status)
+  }
+})
+
+test('embedded web client opens a paired workspace', {skip:!process.env.ADRIA_CHROMIUM,timeout:30000},async t=>{
+  const {chromium}=await import('@playwright/test')
+  const {link}=await launch(t)
+  const browser=await chromium.launch({executablePath:process.env.ADRIA_CHROMIUM,args:['--disable-gpu']})
+  t.after(()=>browser.close())
+  const page=await browser.newPage({reducedMotion:'reduce'})
+  page.on('pageerror',e=>console.error(e.message))
+  page.on('console',m=>{if(m.type()==='error') console.error(m.text())})
+  const res=await page.goto(link.href)
+  assert.equal(res.status(),200)
+  await page.waitForSelector('#server, #error:not([hidden])',{timeout:10000})
+  assert.equal(await page.locator('#error').textContent(),'')
+  await page.mouse.click(430,228)
+  const increment=page.getByRole('button',{name:'Increment'}).first()
+  await increment.waitFor({timeout:4000})
+  const action=page.waitForResponse(r=>r.url().endsWith('/actions'),{timeout:4000})
+  await increment.evaluate(el=>el.click())
+  assert.equal((await (await action).json()).connected.widgets[0].state.count,1)
+  await page.click('#server')
+  await page.getByText('Jobs',{exact:true}).click()
+  await page.getByText('Pause',{exact:true}).click()
+  await page.getByText('Resume',{exact:true}).waitFor()
+  await page.reload()
+  await page.waitForSelector('#server')
+  assert.equal(new URL(page.url()).hash,'')
+})

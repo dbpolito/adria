@@ -1,0 +1,247 @@
+import {start} from './host.js'
+import {chooseAttachment} from './attachment.js'
+
+const code=location.hash.slice(1)
+history.replaceState(null,'','/')
+let token=sessionStorage.getItem('adria'),load,current,pending=false,latest=0,draft,timer,selected,wakeup
+const surface=document.querySelector('#surface')
+const error=document.querySelector('#error')
+let hide
+function notice(text){
+  clearTimeout(hide)
+  error.hidden=false
+  error.textContent=text
+  hide=setTimeout(()=>error.hidden=true,6000)
+}
+async function api(path,body,auth=token){
+  const response=await fetch('/api/v1/'+path,{
+    headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json'},
+    method:body===undefined?'GET':'POST',body:JSON.stringify(body),redirect:'error'
+  })
+  const data=await response.json()
+  if(!response.ok) throw Error(data.error||`Request failed (${response.status})`)
+  return data
+}
+function install(next){
+  if(current && next.revision<current.revision) return
+  current=next
+  load(':'+JSON.stringify(next.connected),false)
+  schedule()
+}
+function schedule(){
+  clearTimeout(wakeup)
+  const id=selected,delay=current.refresh?.[id]
+  if(delay) wakeup=setTimeout(()=>{
+    if(pending || draft || document.hidden || id!==selected) return schedule()
+    commit({id,action:'mount'})
+  },Math.max(delay,300))
+}
+async function refresh(){
+  if(pending || draft || latest<=current.revision) return
+  const next=await api('workspace')
+  if(!pending && !draft && next.revision>current.revision) install(next)
+}
+async function events(){
+  for(;;){
+    try{
+      const response=await fetch('/api/v1/events',{headers:{Authorization:'Bearer '+token},redirect:'error'})
+      if(response.status===401){ notice('Session expired. Open a new pairing link.'); return }
+      if(!response.ok) throw Error('Connection lost')
+      let buffer=''
+      for await(const chunk of response.body.pipeThrough(new TextDecoderStream())){
+        buffer+=chunk
+        const entries=buffer.split('\n\n')
+        buffer=entries.pop()
+        for(const entry of entries){
+          const line=entry.split('\n').find(value=>value.startsWith('data: '))
+          if(!line) continue
+          const {revision,notice:message}=JSON.parse(line.slice(6))
+          if(message) notice(message)
+          latest=Math.max(latest,revision)
+          await refresh()
+        }
+      }
+    }catch{ notice('Reconnecting to Adria…') }
+    await new Promise(resolve=>setTimeout(resolve,1500))
+  }
+}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+async function commit(change){
+  clearTimeout(timer)
+  draft=null
+  pending=true
+  try{
+    const next=await api('actions',{revision:current.revision,...change})
+    if(change.action) install(next)
+    else { current=next; schedule() }
+  }catch(e){
+    notice(e.message)
+    // Never repeat an action whose response was lost.
+    install(await api('workspace').catch(()=>current))
+  }finally{
+    pending=false
+    refresh().catch(e=>notice(e.message))
+  }
+}
+function update(frame){
+  const {action,resultField,confirmed,bindings,layout,copySource,corner,panel,light}=frame
+  document.body.classList.toggle('light',!!light)
+  document.querySelector('#loading')?.remove()
+  if(panel==='attachment') chooseAttachment(name=>load('+'+name,false))
+  surface.style.cursor=corner?'nwse-resize':''
+  if(copySource) navigator.clipboard.writeText(copySource).catch(()=>prompt('Copy source',copySource))
+  if(selected!==frame.selected){ selected=frame.selected; schedule() }
+  if(pending) return
+  const widgets=current.connected.widgets
+  let change
+  if(selected){
+    const before=widgets.find(w=>w.id===selected)?.state||{}
+    const state=Object.fromEntries(Object.entries(bindings).filter(([key,value])=>!same(before[key],value)))
+    if(action || Object.keys(state).length) change={id:selected,state,action,resultField,confirmed}
+  }else if(layout){
+    change=layout.find(({id,position,dimensions})=>{
+      const widget=widgets.find(w=>w.id===id)
+      return widget && (!same(widget.position,position)||!same(widget.dimensions||[],dimensions))
+    })
+  }
+  if(action && change) return void commit(change)
+  if(change && !same(change,draft)){
+    clearTimeout(timer)
+    draft=change
+    timer=setTimeout(()=>commit(change),350)
+  }else if(!change && draft?.id===selected){
+    clearTimeout(timer)
+    draft=null
+  }
+}
+
+// Keep workspace administration outside the application sandbox.
+function controls(){
+  const style=document.createElement('style')
+  style.textContent=`
+    #server {position:fixed;bottom:14px;right:14px}
+    #server,dialog button,dialog input {color:inherit;background:#21243a;border:1px solid #464861;border-radius:9px;padding:9px 12px;font:inherit}
+    #server,dialog button {cursor:pointer}
+    dialog {color:#ececfa;background:#111424;border:1px solid #383953;border-radius:16px;width:min(510px,85vw);padding:20px}
+    dialog::backdrop {background:#03040b88}
+    dialog nav,dialog form,dialog section {display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
+    dialog input {flex:1;min-width:100px}
+    dialog p {white-space:pre-wrap;overflow-wrap:anywhere}
+    dialog article {max-height:48vh;overflow:auto}
+    dialog button:hover,#server:hover {background:#373451}
+    #error {z-index:10;pointer-events:none}`
+  const dialog=document.createElement('dialog')
+  dialog.innerHTML=`<nav></nav><article></article><p role="status"></p><form></form>`
+  const [nav,list,status,form]=dialog.children
+  function button(parent,label,run){
+    const el=document.createElement('button')
+    el.textContent=label
+    el.type='button'
+    el.onclick=()=>Promise.resolve().then(run).catch(e=>status.textContent=e.message)
+    parent.append(el)
+    return el
+  }
+  function line(text){
+    const el=document.createElement('p')
+    el.textContent=text
+    list.append(el)
+  }
+  let tab,timeout,model
+  async function show(name){
+    clearTimeout(timeout)
+    tab=name
+    const data=await api(name)
+    if(tab!==name || !dialog.open) return
+    list.replaceChildren()
+    status.textContent=data.status||data.notice||''
+    const send=async (path,body)=>{await api(path,body); await show(name)}
+    if(name==='session'){
+      model=data.model
+      if(!data.busy){
+        const reset=values=>send('session/new',{revision:current.revision,...values})
+        for(const [values,value,change] of [
+          [data.agents,data.agent,agent=>reset({agent})],
+          [data.models,data.model,name=>{model=name}]
+        ]){
+          if(!values.length) continue
+          const select=document.createElement('select')
+          for(const name of values) select.add(new Option(name,name,false,name===value))
+          select.onchange=()=>Promise.resolve(change(select.value)).catch(e=>status.textContent=e.message)
+          list.append(select)
+        }
+        button(list,data.readonly?'Read only':'Can edit',()=>reset({readonly:!data.readonly}))
+        button(list,'New chat',()=>reset({}))
+        if(data.undo===current.revision) button(list,'Undo',()=>send('session/undo',{revision:data.undo}))
+      }
+      for(const {role,text} of data.messages) line(`${role}: ${text}`)
+      if(data.permission){
+        line(data.permission)
+        for(const allow of [true,false]) button(list,allow?'Allow once':'Deny',()=>send('session/permission',{allow}))
+      }
+      if(data.busy) button(list,'Cancel',()=>send('session/cancel',{}))
+      list.scrollTop=list.scrollHeight
+    }else if(name==='connections'){
+      for(const row of data.report.rows){
+        line(`${row.name} · ${row.kind} · ${row.access} · ${row.read.length+row.write.length} tools`)
+        const ops=row.disabled?['enable']:['connect',row.signed?'logout':'login','scope','disable']
+        for(const op of ops) button(list,op,()=>{
+          const body={op,name:row.name}
+          if(op==='scope'){
+            const ids=prompt('Allowed app IDs, comma separated. Use * for all.',row.access==='all'?'*':row.selected.join(','))
+            if(ids===null) return
+            body.access=ids==='*'?'all':'selected'
+            body.selected=ids==='*'?[]:ids.split(',').map(id=>id.trim()).filter(Boolean)
+          }
+          return send(name,body)
+        })
+      }
+      if(data.pending) status.textContent='Waiting for the MCP server…'
+    }else{
+      line('Background jobs: '+(data.apps.join(', ')||'None scheduled'))
+      button(list,data.paused?'Resume':'Pause',()=>send('jobs',{paused:!data.paused}))
+    }
+    if(data.busy || data.pending) timeout=setTimeout(()=>show(name).catch(e=>status.textContent=e.message),500)
+  }
+  function open(name){
+    if(!dialog.open) dialog.showModal()
+    form.replaceChildren()
+    if(name==='session' || name==='connections'){
+      const agent=name==='session'
+      form.innerHTML=agent?'<input required placeholder="Ask AI"><button>Send</button>':
+        '<input required placeholder="Server name"><input required type="url" placeholder="MCP URL"><button>Add</button>'
+      form.onsubmit=async event=>{
+        event.preventDefault()
+        try{
+          if(agent) await api('session/prompt',{revision:current.revision,prompt:form[0].value,id:selected,model})
+          else await api(name,{op:'add',kind:'remote',name:form[0].value,address:form[1].value})
+          form.reset()
+          await show(name)
+        }catch(e){status.textContent=e.message}
+      }
+    }
+    return show(name)
+  }
+  for(const [label,name] of [['Ask AI','session'],['MCP','connections'],['Jobs','jobs']]) button(nav,label,()=>open(name))
+  button(nav,'Pair',async()=>{
+    const {code}=await api('pairing',{})
+    prompt('One-time link for a trusted device (valid for five minutes)',`${location.origin}/#${code}`)
+  })
+  button(nav,'Close',()=>dialog.close())
+  button(document.body,'Server',()=>open('connections')).id='server'
+  document.head.append(style)
+  document.body.append(dialog)
+}
+try{
+  if(code){
+    token=(await api('pair',{},code)).token
+    sessionStorage.setItem('adria',token)
+  }
+  const initial=await api('workspace')
+  await start({captureScroll:true,ready(scene){load=scene;install(initial)},update})
+  controls()
+  events()
+}catch(e){
+  document.querySelector('#loading')?.remove()
+  error.textContent=e.message
+  error.hidden=false
+}

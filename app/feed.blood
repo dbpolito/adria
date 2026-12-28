@@ -69,7 +69,7 @@ priv fn mount_workspace(mut s: State,reuse:Vec<str> = []) -> Option<u8> needs { 
     if !s.scripts || s.save_path.is_empty() { return .None }
     // Keep all renders private until the last page succeeds.
     let staging = State { board:s.board.clone(),executable:s.executable.clone(),scripts:true,save_path:s.save_path.clone(),revision:s.revision,
-        tool_config:s.tool_config.clone(),tool_wait:s.tool_wait,mcp:s.mcp.clone(),
+        tool_config:s.tool_config.clone(),tool_wait:s.tool_wait,mcp:s.mcp.clone(),connected:s.connected,
         tool_due:s.tool_due.clone(),background_apps:s.background_apps.clone(),bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone() }
     let worker: Option<std.sys.IoChild> = .None
     defer {

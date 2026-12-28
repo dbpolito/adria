@@ -47,6 +47,9 @@ jobs:
           git diff --exit-code -- docs examples docmd.config.json
           npx playwright install --with-deps chromium
           npm run test:visual
+          node web/embed.mjs
+          make rebuild
+          ADRIA_CHROMIUM="$(node -p "require('@playwright/test').chromium.executablePath()")" node --test scripts/service.test.mjs
       - if: failure() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:

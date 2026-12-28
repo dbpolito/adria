@@ -112,7 +112,11 @@ priv fn mcp_action(mut s:State,op:str,value:str) {
         return
     }
     if !s.mcp.form.op.is_empty() { return }
-    if op=="pause" { s.jobs_paused=!s.jobs_paused; return }
+    if op=="pause" {
+        s.jobs_paused=!s.jobs_paused
+        if s.connected { s.mcp.form.op="jobs" }
+        return
+    }
     if op=="alerts" { s.desktop_alerts=!s.desktop_alerts; return }
     if op == "name" { s.mcp.form.name = value.clone(); return }
     if op == "address" { s.mcp.form.address = value.clone(); return }

@@ -42,12 +42,13 @@ priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
                     kit.toolbar_button(mut v,"alerts",if s.desktop_alerts { "Desktop alerts: on" } else { "Desktop alerts: off" },s.desktop_alerts,.Mcp("alerts",""))
                 }
                 if !s.job_status.is_empty() { mcp_label(mut v,"job-status",s.job_status) }
+                if s.connected { kit.toolbar_button(mut v,"pair","Copy pairing link",false,.Mcp("pair","")) }
                 mcp_label(mut v,"alert-info","Desktop alerts can show app messages on your lock screen.")
                 mcp_label(mut v,"scope",if s.save_path.is_empty() { "Connections for this canvas" } else { "Connections for ${s.save_path}" })
                 v.scroll("list",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
                     if p.report.rows.is_empty() {
                         v.text("empty","No servers configured",kit.font(mut v,16.0,kit.INK,true))
-                        mcp_label(mut v,"intro","Add a remote MCP URL or a local command, then connect to discover tools.")
+                        mcp_label(mut v,"intro",if s.connected { "Add a remote MCP URL or configure a local command on the server." } else { "Add a remote MCP URL or a local command, then connect to discover tools." })
                     }
                     for server in p.report.rows {
                         let box = v.style(ui.Style { bg:.Some(kit.ink(0x1b1d21)),radius:10.0,pad:ui.Insets.all(12.0) })
@@ -69,7 +70,7 @@ priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
                 v.scroll("new",ui.Box { h:.Fill,gap:12.0 }) { mut v =>
                     v.row("type",ui.Box { gap:8.0 }) { mut v =>
                         kit.toolbar_button(mut v,"remote","Remote HTTP",remote,.Mcp("kind","remote"))
-                        kit.toolbar_button(mut v,"local","Local stdio",!remote,.Mcp("kind","local"))
+                        if !s.connected { kit.toolbar_button(mut v,"local","Local stdio",!remote,.Mcp("kind","local")) }
                     }
                     mcp_label(mut v,"alias","Server name · used in tools.<name>")
                     mcp_field(mut v,"name","e.g. linear",p.form.name)

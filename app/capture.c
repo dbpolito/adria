@@ -4,6 +4,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+
+int32_t adria_web_asset(const uint8_t *path,size_t len,uint8_t *out,size_t cap) {
+#if __has_include("../.adria-build/web.h")
+#include "../.adria-build/web.h"
+#endif
+    return 0;
+}
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>

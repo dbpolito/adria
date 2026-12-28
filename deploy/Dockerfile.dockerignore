@@ -1,0 +1,5 @@
+**
+!adria
+!.linux/
+!.linux/lib/
+!.linux/lib/libwgpu_native.so
