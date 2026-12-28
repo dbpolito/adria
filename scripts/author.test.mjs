@@ -96,6 +96,40 @@ export const defaults = {"note":"start"}`
   }
 })
 
+test('offline query fixtures reach validation, layout, screenshots and isolated actions',async t=>{
+  const root=await workspace(t)
+  const {call,request}=await client(t,root)
+  const source=`export default function Inbox({ui,query,tools,state,literal}) {
+    if(!tools?.support?.list) return ui.text("Disconnected")
+    const tickets=query("tickets",()=>{ throw Error("Loader ran") })
+    if(tickets.error) return ui.text(tickets.error)
+    if(tickets.loading) return ui.text("Loading")
+    return ui.column(ui.button("Try tool").key("write").onClick(()=>tools.support.list()),
+      ui.virtualList(tickets.data,row=>ui.text(row.subject)).virtual(["subject"]).key("inbox")
+        .onItemClick(ticket=>{state.selected=ticket.id;return ui.drawer(ui.text(literal(ticket.subject))).secondary("Close")}))
+  }
+export const defaults = {"selected":""}`
+  const fixtures={tools:['support.list'],queries:{tickets:{data:[{id:'α / 9',subject:'Test ticket'}]}}}
+  const validation=await call('validate_app',{source,fixtures})
+  assert.deepEqual(validation.widget.detail.column[1].lists[0].items,[['Test ticket']])
+  const {id}=await call('create_app',{source,revision:1})
+  const render=async queries=>(await call('render_app',{id,fixtures:{...fixtures,queries}})).widget.detail
+  assert.equal((await render({})).text,'Loading')
+  assert.equal((await render({tickets:{error:'Unavailable'}})).text,'Unavailable')
+  assert.equal((await call('inspect_layout',{id,width:420,fixtures})).width,420)
+  if(process.env.ADRIA_TEST_CAPTURE){
+    const reply=await request('tools/call',{name:'screenshot_app',arguments:{id,fixtures}})
+    assert.equal(reply.content[0].mimeType,'image/png')
+  }
+  const result=await call('simulate_action',{id,fixtures,action:'onItemClick:inbox:0:0'})
+  assert.equal(result.widget.state.selected,'α / 9')
+  assert.equal(result.cardDialog.drawer[0].text,'Test ticket')
+  await assert.rejects(call('simulate_action',{id,fixtures,action:'onClick:write'}),/Offline fixtures/)
+  assert.equal((await call('get_state',{id})).state.selected,'')
+  assert.equal((await call('render_app',{id})).widget.detail.text,'Disconnected')
+  await assert.rejects(call('update_state',{id,revision:2,state:{},fixtures}))
+})
+
 test('simulate a custom list drop by index without saving changes',async t=>{
   const {call}=await client(t,await workspace(t))
   const source=`export default function Queue({ui,state}){

@@ -226,6 +226,19 @@ stay deferred. Additional checks run with external tools disabled:
   icons, media, fonts and overlapping layers can differ. Images may show private
   data. The viewport defaults to 1080 × 790; pass `width` and `height` to resize.
 
+For offline checks, `validate_app`, `render_app`, `simulate_action`,
+`inspect_layout` and `screenshot_app` accept an optional `fixtures` argument:
+
+```json
+{"tools":["support.list"],"queries":{"tickets":{"data":[{"subject":"Late shipment"}]}}}
+```
+
+Supply synthetic results keyed by the exact query key after the loader's
+transformation. Use `{"error":"Offline"}` for failure or omit the key for
+loading. `queries` is required. Optional tool names satisfy presence checks
+only. The sandbox skips loaders and rejects tool calls. Fixtures expire after
+one call; they cannot grant access, confirm writes or be supplied on saves.
+
 Check live services in the desktop. With `list_connections` and `describe_tool`,
 omit `id` to inspect default grants for a future app. Supply a saved ID to
 check its effective grants. Tool paths use `server.tool` without a `tools.` prefix.

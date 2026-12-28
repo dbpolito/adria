@@ -116,6 +116,8 @@ Persist: adria --init-workspace Team counter.js
 Open: adria --workspace Team
 
 With MCP: get_canvas → validate_app → create_app or update_app → render_app.
+For connected apps, see integrations for offline query fixtures. Check populated
+and empty states, simulate actions and inspect narrow and wide layouts.
 Supply the current workspace revision on every write. Read guide skill for the full workflow.
 
 adria guide list            Browse topics

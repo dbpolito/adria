@@ -343,7 +343,9 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
     if root=="Adria.workspace" && !(std.sys.Fs.exists(root) ?? true) && !(std.sys.Fs.exists("examples/apps.json") ?? false) {
         root="./Adria.workspace"
     }
-    if workspace_command(["--workspace",root.clone()],mut s) is .Some(code) { return code }
+    let worker:Option<std.sys.IoChild>=.None
+    defer { if move worker is .Some(child) { std.sys.IoChild.abort(move child) } }
+    if open_workspace(["--workspace",root.clone()],mut s,mut worker) is .Some(code) { return code }
     let secret=std.sys.Random.bytes(32) ?? return 1
     let code=std.sys.Random.bytes(32) ?? return 1
     let server=Service { host:"127.0.0.1:$port",token:std.enc.base64_str(secret.view_of(),.UrlNoPad),
@@ -365,7 +367,6 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
     }
     let sockets:Vec<std.os.Fd>=[]
     let peers:Vec<Peer>=[]
-    let worker:Option<std.sys.IoChild>=.None
     let local:Option<std.sys.IoChild>=.None
     let generation:Option<std.sys.IoChild>=.None
     let management:Option<std.sys.IoChild>=.None
@@ -373,7 +374,6 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
     let background:Option<State>=.None
     defer {
         for socket in move sockets { std.sys.Net.close_quiet(move socket) }
-        if move worker is .Some(child) { std.sys.IoChild.abort(move child) }
         if move local is .Some(child) { std.sys.IoChild.abort(move child) }
         if move generation is .Some(child) { std.sys.IoChild.abort(move child) }
         if move management is .Some(child) { std.sys.IoChild.abort(move child) }

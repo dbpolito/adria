@@ -1,4 +1,4 @@
-const {widgets,id,event} = JSON.parse(inputJSON)
+const {widgets,id,event,answers,fixtures} = JSON.parse(inputJSON)
 const widget = key => widgets.find(w => w.id === key)
 const {state,initialState} = widget(id)
 const update = (fields, target=id) => ({update:target, ...fields})

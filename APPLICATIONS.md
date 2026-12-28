@@ -295,6 +295,13 @@ methods require a write grant and send a JSON body. Use HTTPS or loopback HTTP.
 Only grant `read` for operations safe to repeat. Adria checks arguments against
 input schemas. MCP results prefer `structuredContent`, then JSON or plain text.
 
+In authoring MCP, test the example below with synthetic data:
+`fixtures: {tools:["inventory.list","support.open_ticket"],queries:{orders:{data:[]}}}`.
+Use this on `validate_app`, `render_app`, `simulate_action`, `inspect_layout`
+or `screenshot_app`. Match the loader's return value, here the extracted
+array. Also try populated data, `{error:"Offline"}` and an omitted query key
+for loading. Fixtures skip loaders, block tool calls and never persist.
+
 ```js
 export default function Orders({ui, query, tools}) {
   if (!query || !tools?.inventory?.list || !tools?.support?.open_ticket) {

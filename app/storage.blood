@@ -374,6 +374,13 @@ priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
 
 priv fn workspace_command(args:Vec<str>,mut s:State) -> Option<u8>
     needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } {
+    let tools:Option<std.sys.IoChild> = .None
+    defer { if move tools is .Some(child) { std.sys.IoChild.abort(move child) } }
+    open_workspace(args,mut s,mut tools)
+}
+
+priv fn open_workspace(args:Vec<str>,mut s:State,mut tools:Option<std.sys.IoChild>) -> Option<u8>
+    needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } {
     let mode = args[0]
     let root = args[1].clone()
     let examples = mode == "--init-examples"
@@ -398,7 +405,7 @@ priv fn workspace_command(args:Vec<str>,mut s:State) -> Option<u8>
             let source = s.board.widgets[i].program.clone()
             enable_learn_example(mut s,source)
         }
-        if mount_workspace(mut s) is .Some(status) { return .Some(status) }
+        if mount_with_tools(mut s,[],mut tools) is .Some(status) { return .Some(status) }
         s.saved = board_json(s.board)
         if s.revision > 0 && !s.pending_db.is_empty() {
             let snapshot = s.saved.clone()

@@ -1,6 +1,6 @@
 // Opt-in: each case sends a prompt to a real ACP model. No user workspace.
 import {spawn,execFile} from "node:child_process"
-import {mkdtemp,writeFile,rm,readFile,glob} from "node:fs/promises"
+import {mkdtemp,mkdir,writeFile,rm,readFile,glob} from "node:fs/promises"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
 import {createInterface} from "node:readline"
@@ -8,9 +8,11 @@ import {createServer} from "node:http"
 import {promisify} from "node:util"
 import {DatabaseSync} from "node:sqlite"
 import {app} from "./native.mjs"
+import {flows,fixture,checkFlow} from "./benchmark-flows.mjs"
 
 const run=promisify(execFile)
 const replay=process.env.ADRIA_BENCH_REPLAY
+const out=process.env.ADRIA_BENCH_OUT
 const model=replay?"replay":process.env.ADRIA_MODEL
 const command=JSON.parse(process.env.ADRIA_ACP??'["opencode","acp"]')
 const seed=`export default function Counter({ui,state}) {
@@ -19,6 +21,7 @@ const seed=`export default function Counter({ui,state}) {
 export const defaults = {"count":0}`
 const board="Build a Linear issue board (id board) using the granted linear.issues read tool. Its response is {issues:[{id,title,status,assignee,priority}]}. Show all issues on opening, searchable, grouped by status, with details on click, continuous scrolling, draggable cards and draggable column headers. Keep moves local. "
 const tasks={
+  ...flows,
   kanban:board+"Use ui.kanban.",
   custom:board+"Compose custom cards and columns without ui.kanban or its compact bound alias.",
   crm:"Build CRM (id crm), with SQLite companies and contacts linked by a foreign key. Seed a company named Northwind and one contact, show the company on the first screen and add an interactive contact form.",
@@ -28,7 +31,7 @@ const tasks={
   repair:"Diagnose the existing Counter. It fails to render. Fix the invalid modifier in place while keeping the count, Items label and Add action."
 }
 const selected=process.argv.slice(2)
-if(!model || !selected.length || selected.some(k=>!Object.hasOwn(tasks,k) || replay && !["kanban","custom"].includes(k))) {
+if(!model || !selected.length || selected.some(k=>!Object.hasOwn(tasks,k) || replay && !["kanban","custom"].includes(k) && !Object.hasOwn(flows,k))) {
   console.error("ADRIA_MODEL=provider/model node scripts/benchmark-agents.mjs "+Object.keys(tasks).join(" "))
   process.exit(2)
 }
@@ -44,6 +47,7 @@ async function turn(cwd,root,config,prompt,stats) {
   const timer=setTimeout(()=>child.kill(),300000)
   child.stdin.on("error",()=>{})
   let seq=0
+  const calls=new Map()
   async function request(method,params) {
     send({id:++seq,method,params})
     for(;;) {
@@ -57,9 +61,24 @@ async function turn(cwd,root,config,prompt,stats) {
         const u=msg.params.update
         if(u.sessionUpdate==="tool_call") {
           stats.calls++
-          stats.trace.push(u.title?.split(/[\s(]/)[0])
+          const tool=u.title?.split(/[\s(]/)[0]??"unknown"
+          calls.set(u.toolCallId,stats.trace.length)
+          stats.trace.push(tool)
         }
-        if(u.sessionUpdate==="tool_call_update" && u.status==="failed") stats.failures++
+        const i=calls.get(u.toolCallId)
+        if(i!==undefined){
+          const tool=stats.trace[i].split(":")[0]
+          // Keep lookup names and failure locations, not prompts or tool bodies.
+          const subject=/get_guide$/.test(tool)?u.rawInput?.topic:
+            /describe_component$|get_example$/.test(tool)?u.rawInput?.name:
+            /describe_tool$/.test(tool)?u.rawInput?.path:undefined
+          if(typeof subject==="string") stats.trace[i]=tool+":"+subject.slice(0,80)
+          if(u.rawInput?.fixtures && !stats.fixtureCalls.includes(i+1)) stats.fixtureCalls.push(i+1)
+          if(u.status==="failed"){
+            stats.failures++
+            stats.failedCalls.push(i+1)
+          }
+        }
       } else if(msg.id===seq) {
         if(msg.error) throw Error(`${method}: ${msg.error.message.slice(0,200)}`)
         return msg.result
@@ -153,18 +172,26 @@ async function checkBoard(w,config,issues,stats) {
 async function benchmark(name) {
   const cwd=await mkdtemp(join(tmpdir(),"adria-bench-"))
   const root=join(cwd,"team"), config=join(cwd,"tools.json"), counter=join(cwd,"counter.js")
-  const stats={name,model,calls:0,failures:0,passed:false,trace:[]}
+  const stats={name,model,calls:0,failures:0,failedCalls:[],fixtureCalls:[],passed:false,trace:[]}
   const isBoard=name==="kanban" || name==="custom"
+  const flow=Object.hasOwn(flows,name)?fixture(name):null
   const issues=Array.from({length:180},(_,i)=>({id:`LIN-${i+1}`,title:`Sync issue ${i+1}`,status:["Inbox","Doing","Done"][i%3],assignee:"Ana",priority:"High"}))
   const start=Date.now()
   const server=createServer((req,res)=>{
+    if(flow) return flow.handle(req,res)
     res.writeHead(200,{"Content-Type":"application/json"})
     res.end(JSON.stringify({issues:isBoard?issues:[{id:"LIN-12",title:"Test inbox sync"}]}))
   })
   try {
     await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve))
     const api={linear:{issues:{url:`http://127.0.0.1:${server.address().port}/issues`,inputSchema:{type:"object",properties:{}}}}}
-    await writeFile(config,JSON.stringify(name==="issues"||isBoard?{api,apps:{"*":{read:["linear.issues"]},[isBoard?"board":"issues"]:{read:["linear.issues"]}}}:{apps:{}}))
+    await writeFile(config,JSON.stringify(flow?.config(`http://127.0.0.1:${server.address().port}`)??(name==="issues"||isBoard?{api,apps:{"*":{read:["linear.issues"]},[isBoard?"board":"issues"]:{read:["linear.issues"]}}}:{apps:{}})))
+    if(replay && flow) {
+      await run(app,["--init-workspace",root],{cwd})
+      await checkFlow({name,flow,root,config,replay,out,stats})
+      stats.passed=Object.values(stats.checks).every(Boolean)
+      return stats
+    }
     if(replay) {
       const [widget]=JSON.parse(await readFile(join(replay,name+".json"),"utf8")).widgets
       await checkBoard(widget,config,issues,stats)
@@ -181,9 +208,9 @@ async function benchmark(name) {
       if(name==="repair") await writeFile(join(root,"apps/counter/index.js"),seed.replace("state.count),","state.count).missingModifier(true),"))
     }
     await turn(cwd,root,config,tasks[name],stats)
-    if(isBoard && process.env.ADRIA_BENCH_OUT) {
+    if(process.env.ADRIA_BENCH_OUT) {
       const files={}
-      for await(const path of glob("apps/**/*.js",{cwd:root})) files[path]=await readFile(join(root,path),"utf8")
+      for await(const path of glob("apps/**/*.js",{cwd:root})) files[path.replaceAll("\\","/")]=await readFile(join(root,path),"utf8")
       await writeFile(join(process.env.ADRIA_BENCH_OUT,name+".sources.json"),JSON.stringify(files,null,2))
     }
     const {stdout}=await run(app,["--tools",config,"--compile-workspace",root],{cwd,timeout:30000})
@@ -201,17 +228,23 @@ async function benchmark(name) {
         repair:()=>[w.id==="counter",w.state.count===37,/Items/.test(detail),/Add/.test(detail)]
       }
       if(process.env.ADRIA_BENCH_OUT) await writeFile(join(process.env.ADRIA_BENCH_OUT,name+".json"),stdout)
-      if(isBoard) await checkBoard(w,config,issues,stats)
+      if(flow) await checkFlow({name,flow,root,config,out,stats})
+      else if(isBoard) await checkBoard(w,config,issues,stats)
       else stats.checks=checks[name]()
       stats.passed=Object.values(stats.checks).every(Boolean)
     } finally {db.close()}
   } catch(e) {stats.error=e.message.slice(0,240)}
-  finally {server.close();await rm(cwd,{recursive:true,force:true,maxRetries:4})}
-  stats.seconds=(Date.now()-start)/1000
+  finally {
+    server.close()
+    await rm(cwd,{recursive:true,force:true,maxRetries:4})
+    stats.seconds=(Date.now()-start)/1000
+  }
   return stats
 }
+if(out) await mkdir(out,{recursive:true})
 for(const name of selected) {
   const stats=await benchmark(name)
   console.log(JSON.stringify(stats))
+  if(out) await writeFile(join(out,name+".report.json"),JSON.stringify(stats,null,2)+"\n")
   if(!stats.passed) process.exitCode=1
 }

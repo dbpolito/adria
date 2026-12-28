@@ -296,13 +296,17 @@ priv fn page_trail(w:kit.Widget,i:u64,width:f32,mut v:ui.View<Msg>) {
     v.text_box("current",path[last],.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
 }
 
+priv fn detail_width(width:f32,maximum:f32) -> f32 {
+    std.num.min(maximum,width - if width<700.0 { 36.0 } else { 80.0 })
+}
+
 priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     let w = s.board.widgets[i]
     let t = w.theme
     let opacity = ease(std.num.clamp((s.progress - 0.5) / 0.3, 0.0, 1.0))
     let gallery: Option<str> = if s.inspect { .None } else { gallery_component(s,w) }
     let max_width = if gallery.is_some() { 880.0 } else { 1120.0 }
-    let margin = std.num.max(if width < 700.0 { 18.0 } else { 40.0 },(width - max_width) * 0.5)
+    let margin = (width-detail_width(width,max_width))*0.5
     v.col("detail", ui.Box { h: .Fill, style: v.style(ui.Style { opacity,bg:.Some(kit.ink(t.paper)) }) }) { mut v =>
         if !chat_visible(s) && s.overlay.is_none() && s.pending_action.is_none() {
             if !w.program.is_empty() { v.key(.Char { ch:'i' },ui.Mods { cmd:true },.Inspect) }

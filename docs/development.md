@@ -162,6 +162,30 @@ search, details, card moves and column order. These checks expect the
 fixture titles in the rendered cards and the first input to search them.
 Use the tool trace and saved sources to investigate failures.
 
+Run four additional workflows, then replay their saved source in fresh
+workspaces without model calls:
+
+```sh
+ADRIA_MODEL=provider/model ADRIA_BENCH_OUT=./results node scripts/benchmark-agents.mjs stock invoice inbox approval
+ADRIA_BENCH_REPLAY=./results ADRIA_BENCH_OUT=./review node scripts/benchmark-agents.mjs stock invoice inbox approval
+```
+
+The evaluator drives the local workspace server using rendered controls:
+
+| Case | Checks |
+| --- | --- |
+| stock | SQLite seeds, selling to zero, restocking, restart |
+| invoice | Fractional hours, half-cent tax, invalid inputs, clearing |
+| inbox | 240 tickets, case-insensitive search, drawer identity, empty results, changed data on refresh |
+| approval | Confirmation, zero unconfirmed writes, business failure, retry payload, restart |
+
+Reports include individual checks, timings and layout warnings at 420 and
+1080 pixels. Review PNGs separately. Screenshots disable external tools.
+For the inbox, the evaluator tries synthetic `tickets` query results and
+reports `preview: "offline"` if it cannot populate the view. A failed selector may
+mean a different control or label was used; inspect the source before
+attributing the failure to the app. Keep output directories private.
+
 GitHub Actions builds Linux, macOS and Windows. To enable publishing on pushes
 to `main`, configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID`
 and a scoped `CLOUDFLARE_API_TOKEN`, and set the repository variable

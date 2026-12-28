@@ -33,6 +33,15 @@ views with `inspect_layout({id,width:420})`. For visual tasks, use
 accepts images and the user permits sharing the visible data. These checks
 disable remote tools. Verify live integrations separately.
 
+For query pages, pass the same `fixtures` to `validate_app`, `render_app`,
+`simulate_action`, `inspect_layout` and `screenshot_app`. If the loader for
+`query("tickets", loader)` extracts an array, use
+`{"tools":["support.list"],"queries":{"tickets":{"data":[{"subject":"Late shipment"}]}}}`.
+Check `data:[]`, an `error` string and a missing key (loading). Use synthetic
+values only. Tool names satisfy presence checks; loaders and remote calls
+are disabled. Omit fixtures on writes. Check wrapping at 420 and 1080 pixels
+before changing a layout based on a warning.
+
 On a revision conflict, reread the canvas and affected files, merge and
 revalidate. If a write reports `saved: true, notified: false`, the change
 is on disk. Reopen the workspace to refresh the window. Avoid replaying it.

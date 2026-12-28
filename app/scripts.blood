@@ -22,7 +22,6 @@ priv struct Exchange {
     app:str = ""
 }
 
-@derive(Copy)
 priv struct ToolRequest {
     background: bool = false
     confirmed: bool = false
@@ -30,6 +29,7 @@ priv struct ToolRequest {
     wait: bool = false
     initial: bool = false
     live:bool = false
+    fixtures:str = ""
 }
 
 priv fn script_input(board: Board,index: u64,action: str,result_field: str,answers:Vec<str>,bound:Vec<BoundTable>,options:ToolRequest = ToolRequest {}) -> Vec<u8> {
@@ -43,6 +43,7 @@ priv fn script_input(board: Board,index: u64,action: str,result_field: str,answe
     if options.catalog { input.field_bool("catalog",true) }
     if options.wait { input.field_bool("wait",true) }
     if options.live { input.field_bool("live",true) }
+    if !options.fixtures.is_empty() { input.field_raw("fixtures",options.fixtures) ?? () }
     if options.initial && !options.wait { input.field_bool("defer",true) }
     input.key("answers")
     input.begin_array()
@@ -155,7 +156,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
     }
     if s.exchange.request.is_empty() {
         let options = ToolRequest { confirmed:s.tool_confirmed,catalog:s.inspect && s.code.part == "Tools",
-            wait:s.tool_wait,initial:s.draft.is_some(),background:s.background_read,live:s.connected }
+            wait:s.tool_wait,initial:s.draft.is_some(),background:s.background_read,live:s.connected,fixtures:s.query_fixtures.clone() }
         let bytes = if s.draft is .Some((board,index)) {
                 s.exchange.app = board.widgets[index].id.clone()
                 script_input(board,index,"mount","",s.exchange.answers,s.bound_tables,options)
@@ -170,7 +171,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
     }
     let page = if s.draft is .Some((draft,i)) { named_page_program(draft.widgets[i].program) }
         else if s.selected is .Some(i) { named_page_program(s.board.widgets[i].program) } else { false }
-    let connected = page && s.result_field.is_empty() && tools_enabled(s,s.exchange.app)
+    let connected = page && s.query_fixtures.is_empty() && s.result_field.is_empty() && tools_enabled(s,s.exchange.app)
     if connected != s.tool_worker {
         let previous = std.mem.replace(mut worker,.None)
         if move previous is .Some(stale) { std.sys.IoChild.abort(move stale) }

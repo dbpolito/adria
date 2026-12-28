@@ -34,13 +34,16 @@ tool("update_widget","Patch a declarative widget's title, color, preview, compac
 tool("get_state","Read an app's live UI bindings, which can contain private drafts.",{id},["id"])
 tool("update_state","Patch live UI bindings and validate the resulting widget.",{id,state:object},["id","state"],true)
 tool("database_schema","Read the app's SQLite table definitions and applied migration filenames.",{id},["id"])
-tool("validate_app","Test a proposed create or update in memory. Omit id for a new page. Returns the rendered widget without saving.",{id,source,files})
-tool("render_app","Mount a saved app and inspect its component tree and state. External queries are deferred.",{id},["id"])
+const fixtures={type:"object",additionalProperties:false,required:["queries"],
+  description:'Offline query results after transformation, e.g. {"tools":["support.list"],"queries":{"tickets":{"data":[{"id":"T1"}]}}}. Supply only synthetic data. Tool names satisfy presence checks; calls and loaders never run.',
+  properties:{tools:{type:"array",items:string},queries:{type:"object",additionalProperties:{type:"object",properties:{data:{},error:string},additionalProperties:false}}}}
+tool("validate_app","Test a proposed create or update in memory. Omit id for a new page. Returns the rendered widget without saving.",{id,source,files,fixtures})
+tool("render_app","Mount a saved app and inspect its component tree and state. External queries are deferred. Use fixtures for populated, empty or failed reads.",{id,fixtures},["id"])
 const viewport={width:{type:"integer",minimum:360,maximum:1600},height:{type:"integer",minimum:360,maximum:1200}}
-tool("simulate_action","Run a script callback from render_app with optional temporary bindings. Append :index to onCardClick, :column:row to onItemClick, :from:to to onColumnMove or :source:from:target:to to onMove or onCardMove (zero-based indices). No saves, external tools or confirmed writes.",{id,action:string,state:object},["id","action"])
+tool("simulate_action","Run a script callback from render_app with optional temporary bindings. Append :index to onCardClick, :column:row to onItemClick, :from:to to onColumnMove or :source:from:target:to to onMove or onCardMove (zero-based indices). No saves, external tools or confirmed writes.",{id,action:string,state:object,fixtures},["id","action"])
 tool("get_errors","Mount each saved page in isolation and report current render errors without external tools.",{id})
-tool("inspect_layout","Estimate wrapping and width constraints for a saved page at a viewport size.",{id,...viewport},["id"])
-tool("screenshot_app","Render a saved app as a PNG with external tools disabled. May include private bindings.",{id,...viewport},["id"])
+tool("inspect_layout","Estimate wrapping and width constraints for a saved page at a viewport size. Wrapping and padding warnings are advisory.",{id,...viewport,fixtures},["id"])
+tool("screenshot_app","Render a saved app as a PNG with external tools disabled. May include private bindings.",{id,...viewport,fixtures},["id"])
 tool("screenshot_canvas","Render the workspace as a PNG with external tools disabled. May include private bindings.",viewport)
 tool("list_connections","List configured connection names, status and effective tool grants for an app; omit id for a new app.",{id})
 tool("describe_tool","Discover the schema of one granted tool, e.g. linear.list_issues. Contacts its server without calling the tool.",{id,path:string},["path"])

@@ -1,6 +1,21 @@
 // Compiled into the Blood worker. Handler closures never leave the VM.
 function renderPage(Page, context) {
-  const {state,event,widget,update,batch,literal,tools,query,search} = context
+  const {state,event,widget,update,batch,literal,search,fixtures} = context
+  let {tools,query}=context
+  if(fixtures){
+    tools=Object.create(null)
+    for(const path of fixtures.tools??[]){
+      const names=path.split(".")
+      if(names.length!==2 || !names.every(Boolean)) throw Error("Use namespace.tool for fixture names")
+      tools[names[0]]??=Object.create(null)
+      tools[names[0]][names[1]]=()=>{throw Error("Offline fixtures cannot call tools")}
+    }
+    const refreshed=new Set()
+    query=key=>{
+      const item=Object.hasOwn(fixtures.queries,key)?fixtures.queries[key]:undefined
+      return {loading:!item || refreshed.has(key),data:item?.data,error:item?.error,refresh:()=>refreshed.add(key)}
+    }
+  }
   // Capture before handlers run, even when the request omits an equal baseline.
   const baseline = JSON.stringify(context.initialState ?? state)
   function hydrate(initial,saved) {

@@ -80,6 +80,7 @@ priv struct State {
     mcp: McpPanel = McpPanel {}
     tool_worker: bool = false
     tool_wait: bool = false
+    query_fixtures:str = ""
     tool_confirmed: bool = false
     tool_due: Map<str,u64> = Map.new()
     background_apps: Map<str,bool> = Map.new()

@@ -43,6 +43,9 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
     snapshot.begin_object()
     snapshot.field_str("id",id)
     snapshot.field_str("event",event)
+    if doc.get_field("fixtures")? is .Some(fixtures) {
+        snapshot.field_raw("fixtures",std.json.Value.parse_bytes(fixtures.raw()?)?.encode())?
+    }
     if doc.get_field("answers")? is .Some(answers) {
         snapshot.field_raw("answers",std.json.Value.parse_bytes(answers.raw()?)?.encode())?
     }
@@ -105,7 +108,7 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
         }
         files.push("]")
         source.push(sdk())
-        source.push("\ntry { return JSON.stringify(renderPage((${code[15..code.len()]}\n),{state,initialState,event,widget,update,batch,literal,files:$files,answers:JSON.parse(inputJSON).answers})) } catch(e) { if(e?.request) return '@'+JSON.stringify(e.request); throw e }")
+        source.push("\ntry { return JSON.stringify(renderPage((${code[15..code.len()]}\n),{state,initialState,event,widget,update,batch,literal,files:$files,answers,fixtures})) } catch(e) { if(e?.request) return '@'+JSON.stringify(e.request); throw e }")
     } else {
         source.push("\nlet actionNotice; const notify=(message,body)=>{actionNotice=notificationText(message,body)}\nconst result=(()=>{\n$code\n})(); if(actionNotice===undefined) return JSON.stringify(result) ?? 'null'\nreturn JSON.stringify({patches:result?.patches??[result??update({})],notification:actionNotice})")
     }

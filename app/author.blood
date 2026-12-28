@@ -329,7 +329,8 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
             }
             return "{\"revision\":${s.revision},\"errors\":[${std.text.join(errors,",")}]}"
         }
-        if op!="simulate_action" && op!="inspect_layout" { init_mcp(mut s,scope) }
+        s.query_fixtures=author_fixtures(args)?
+        if s.query_fixtures.is_empty() && op!="simulate_action" && op!="inspect_layout" { init_mcp(mut s,scope) }
         if kit.one_of(op,["render_app","update_state","simulate_action","inspect_layout"]) {
             let i = index ?? fail kit.InvalidBoard {}
             if op=="update_state" || (op=="simulate_action" && args.get_field("state")?.is_some()) {
@@ -391,7 +392,7 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
                 let r=issue.rect
                 warnings.push("${issue.detail} at (${r.x},${r.y}) size ${r.w} × ${r.h}")
             }
-            layout_warnings(s.board.widgets[i].detail,"detail",width-64.0,mut warnings)
+            layout_warnings(s.board.widgets[i].detail,"detail",detail_width(width,1120.0)-8.0,mut warnings)
             return "{\"revision\":${s.revision},\"width\":$width,\"height\":$height,\"warnings\":${std.json.encode(warnings)}}"
         }
         if op=="create_app" || op=="duplicate_app" {
@@ -429,6 +430,18 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
     "{\"revision\":${s.revision},\"id\":${std.json.encode(target)},\"saved\":true,\"notified\":$notified}"
 }
 
+priv fn author_fixtures(args:std.json.Cursor) -> str fails { std.json.Bad,kit.InvalidBoard } {
+    let .Some(value)=args.get_field("fixtures")? else { return "" }
+    keys(value,["tools","queries"])?
+    let queries=value.field("queries")?
+    while queries.next_field()? is .Some(entry) {
+        keys(entry.value,["data","error"])?
+        let _=entry.value.str_or("error","")?
+    }
+    if value.get_field("tools")? is .Some(tools) { let _=tools.decode<Vec<str>>()? }
+    raw(value)?
+}
+
 priv fn viewport(args:std.json.Cursor) -> (f32,f32) fails { std.json.Bad,kit.InvalidBoard } {
     let width=args.i64_or("width",1080)?
     let height=args.i64_or("height",790)?
@@ -445,6 +458,7 @@ priv fn author_screenshot(host:AuthorHost,args:std.json.Cursor,app:bool) -> str
     s.camera.width=width
     s.camera.height=height
     if app {
+        s.query_fixtures=author_fixtures(args)?
         let i=find_widget(s.board,args.field("id")?.as_str()?) ?? fail kit.InvalidBoard { message:"Unknown app." }
         if named_page_program(s.board.widgets[i].program) {
             let draft=s.board.clone()
