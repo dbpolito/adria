@@ -205,6 +205,38 @@ reports `preview: "offline"` if it cannot populate the view. A failed selector m
 mean a different control or label was used; inspect the source before
 attributing the failure to the app. Keep output directories private.
 
+### Compare benchmark runs
+
+Use a separate directory per model, ACP command and run. Set `ADRIA_ACP`
+to a JSON argument array (default `["opencode","acp"]`). The adapter must
+accept an MCP server on session creation and expose a model configuration
+option. Use trusted harnesses with their own sandbox. The client declines
+permission requests; only OpenCode gets a generated permissions file.
+
+```sh
+ADRIA_DASHBOARD=Benchmarks.js node scripts/benchmark-dashboard.mjs results review > summary.json
+./adria --page Benchmarks.js
+```
+
+The dashboard compares up to 100 `*.report.json` files, ordered by directory
+argument and filename. It includes only summary data. Filter by run, model,
+harness or case. Compare generation and offline replay separately. The
+preservation and safeguards columns count relevant assertions that ran;
+missing checks are unscored. A passed check does not establish full security
+or accessibility. Review the screenshots for visual quality.
+
+Optional `ADRIA_BENCH_RATES` maps model IDs to USD per million tokens, e.g.
+`{"example/model":{"inputTokens":1,"outputTokens":4,"cachedReadTokens":0.1}}`.
+Use the provider's accounting conventions. Only listed categories contribute.
+Absent rates or missing usage leave cost unknown. Timing includes evaluation.
+
+In the December 28 CRM trial, OpenCode used 65 calls (3 failures, 8,902 output
+tokens) with `openai/gpt-6.3-astra` and 68 calls (1 failure, 7,888 output tokens)
+with `openai/gpt-6.2-sol`. The original scoring required a particular foreign
+key name and split component. After correcting those assumptions both saved
+sequences passed 61/61 replay checks. Each had three narrow-screen wrap
+warnings across twelve views. This is one run per model.
+
 GitHub Actions builds Linux, macOS and Windows. To enable publishing on pushes
 to `main`, configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID`
 and a scoped `CLOUDFLARE_API_TOKEN`, and set the repository variable

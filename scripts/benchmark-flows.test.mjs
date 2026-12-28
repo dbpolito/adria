@@ -5,6 +5,27 @@ import {promisify} from "node:util"
 import {execFile} from "node:child_process"
 import {join} from "node:path"
 import {tmpdir} from "node:os"
+import {dashboard,summarize} from "./benchmark-dashboard.mjs"
+import {app} from "./native.mjs"
+
+test("benchmark dashboard separates missing costs from zero and aggregates each turn once",async t=>{
+  const turn={checks:{draft:true,rollback:true},usage:{outputTokens:500},layouts:{420:{warnings:["private"],detailNodes:8}}}
+  const report={name:"journey",model:"demo",passed:true,turns:[turn,turn],usage:turn.usage,calls:3,failures:0}
+  const row=summarize(report,"baseline",{demo:{outputTokens:2}})
+  assert.equal(row.output,1000)
+  assert.equal(row.cost,0.002)
+  assert.equal(row.warnings,2)
+  assert.equal(row.preservation,"2/2")
+  assert.equal(summarize(report,"unknown").cost,null)
+  const dir=await mkdtemp(join(tmpdir(),"adria-dashboard-"))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const path=join(dir,"Benchmarks.js")
+  const source=dashboard([row])
+  assert.doesNotMatch(source,/private/)
+  await writeFile(path,source)
+  const {stdout}=await promisify(execFile)(app,["--compile-page",path])
+  assert.match(stdout,/baseline/)
+})
 
 async function replay(dir,name,program){
   await writeFile(join(dir,name+".sources.json"),JSON.stringify({[`apps/${name}/index.js`]:program}))

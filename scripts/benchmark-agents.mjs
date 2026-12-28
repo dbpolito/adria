@@ -2,7 +2,7 @@
 import {spawn,execFile} from "node:child_process"
 import {mkdtemp,mkdir,writeFile,rm,readFile,glob} from "node:fs/promises"
 import {tmpdir} from "node:os"
-import {join} from "node:path"
+import {join,basename} from "node:path"
 import {createInterface} from "node:readline"
 import {createServer} from "node:http"
 import {promisify} from "node:util"
@@ -187,7 +187,8 @@ async function checkBoard(w,config,issues,stats) {
 async function benchmark(name) {
   const cwd=await mkdtemp(join(tmpdir(),"adria-bench-"))
   const root=join(cwd,"team"), config=join(cwd,"tools.json"), initial=join(cwd,"initial.js")
-  const stats={name,model,calls:0,failures:0,failedCalls:[],fixtureCalls:[],passed:false,trace:[]}
+  const stats={name,model,harness:replay?"offline":basename(command[0]),started:new Date().toISOString(),
+    calls:0,failures:0,failedCalls:[],fixtureCalls:[],passed:false,trace:[]}
   const isBoard=name==="kanban" || name==="custom"
   const flow=name==="journey"?fixture("recovery"):Object.hasOwn(flows,name)?fixture(name):null
   const issues=Array.from({length:180},(_,i)=>({id:`LIN-${i+1}`,title:`Sync issue ${i+1}`,status:["Inbox","Doing","Done"][i%3],assignee:"Ana",priority:"High"}))
