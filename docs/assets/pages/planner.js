@@ -14,8 +14,7 @@ function Board({ db, ui, state, route, go }) {
   }
   return ui.column(
     ui.row(ui.text("Product launch").size("title"), ui.space(true),
-      ...(count < 12 ? [ui.button("New task").key("new").icon("plus").variant("primary").size("small").onClick(() => edit())]
-        : [ui.badge("Board full")])),
+      ui.button("New task").key("new").icon("plus").variant("primary").size("small").onClick(() => edit())),
     ui.text(done + " of " + count + " tasks complete").color("muted"),
     ui.progress(String(Math.round(done * 100 / Math.max(1, count)))).color("success"),
     ui.segmented("view").options(["Board", "Task list"]).color("accent"),

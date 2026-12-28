@@ -48,6 +48,7 @@ priv fn edit(mut board: Board, op: std.json.Cursor) fails { kit.InvalidBoard, st
     // exactly as written, even when bundled with a program change.
     let hydrate = op.get_field("program")?.is_some() && op.get_field("state")?.is_none()
     board.widgets[index] = read_widget(std.json.Cursor.new(data.view_of()),hydrate)?
+    board.widgets[index].card_offsets=w.card_offsets.clone()
 }
 
 priv fn updated(current: Board, text: str) -> Board fails { kit.InvalidBoard, std.json.Bad } {

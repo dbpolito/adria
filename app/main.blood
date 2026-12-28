@@ -101,6 +101,7 @@ priv struct State {
     source_top: u64 = 0
     code: SourceCode = SourceCode {}
     copy_source: Option<str> = .None
+    diagnostics:Diagnostics = Diagnostics {}
     edit_page: bool = false
     draft: Option<(Board,u64)> = .None
     protect_draft_state: bool = false
@@ -147,6 +148,7 @@ priv enum Msg {
     Gallery
     Drag(Option<u64>, ui.DragEvent)
     Cards(u64,kit.Node,ui.DragEvent)
+    PanCards(u64,str,kit.Point)
     Zoom(f32)
     Fit
     Grid
@@ -168,6 +170,7 @@ priv enum Msg {
     InspectPart(str)
     BrowseTable(u64,u64,u64)
     CopySource
+    CopyDiagnostics
     Appearance
     EditPage
     Remix
@@ -371,6 +374,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .Drag(i, event) => drag(mut s, i, event)
         .Cards(i,n,event) => drag_card(mut s,i,n,event,mut cmds)
+        .PanCards(i,field,offset) => s.board.widgets[i].card_offsets.insert(move field,offset)
         .Zoom(factor) => {
             let center = kit.Point { x: s.camera.width * 0.5, y: s.camera.height * 0.5 }
             magnify(mut s.camera, factor, center)
@@ -439,7 +443,16 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             }
         }
         .Permission(_) => ()
-        .AgentPicker(kind) => s.ai.picker=move kind
+        .AgentPicker(kind) => {
+            if kind=="diagnostics" {
+                s.diagnostics.preview=diagnostic_report(s)
+                s.diagnostics.status=""
+            }
+            s.ai.picker=move kind
+        }
+        .CopyDiagnostics => {
+            if s.ai.picker=="diagnostics" { s.copy_source=.Some(s.diagnostics.preview.clone()) }
+        }
         .PickAgent(i) => {
             s.ai.picker=""
             if i<s.ai.names.len() && s.ai.index!=i {
@@ -724,6 +737,7 @@ pub fn main() -> u8 {
         let announced = ""
         let running = true
         let last = std.perf.now_ns()
+        let opened=last
         while running {
             let inset = Trackpad.titlebar_left()
             let height = Trackpad.titlebar_height()
@@ -733,6 +747,7 @@ pub fn main() -> u8 {
                 scene.invalidate()
             }
             let now = std.perf.now_ns()
+            state.diagnostics.elapsed=(now-opened)/1_000_000
             if state.open_gallery && other.is_none() {
                 let root=example_root(exe)
                 if !root.is_empty() { other=load_gallery(root,exe) }
@@ -804,7 +819,10 @@ pub fn main() -> u8 {
                 }
             }
             if std.mem.replace(mut state.copy_source,.None) is .Some(text) {
-                state.feedback = if window.clipboard_write(text) { "Copied to clipboard" } else { "Could not copy source." }
+                let copied=window.clipboard_write(text)
+                if state.palette && state.ai.picker=="diagnostics" {
+                    state.diagnostics.status=if copied { "Copied to clipboard" } else { "Copy failed" }
+                } else { state.feedback=if copied { "Copied to clipboard" } else { "Could not copy source." } }
                 scene.invalidate()
             }
             if state.connected && !state.toolkit {

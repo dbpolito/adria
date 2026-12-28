@@ -24,6 +24,7 @@ priv fn from_kit(move event: kit.Msg) -> Msg {
         .Picker(pick) => .Picker(move pick)
         .Document(i,k,v) => .Document(i,move k,move v)
         .Cards(i,n,ev) => .Cards(i,move n,ev)
+        .PanCards(i,field,offset) => .PanCards(i,move field,offset)
         .Back => .Back
     }
 }

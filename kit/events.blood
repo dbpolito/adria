@@ -18,5 +18,6 @@ pub enum Msg {
     Picker(PickerEvent)
     Document(u64,str,str)
     Cards(u64,Node,ui.DragEvent)
+    PanCards(u64,str,Point)
     Back
 }

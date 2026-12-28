@@ -83,7 +83,7 @@ Each view has one root. A widget can supply up to 512 nodes across the views. Ro
 | `height`, `breakpoint` | 48–1,000 and 200–1,800; defaults 200 and 540 | Scroll regions, panels, responsive layouts |
 | `minWidth` | 40–1,800; default 88 | Minimum cell width before a row or grid wraps |
 | `style` | `bullets`, `numbered`, `logs` for read-only lists; `chips` requires a numeric `bind` | List presentation |
-| `columns`, `limit` | 1–6 and 1–24; defaults 2 and 8 | Grids, boards and paged records |
+| `columns`, `limit` | 1–6 and 1–24; defaults 2 and 8 | Grids and paged records |
 | `min`, `max`, `step` | Integers with 0 ≤ min < max ≤ 100, step 1–100; defaults 0, 100, 1 | Range controls |
 | `options` | 1–20 strings, with component-specific constraints. [Select](components/select.md) also accepts groups of the form `{label, options}` with up to 512 total choices (indices 0–511). | Choices, headings, series and formats |
 | `tone` | `info` (default), `success`, `warning`, `error`, `neutral` | [Callout](components/callout.md) icon and default color |

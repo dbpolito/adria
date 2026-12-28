@@ -385,6 +385,20 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 else { kit.toolbar_button(mut v, "close", if s.ai.picker.is_empty() { "Esc   ×" } else { "Back" }, false, .Back) }
             }
             if !s.ai.picker.is_empty() {
+                if s.ai.picker=="diagnostics" {
+                    v.text_box("review","Review before sharing. Includes app IDs and error summaries. No prompts, source, or issue records.",.Fill,.Hug,kit.font(mut v,13.0,kit.MUTED,false))
+                    v.scroll("report",ui.Box { h:.Fill,gap:4.0 }) { mut v =>
+                        let lines=s.diagnostics.preview.split("\n")
+                        for i in 0..lines.len() {
+                            v.text_box("event-$i",lines[i],.Fill,.Hug,kit.font(mut v,13.0,kit.INK,false))
+                        }
+                    }
+                    v.row("copy-report",ui.Box { align:.Center,gap:8.0 }) { mut v =>
+                        kit.toolbar_button(mut v,"copy","Copy diagnostics",true,.CopyDiagnostics)
+                        v.text("status",s.diagnostics.status,kit.font(mut v,12.0,kit.MINT,false))
+                    }
+                    return
+                }
                 if s.ai.picker=="element" && s.selected is .Some(i) {
                     v.scroll("elements",ui.Box { h:.Fill,gap:6.0 }) { mut v =>
                         element_choices(s.board.widgets[i].detail,"detail",mut v)
@@ -458,6 +472,8 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 if !s.busy {
                     if !s.external || s.toolkit { kit.toolbar_button(mut v, "reset", "Reset demo", false, .Reset) }
                     kit.toolbar_button(mut v,"access",if s.ai.readonly { "Read only" } else { "Allow edits" },false,.ToggleAccess)
+                    v.space()
+                    if !s.connected { kit.toolbar_button(mut v,"diagnostics","Diagnostics",false,.AgentPicker("diagnostics")) }
                     v.space()
                     kit.toolbar_button(mut v, "send", "Send   ↵", true, .Generate)
                 }

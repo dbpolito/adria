@@ -1,5 +1,23 @@
 namespace adria
 
+test "diagnostics copy only the reviewed snapshot and accept prefixed UUID card keys" {
+    let s=State { board:updated(toolkit_board(),"""
+        {"update":"orders","detail":{"card":[{"text":"Private title"}],"key":"issue-12345678-1234-1234-1234-123456789abc"}}
+        """)?,palette:true,prompt:"Private prompt",revision:7,request:"mount" }
+    for _ in 0..105 { record_event(mut s,"ACP turn started") }
+    s.feedback="Script: private issue"
+    report_script(mut s,"orders",false)
+    s.feedback="Invalid component properties or state bindings: grid at depth 4."
+    report_script(mut s,"orders",false)
+    assert s.diagnostics.events.len()==100
+    let _=on(mut s,.AgentPicker("diagnostics"),ui.Cmds.new<Msg>())
+    record_event(mut s,"Later")
+    let _=on(mut s,.CopyDiagnostics,ui.Cmds.new<Msg>())
+    let report=s.copy_source ?? ""
+    assert report.contains("r7 local mount orders failed: Script error") && report.contains("grid at depth 4")
+    assert !report.contains("Later") && !std.text.lower(report).contains("private")
+}
+
 test "sidebar threads attach component context and reset when permissions change" {
     let s=State { board:Board { title:"Demo",widgets:[] },save_path:"team",prompt:"Change color",palette:true }
     let _=on(mut s,.SelectElement("detail.column[1] (bars)"),ui.Cmds.new<Msg>())
@@ -37,6 +55,23 @@ test "Generate negotiates ACP and consumes split events" {
     assert run.answer=="Saved ✓" && run.buffer.len()==0
     let _=on(mut s,.Back,ui.Cmds.new<Msg>())
     assert s.cancel_agent
+}
+
+test "ACP failures identify the matching tool and display its error without raw inputs" {
+    let s=State { board:demo_board(),session:"abc" }
+    let run=AgentRun { method:"session/prompt" }
+    for event in [
+        "{\"sessionUpdate\":\"tool_call\",\"toolCallId\":\"a\",\"title\":\"adria_describe_component\"}",
+        "{\"sessionUpdate\":\"tool_call\",\"toolCallId\":\"b\",\"title\":\"adria_get_canvas\"}",
+        "{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"a\",\"status\":\"failed\",\"rawInput\":{\"key\":\"hidden\"},\"content\":[{\"type\":\"content\",\"content\":{\"type\":\"text\",\"text\":\"Unknown component: dashboard\"}}]}",
+        "{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"b\",\"status\":\"failed\",\"rawOutput\":{\"error\":{\"message\":\"Workspace unavailable\"}}}"
+    ] {
+        agent_event(mut s,mut run,"{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"abc\",\"update\":$event}}")?
+    }
+    assert s.ai.messages[2].role=="Tool failed"
+    assert s.ai.messages[2].text=="OpenCode · adria_describe_component: Unknown component: dashboard"
+    assert s.ai.messages[3].text=="OpenCode · adria_get_canvas: Workspace unavailable"
+    assert run.tools.is_empty()
 }
 
 test "ACP permission responses require a matching session and a one-time option" {

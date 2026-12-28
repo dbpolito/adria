@@ -116,7 +116,8 @@ test "task board mount preserves lane order and creates matching JSON state" {
     assert w.detail.descriptions.len() == 3 && w.detail.lane_ids[1] == "lane1"
     let json = state_json(w.state)
     assert json.contains("\"column\":\"lane1\"") && json.contains("\"name\":\"Closed\"")
-    assert task_board("tasks","stages",["One"],[[]]).kind == "text"
+    assert task_board("tasks","stages",["One"],[[]]).kind == "kanban"
+    assert task_board("tasks","stages",[],[]).kind == "text"
 }
 
 priv fn draw_sample(w: Widget,mut v: ui.View<Msg>) {

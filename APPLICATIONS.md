@@ -752,8 +752,11 @@ Navigating away clears the stack.
 - **Sheet:** string binding of pipe-separated cells in row order. `options`
   lists headings; `limit` sets the initial row count. Up to six columns,
   96 displayed cells, 1,024 bytes total. Calculations use explicit actions.
-- **Kanban:** `ui.kanban("tasks").bind("columns")` binds 0–12 task records
-  and 2–6 column records. Both use unique string IDs and names. Tasks reference
+- **Kanban:** `ui.kanban("tasks").bind("columns")` binds an array of tasks
+  and one or more columns. The board renders a window of cards and columns.
+  Scroll or use the arrows to navigate. There is no Kanban-specific count
+  limit; the full data still has to fit in the 512 KiB update budget.
+  Both arrays use unique string IDs and names. Tasks reference
   a column by ID and can include a description. Dropping a card updates its
   column and array position, preserving extra fields. Escape or dropping
   outside cancels. `onChange` runs once on a changed drop.

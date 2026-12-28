@@ -22,6 +22,7 @@ priv struct AgentRun {
     output:std.bytes.Bytes = std.bytes.Bytes.new()
     sent:u64 = 0
     answer:str = ""
+    tools:Map<str,str> = Map.new()
     error:str = ""
     done:bool = false
 }
@@ -179,6 +180,28 @@ priv fn agent_tail(text:str,limit:u64) -> str {
     "…${text[start..text.len()]}"
 }
 
+// Only show the agent's text diagnostic. Raw payloads can contain arguments,
+// credentials, images or complete integration responses.
+priv fn tool_diagnostic(update:std.json.Cursor) -> str fails { std.json.Bad } {
+    if update.opt_field("content")? is .Some(content) {
+        let items=content
+        while items.next_elem()? is .Some(item) {
+            if item.str_or("type","")?!="content" { continue }
+            let block=item.field("content")?
+            if block.str_or("type","")?!="text" { continue }
+            let text=block.field("text")?.as_str()?.trim()
+            if !text.is_empty() { return agent_tail(text,500) }
+        }
+    }
+    if update.opt_field("rawOutput")? is .Some(output) {
+        if output.opt_field("error")? is .Some(error) {
+            let message=error.as_str() ?? error.str_or("message","")?
+            return agent_tail(message,500)
+        }
+    }
+    ""
+}
+
 priv fn acp_update(mut s:State,mut run:AgentRun,update:std.json.Cursor) fails { std.json.Bad } {
     let kind=update.field("sessionUpdate")?.as_str()?
     if kind=="config_option_update" { acp_models(mut s.ai,mut run,update)?; return }
@@ -192,10 +215,24 @@ priv fn acp_update(mut s:State,mut run:AgentRun,update:std.json.Cursor) fails { 
         if n>0 && s.ai.messages[n-1].role=="Assistant" { s.ai.messages[n-1].text=agent_tail("${s.ai.messages[n-1].text}$text",8000) }
         else { chat(mut s.ai,"Assistant",agent_tail(text,8000)) }
     } else if kind=="tool_call" || kind=="tool_call_update" {
-        let title=update.str_or("title","")?
-        if !title.is_empty() { s.notice=agent_tail("${s.ai.names[s.ai.index]} · $title",140) }
-        if kind=="tool_call" { chat(mut s.ai,"Tool",s.notice) }
-        else if update.str_or("status","")?=="failed" { chat(mut s.ai,"Tool failed",s.notice) }
+        let id=update.str_or("toolCallId","")?
+        let status=update.str_or("status","")?
+        let title=update.opt_str("title")? ?? run.tools.lookup(id) ?? "Tool"
+        let label=agent_tail("${s.ai.names[s.ai.index]} · $title",140)
+        let tool=if title.starts_with("adria_") && identifier(title) { title.clone() } else { "tool" }
+        if status=="failed" || status=="completed" { let _=run.tools.remove(id) }
+        else if !id.is_empty() && run.tools.len()<128 { run.tools.insert(id.clone(),agent_tail(title,120)) }
+        if status=="failed" {
+            let reason=tool_diagnostic(update) ?? ""
+            record_event(mut s,"ACP $tool failed: ${error_summary(reason)}")
+            s.notice=if reason.is_empty() { "$label: no error details returned." } else { "$label: $reason" }
+            chat(mut s.ai,"Tool failed",s.notice)
+        } else if status=="completed" { record_event(mut s,"ACP $tool completed") }
+        else if kind=="tool_call" {
+            record_event(mut s,"ACP $tool started")
+            s.notice=label.clone()
+            chat(mut s.ai,"Tool",label)
+        }
     }
     if s.selected.is_some() { s.feedback=s.notice.clone() }
 }
@@ -292,6 +329,8 @@ priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
     feed.workspace_next=0
     let _=refresh_author(mut feed,mut s,std.perf.now_ns())
     let saved=s.revision>run.revision
+    let outcome=if !run.error.is_empty() { "failed: ${error_summary(run.error)}" } else if saved { "saved" } else { "no changes" }
+    record_event(mut s,"ACP turn $outcome")
     let summary=if !run.error.is_empty() { run.error.clone() } else if run.answer.is_empty() { "Agent finished." } else { run.answer.clone() }
     let brief=agent_tail(summary,300)
     s.notice=if saved { "Workspace updated. $brief" } else { "No changes saved. $brief" }
@@ -323,7 +362,9 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
     let permission=s.ai.permission.clone()
     if run.started==0 {
         run.started=now
+        record_event(mut s,"ACP turn started")
         run.revision=s.revision
+        run.tools=Map.new()
         run.done=false
         run.answer=""
         run.cancelling=0

@@ -1,35 +1,43 @@
 namespace adria
 
 priv fn read_kanban(mut n: kit.Node,state: Vec<kit.Binding>) fails { kit.InvalidBoard,std.json.Bad } {
-    let .Some(c) = kit.state_index(state,n.bind) else { fail kit.InvalidBoard {} }
-    let .Some(t) = kit.state_index(state,n.text) else { fail kit.InvalidBoard {} }
-    if c == t { fail kit.InvalidBoard {} }
+    let .Some(c) = kit.state_index(state,n.bind) else { fail kit.InvalidBoard { message:"Kanban: missing columns binding." } }
+    let .Some(t) = kit.state_index(state,n.text) else { fail kit.InvalidBoard { message:"Kanban: missing tasks binding." } }
+    if c == t { fail kit.InvalidBoard { message:"Kanban: columns and tasks need separate state arrays." } }
     let cols = std.bytes.of_str(state[c].json)
     let columns = std.json.Cursor.new(cols.view_of())
+    let index:Map<str,u64> = Map.new()
     while columns.next_elem()? is .Some(item) {
         let id = item.field("id")?.as_str()?
         let name = item.field("name")?.as_str()?
-        if !identifier(id) || kit.one_of(id,n.lane_ids) || name.trim().is_empty() || name.len() > 80 { fail kit.InvalidBoard {} }
+        let row=n.lanes.len()+1
+        if !identifier(id) { fail kit.InvalidBoard { message:"Kanban: column $row needs a 1–40 character ID using letters, digits, _ or -." } }
+        if index.lookup(id).is_some() { fail kit.InvalidBoard { message:"Kanban: column $row has a duplicate ID." } }
+        index.insert(id.clone(),n.lanes.len())
+        if name.trim().is_empty() || name.len()>80 { fail kit.InvalidBoard { message:"Kanban: column $row needs a nonblank name up to 80 bytes." } }
         n.lane_ids.push(move id)
         n.lane_names.push(move name)
         n.lanes.push([])
     }
     n.columns = n.lanes.len()
-    if n.columns < 2 || n.columns > 6 { fail kit.InvalidBoard {} }
+    if n.columns == 0 { fail kit.InvalidBoard { message:"Kanban: provide at least one column." } }
     let bytes = std.bytes.of_str(state[t].json)
     let tasks = std.json.Cursor.new(bytes.view_of())
-    let ids: Vec<str> = []
+    let ids:Map<str,bool> = Map.new()
     while tasks.next_elem()? is .Some(task) {
         let id = task.field("id")?.as_str()?
         let name = task.field("name")?.as_str()?
         let description = task.str_or("description","")?
         let column = task.field("column")?.as_str()?
-        if ids.len() >= 12 || !identifier(id) || kit.one_of(id,ids) || name.trim().is_empty() ||
-            name.len() > 160 || description.len() > 480 || !kit.one_of(column,n.lane_ids) { fail kit.InvalidBoard {} }
-        for j in 0..n.columns {
-            if n.lane_ids[j] == column { n.lanes[j].push(ids.len()) }
-        }
-        ids.push(move id)
+        let row=ids.len()+1
+        if !identifier(id) { fail kit.InvalidBoard { message:"Kanban: task $row needs a 1–40 character ID using letters, digits, _ or -." } }
+        if ids.lookup(id).is_some() { fail kit.InvalidBoard { message:"Kanban: task $row has a duplicate ID." } }
+        if name.trim().is_empty() || name.len()>160 { fail kit.InvalidBoard { message:"Kanban: task $row needs a nonblank name up to 160 bytes." } }
+        if description.len()>480 { fail kit.InvalidBoard { message:"Kanban: task $row description exceeds 480 bytes." } }
+        let j=index.lookup(column) ?? fail kit.InvalidBoard { message:"Kanban: task $row refers to an unknown column." }
+        n.lanes[j].push(ids.len())
+        n.lane_rows=std.num.max(n.lane_rows,n.lanes[j].len())
+        ids.insert(move id,true)
         n.options.push(move name)
         n.descriptions.push(move description)
     }
@@ -46,11 +54,12 @@ priv fn moved_tasks(w: kit.Widget,n: kit.Node,next: Vec<Vec<u64>>) -> str fails 
     out.begin_object()
     out.key(n.text)
     out.begin_array()
+    let items = std.json.Cursor.new(bytes.view_of())
+    let records:Vec<std.json.Cursor> = []
+    while items.next_elem()? is .Some(item) { records.push(item) }
     for j in 0..next.len() {
         for id in next[j] {
-            let items = std.json.Cursor.new(bytes.view_of())
-            for _ in 0..id { let _ = items.next_elem()? }
-            let item = items.next_elem()? ?? fail kit.InvalidBoard {}
+            let item = records[id]
             out.begin_object()
             while item.next_field()? is .Some(f) {
                 let key = f.key_str()?
@@ -72,22 +81,25 @@ priv fn drag_card(mut s: State,i: u64,n: kit.Node,ev: ui.DragEvent,mut cmds: ui.
     if ev.kind is .Cancel { return }
     let w = s.board.widgets[i]
     let lanes = n.lanes
-    let cw = kit.card_width(ev.rect.w,n.columns)
+    let b=kit.board_window(w,n,ev.rect.w)
+    let cw = kit.card_width(ev.rect.w,b.count)
     let ch = kit.card_height(cw)
     let pitch = cw + 2.0 * kit.CARD_GAP + kit.LANE_GAP
     let x = ev.x - ev.rect.x
     let y = ev.y - ev.rect.y
     let inside = x >= 0.0 && x < ev.rect.w && y >= 0.0 && y < ev.rect.h
-    let col = std.num.min(n.columns - 1,(std.num.max(0.0,x + kit.LANE_GAP * 0.5) / pitch).to_u64())
+    let local = std.num.min(b.count - 1,(std.num.max(0.0,x + kit.LANE_GAP * 0.5) / pitch).to_u64())
+    let col=b.offset.x.to_u64()+local
+    let start=kit.first_card(lanes[col].len(),b)
     if ev.kind is .Start {
-        let left = col.to_f32() * pitch + kit.CARD_GAP
+        let left = local.to_f32() * pitch + kit.CARD_GAP
         if !inside || x < left || x >= left + cw || y < kit.LANE_HEAD { return }
         let row = ((y - kit.LANE_HEAD) / (ch + kit.CARD_GAP)).to_u64()
         let top = kit.LANE_HEAD + row.to_f32() * (ch + kit.CARD_GAP)
-        if row >= lanes[col].len() || y >= top + ch { return }
-        let item = lanes[col][row]
+        if start+row >= lanes[col].len() || y >= top + ch { return }
+        let item = lanes[col][start+row]
         s.board.widgets[i].card_drag = .Some(kit.CardDrag { field:n.text.clone(),title:n.options[item].clone(),description:n.descriptions[item].clone(),item,
-            width:cw,height:ch,start:kit.Point { x:ev.rect.x + left,y:ev.rect.y + top } })
+            source:col,row:start+row,width:cw,height:ch,start:kit.Point { x:ev.rect.x + left,y:ev.rect.y + top } })
         return
     }
     let .Some(d) = move prior else { return }
@@ -102,13 +114,18 @@ priv fn drag_card(mut s: State,i: u64,n: kit.Node,ev: ui.DragEvent,mut cmds: ui.
     d.moving = true
     d.target = if inside { .Some(col) } else { .None }
     let requested = ((std.num.max(0.0,y - kit.LANE_HEAD) + ch * 0.5) / (ch + kit.CARD_GAP)).to_u64()
-    let slot: u64 = 0
-    for j in 0..lanes[col].len() {
-        let other = lanes[col][j]
-        if other != d.item && j < requested { slot += 1 }
-    }
+    let slot=std.num.min(lanes[col].len(),start+requested)
+    if d.source==col && d.row<slot { slot-=1 }
     d.slot = slot
     if ev.kind is .Move {
+        if inside {
+            let p=b.offset
+            if x<12.0 { p.x=std.num.max(0.0,p.x-1.0) }
+            else if x>ev.rect.w-12.0 { p.x=std.num.min(b.max_x,p.x+1.0) }
+            if y<12.0 { p.y=std.num.max(0.0,p.y-1.0) }
+            else if y>ev.rect.h-12.0 { p.y=std.num.min(b.max_y,p.y+1.0) }
+            s.board.widgets[i].card_offsets.insert(n.text.clone(),p)
+        }
         s.board.widgets[i].card_drag = .Some(move d)
         return
     }

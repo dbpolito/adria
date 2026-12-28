@@ -1,5 +1,37 @@
 namespace adria
 
+test "large kanban windows navigate and drag using absolute task indices" {
+    let cols:Vec<str>=[]
+    let tasks:Vec<str>=[]
+    for i in 0..40 { cols.push("{\"id\":\"c$i\",\"name\":\"Column $i\"}") }
+    for i in 0..1000 { tasks.push("{\"id\":\"t$i\",\"name\":\"Task $i\",\"column\":\"c38\"}") }
+    let columns=std.text.join(cols,",")
+    let cards=std.text.join(tasks,",")
+    let s=State { board:updated(toolkit_board(),"""
+        {"update":"orders","state":{"columns":[$columns],"tasks":[$cards]},
+        "detail":{"kanban":"tasks","bind":"columns"}}
+        """)? }
+    focus(mut s,0)
+    s.progress=1.0
+    let scene=ui.Scene.open<Msg>(256,800.0,900.0)
+    let shell=ui.FakeShell {}
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let board=page_id().child("lanes")
+    let queue=board.child("lane38").child("cards")
+    assert scene.rect_of(board.child("lane38")).is_none()
+    let .Some(rect)=scene.rect_of(board) else { assert false; return }
+    scene.input_with(mut s,.Wheel { x:rect.x+40.0,y:rect.y+80.0,dx:80000.0,dy:80000.0 },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(queue.child("task994")).is_none()
+    let .Some(last)=scene.rect_of(queue.child("task999")) else { assert false; return }
+    let .Some(dest)=scene.rect_of(board.child("lane39")) else { assert false; return }
+    scene.input_with(mut s,.Down { x:last.x+15.0,y:last.y+15.0 },draw,on)
+    scene.input_with(mut s,.Move { x:dest.x+30.0,y:dest.y+60.0 },draw,on)
+    scene.input_with(mut s,.Up { x:dest.x+30.0,y:dest.y+60.0 },draw,on)
+    assert s.board.widgets[0].detail.lanes[39]==[999u64]
+    assert s.board.widgets[0].card_offsets.lookup("tasks").is_some()
+}
+
 test "kanban accepts an empty board and rejects dangling columns and duplicate IDs" {
     let board = updated(toolkit_board(),"""
         {"update":"orders","state":{"tasks":[],"columns":[{"id":"a","name":"First"},{"id":"b","name":"Second"}]},

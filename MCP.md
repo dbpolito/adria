@@ -86,6 +86,13 @@ the client setup above if you only use Ask AI.
    after session setup if the agent advertises multiple models through ACP
    config options. Selection applies to your next prompt.
 
+To share a failure from the standalone desktop app, open **Ask AI → Diagnostics**
+after the turn finishes. Review the report and click **Copy diagnostics**.
+It includes the latest 100 events from this launch, with elapsed time, workspace
+revision, app IDs, tool activity and error summaries. It excludes chat messages,
+source files, tool arguments and query results. Copy it before quitting, especially
+in `--showcase`. Adria keeps this history in memory and sends nothing automatically.
+
 | Preset | Command | Install separately |
 | --- | --- | --- |
 | OpenCode (default) | `opencode acp` | OpenCode V2 |

@@ -153,7 +153,7 @@ levels. Narrow headers show a Back button when the parent title won't fit.
 ## Project planner
 
 Drag a task between columns or use **Task list** to change its status with
-the keyboard. Both views edit the same records. The board holds 12 tasks.
+the keyboard. Both views edit the same records. Scroll or use the arrows to see more cards and columns.
 
 <!-- planner -->
 

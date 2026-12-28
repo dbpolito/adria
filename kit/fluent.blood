@@ -458,7 +458,7 @@ pub fn Node.on_submit(move n: Node,move action: Action) -> Node {
 /// Mount assigns stable positional IDs to the initial lanes and tasks.
 pub fn task_board(tasks: str,columns: str,names: Vec<str>,items: Vec<Vec<str>>) -> Node {
     if tasks.trim().is_empty() || columns.trim().is_empty() || tasks == columns ||
-        names.len() != items.len() || names.len() < 2 || names.len() > 6 { return text("") }
+        names.len() != items.len() || names.is_empty() { return text("") }
     let n = Node { kind:"kanban",text:tasks.clone(),bind:columns.clone(),columns:names.len() }
     for j in 0..names.len() {
         if names[j].trim().is_empty() || names[j].len() > 80 { return text("") }
@@ -466,11 +466,12 @@ pub fn task_board(tasks: str,columns: str,names: Vec<str>,items: Vec<Vec<str>>) 
         n.lane_names.push(names[j].clone())
         let lane: Vec<u64> = []
         for title in items[j] {
-            if title.trim().is_empty() || title.len() > 160 || n.options.len() >= 12 { return text("") }
+            if title.trim().is_empty() || title.len() > 160 { return text("") }
             lane.push(n.options.len())
             n.options.push(title.clone())
             n.descriptions.push("")
         }
+        n.lane_rows=std.num.max(n.lane_rows,lane.len())
         n.lanes.push(move lane)
     }
     move n

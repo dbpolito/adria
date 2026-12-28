@@ -222,8 +222,14 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
         let data = std.bytes.of_str(if examples { worker.author_examples() } else { worker.author_components() })
         let items = std.json.Cursor.new(data.view_of())
         if args.opt_str("name")? is .Some(name) {
-            let entry = items.get_field(name)? ?? fail kit.InvalidBoard { message:"Unknown name: $name" }
-            return raw(entry)?
+            if items.get_field(name)? is .Some(entry) { return raw(entry)? }
+            if examples { fail kit.InvalidBoard { message:"Unknown name: $name" } }
+            let key=std.text.lower(name.trim())
+            if key.starts_with("ui.") { key=key[3..key.len()].clone() }
+            while items.next_field()? is .Some(f) {
+                if std.text.lower(f.key_str()?)==key { return raw(f.value)? }
+            }
+            fail kit.InvalidBoard { message:"Unknown component: $name. Use search_components to find supported names." }
         }
         let query = std.text.lower(args.str_or("query","")?)
         let names:Vec<str> = []

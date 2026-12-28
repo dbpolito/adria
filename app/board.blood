@@ -30,8 +30,8 @@ priv struct Board {
     widgets: Vec<kit.Widget>
 }
 
-priv fn identifier(name: str) -> bool {
-    if name.is_empty() || name.len() > 40 { return false }
+priv fn identifier(name: str,limit:u64=40) -> bool {
+    if name.is_empty() || name.len() > limit { return false }
     for j in 0..name.len() {
         let b = name.byte(j)
         if !((b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 95 || b == 45) { return false }
@@ -40,7 +40,7 @@ priv fn identifier(name: str) -> bool {
 }
 
 priv fn validate_text(text: str, state: Vec<kit.Binding>) fails { kit.InvalidBoard } {
-    if text.len() > 480 { fail kit.InvalidBoard {} }
+    if text.len() > 480 { fail kit.InvalidBoard { message:"Component text exceeds 480 bytes." } }
     let _ = kit.interpolate(text, state)?
 }
 
@@ -186,7 +186,20 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         kind = move name
     }
     if kind.is_empty() { fail kit.InvalidBoard {} }
-    if c.opt_str("key")? is .Some(key) && !identifier(key) { fail kit.InvalidBoard {} }
+    read_component(c,state,depth,shapes,mut count,kind,seen) catch {
+        kit.InvalidBoard { message } => {
+            if !message.is_empty() { fail kit.InvalidBoard { message:move message } }
+            let component=if kit.one_of(kind,kit.component_keys()) { kind.clone() } else { "unknown" }
+            fail kit.InvalidBoard { message:"Invalid component properties or state bindings: $component at depth $depth." }
+        }
+        std.json.Bad { .. } => { fail kit.InvalidBoard { message:"Missing or mistyped component data at depth $depth." } }
+    }
+}
+
+priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes:bool,mut count:u64,kind:str,seen:Vec<str>) -> kit.Node fails { kit.InvalidBoard,std.json.Bad } {
+    if c.opt_str("key")? is .Some(key) && !identifier(key,128) {
+        fail kit.InvalidBoard { message:"Component key must use 1–128 ASCII letters, digits, _ or -." }
+    }
     let payload = c.field(kind)?
     let n = kit.Node {
         kind: kind.clone(),key:c.str_or("key","")?, color: c.str_or("color", "ink")?, label: c.str_or("label", "")?,
@@ -448,7 +461,10 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
     } else if kind == "kanban" {
         if !n.options.is_empty() || c.get_field("columns")?.is_some() || !n.hint.is_empty() { fail kit.InvalidBoard {} }
         n.text = payload.as_str()?
-        read_kanban(mut n,state)?
+        read_kanban(mut n,state) catch {
+            kit.InvalidBoard { message } => { fail kit.InvalidBoard { message:move message } }
+            std.json.Bad { .. } => { fail kit.InvalidBoard { message:"Kanban: check the columns and tasks arrays. IDs, names, descriptions and column references must be strings." } }
+        }
     } else if kit.one_of(kind,["combo","multiSelect","colorPicker","timePicker","datePicker","dateTimePicker","command","transfer","reorder","sheet","drawing","workflow","console",
         "textarea","codeEditor","image","gallery","compare","attachment","pdf","audio","video","map","dateRange","monthPicker","richText"]) {
         n.text = payload.as_str()?

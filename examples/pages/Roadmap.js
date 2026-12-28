@@ -4,12 +4,12 @@ export default function Roadmap({ ui, state, literal }) {
   const current = columns[state.column]
   const nextId = (items, prefix) => {
     let i = 1
-    while (items.some((item) => item.id === prefix + i)) i++
+    const ids = new Set(items.map(item => item.id))
+    while (ids.has(prefix + i)) i++
     return prefix + i
   }
   const add = () => {
     if (!state.task.trim()) throw Error("Enter a task")
-    if (tasks.length >= 12) throw Error("Board limit reached")
     tasks.push({
       id: nextId(tasks, "task"),
       name: state.task.trim(),
@@ -41,7 +41,6 @@ export default function Roadmap({ ui, state, literal }) {
       ui.button("+ Column")
         .key("append")
         .onClick(() => {
-          if (columns.length >= 6) throw Error("Six columns maximum")
           columns.push({ id: nextId(columns, "column"), name: columnName() })
           state.column = columns.length - 1
         }),
@@ -61,7 +60,6 @@ export default function Roadmap({ ui, state, literal }) {
         .key("remove")
         .onClick(() => {
           if (current.id === "done") throw Error("Keep the completion column for progress tracking")
-          if (columns.length <= 2) throw Error("Keep at least two columns")
           if (tasks.some((t) => t.column === current.id)) throw Error("Move the tasks first")
           columns.splice(state.column, 1)
           state.column = 0
