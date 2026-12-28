@@ -2,8 +2,9 @@
   "api": {
     "github": {
       "issues": {
-        "url": "https://api.github.com/repos/dbpolito/adria/issues",
-        "description": "List issues and pull requests in Adria",
+        "url": "https://api.github.com/repos/github/docs/issues",
+        "description": "List issues and pull requests in GitHub Docs",
+        "headers": {"User-Agent": "Adria"},
         "inputSchema": {
           "type": "object",
           "properties": {

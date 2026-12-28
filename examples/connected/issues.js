@@ -1,6 +1,6 @@
 export default function Issues({ui, tools, query}) {
   const issues = query("open", async () => {
-    const rows = await tools.github.issues({state: "open", per_page: 20})
+    const rows = await tools.github.issues({state: "open", per_page: 5})
     return rows.map(row => ({number: String(row.number), title: row.title}))
   })
 
