@@ -45,6 +45,11 @@ const briefs={
 }
 
 export const studioNames=Object.keys(briefs).map(key=>"studio-"+key)
+const markers={
+  linear:"Escalated",github:"Needs changes",wallet:"Disputed",clients:"Follow-up needed",
+  projects:"At risk",support:"Needs escalation",warehouse:"Reorder requested",
+  agenda:"Tentative",library:"Needs review",operations:"Under investigation"
+}
 export function studio(name){
   const id=name.slice(7)
   const [title,kind,first,second,goal,extend]=briefs[id]
@@ -66,7 +71,12 @@ export function studio(name){
     "Add a compact activity section titled Recent changes below the main content. Record favorite toggles.",
     "Actually undo just that Recent changes feature. Retain the other edits and all saved data.",
     "Add an optional dense layout toggle keyed density that shortens row spacing. Preserve readable text and labels.",
-    "Review desktop and phone layout, labels, empty results and long text. Fix issues and keep the current workflows, keys, draft and database intact."
+    "Review desktop and phone layout, labels, empty results and long text. Fix issues and keep the current workflows, keys, draft and database intact.",
+    `Let me flag the selected ${kind.toLowerCase()} as "${markers[id]}" locally with a button keyed markRecord. Store the original IDs in state.marked (array) and show that status on the record. Keep the name visible when selected. Preserve earlier workflows.`,
+    "Add a button keyed undoMark to remove only the last flag. Keep earlier flags, favorites and draft. Hide it when nothing is marked.",
+    "Add a button keyed markedOnly to filter the list or board to flagged records, and click again to restore all. Search within that filter. Show a useful empty message.",
+    "Add a compact count in the main view that reads Flagged: N for the total across all records even during search. Make the new controls wrap neatly on narrow screens.",
+    "Review the final app with populated fixtures. Keep the selected name visible, check the phone layout, and simplify slow text or CSV loops. Preserve every feature, binding, database, action key and unsaved draft."
   ]
   return {id,records,prompts,
     config:origin=>({api:{[id]:{list:{url:origin+"/records",inputSchema:{type:"object"}}}},apps:{"*":grant,[id]:grant}}),
@@ -138,6 +148,23 @@ export async function reviewStudio(options,index){
             (await call("render_app",{id,fixtures,state})).widget
           checks.density=dense?.state[binding]===1 && JSON.stringify(dense.detail)!==view
         }else checks.density=!!await step("density")
+      }
+      if(index>=16){
+        const marked=await step("markRecord")
+        checks.mark=marked?.state.marked?.includes(records[0].id)===true &&
+          JSON.stringify(marked.detail).includes(markers[id])
+        const pair=[records[1].id,records[0].id]
+        if(index>=17){
+          const undone=await step("undoMark",{marked:pair,favorites:[records[0].id]})
+          checks.undo=JSON.stringify(undone?.state.marked)===JSON.stringify(pair.slice(0,1)) &&
+            undone.state.draft===draft && undone.state.favorites?.[0]===records[0].id
+        }
+        if(index>=18){
+          const filtered=await step("markedOnly",{marked:[records[0].id]})
+          const list=JSON.stringify(filtered?.detail??{})
+          checks.markedOnly=list.includes(records[0].name) && !list.includes(records[1].name)
+        }
+        if(index>=19) checks.count=(await detail(fixtures,{marked:pair,term:records[1].name})).includes("Flagged: 2")
       }
       row.layouts={}
       for(const width of [390,1280]){

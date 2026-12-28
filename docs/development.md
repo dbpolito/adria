@@ -191,7 +191,7 @@ a server event without issuing a page action. It does not test desktop OS
 notification delivery. Replay of draft applies the saved code to a fresh
 copy of the starting draft; only live generation checks the original edit.
 
-The studio suite creates ten apps, then requests 15 edits per app in the
+The studio suite creates ten apps, then requests 20 edits per app in the
 same session. Run one case or the whole suite:
 
 ```sh
@@ -202,11 +202,13 @@ ADRIA_BENCH_REPLAY=./studio ADRIA_BENCH_OUT=./review node scripts/benchmark-agen
 
 Set `ADRIA_STUDIO_TURNS=1` for initial generation only. To start a fresh
 ACP session with that generation restored, set `ADRIA_STUDIO_BASE=./studio`
-and choose a new output directory. The first turn is marked `restored`.
+and choose a new output directory. Set `ADRIA_STUDIO_RESTORE=16` to replay
+the first 16 snapshots in sequence and request the final five edits. Each
+replayed turn is marked `restored`. The new session has no previous chat.
 Replay uses saved source and migrations with a local HTTP fixture. Each
 case saves a note through the app's own action, leaves a draft, and checks
 both after edits. Later checks cover search, empty results, favorites,
-linked pages, offline notes and selective undo. Review the domain workflows
+linked pages, offline notes, domain flags, filtering and selective undo. Review the domain workflows
 and visual quality separately using the per-turn sources, 390 and 1280
 point screenshots, layout reports and first/last light page captures.
 Keep these local: live runs may consume substantial model tokens.

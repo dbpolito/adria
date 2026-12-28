@@ -235,9 +235,13 @@ async function benchmark(name) {
       else {
         const base=process.env.ADRIA_STUDIO_BASE
         if(base){
-          stats.turns.push({restored:true})
+          const restore=Number(process.env.ADRIA_STUDIO_RESTORE??1)
+          if(!Number.isInteger(restore)||restore<1||restore>=length) throw Error("Restore fewer turns than the requested studio length")
           options.replay=base
-          await reviewStudio(options,0)
+          for(let i=0;i<restore;i++){
+            stats.turns.push({restored:true})
+            await reviewStudio(options,i)
+          }
           options.replay=null
         }
         const start=stats.turns.length

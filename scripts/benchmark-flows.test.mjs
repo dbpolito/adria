@@ -14,7 +14,7 @@ test("studio replay catches a broken filter while preserving SQLite notes and dr
   for(const name of studioNames){
     const {records,prompts}=studio(name)
     assert.equal(new Set(records.map(r=>r.id)).size,32)
-    assert.ok(prompts.length>=16)
+    assert.equal(prompts.length,21)
   }
   const dir=await mkdtemp(join(tmpdir(),"adria-studio-"))
   t.after(()=>rm(dir,{recursive:true,force:true}))
