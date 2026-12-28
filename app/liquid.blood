@@ -35,10 +35,20 @@ priv fn pools(s: State, cam: Camera) -> Vec<Drop> {
             // the existing field gives neighboring cards a continuous wash.
             if s.progress>=0.38 { continue }
             let spread=std.num.clamp(113.0*s.camera.zoom,18.0,220.0)
+            let tint=group_tint(w.group)
+            let fade=1.0-ease(s.progress/0.38)
             let mist=drop(p,size.width*0.64+spread,size.height*0.65+spread,
-                group_tint(w.group),1.0-ease(s.progress/0.38),0.05*a)
+                tint,fade,0.05*a)
             mist.fog=true
             drops.push(mist)
+            if s.camera.zoom>=0.28 && s.flight.is_none() && !s.grouping.open && group_label(s.board,i) {
+                // Headings stay at a fixed text size as the canvas zooms.
+                let half=std.num.min(160.0,9.0+w.group.len().to_f32()*3.2)
+                let center=kit.Point { x:p.x+size.width*0.5-half,y:p.y-size.height*0.5-GROUP_GAP-7.0 }
+                let glow=drop(center,half+40.0,33.0,tint,0.8,0.0)
+                glow.fog=true
+                drops.push(glow)
+            }
             continue
         }
         let rx = size.width * (0.92 + 0.04 * b)
@@ -94,7 +104,7 @@ priv fn sample(drops: Vec<Drop>, x: f32, y: f32) -> Sample {
 
 priv fn surface_color(p: Sample) -> ui.Color {
     let d = p.density
-    let strength = 0.027 * d / (0.38 + d) + 0.041*p.fog/(0.55+p.fog)
+    let strength = 0.027 * d / (0.38 + d) + 0.026*p.fog/(0.55+p.fog)
     p.color.with_alpha(strength)
 }
 

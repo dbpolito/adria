@@ -1,5 +1,7 @@
 namespace adria
 
+priv const GROUP_GAP:f32=12.0
+
 priv struct Grouping {
     open:bool = false
     members:Vec<str> = []
