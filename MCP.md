@@ -196,6 +196,8 @@ stay deferred. Additional checks run with external tools disabled:
 
 - `simulate_action({id,action:"onClick:add",state:{n:9}})` runs a script
   callback from the rendered tree. Bindings and SQLite changes are temporary.
+  If the callback calls `notify()`, the result includes a `notification`
+  field such as `"count: Total: 10"`. Simulation never sends a desktop alert.
 - `get_errors({})` checks current mounts. Supply `id` to isolate one page.
 - `inspect_layout({id,width:420})` runs Blood's layout checks and estimates
   wrapping and table width risks.

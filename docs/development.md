@@ -15,8 +15,8 @@ Retain `w` in application state. Draw with `w.view(width,mut v)` and handle `.Ac
 
 ## How a scene reaches the screen
 
-1. `main.blood` selects the CLI mode. `feed.blood` reads a local scene or watches a producer. `author.blood` serves MCP. Inspect the standalone component catalog with `./adria --scripts --catalog`.
-2. `app/board.blood` validates the document and bindings. `kit/primitives.blood` lists the component names shared by the SDK, OpenCode and the documentation. The original JSON for each supplied view is kept for serialization.
+1. `main.blood` selects the CLI mode. `feed.blood` reads a local scene or watches a producer. `author.blood` serves MCP. Inspect the standalone component catalog with `./adria guide components`.
+2. `app/board.blood` validates the document and bindings. `kit/primitives.blood` lists the component names shared by the SDK, MCP and the documentation. The original JSON for each supplied view is kept for serialization.
 3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. `app/components.blood` maps Kit events into Adria messages. `kit/components.blood` dispatches to specialized renderers. `kit/design.blood` holds appearance tokens. `app/package.blood` selects the platform bridge for window geometry, native panels and gallery launching: `pinch.m`, `linux.c` or `windows.c`.
 4. Input updates local bindings or dispatches an action. `scripts.blood` exchanges JSON with a separate `adria --worker` process for script actions. The host validates returned updates before installing them. See [runtime boundaries](scripting.md).
 
@@ -70,7 +70,7 @@ function Summary({ title }, { ui, literal }) {
 ```
 
 The launcher inserts the supplied functions inside the page as `ui.component`
-factories. Each receives props and `{ ui, state, literal }` and returns a
+factories. Each receives props and `{ ui, state, literal, db, notify }` and returns a
 normal builder. Use explicit, unique keys on repeated interactive elements.
 No JavaScript imports or filesystem APIs are added to PsychoScript.
 
@@ -95,12 +95,13 @@ holds UI state and `workspace.revision` detects stale Adria writers.
 definitions in `adria_migrations`. The separate `adria_migration_runs`
 table tracks completed filenames per app in execution order. The worker
 restores the catalog before invoking only pending migrations.
-See [application tables](recipes.md#application-tables).
+See [application tables](recipes.md#recipes-and-templates-customer-accounts-application-tables).
 Only the native host runs SQL. During a render the worker can request up to
 32 operations. The host previews them in transactions that roll back and
 replays the function with the results. Keep render and migration functions
 deterministic. Autosave commits the validated writes and UI state together.
-Source, defaults and layout files are each replaced separately.
+Adria journals pending file changes in `.adria-pending`. After an interrupted
+save, it uses the committed SQLite revision to recover source, defaults and layout.
 
 ## Icons
 

@@ -39,10 +39,15 @@ for (const site of ['site','site-web']) {
   const pages = globSync(`${site}/**/index.html`)
   for(const page of pages) {
     const html = readFileSync(page,'utf8')
-    for(const [,url] of html.matchAll(/(?:href|src)="([^"?#]+)/g)) {
+    for(const [,url,anchor] of html.matchAll(/(?:href|src)="([^"?#]+)(?:\?[^"#]*)?(?:#([^"]+))?"/g)) {
       if(url.includes(':') || url.startsWith('//')) continue
       const path = site==='site-web' && url.startsWith('/') ? resolve(site,url.slice(1)) : resolve(dirname(page),url)
       if(!existsSync(path)) throw Error(`${page}: broken link ${url}`)
+      if(anchor) {
+        const target=url.endsWith('/')?resolve(path,'index.html'):path
+        if(!readFileSync(target,'utf8').includes(`id="${decodeURIComponent(anchor)}"`))
+          throw Error(`${page}: missing heading ${url}#${anchor}`)
+      }
     }
   }
   console.log(`${site}: checked local links in ${pages.length} pages`)

@@ -4,7 +4,7 @@ Each example is a complete page. Save the script and run
 `./adria --page path/to/billing.js`, substituting the
 script you chose. Edits in the playground stay local.
 
-On desktop, [create a workspace](development.md#live-development) to keep
+On desktop, [create a workspace](development.md#development-live-development) to keep
 changes between launches. In the browser, open **State → Backup** on a secure
 origin to download an encrypted copy of the live values and database change
 history, which can include earlier or deleted values. Restore it in the

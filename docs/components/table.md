@@ -45,7 +45,7 @@ Type a dot after `ui.table(…)` in the editor for suggestions.
 
 ## Snapshot schema
 
-**table** · 1–101 rectangular string rows, header first, 1–8 columns. Optional `options`: one of text, number, usd, status per column. `.columnDefs()` accepts width, align, sortable, searchable and custom cells per column. See [column definitions](../recipes.md#column-definitions) for `ui.tableColumn()` and render callbacks.
+**table** · 1–101 rectangular string rows, header first, 1–8 columns. Optional `options`: one of text, number, usd, status per column. `.columnDefs()` accepts width, align, sortable, searchable and custom cells per column. See [column definitions](../recipes.md#recipes-and-templates-resource-table-column-definitions) for `ui.tableColumn()` and render callbacks.
 
 Accepts one `onChange` action.
 

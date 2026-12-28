@@ -28,23 +28,23 @@ Use Git, Node.js 24.2+ and Blood 0.0.25. See the [platform prerequisites](https:
 
 On Windows, run `npm ci`, `npm run build:windows` and `.\adria.exe` in PowerShell. Use Ctrl for ⌘ shortcuts on Windows and Linux.
 
-On macOS and Linux, install the shared compiler for Adria and its PsychoScript worker:
+On macOS and Linux, install the compiler and launch Adria:
 
 ```sh
 blood toolchain install 0.0.25
 ./run.sh
 ```
 
-Use `./run.sh` for subsequent launches. It compares the contents of both
-binaries and their source files with the last successful build and rebuilds
-only what changed. `./run.sh --rebuild` forces both to rebuild. To open
-one page, run `./run.sh --page examples/projects.js`.
+The `adria` executable includes the PsychoScript worker, MCP server and
+offline guide. Run `./run.sh` again to rebuild when inputs change, or
+`./run.sh --rebuild` to force a fresh build. To open one page, run
+`./run.sh --page examples/projects.js`.
 
 Drag empty space to pan. Use the wheel, pinch or dock to zoom. Drag a widget to move it or its lower-right corner to resize. ⌘G toggles a 20-point grid. Fit recenters the view. Click a widget to open it. Escape goes back through linked pages and then to the canvas.
 
 ## Explore the showcase
 
-Desktop and browser open the same 30 widgets. Try Accounts CRM, Project planner or Microsoft Learn. Press Escape to return to the canvas. Zoom in to see live previews, or open Gallery for the 113 individual components.
+Run `./adria --showcase` or open the [browser demo](https://adria-demo.dbpolito.dev/) to explore the same 30 widgets. Try Accounts CRM, Project planner or Microsoft Learn. Press Escape to return to the canvas. Zoom in to see live previews, or open Gallery for the 113 individual components.
 
 Add a company in Customers. Open Revenue report and check that the company count increased. Change the reporting period. In Product roadmap, move a task into Completed and watch the total. In Settings, edit the workspace preferences. These examples use local data.
 
@@ -71,19 +71,28 @@ All 113 components use fluent builders. Pass a value or binding to the construct
 `capacity.js`
 
 ```js
-export default function Capacity({ ui, state, initialState }) {
+export default function Capacity({ ui, state, initialState, notify }) {
   return ui.page().title("Capacity").color("mint").wide(true)
     .preview(ui.progress("{used}"))
     .compact(ui.text("{used}%"))
     .detail(ui.column(
       ui.kpi(100 - state.used + "%").label("Remaining"),
       ui.slider("used"),
-      ui.button("Reset").onClick(() => state.used = initialState.used)
+      ui.button("Reset").onClick(() => {
+        state.used = initialState.used
+        notify("Capacity reset")
+      })
     ).gap(12))
 }
 
 export const defaults = {"used": 64}
 ```
+
+Reset shows an [in-app notification](scripting.md#psychoscript-custom-components-notifications). On desktop,
+open **MCP** to enable OS alerts or pause [background reads](scripting.md#psychoscript-custom-components-connected-pages-desktop).
+Use `./adria guide notifications` for examples offline.
+
+## Ask AI
 
 Install and sign in to an ACP agent. Press ⌘K or Ctrl+K, select the agent beside **Ask AI** and try:
 
@@ -92,6 +101,13 @@ Install and sign in to an ACP agent. Press ⌘K or Ctrl+K, select the agent besi
 Use ⌘I to read the full page script with syntax highlighting and line numbers. State shows live controls and records. Schema shows their declared types. **Copy** copies the selected section without line numbers or visual wrapping. See [separate page inputs](scripting.md) for the file layout.
 
 ⌘E opens the page source for local editing. Apply runs the new function with the current state. Remix prepares a request about that widget. Your agent can read field values and edit the whole workspace. Each successful edit saves immediately. Esc stops further work. Keep credentials and private records out of examples.
+
+Choose **Read only** to explore without allowing MCP edits. Before a writable
+turn, Adria saves a checkpoint. **Undo turn** restores source, layout and
+bindings when no other writer intervened. Applied migrations and database
+records stay in place.
+
+## Workspaces and backups
 
 The desktop app creates `Adria.workspace/` with the examples on first launch.
 Use `--showcase` for a temporary demo or `--workspace DIR` for a trusted
@@ -104,6 +120,17 @@ project directory. A new directory starts empty. To start with selected apps:
 
 Each app has an `apps/<id>/index.js` with an optional `defaults` export.
 Adria stores the layout in `workspace.json` and live values in `state.sqlite`.
-The database is unencrypted. Close Adria before copying the whole folder for backup.
+The database is unencrypted. Use a new destination for each copy:
+
+```sh
+./adria --backup-workspace team team-backup
+./adria --restore-workspace team-backup team-restored
+./adria --export-bundle team team-bundle
+```
+
+Keep backups private: they include live records. Bundles start from app
+defaults and migrations and include all files in `assets/`. Review the
+source, seed data and attachments before sharing.
+
 To migrate a trusted older workspace, run `./adria --import-workspace new-folder old.json`.
 The original file stays intact.

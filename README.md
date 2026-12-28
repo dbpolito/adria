@@ -5,7 +5,7 @@ and Windows (experimental Direct3D 12 support). Each glass
 widget opens into a scrollable page. Write a page as a PsychoScript function
 or have an ACP agent generate one. Blood validates and renders its output.
 
-[Live demo](https://adria-demo.dbpolito.dev/) · [Documentation](docs/index.md) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md)
+[Live demo](https://adria-demo.dbpolito.dev/) · [Documentation](https://adria.dbpolito.dev/) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md)
 
 After `make` and `npm ci`, run `npm run demo:build` and serve `site-demo/` over HTTP.
 The browser and desktop demos open the same canvas of 30 examples. Changes
@@ -150,8 +150,9 @@ Learn** without an API key. Node is used at build time only.
 Connected apps can refresh while you work elsewhere in the workspace.
 Use `{every:60, background:true, notify:true}` on a `query`, or set
 `{cron:"0 9 * * 1-5", notify:true}` for weekday mornings at 09:00 UTC.
-Open **MCP** to pause background reads or enable desktop alerts for
-the session. Closing Adria stops the schedules.
+Use [`notify("Saved")`](APPLICATIONS.md#notifications) in a handler or
+query loader to show a custom message. Open **MCP** to pause background
+reads or enable desktop alerts for the session. Closing Adria stops the schedules.
 
 `make test` checks both modes. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
@@ -165,6 +166,7 @@ The executable includes a guide you can read offline, even outside a workspace:
 ./adria guide list                # Topic IDs and summaries
 ./adria guide components          # Constructors grouped by purpose
 ./adria guide ui.button           # Modifiers and a runnable example
+./adria guide notifications       # Messages from actions and query loaders
 ./adria guide database --json     # Structured topic for scripts
 ./adria guide traps               # Common errors and fixes
 ```

@@ -4,6 +4,9 @@ Open **State** and drag the slider. Its binding updates as you move.
 
 <iframe title="Interactive slider playground" src="../assets/live/preview.html?slider" loading="lazy" style="display:block;width:100%;height:474px;border:0;border-radius:12px"></iframe>
 
+For a PsychoScript callback, use [`notify("Saved")`](scripting.md#psychoscript-custom-components-notifications).
+The JSON actions below are for snapshots.
+
 
 Each widget shares up to 128 named JSON values across its views. Scalar controls
 and text bindings accept integers (0–100) or strings (≤1,024 bytes).

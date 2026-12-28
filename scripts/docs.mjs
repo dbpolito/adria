@@ -220,6 +220,9 @@ write('actions.md',`# State and actions
 Open **State** and drag the slider. Its binding updates as you move.
 
 ${playground('slider','slider',catalog.slider.height,'..')}
+
+For a PsychoScript callback, use [\`notify("Saved")\`](scripting.md#psychoscript-custom-components-notifications).
+The JSON actions below are for snapshots.
 `+overview.split('### State and actions')[1].split('Run `blood test`')[0].replace('### Updates','## Updates').replace('Button `onClick` takes one action','Button `onClick` accepts actions such as')+
   '\n## Event order\n\n'+clickNotes+
   `\n${names(change)} accept one \`onChange\` action. The slider fires it on release.\n`+
