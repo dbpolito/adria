@@ -1,5 +1,63 @@
 namespace adria
 
+test "UTC cron uses the next matching minute and skips weekends" {
+    assert next_cron(std.json.encode(CronRequest { expression:"*/15 * * * *",after:900 }))?==1800
+    // Unix epoch was a Thursday. After Friday at 09:00, wait until Monday.
+    assert next_cron(std.json.encode(CronRequest { expression:"0 9 * * 1-5",after:118800 }))?==378000
+}
+
+test "background reads warm the connected cache without installing page patches" {
+    provide { std.sys.Host } {
+        if !std.sys.Fs.exists(worker_path())? { return }
+        let s=State { board:Board { title:"Reports",widgets:[] },tool_config:"--learn",scripts:true }
+        let worker:Option<std.sys.IoChild> = .None
+        defer { if move worker is .Some(child) { std.sys.IoChild.abort(move child) } }
+        stage_page(mut s,"export default function Learn({ui,query}) {
+            const result=query('report',async()=>42,{cron:'0 9 * * 1-5',notify:true})
+            return ui.text(String(result.data??'Pending'))
+        }",.None)?
+        let _=finish_database_action(mut s,mut worker)
+        assert s.feedback.is_empty() && s.background_apps.lookup("learn").is_some()
+        assert s.board.widgets[0].detail.text=="Pending"
+        for n in 0..30u64 {
+            let job=start_background(s,s.tool_due.lookup("learn") ?? fail kit.InvalidBoard {})
+            assert job.is_some()
+            while job.is_some() {
+                let _=poll_background(mut s,mut job,mut worker,std.perf.now_ns())
+            }
+            assert s.job_status.is_empty() && s.data_notice.is_empty()
+            if (s.tool_due.lookup("learn") ?? 0)>std.perf.now_ns()+500_000_000 { break }
+        }
+        assert s.selected.is_none() && s.board.widgets[0].detail.text=="Pending"
+        focus(mut s,0)
+        s.request="mount"
+        s.busy=true
+        let _=finish_database_action(mut s,mut worker)
+        assert s.board.widgets[0].detail.text=="42" && s.pending_db.is_empty()
+    }
+}
+
+test "background scheduler respects selection, due time, grants and pause" {
+    let s=State { board:toolkit_board(),tool_config:"tools.json",selected:.Some(1) }
+    s.board.widgets[0].program="export default function Sample({ui}) { return ui.text('sample') }"
+    let id=s.board.widgets[0].id.clone()
+    s.tool_due.insert(id.clone(),30)
+    assert start_background(s,30).is_none()
+    s.background_apps.insert(id.clone(),true)
+    assert start_background(s,29).is_none()
+    let job=start_background(s,30) ?? fail kit.InvalidBoard {}
+    assert job.background_read && job.selected==.Some(0) && job.request=="mount" && !job.tool_confirmed
+    assert s.selected==.Some(1) && !s.busy
+    s.jobs_paused=true
+    assert start_background(s,30).is_none()
+    s.jobs_paused=false
+    s.tool_config=""
+    assert start_background(s,30).is_none()
+    s.tool_config="tools.json"
+    focus(mut s,0)
+    assert start_background(s,30).is_none() && s.tool_due.lookup(id)==.Some(0)
+}
+
 test "MCP panel opens from the canvas, switches transports and selects app permissions" {
     let s = State { board:toolkit_board(),mcp:McpPanel { scope:"@test" } }
     s.board.widgets[0].program = "export default function Example({ui}) { return ui.text('Hi') }"
@@ -13,6 +71,9 @@ test "MCP panel opens from the canvas, switches transports and selects app permi
     scene.invalidate()
     let panel = root.child("mcp-overlay").child("servers")
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Activate { id:panel.child("jobs").child("pause") },draw,on)
+    scene.input_with(mut s,.Activate { id:panel.child("jobs").child("alerts") },draw,on)
+    assert s.jobs_paused && s.desktop_alerts
     scene.input_with(mut s,.Activate { id:panel.child("heading").child("add") },draw,on)
     assert s.mcp.view == "new" && s.mcp.form.access == "all"
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)

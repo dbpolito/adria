@@ -8,6 +8,30 @@
 #include <string.h>
 #include <wchar.h>
 #include <wincred.h>
+#include <shellapi.h>
+
+static NOTIFYICONDATAW tray;
+static void remove_tray(void) { Shell_NotifyIconW(NIM_DELETE, &tray); }
+
+void adria_notify(const uint8_t *text, size_t len) {
+    if (!tray.hWnd) {
+        tray.cbSize = sizeof(tray);
+        tray.hWnd = CreateWindowExW(0, L"STATIC", L"Adria", 0, 0, 0, 0, 0,
+            HWND_MESSAGE, NULL, GetModuleHandleW(NULL), NULL);
+        if (!tray.hWnd) return;
+        tray.uID = 1;
+        tray.hIcon = LoadIconW(NULL, IDI_APPLICATION);
+        wcscpy(tray.szTip, L"Adria");
+        wcscpy(tray.szInfoTitle, L"Adria");
+        tray.dwInfoFlags = NIIF_INFO;
+        atexit(remove_tray);
+    }
+    int n = MultiByteToWideChar(CP_UTF8, 0, (const char *)text, (int)len, tray.szInfo, 255);
+    if (!n) return;
+    tray.szInfo[n] = 0;
+    tray.uFlags = NIF_ICON | NIF_TIP | NIF_INFO;
+    if (!Shell_NotifyIconW(NIM_MODIFY, &tray)) Shell_NotifyIconW(NIM_ADD, &tray);
+}
 
 int32_t adria_vault(int32_t op, const uint8_t *key, size_t n, const uint8_t *value, size_t len,
                     uint8_t *out, size_t cap) {

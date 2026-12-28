@@ -78,12 +78,14 @@ async function collect(wait){
     if(page.pending.get(key)!==ticket) continue
     page.pending.delete(key)
     if(previous!==undefined && own(item,"data") && JSON.stringify(item.data)!==previous) page.changed.add(key)
+    if(previous!==undefined && !own(item,"data")) item.previous=previous
     if(page.cache.size>=16) page.cache.delete([...page.cache.keys()][0])
     page.cache.set(key,{...item,received:Number(await io("now"))})
   }
 }
 async function render(line){
   const r=JSON.parse(line),id=r.id
+  check(!r.background || (r.action==="mount" && !r.confirmed && !r.catalog && !r.wait),"Background jobs are read-only")
   const allowed=grants(id)
   check(allowed.length,"This application has no tool grants")
   if(r.catalog) return "#"+JSON.stringify(await catalog(id))
@@ -104,20 +106,31 @@ async function render(line){
       action==="mount"?null:p.action))
   }
   let out=await evaluate(false)
-  const discover=out.searched && !r.defer
+  const discover=out.searched && !r.defer && !r.background
   if(discover) out=await evaluate(true)
   if(out.request) return "@"+JSON.stringify(out.request)
-  for(const key of out.refresh){p.cache.delete(key);p.pending.delete(key)}
+  if(!r.background) for(const key of out.refresh){p.cache.delete(key);p.pending.delete(key)}
   check(out.keys.length<=8,"Use at most eight queries per page")
   let loading=r.defer && out.searched
   let delay=0
-  const now=out.intervals.length?Number(await io("now")):0
+  const now=out.schedules.length?Number(await io("now")):0
   const expired=new Map()
-  for(const [key,every] of out.intervals){
-    check(Number.isInteger(every) && every>=10 && every<=86400,"Invalid query interval")
+  const background=new Set()
+  for(const [key,{every,cron,background:enabled}] of out.schedules){
+    if(enabled) background.add(key)
+    if(r.background && !enabled) continue
     const item=p.cache.get(key)
+    let remaining
+    if(cron){
+      check(typeof cron==="string" && cron.length<=128 && cron.trim().split(/\s+/).length===5,"Expected five UTC cron fields")
+      const next=Number(await io("cron",{expression:cron,after:item?.received??now}))
+      // Recheck wall time after suspend or a clock change.
+      remaining=Math.min(60,next-now)
+    }else{
+      check(Number.isInteger(every) && every>=10 && every<=86400,"Invalid query interval")
+      remaining=item?Math.min(every,item.received+every-now):every
+    }
     if(!item) continue
-    const remaining=Math.min(every,item.received+every-now)
     if(remaining<=0 && !r.defer && action==="mount" && jobs.size<8) {
       expired.set(key,item)
       p.cache.delete(key)
@@ -125,13 +138,15 @@ async function render(line){
     else delay=delay?Math.min(Math.max(1,remaining),delay):Math.max(1,remaining)
   }
   for(const key of out.keys){
+    if(r.background && !background.has(key)) continue
     if(p.cache.has(key)) continue
     loading=true
     if(r.defer || action!=="mount" || p.pending.has(key) || jobs.size>=8) continue
     ticket++
     await io("enqueue",{ticket,id,source:p.source,inputJSON,loadKey:key,cacheJSON:JSON.stringify([...p.cache])})
     p.pending.set(key,ticket)
-    const previous=out.notifications.includes(key)?JSON.stringify(expired.get(key)?.data):undefined
+    const old=expired.get(key)
+    const previous=out.notifications.includes(key)?old?.previous??JSON.stringify(old?.data):undefined
     jobs.set(ticket,{page:p,key,previous})
   }
   if(loading && r.wait){
@@ -143,7 +158,7 @@ async function render(line){
   const reply=await runPage("",{inputJSON:line,outputJSON:JSON.stringify(out.patches)},null)
   const notify=!r.wait && out.notifications.some(key=>p.changed.has(key))
   p.changed.clear()
-  return (notify?"+":"")+(loading?"~":delay && !r.wait?"^"+delay+":":"")+reply
+  return (background.size && !r.wait?"*":"")+(notify?"+":"")+(loading?"~":delay && !r.wait?"^"+delay+":":"")+reply
 }
 
 if(mode==="--manage"){

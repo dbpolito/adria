@@ -37,7 +37,7 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
             if s.overlay.is_none() && !s.feedback.is_empty() { v.text("feedback",s.feedback,kit.font(mut v,14.0,t.text,false)) }
             if !s.toasts.is_empty() {
                 v.col("notices",ui.Box { gap:4.0 }) { mut v =>
-                    toast_rows(s,i,ui.Box { align:.Center,gap:6.0 },mut v)
+                    toast_rows(s,t,ui.Box { align:.Center,gap:6.0 },mut v)
                 }
             }
         }

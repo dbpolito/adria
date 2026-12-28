@@ -1,6 +1,7 @@
 namespace adria
 
 priv extern service Trackpad {
+    fn notify(text:[u8]) = "adria_notify"
     fn titlebar_left() -> f32 = "adria_titlebar_left"
     fn titlebar_height() -> f32 = "adria_titlebar_height"
     fn pinch() -> f32 = "adria_pinch"
@@ -227,6 +228,9 @@ priv fn clear_motion(mut s: State) {
 }
 
 priv fn focus(mut s: State, i: u64) {
+    if s.selected != .Some(i) && s.background_apps.lookup(s.board.widgets[i].id).is_some() {
+        s.tool_due.insert(s.board.widgets[i].id.clone(),0)
+    }
     if s.selected != .Some(i) { s.toasts.clear() }
     s.hover_action = ui.Id.none()
     s.popovers.clear()

@@ -2,22 +2,23 @@ Package {
     name: "adria"
     entry: "adria.main"
     ffi: .Some { value: Ffi {
-        symbols: ["adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_executable","adria_vault","adria_paint"]
+        symbols: ["adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_executable","adria_vault","adria_paint","adria_notify"]
         windows: Link {
             c_sources: ["windows.c","capture.c"]
-            libs: ["comdlg32","user32","gdi32","advapi32"]
+            libs: ["comdlg32","user32","gdi32","advapi32","shell32"]
         }
         linux: Link {
             c_sources: ["linux.c","capture.c"]
-            libs: ["gtk-3","glib-2.0","gobject-2.0","dl","cairo","m"]
+            libs: ["gtk-3","glib-2.0","gobject-2.0","gio-2.0","dl","cairo","m"]
         }
         macos: Link {
             c_sources: ["pinch.m","capture.c"]
             c_flags: ["-fobjc-arc"]
-            frameworks: ["AppKit","AVKit","AVFoundation","PDFKit","UniformTypeIdentifiers","MapKit","CoreLocation","Security"]
+            frameworks: ["AppKit","AVKit","AVFoundation","PDFKit","UniformTypeIdentifiers","MapKit","CoreLocation","Security","UserNotifications"]
         }
     } }
     deps: [
+        Dep { name:"schedule", source:.Blood, caps:[.Clock] },
         Dep { name:"image", source:.Blood },
         Dep { name:"mcp", source:.Blood },
         Dep { name:"mcp.stdio", source:.Blood, caps:[.Stdio] },

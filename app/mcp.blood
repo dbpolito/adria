@@ -112,6 +112,8 @@ priv fn mcp_action(mut s:State,op:str,value:str) {
         return
     }
     if !s.mcp.form.op.is_empty() { return }
+    if op=="pause" { s.jobs_paused=!s.jobs_paused; return }
+    if op=="alerts" { s.desktop_alerts=!s.desktop_alerts; return }
     if op == "name" { s.mcp.form.name = value.clone(); return }
     if op == "address" { s.mcp.form.address = value.clone(); return }
     if op == "client" { s.mcp.form.client = value.clone(); return }
@@ -235,5 +237,14 @@ priv fn poll_mcp(mut s:State,mut job:Option<std.sys.IoChild>,mut pending:Option<
     s.mcp.error = false
     s.tool_config = report.config.clone()
     s.mcp.report = move report
+    // Newly granted pages may have rendered without a query API. Probe only
+    // scheduled loaders; the first foreground render still owns other reads.
+    if op!="list" {
+        for w in s.board.widgets {
+            if named_page_program(w.program) && tools_enabled(s,w.id) {
+                s.background_apps.insert(w.id.clone(),true)
+            } else { let _=s.background_apps.remove(w.id) }
+        }
+    }
     true
 }

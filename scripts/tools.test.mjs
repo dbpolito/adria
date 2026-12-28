@@ -58,6 +58,44 @@ test('a connected page can schedule a refresh without discarding fresh rows',asy
   assert.equal(calls,1)
 })
 
+test('background cron only loads scheduled reads and shares results with the foreground',async t=>{
+  const calls=[]
+  const run=await page(t,`export default function Sample({ui,tools,query}) {
+    const rows=query("jobs",()=>tools.demo.list(),{cron:"*/5 * * * *",notify:true})
+    query("detail",()=>tools.demo.detail(),{every:30})
+    return ui.text(rows.data?.name??"Loading")
+  }`,['list','detail'].map(name=>({path:'demo.'+name,kind:'read',call:()=>{
+    calls.push(name)
+    return {name:'Result '+name}
+  }})))
+  await assert.rejects(run({background:true,confirmed:true}),/read-only/)
+  assert.match(await run({defer:true}),/^\*~/)
+  assert.deepEqual(calls,[])
+  assert.match(await run({background:true}),/^\*~/)
+  let result
+  for(let n=0;n<50;n++){
+    result=await run({background:true})
+    if(!result.startsWith('*~')) break
+  }
+  assert.match(result,/^\*\^\d+:.*Result list/)
+  assert.deepEqual(calls,['list'])
+  assert.match(await run({wait:true}),/Result list/)
+  assert.deepEqual(calls,['list','detail'])
+})
+
+test('invalid schedules fail before dispatch',async t=>{
+  let calls=0
+  const program=`export default function Sample({ui,tools,query,state}) {
+    query("data",()=>tools.demo.list(),state)
+    return ui.text("Invalid")
+  }`
+  const run=await page(t,program,[{path:'demo.list',kind:'read',call:()=>++calls}])
+  for(const state of [{cron:"90 * * * *"},{cron:"* *"},{cron:"* * * * *",every:10},{background:true}]){
+    await assert.rejects(run({widgets:[{id:'sample',program,state}]}),/cron|Background/)
+  }
+  assert.equal(calls,0)
+})
+
 test('queries compose async tools, discover paths and refresh explicitly',async t=>{
   const calls=[]
   const run=await page(t,`export default function Sample({ui,tools,query,search}) {

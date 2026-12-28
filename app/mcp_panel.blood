@@ -37,6 +37,11 @@ priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
                 kit.toolbar_button(mut v,"cancel","Cancel",false,.Back)
                 v.space()
             } else if p.view == "list" {
+                v.row("jobs",ui.Box { gap:8.0,align:.Center }) { mut v =>
+                    kit.toolbar_button(mut v,"pause",if s.jobs_paused { "Resume background" } else { "Pause background" },false,.Mcp("pause",""))
+                    kit.toolbar_button(mut v,"alerts",if s.desktop_alerts { "Desktop alerts: on" } else { "Desktop alerts: off" },s.desktop_alerts,.Mcp("alerts",""))
+                }
+                if !s.job_status.is_empty() { mcp_label(mut v,"job-status",s.job_status) }
                 mcp_label(mut v,"scope",if s.save_path.is_empty() { "Connections for this canvas" } else { "Connections for ${s.save_path}" })
                 v.scroll("list",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
                     if p.report.rows.is_empty() {

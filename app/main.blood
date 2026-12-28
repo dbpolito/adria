@@ -59,6 +59,13 @@ priv struct State {
     tool_wait: bool = false
     tool_confirmed: bool = false
     tool_due: Map<str,u64> = Map.new()
+    background_apps: Map<str,bool> = Map.new()
+    background_read: bool = false
+    jobs_paused: bool = false
+    desktop_alerts: bool = false
+    job_status: str = ""
+    data_notice: str = ""
+    next_alert: u64 = 0
     tool_catalog: str = ""
     executable: str = ""
     history: Vec<str> = []
@@ -617,6 +624,8 @@ pub fn main() -> u8 {
         let scene = ui.Scene.new<Msg>(1080.0, 790.0)
         let events = [ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 }; 32]
         let pending: Option<std.sys.IoChild> = .None
+        let local: Option<std.sys.IoChild> = .None
+        let background: Option<State> = .None
         let agent = AgentRun {}
         load_agents(mut state.ai)
         let generation:Option<std.sys.IoChild> = .None
@@ -646,12 +655,14 @@ pub fn main() -> u8 {
                 }
             }
             if switch_gallery(mut state,mut other) {
+                background=.None
                 let old = std.mem.replace(mut pending,.None)
                 if move old is .Some(child) { std.sys.IoChild.abort(move child) }
                 scene.invalidate()
             }
             if state.gallery.is_empty() && refresh(mut feed,mut state,now) { scene.invalidate() }
             if refresh_author(mut feed,mut state,now) {
+                background=.None
                 let old = std.mem.replace(mut pending,.None)
                 if move old is .Some(child) { std.sys.IoChild.abort(move child) }
                 scene.invalidate()
@@ -705,6 +716,7 @@ pub fn main() -> u8 {
                 scene.invalidate()
             }
             if state.edit_page { edit_page(mut state); scene.invalidate() }
+            if !state.mcp.form.op.is_empty() { background=.None }
             if poll_mcp(mut state,mut manager,mut pending) { scene.invalidate() }
             if state.document.is_some() {
                 edit_document(mut state)
@@ -727,6 +739,7 @@ pub fn main() -> u8 {
             }
             let changed = false
             if state.ai.undo && !state.busy {
+                background=.None
                 state.ai.undo=false
                 let old=std.mem.replace(mut pending,.None)
                 if move old is .Some(child) { std.sys.IoChild.abort(move child) }
@@ -741,12 +754,35 @@ pub fn main() -> u8 {
                 save_agent(mut state)
             }
             if state.busy && state.stage is .GenerateBoard {
+                background=.None
                 // Drop any cached app context before the agent can edit it.
                 let old=std.mem.replace(mut pending,.None)
                 if move old is .Some(child) { std.sys.IoChild.abort(move child) }
                 changed=poll_agent(mut state,mut agent,mut generation,mut feed)
+            } else if background.is_some() {
+                changed=poll_background(mut state,mut background,mut pending,now)
             } else if state.busy {
-                changed=poll_script(mut state,mut pending)
+                // Keep scheduled loaders and their cache alive during local callbacks.
+                let connected=if state.draft is .Some((board,i)) {
+                    named_page_program(board.widgets[i].program) && tools_enabled(state,board.widgets[i].id)
+                } else if state.selected is .Some(i) {
+                    state.result_field.is_empty() && named_page_program(state.board.widgets[i].program) && tools_enabled(state,state.board.widgets[i].id)
+                } else { false }
+                state.tool_worker=connected
+                if connected { changed=poll_script(mut state,mut pending) }
+                else { changed=poll_script(mut state,mut local) }
+            } else if !state.jobs_paused && !state.mcp.open && !state.inspect && !state.palette &&
+                state.pending_action.is_none() && state.overlay.is_none() && state.popovers.is_empty() {
+                background=start_background(state,now)
+            }
+            if !state.data_notice.is_empty() {
+                let message=std.mem.replace(mut state.data_notice,"")
+                show_toast(mut state,kit.toast(message))
+                if state.desktop_alerts && now>=state.next_alert {
+                    state.next_alert=now+10_000_000_000
+                    Trackpad.notify(message)
+                }
+                changed=true
             }
             if changed { scene.invalidate() }
             if !state.save_path.is_empty() && (n > 0 || changed || !running) && save_workspace(mut state) { scene.invalidate() }
@@ -755,6 +791,7 @@ pub fn main() -> u8 {
         if move generation is .Some(job) { std.sys.IoChild.abort(move job) }
         cleanup_agent(agent)
         if move manager is .Some(job) { std.sys.IoChild.abort(move job) }
+        if move local is .Some(job) { std.sys.IoChild.abort(move job) }
         match move pending {
             .Some(child) => std.sys.IoChild.abort(move child)
             .None => ()

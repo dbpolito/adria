@@ -4,6 +4,18 @@
 #include <unistd.h>
 #include <dlfcn.h>
 
+void adria_notify(const uint8_t *text, size_t len) {
+    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+    if (!bus) return;
+    char *body = g_markup_escape_text((const char *)text, len);
+    g_dbus_connection_call(bus, "org.freedesktop.Notifications",
+        "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
+        g_variant_new("(susssasa{sv}i)", "Adria", 0u, "", "Adria", body, NULL, NULL, -1),
+        NULL, G_DBUS_CALL_FLAGS_NONE, 3000, NULL, NULL, NULL);
+    g_free(body);
+    g_object_unref(bus);
+}
+
 // Resolve libsecret only for users who enable the system store. Keep the
 // library loaded because it registers GObject types for the process lifetime.
 int32_t adria_vault(int32_t op, const uint8_t *key, size_t n, const uint8_t *value, size_t len,

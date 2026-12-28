@@ -286,10 +286,32 @@ Use bracket notation for names with hyphens. Compose independent calls with
 `await Promise.all([...])`. A query exposes `data`, `loading`, `error` and
 `refresh()`. Include filters in its key. For automatic reads while a page
 is open, use `query("orders", () => tools.inventory.list(), {every:60})`.
-The interval is in seconds (10–86400). Set `{every:60,notify:true}` to
-show an in-app toast when a scheduled read returns changed data. These
-background loaders stop when Adria closes. Refresh waits while the user is
-editing or another action is running. Results and errors are cached in
+The interval is in seconds (10–86400). Add `background:true` to keep
+reading when you switch to a different app or return to the canvas:
+
+```js
+const orders = query("orders", () => tools.inventory.list(),
+  {every:60, background:true, notify:true})
+const report = query("report", () => tools.inventory.summary(),
+  {cron:"0 9 * * 1-5", notify:true})
+```
+
+Cron uses five UTC fields: minute, hour, day of month, month and day of
+week. The report above loads once to populate the cache, then at 09:00 UTC
+on weekdays. Cron defaults to background execution; set `background:false`
+to restrict it to the selected page. Choose either `every` or `cron`.
+After a delay, one refresh covers missed runs. Schedules run only while
+the workspace is open. They use the app's granted reads. A background
+render cannot commit binding edits, database changes or remote writes.
+The next foreground render uses the refreshed cache.
+
+`notify:true` shows a toast when a successful scheduled result differs
+from the previous successful load. Initial loads are silent. **MCP servers**
+has **Pause background** and **Desktop alerts** controls for this session.
+Desktop alerts default to off and send only the app ID and a generic message,
+at most once every ten seconds across the workspace. OS settings may silence
+alerts. Unbundled macOS builds request Dock attention instead.
+Refresh waits while editing or another action is running. Results and errors are cached in
 memory per app and source until refresh, eviction or worker restart. Keep
 SQLite operations outside loaders. Desktop opens with a deferred render;
 `--compile-page` and `--compile-workspace` wait for the initial queries.

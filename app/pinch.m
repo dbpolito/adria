@@ -4,6 +4,26 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <MapKit/MapKit.h>
 #import <Security/Security.h>
+#import <UserNotifications/UserNotifications.h>
+
+void adria_notify(const uint8_t *text, size_t len) {
+    @autoreleasepool {
+        if (!NSBundle.mainBundle.bundleIdentifier) {
+            [NSApp requestUserAttention:NSInformationalRequest];
+            return;
+        }
+        NSString *body = [[NSString alloc] initWithBytes:text length:len encoding:NSUTF8StringEncoding];
+        UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
+        [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert completionHandler:^(BOOL granted, NSError *error) {
+            if (!granted) return;
+            UNMutableNotificationContent *content = [UNMutableNotificationContent new];
+            content.title = @"Adria";
+            content.body = body;
+            [center addNotificationRequest:[UNNotificationRequest requestWithIdentifier:NSUUID.UUID.UUIDString
+                content:content trigger:nil] withCompletionHandler:nil];
+        }];
+    }
+}
 
 int32_t adria_vault(int32_t op, const uint8_t *key, size_t n, const uint8_t *value, size_t len,
                     uint8_t *out, size_t cap) {

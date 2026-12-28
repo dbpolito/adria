@@ -146,6 +146,13 @@ desktop executable. Open **MCP** in the canvas toolbar to add servers, sign
 in and manage access. New servers default to **All apps**. Choose **Selected
 apps** to restrict a server. Try `./run.sh --showcase` to search **Microsoft
 Learn** without an API key. Node is used at build time only.
+
+Connected apps can refresh while you work elsewhere in the workspace.
+Use `{every:60, background:true, notify:true}` on a `query`, or set
+`{cron:"0 9 * * 1-5", notify:true}` for weekday mornings at 09:00 UTC.
+Open **MCP** to pause background reads or enable desktop alerts for
+the session. Closing Adria stops the schedules.
+
 `make test` checks both modes. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
 

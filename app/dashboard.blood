@@ -17,15 +17,13 @@ priv fn latest_notice(s:State) -> str {
     s.toasts[s.toasts.len()-1].name.clone()
 }
 
-priv fn toast_rows(s:State,i:u64,box:ui.Box,mut v:ui.View<Msg>) {
-    let w = s.board.widgets[i]
-    let t = w.theme
+priv fn toast_rows(s:State,t:kit.Theme,box:ui.Box,mut v:ui.View<Msg>) {
     for j in 0..s.toasts.len() {
         let toast = s.toasts[j]
         v.row_ix(j,box) { mut v =>
             v.text_box("message",toast.name,.Fill,.Hug,kit.font(mut v,13.0,t.text,false))
-            if !toast.progress.is_empty() {
-                v.text("progress","${kit.number(w.state,toast.progress)}%",kit.font(mut v,13.0,t.muted,true))
+            if !toast.progress.is_empty() && s.selected is .Some(i) {
+                v.text("progress","${kit.number(s.board.widgets[i].state,toast.progress)}%",kit.font(mut v,13.0,t.muted,true))
             }
             if !toast.undo.is_empty() { kit.nav_action(mut v,t,"undo","Undo",.UndoToast(j)) }
             kit.nav_action(mut v,t,"dismiss","Dismiss",.ClearToast(j))
@@ -68,13 +66,13 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                 kit.task_card("floating",drag.title,drag.description,drag.width,drag.height,w.theme,true,mut v)
             }
         }
-        if s.selected is .Some(i) && (!s.toasts.is_empty() || !s.feedback.is_empty()) {
-            let t = s.board.widgets[i].theme
+        if !s.toasts.is_empty() || (s.selected.is_some() && !s.feedback.is_empty()) {
+            let t = if s.selected is .Some(i) { s.board.widgets[i].theme } else { kit.Theme {} }
             let box = ui.Box { w:.Fixed(std.num.min(width - 36.0,360.0)),gap:10.0,align:.Center,
                 pad:ui.Insets.xy(12.0,8.0),style:v.style(kit.surface(t,10.0)) }
             v.col("toasts",ui.Box { h:.Fill,align:.End,justify:.End,gap:6.0,pad:ui.Insets.all(18.0) }) { mut v =>
-                toast_rows(s,i,box,mut v)
-                if !s.feedback.is_empty() {
+                toast_rows(s,t,box,mut v)
+                if s.selected.is_some() && !s.feedback.is_empty() {
                     v.row("feedback",box) { mut v =>
                         v.text_box("message",s.feedback,.Fill,.Hug,kit.font(mut v,13.0,t.text,false))
                         kit.nav_action(mut v,t,"dismiss","×",.Dismiss)

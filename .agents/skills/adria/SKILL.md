@@ -154,6 +154,10 @@ to grant a specific app read access. In Report, use
    results. Refresh with `result.refresh()`. Keep SQLite outside the loader.
    For requested periodic reads, pass `{every:60,notify:true}` as the third
    argument to `query` for a minute interval with in-app change notices.
+   Add `background:true` for unfocused apps, or use
+   `{cron:"0 9 * * 1-5",notify:true}` for weekday mornings at 09:00 UTC.
+   Cron includes background reads by default. Schedules load once initially,
+   run only while the workspace is open and cannot authorize writes.
 4. Put remote writes behind `.confirm("…")` on a click or submit action.
    Check the remote outcome before retrying a failed interaction. The
    authoring server discovers schemas; the desktop executes connected calls.
