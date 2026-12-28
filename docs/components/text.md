@@ -27,7 +27,7 @@ Type a dot after `ui.text(…)` in the editor for suggestions.
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
 | `.size(size)` | Choose small, body, title or display. |
 | `.weight(weight)` | Choose regular or medium. |
-| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
 | `.align(position)` | Choose start, center or end. |
 | `.format(format)` | Use currency to display a dollar amount with two decimals. |
 

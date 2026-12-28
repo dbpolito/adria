@@ -34,7 +34,7 @@ const help = {
   minWidth: ['points','Wrap children when each would get less than this width (40–1800).'],
   align: ['position','Choose start, center or end.'],
   columns: ['count','Use 1–6 columns.'],
-  color: ['name','Use a theme color such as accent, muted or mint, or a #RRGGBB value.'],
+  color: ['name','Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB.'],
   label: ['text','Visible label. Use {field} to include a state value.'],
   pad: ['points','Inside spacing, from 0 to 64.'],
   radius: ['points','Corner radius, from 0 to 60.'],

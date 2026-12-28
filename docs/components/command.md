@@ -25,7 +25,7 @@ Type a dot after `ui.command(…)` in the editor for suggestions.
 | `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
 | `.equals(value)` | Change the value that makes show pass. |
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
-| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
 | `.label(text)` | Visible label. Use {field} to include a state value. |
 | `.description(text)` | Show help below the control. Supports {field} templates. |
 | `.error(message)` | Replace the description with inline feedback. An empty string restores help. Validate separately. |

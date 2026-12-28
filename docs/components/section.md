@@ -25,7 +25,7 @@ Type a dot after `ui.section(…)` in the editor for suggestions.
 | `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
 | `.equals(value)` | Change the value that makes show pass. |
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
-| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
 | `.label(text)` | Visible label. Use {field} to include a state value. |
 | `.gap(points)` | Space between children, from 0 to 40. |
 | `.onClick(callback)` | Run an action on click. Return ui.dialog(…) to show temporary details. |

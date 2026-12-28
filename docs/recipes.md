@@ -184,7 +184,7 @@ open and close the inner dialog. Cancel the outer dialog to test discard confirm
 | --- | --- |
 | `sm`, `md`, `lg` | 30, 36 and 42 point standalone controls. `small` retains the content-sized button behavior. Connected buttons share a 32 point row. |
 | `ink`, `muted`, `accent` | Main text, supporting text and the current accent. |
-| `success`, `info`, `warning`, `danger` | Theme-aware aliases for mint, blue, amber and rose. Pair color with a label. |
+| `success`, `info`, `warning`, `danger` | Theme-aware aliases for mint, blue, amber and rose. `green` and `red` also map to mint and rose. Pair color with a label. |
 | `kit.CONTROL_RADIUS`, `kit.CONTROL_GAP` | 7 point corners and 6 point spacing. |
 | `.icon(name)`, `.trailingIcon(name)` | Text symbols such as `plus`, `checkmark`, `pencil` and `arrow.right`. A literal glyph also works. |
 

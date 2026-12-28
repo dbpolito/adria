@@ -118,6 +118,7 @@ Persist: adria --init-workspace Team counter.js
 Open: adria --workspace Team
 
 With MCP: get_canvas → validate_app → create_app or update_app → render_app.
+Preview temporary bindings with render_app({id,state}) or screenshot_app({id,state,light:true,scrollY:600}).
 Find examples with get_patterns and suggest_components. Review edits with
 preview_changes. Use inspect_component, test_workflow, audit_app and measure_app
 for offline checks. See skill for arguments.

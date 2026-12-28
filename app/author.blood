@@ -349,7 +349,7 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
         if s.query_fixtures.is_empty() && !kit.one_of(op,["simulate_action","test_workflow","inspect_layout","audit_app","measure_app","inspect_component","preview_changes"]) { init_mcp(mut s,scope) }
         if kit.one_of(op,["render_app","update_state","simulate_action","test_workflow","inspect_layout","audit_app","measure_app","inspect_component"]) {
             let i = index ?? fail kit.InvalidBoard {}
-            if op=="update_state" || (op=="simulate_action" && args.get_field("state")?.is_some()) {
+            if op=="update_state" || ((op=="simulate_action" || op=="render_app") && args.get_field("state")?.is_some()) {
                 let fields = raw(args.field("state")?)?
                 s.board=updated(s.board,"{\"update\":${std.json.encode(id)},\"state\":$fields}")?
             }
@@ -490,6 +490,17 @@ priv fn viewport(args:std.json.Cursor) -> (f32,f32) fails { std.json.Bad,kit.Inv
     (width.to_f32(),height.to_f32())
 }
 
+priv fn preview_scroll(mut scene:ui.Scene<Msg>,offset:f32,s:State) {
+    let body=ui.key("root").child("detail").child("page").child("body")
+    let .Some(view)=scene.rect_of(body) else { return }
+    let .Some(i)=s.selected else { return }
+    let key=s.board.widgets[i].detail.key
+    let .Some(content)=scene.rect_of(body.child("kit").child(if key.is_empty() { "content" } else { "key-$key" })) else { return }
+    let limit=std.num.max(0.0,content.y+content.h-view.y-view.h)
+    let _=scene.eph.scroll_by(body,std.num.min(limit,offset),limit,0)
+    scene.invalidate()
+}
+
 priv fn author_screenshot(host:AuthorHost,args:std.json.Cursor,app:bool) -> str
     needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture }
     fails { std.sys.IoError,std.Malformed,std.json.Bad,bsqlite.Error,kit.InvalidBoard } {
@@ -498,9 +509,16 @@ priv fn author_screenshot(host:AuthorHost,args:std.json.Cursor,app:bool) -> str
     read_workspace(mut s)?
     s.camera.width=width
     s.camera.height=height
+    let offset=args.i64_or("scrollY",0)?
+    if offset<0 || offset>1000000 { fail kit.InvalidBoard { message:"Use scrollY from 0 to 1000000." } }
     if app {
+        s.light=args.bool_or("light",false)?
         s.query_fixtures=author_fixtures(args)?
         let i=find_widget(s.board,args.field("id")?.as_str()?) ?? fail kit.InvalidBoard { message:"Unknown app." }
+        if args.get_field("state")? is .Some(patch) {
+            let id=std.json.encode(s.board.widgets[i].id)
+            s.board=updated(s.board,"{\"update\":$id,\"state\":${raw(patch)?}}")?
+        }
         if named_page_program(s.board.widgets[i].program) {
             let draft=s.board.clone()
             stage_mount(mut s,move draft,i)
@@ -521,11 +539,19 @@ priv fn author_screenshot(host:AuthorHost,args:std.json.Cursor,app:bool) -> str
         let window=ui.Window.open(width,height,"Adria",.Dark,.Headless { scale:.Scale1x })
         if !window.is_open() { fail kit.InvalidBoard { message:"Headless renderer unavailable." } }
         defer window.close()
+        if offset>0 {
+            let _=scene.step_host_with(s,mut window,draw)
+            preview_scroll(mut scene,offset.to_f32(),s)
+        }
         let frame=scene.step_host_with(s,mut window,draw)
         let _=window.present_offscreen(mut scene,frame,false)
         if window.pixel_size().byte_len()!=total || window.read_pixels(mut bytes)!=total { fail kit.InvalidBoard { message:"Could not read rendered pixels." } }
     } else {
         let shell=ui.Window.headless(.Dark)
+        if offset>0 {
+            let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
+            preview_scroll(mut scene,offset.to_f32(),s)
+        }
         let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
         let fb=shell.core.fb
         let text=if fb.text.is_empty() { scene.slab.v.decl.bytes.view_of() } else { fb.text.view_of() }

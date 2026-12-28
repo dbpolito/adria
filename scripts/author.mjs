@@ -38,7 +38,7 @@ const fixtures={type:"object",additionalProperties:false,required:["queries"],
   description:'Offline query results after transformation, e.g. {"tools":["support.list"],"queries":{"tickets":{"data":[{"id":"T1"}]}}}. Supply only synthetic data. Tool names satisfy presence checks; calls and loaders never run.',
   properties:{tools:{type:"array",items:string},queries:{type:"object",additionalProperties:{type:"object",properties:{data:{},error:string},additionalProperties:false}}}}
 tool("validate_app","Test a proposed create or update in memory. Omit id for a new page. Returns the rendered widget without saving.",{id,source,files,fixtures})
-tool("render_app","Mount a saved app and inspect its component tree and state. External queries are deferred. Use fixtures for populated, empty or failed reads.",{id,fixtures},["id"])
+tool("render_app","Mount a saved app and inspect its component tree and state. Supply temporary state bindings without saving. External queries are deferred. Use fixtures for populated, empty or failed reads.",{id,fixtures,state:object},["id"])
 const viewport={width:{type:"integer",minimum:360,maximum:1600},height:{type:"integer",minimum:360,maximum:1200}}
 tool("test_workflow","Simulate 1–16 rendered script actions in order with temporary state and SQLite changes. Optional expectText checks each resulting detail JSON. Same action syntax as simulate_action. Returns the final widget. No saves, external tools or confirmed writes.",{id,fixtures,steps:{type:"array",minItems:1,maxItems:16,items:{type:"object",additionalProperties:false,required:["action"],properties:{action:string,state:object,expectText:string}}}},["id","steps"])
 tool("audit_app","Mount offline, check layout, input labels and repeated headings, measure detail tree and snapshot, and report declared interactions. Use test_workflow to exercise them.",{id,fixtures,...viewport},["id"])
@@ -50,7 +50,7 @@ tool("get_patterns","List application patterns or return the runnable example wi
 tool("simulate_action","Run a script callback from render_app with optional temporary bindings. Append :index to onCardClick, :column:row to onItemClick, :from:to to onColumnMove or :source:from:target:to to onMove or onCardMove (zero-based indices). No saves, external tools or confirmed writes.",{id,action:string,state:object,fixtures},["id","action"])
 tool("get_errors","Mount each saved page in isolation and report current render errors without external tools.",{id})
 tool("inspect_layout","Check repeated headings and estimate wrapping and width constraints for a saved page. Review warnings and optional cosmetic padding hints against a screenshot.",{id,...viewport,fixtures},["id"])
-tool("screenshot_app","Render a saved app as a PNG with external tools disabled. May include private bindings.",{id,...viewport,fixtures},["id"])
+tool("screenshot_app","Render a saved app as a PNG with external tools disabled. Optional temporary state, light theme and vertical page offset in points. May include private bindings.",{id,...viewport,fixtures,state:object,light:{type:"boolean"},scrollY:{type:"integer",minimum:0,maximum:1000000}},["id"])
 tool("screenshot_canvas","Render the workspace as a PNG with external tools disabled. May include private bindings.",viewport)
 tool("list_connections","List configured connection names, status and effective tool grants for an app; omit id for a new app.",{id})
 tool("describe_tool","Discover the schema of one granted tool, e.g. linear.list_issues. Contacts its server without calling the tool.",{id,path:string},["path"])

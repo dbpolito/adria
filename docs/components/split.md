@@ -30,7 +30,7 @@ Type a dot after `ui.split(…)` in the editor for suggestions.
 | `.breakpoint(points)` | Switch to the narrow layout below this width (200–1800). |
 | `.height(points)` | Set the height in points (48–1000). |
 | `.fillHeight(reserved = 180)` | Use window height minus reserved points (0–4096), at least 48. Overrides height. Scroll a column or sticky body independently. On split this sizes only the divider. |
-| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
 
 ## Snapshot schema
 

@@ -25,7 +25,7 @@ Type a dot after `ui.badge(…)` in the editor for suggestions.
 | `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
 | `.equals(value)` | Change the value that makes show pass. |
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
-| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
 | `.size(size)` | Choose sm, md or lg. Use small for a content-sized trigger. |
 | `.icon(name)` | Leading [Lucide](https://lucide.dev/icons/) icon, e.g. `"lucide:plus"` or `"lucide:save"`. |
 | `.trailingIcon(name)` | Icon after the label, e.g. `"lucide:arrow-right"`. |

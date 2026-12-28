@@ -247,6 +247,11 @@ stay deferred. Additional checks run with external tools disabled:
   Windows. The software preview draws shapes, strokes and text; gradients,
   icons, media, fonts and overlapping layers can differ. Images may show private
   data. The viewport defaults to 1080 × 790; pass `width` and `height` to resize.
+  `render_app` and `screenshot_app` accept a temporary `state` patch, for
+  example `{id,state:{term:"missing"}}`. No bindings or revisions are saved.
+  Use `screenshot_app({id,light:true,scrollY:600})` for a light preview
+  below the fold. `scrollY` is an integer in points (0–1000000), clamped
+  to the end of the page. Nested scrolling panes stay at their initial position.
 
 For offline checks, `validate_app`, `render_app`, `simulate_action`,
 `inspect_layout` and `screenshot_app` accept an optional `fixtures` argument:

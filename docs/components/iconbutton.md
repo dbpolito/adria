@@ -27,7 +27,7 @@ Type a dot after `ui.iconButton(…)` in the editor for suggestions.
 | `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
 | `.equals(value)` | Change the value that makes show pass. |
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
-| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
 | `.variant(style)` | Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color. |
 | `.required(fields)` | Check these state fields before continuing. Empty strings and zero fail. |
 | `.confirm(message)` | Prompt before running the action. Cancel leaves the action uncalled. |

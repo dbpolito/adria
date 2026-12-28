@@ -45,6 +45,10 @@ state:{draft:"Sample"},expectText:"Sample"},{action:"onClick:clear"}]})`.
 Use actual rendered scripts. Up to 16 steps share temporary bindings and
 SQLite changes. A failed assertion aborts the sequence. Nothing is saved.
 
+Use temporary `state` on `render_app` or `screenshot_app` to check filters
+without saving. Try `screenshot_app({id,light:true,scrollY:600})` for the
+lower part of a light page. The offset applies to the outer page only.
+
 For query pages, pass the same `fixtures` to `validate_app`, `render_app`,
 `simulate_action`, `inspect_layout` and `screenshot_app`. If the loader for
 `query("tickets", loader)` extracts an array, use

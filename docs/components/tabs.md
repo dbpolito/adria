@@ -26,7 +26,7 @@ Type a dot after `ui.tabs(…)` in the editor for suggestions.
 | `.equals(value)` | Change the value that makes show pass. |
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
 | `.gap(points)` | Space between children, from 0 to 40. |
-| `.color(name)` | Use a theme color such as accent, muted or mint, or a #RRGGBB value. |
+| `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
 | `.bind(field)` | Name the state field used by this component. |
 | `.options(items)` | Supply the labels or configuration in display order. |
 | `.icons(names)` | Provide a Lucide icon per tab, e.g. `["lucide:house", "lucide:settings"]`. Use an empty string to omit an icon. |

@@ -19,8 +19,8 @@ pub fn control_height(size:str) -> f32 {
 pub fn control_size(size:str) -> bool { one_of(size,["sm","md","lg"]) }
 
 priv fn semantic(name:str) -> str {
-    if name == "success" { "mint" } else if name == "warning" { "amber" }
-    else if name == "danger" { "rose" } else if name == "info" { "blue" }
+    if name == "success" || name == "green" { "mint" } else if name == "warning" { "amber" }
+    else if name == "danger" || name == "red" { "rose" } else if name == "info" { "blue" }
     else { name.clone() }
 }
 

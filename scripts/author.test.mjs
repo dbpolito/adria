@@ -183,6 +183,27 @@ export const defaults = {"note":"start"}`
   }
 })
 
+test('preview state, theme and page scroll stay local to one request',async t=>{
+  const {call,request}=await client(t,await workspace(t))
+  const source=`export default function Preview({ui,state}){
+    return ui.column(Array.from({length:40},(_,i)=>ui.text(state.term+" "+i).color(i%2?"red":"green")))
+  }
+export const defaults = {"term":"Original"}`
+  const {id,revision}=await call('create_app',{source,revision:1})
+  const state={term:'Temporary'}
+  assert.equal((await call('render_app',{id,state})).widget.detail.column[0].text,'Temporary 0')
+  await assert.rejects(call('screenshot_app',{id,scrollY:-1}),/scrollY/)
+  if(process.env.ADRIA_TEST_CAPTURE){
+    const png=async args=>(await request('tools/call',{name:'screenshot_app',arguments:{id,width:390,height:400,...args}})).content[0].data
+    const start=await png({})
+    for(const args of [{light:true},{state},{scrollY:300}]) assert.ok(start!==await png(args),JSON.stringify(args))
+    assert.ok(await png({scrollY:50000})===await png({scrollY:100000}))
+  }
+  const current=await call('get_state',{id})
+  assert.equal(current.revision,revision)
+  assert.equal(current.state.term,'Original')
+})
+
 test('offline query fixtures reach validation, layout, screenshots and isolated actions',async t=>{
   const root=await workspace(t)
   const {call,request}=await client(t,root)

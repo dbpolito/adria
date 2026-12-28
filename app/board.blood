@@ -135,7 +135,7 @@ priv fn valid_color(color: str) -> bool {
         for j in 1..7u64 { if !std.text.is_ascii_hexdigit(color.byte(j)) { return false } }
         return true
     }
-    kit.one_of(color, ["ink","muted","mint","lilac","amber","blue","rose","accent","success","info","warning","danger"])
+    kit.one_of(color, ["ink","muted","mint","lilac","amber","blue","rose","accent","success","info","warning","danger","red","green"])
 }
 
 priv fn container_kind(kind:str) -> bool {
