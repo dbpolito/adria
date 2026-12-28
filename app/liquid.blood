@@ -94,7 +94,7 @@ priv fn sample(drops: Vec<Drop>, x: f32, y: f32) -> Sample {
 
 priv fn surface_color(p: Sample) -> ui.Color {
     let d = p.density
-    let strength = 0.027 * d / (0.38 + d) + 0.065*p.fog/(0.55+p.fog)
+    let strength = 0.027 * d / (0.38 + d) + 0.041*p.fog/(0.55+p.fog)
     p.color.with_alpha(strength)
 }
 
