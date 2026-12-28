@@ -12,6 +12,7 @@ export default function Table({ ui, state }) {
     .selection("checked")
     .page("page")
     .limit(2)
+    .breakpoint(460)
 }
 
 export const defaults = {

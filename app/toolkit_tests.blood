@@ -212,6 +212,25 @@ test "table columns preserve source order for disabled sorts and skip non-search
     assert widths[0] == 400.0 && widths[1] == 200.0
 }
 
+test "narrow records preserve table sort and source selection" {
+    let state=State { board:updated(toolkit_board(),"""
+        {"update":"orders","detail":{"table":[["Name","City"],["Zoe","Oslo"],["Ana","Lima"]],
+          "breakpoint":480,"sort":"sort","bind":"order"}}
+        """)? }
+    focus(mut state,0)
+    state.progress=1.0
+    let scene=ui.Scene.open<Msg>(256,390.0,700.0)
+    let shell=ui.FakeShell {}
+    let _=scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    let root=page_id()
+    scene.input_with(mut state,.Activate { id:root.child("headers").child("sort").index(0).child("h0") },draw,on)
+    let _=scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert kit.number(state.board.widgets[0].state,"sort")==1
+    assert scene.rect_of(root.index(2).child("fields").child("c1")).is_some()
+    scene.input_with(mut state,.Activate { id:root.index(2) },draw,on)
+    assert kit.number(state.board.widgets[0].state,"order")==2
+}
+
 test "search input filters, header sorts, record selection and navigation work together" {
     let state = State { board: toolkit_board() }
     let scene = ui.Scene.open<Msg>(256,1080.0,790.0)

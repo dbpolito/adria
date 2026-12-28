@@ -229,6 +229,9 @@ the table order changes.
 
 <!-- directory -->
 
+Use `breakpoint:480` in the options for labeled records below 480 points.
+The mobile layout keeps sorting, custom cells, selection and actions.
+
 `ui.resourceTable(rows, columns, options)` accepts up to 100 records and
 eight columns. A column has `field`, optional `label`, `format` (`text`,
 `number`, `usd`, `status`) and optional `value(row)`. Set `bind` for

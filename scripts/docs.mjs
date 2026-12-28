@@ -21,7 +21,7 @@ const heights = {
   dialog:364,drawer:364,contextMenu:364,popover:364,hoverCard:180,badge:170,dropdown:230,buttonGroup:230,
   input:260,number:146,calendar:300,select:320,radio:170,combo:222,
   command:222,multiSelect:164,transfer:165,reorder:180,datePicker:390,dateTimePicker:450,dateRange:420,monthPicker:330,timePicker:155,
-  table:280,virtualList:212,sheet:196,kanban:458,jsonViewer:308,console:232,
+  table:380,virtualList:212,sheet:196,kanban:458,jsonViewer:308,console:232,
   sparkline:96,progress:96,chart:268
 }
 const catalog={}

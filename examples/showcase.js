@@ -632,7 +632,8 @@ export default function Showcase({ ui, initialState, state }) {
               .sort("sort")
               .selection("checked")
               .page("page")
-              .limit(2),
+              .limit(2)
+              .breakpoint(460),
         },
         {
           name: "keyValue",

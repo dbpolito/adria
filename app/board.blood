@@ -224,6 +224,7 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         year: c.u64_or("year",2026)?, month: c.u64_or("month",1)?
         pad:c.f64_or("pad",16.0)?.to_f32(),radius:c.f64_or("radius",10.0)?.to_f32(),
         height:c.f64_or("height",200.0)?.to_f32(),breakpoint:c.f64_or("breakpoint",540.0)?.to_f32()
+        stack_records:kind=="table" && seen.contains("breakpoint")
         disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
     }
     if responsive {

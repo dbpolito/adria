@@ -416,7 +416,11 @@ pub fn Node.height(move n: Node,value: f32) -> Node {
     move n
 }
 pub fn Node.min_width(move n: Node,value: f32) -> Node { n.min_width = std.num.clamp(value,40.0,1800.0); move n }
-pub fn Node.breakpoint(move n: Node,value: f32) -> Node { n.breakpoint = std.num.clamp(value,200.0,1800.0); move n }
+pub fn Node.breakpoint(move n: Node,value: f32) -> Node {
+    n.breakpoint = std.num.clamp(value,200.0,1800.0)
+    n.stack_records=n.kind=="table"
+    move n
+}
 pub fn Node.limit(move n: Node,value: u64) -> Node { n.limit = std.num.clamp(value,1,24); move n }
 pub fn Node.range(move n: Node,low: i64,high: i64,step: i64 = 1) -> Node {
     n.min = std.num.clamp(low,0,99)

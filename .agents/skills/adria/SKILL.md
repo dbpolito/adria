@@ -177,7 +177,8 @@ Use `ui.toolbar(titleOrBadge, ...buttons).overflow("menu")` for labeled
 buttons. Keep the most frequent action first. For a list and inspector
 use `ui.masterDetail(list,detail,"ratio").sidebarWidth(280).mobile("pane")`.
 Initialize both bindings to 0; set `pane` to 1 on selection. For grids use
-`.columns({sm:1,md:2,lg:4})` based on container width. Inside
+`.columns({sm:1,md:2,lg:4})` based on container width. For tables use
+`.breakpoint(480)` or pass `breakpoint:480` to `ui.resourceTable`. Inside
 `ui.form`, put fields in `ui.formGrid(...fields)` and actions below in a
 `ui.buttonGroup`. For invoices use `ui.toCents(rate, hours)`, then
 `ui.percentCents(subtotal, "8.25")` and `ui.formatCents(total)`. Check for

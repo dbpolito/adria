@@ -105,7 +105,7 @@ export const modifiers = {
   audio: labeled,
   video: labeled,
 
-  table: [...color, "options", "filter", "sort", "bind", "page", "limit",
+  table: [...color, "options", "filter", "sort", "bind", "page", "limit", "breakpoint",
     "selection", "visible", "widths", "editable", "expanded", "columnDefs", "rowActions", "onChange"],
   keyValue: color,
   timeline: color,

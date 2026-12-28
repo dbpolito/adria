@@ -134,12 +134,38 @@ priv fn table_text(mut v: ui.View<Msg>,size: f32,color: u32,align:str,bold: bool
     v.style(ui.Style { color:.Some(ink(color)),font:ui.Font.aligned(size,if bold { ui.FACE_SEMIBOLD } else { 0u8 },pos) })
 }
 
+priv fn table_value(w:Widget,n:Node,i:u64,row:u64,col:u64,format:str,align:str,inner:f32,size:f32,scale:f32,live:bool,selected:bool,mut v:ui.View<Msg>) {
+    if !n.column_defs.is_empty() && !n.column_defs[col].cells.is_empty() {
+        render(w,n.column_defs[col].cells[row-1],i,"cell",std.num.max(1.0,inner),scale,live,mut v)
+        return
+    }
+    let raw=n.rows[row][col]
+    let value=bound(raw,w.state)
+    let field=if n.editable && raw.starts_with("{") && raw.ends_with("}") { raw[1..raw.len()-1].clone() } else { "" }
+    if live && !field.is_empty() && binding(w.state,field).is_some() && !numeric(w.state,field) {
+        v.field("edit",n.rows[0][col],value,ui.FieldSpec { style:v.style(ui.Style {
+            bg:.Some(ui.Color.from_rgb(w.theme.text,0.045)),radius:6.0,color:.Some(field_ink(w.theme,value)),pad:ui.Insets.xy(5.0,3.0)
+        }) },{ move next => .Input(i,field.clone(),move next) })
+    } else if format=="status" {
+        let status=std.text.lower(value)
+        let color=if one_of(status,["paid","complete","active","delivered","resolved"]) { tone(w.theme,"mint") }
+            else if one_of(status,["pending","waiting","investigating"]) { tone(w.theme,"amber") }
+            else if one_of(status,["failed","overdue","cancelled"]) { tone(w.theme,"danger") } else { w.theme.accent }
+        v.row("status",ui.Box { align:.Center,gap:6.0 }) { mut v =>
+            v.rect("dot",ui.Box { w:.Fixed(6.0),h:.Fixed(6.0),style:v.style(ui.Style { radius:3.0,bg:.Some(ink(color)) }) })
+            v.text_box("value",value,.Fill,.Hug,font(mut v,size,color,false))
+        }
+    } else {
+        let text=if format=="usd" { table_money(value) } else { value.clone() }
+        let color=if selected && col==0 { tone(w.theme,n.color) } else { w.theme.text }
+        v.text_box("value",text,.Fill,.Hug,table_text(mut v,size,color,align,col==0))
+    }
+}
+
 priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: bool,mut v: ui.View<Msg>) {
     let INK = w.theme.text
     let MUTED = w.theme.muted
     let MINT = tone(w.theme,"mint")
-    let AMBER = tone(w.theme,"amber")
-    let LILAC = w.theme.accent
     let color = tone(w.theme,n.color)
     let k = n.kind
     let frame = if k == "table" { v.style(ui.Style {
@@ -157,11 +183,12 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
             let first = if n.total_rows > 0 { 0 } else { page * n.limit }
             let last = if n.page.is_empty() { order.len() } else { std.num.min(first + n.limit,order.len()) }
             let bulk = !n.selection.is_empty()
+            let records=n.stack_records && width<n.breakpoint
             let checked = parts(string_value(w,n.selection),44)
             let available = width - (if bulk { 32.0 } else { 0.0 })
             let actions = 0.0
             for j in first..last {
-                if n.kids.is_empty() { break }
+                if n.kids.is_empty() || records { break }
                 let control = n.kids[order[j]-1]
                 let span = 0.0
                 if control.kind == "buttonGroup" {
@@ -171,10 +198,10 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                 } else { span = button_width(control,button_state(w,control),scale,mut v) + 8.0 }
                 actions = std.num.max(actions,std.num.max(60.0,span) + 20.0)
             }
-            let stacked = actions > 0.0 && available - actions < cols.to_f32() * 64.0
+            let stacked = if records { !n.kids.is_empty() } else { actions > 0.0 && available - actions < cols.to_f32() * 64.0 }
             let data_width = std.num.max(1.0,available - (if stacked { 0.0 } else { actions }))
             let widths = column_sizes(w,n,data_width)
-            let cell = if n.kids.is_empty() { width / cols.to_f32() } else { data_width / cols.to_f32() }
+            let cell = if records { available } else if n.kids.is_empty() { width / cols.to_f32() } else { data_width / cols.to_f32() }
             let pad = std.num.min(18.0,cell * 0.075)
             let size = if cell < 102.0 { 12.0 } else { 14.0 } * scale
             let formats: Vec<str> = []
@@ -199,7 +226,32 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                         tick_box(all,if all { color } else { MUTED },mut v)
                     }
                 }
-                for j in 0..cols {
+                if records {
+                    let keys:Vec<u64>=[]
+                    for j in 0..cols { if widths[j]>0.0 && sortable(n,j) { keys.push(j) } }
+                    if keys.is_empty() && bulk {
+                        v.text_box("select-all","Select all",.Fill,.Hug,font(mut v,13.0*scale,MUTED,true))
+                    } else if !keys.is_empty() {
+                        let per=std.num.min(keys.len(),std.num.max(1u64,(available/104.0).to_u64()))
+                        v.col("sort",ui.Box { w:.Fixed(available) }) { mut v =>
+                            for line in 0..(keys.len()+per-1)/per {
+                                v.row_ix(line,ui.Box { align:.Center }) { mut v =>
+                                    for slot in line*per..std.num.min(keys.len(),(line+1)*per) {
+                                        let j=keys[slot]
+                                        let asc=j*2+1
+                                        let title=bound(n.rows[0][j],w.state)
+                                        let mark=if sort==asc { "↑" } else if sort==asc+1 { "↓" } else { "↕" }
+                                        v.col("h$j",ui.Box { w:.Fixed(available/per.to_f32()),pad:ui.Insets.xy(8.0,10.0) }) { mut v =>
+                                            if live { v.on_click(table_change(i,n,n.sort,(if sort==asc { asc+1 } else { asc }).to_i64())) }
+                                            v.text_box("name","$title $mark",.Fill,.Hug,font(mut v,13.0*scale,if sort==asc || sort==asc+1 { color } else { MUTED },true))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                for j in 0..if records { 0u64 } else { cols } {
                     if widths[j] == 0.0 { continue }
                     let grip = if live && !n.widths.is_empty() && widths[j] > 64.0 { 10.0 } else { 0.0 }
                     let asc = j * 2 + 1
@@ -257,34 +309,29 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                             tick_box(tick,if tick { color } else { MUTED },mut v)
                         }
                     }
-                    for col in 0..cols {
-                        if widths[col] == 0.0 { continue }
-                        let value = bound(n.rows[row][col],w.state)
-                        let format = formats[col]
-                        let align:ui.Align = if aligns[col] == "end" { .End } else if aligns[col] == "center" { .Center } else { .Start }
-                        let raw = n.rows[row][col]
-                        let field = if n.editable && raw.starts_with("{") && raw.ends_with("}") { raw[1..raw.len() - 1].clone() } else { "" }
-                        v.col("c$col",ui.Box { w:.Fixed(widths[col]),pad:insets[col],align }) { mut v =>
-                            if !n.column_defs.is_empty() && !n.column_defs[col].cells.is_empty() {
-                                let inner = widths[col] - insets[col].left - insets[col].right
-                                render(w,n.column_defs[col].cells[row-1],i,"cell",std.num.max(1.0,inner),scale,live,mut v)
-                            } else if live && !field.is_empty() && binding(w.state,field).is_some() && !numeric(w.state,field) {
-                                v.field("edit",n.rows[0][col],value,ui.FieldSpec { style:v.style(ui.Style {
-                                    bg:.Some(ui.Color.from_rgb(INK,0.045)),radius:6.0,color:.Some(field_ink(w.theme,value)),pad:ui.Insets.xy(5.0,3.0)
-                                }) },{ move next => .Input(i,field.clone(),move next) })
-                            } else if format == "status" {
-                                let status = std.text.lower(value)
-                                let tone = if one_of(status,["paid","complete","active","delivered","resolved"]) { MINT }
-                                    else if one_of(status,["pending","waiting","investigating"]) { AMBER }
-                                    else if one_of(status,["failed","overdue","cancelled"]) { tone(w.theme,"danger") } else { LILAC }
-                                v.row("status",ui.Box { align:.Center,gap:6.0 }) { mut v =>
-                                    v.rect("dot",ui.Box { w:.Fixed(6.0),h:.Fixed(6.0),style:v.style(ui.Style { radius:3.0,bg:.Some(ink(tone)) }) })
-                                    v.text_box("value",value,.Fill,.Hug,font(mut v,size,tone,false))
+                    if records {
+                        let inset=std.num.min(14.0,available*0.06)
+                        let inner=std.num.max(1.0,available-2.0*inset)
+                        let label_width=inner*0.34
+                        let value_width=std.num.max(1.0,inner-label_width-8.0)
+                        v.col("fields",ui.Box { w:.Fixed(available),gap:8.0,pad:ui.Insets.xy(inset,2.0) }) { mut v =>
+                            for col in 0..cols {
+                                if widths[col]==0.0 { continue }
+                                v.row("c$col",ui.Box { gap:8.0,align:.Center }) { mut v =>
+                                    v.text_box("name",bound(n.rows[0][col],w.state),.Fixed(label_width),.Hug,font(mut v,13.0*scale,MUTED,false))
+                                    v.col("content",ui.Box { w:.Fixed(value_width) }) { mut v =>
+                                        table_value(w,n,i,row,col,formats[col],"start",value_width,size,scale,live,selected,mut v)
+                                    }
                                 }
-                            } else {
-                                let text = if format == "usd" { table_money(value) } else { value.clone() }
-                                v.text_box("value",text,.Fill,.Hug,table_text(mut v,size,if selected && col == 0 { color } else { INK },aligns[col],col == 0))
                             }
+                        }
+                    }
+                    for col in 0..if records { 0u64 } else { cols } {
+                        if widths[col] == 0.0 { continue }
+                        let align:ui.Align = if aligns[col] == "end" { .End } else if aligns[col] == "center" { .Center } else { .Start }
+                        v.col("c$col",ui.Box { w:.Fixed(widths[col]),pad:insets[col],align }) { mut v =>
+                            let inner=widths[col]-insets[col].left-insets[col].right
+                            table_value(w,n,i,row,col,formats[col],aligns[col],inner,size,scale,live,selected,mut v)
                         }
                     }
                     if actions > 0.0 && !stacked {

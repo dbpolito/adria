@@ -5,7 +5,7 @@ title: table
 
 Click a header to sort or a row to inspect. `bind` stores the original one-based record ID. Numeric `page` and `sort` start at zero. `limit` sets page size. String bindings: `filter` for a query, `selection` for checked IDs, `visible` for zero-based column indices, `widths` for comma-separated weights (40–300). `expanded` needs one string per record and `bind`. `.editable(true)` enables editing cells containing a single string binding. `.rowActions(controls)` adds a final Actions column. Supply one button, icon button, dropdown or button group per record in source order.
 
-<iframe title="Interactive table playground" src="../../assets/live/preview.html?table" loading="lazy" style="display:block;width:100%;height:756px;border:0;border-radius:12px"></iframe>
+<iframe title="Interactive table playground" src="../../assets/live/preview.html?table" loading="lazy" style="display:block;width:100%;height:878px;border:0;border-radius:12px"></iframe>
 
 Use **Format** to tidy your script. In **State**, edit the initial JSON or watch the live values. **Run** (⌘/Ctrl + Enter) restarts with that JSON. **Reset** restores the original script and state.
 
@@ -34,6 +34,7 @@ Type a dot after `ui.table(…)` in the editor for suggestions.
 | `.bind(field)` | Name the state field used by this component. |
 | `.page(field)` | Bind the current page to a numeric field. |
 | `.limit(rows)` | Show up to 1–24 rows at a time. |
+| `.breakpoint(points)` | Show each record as a stack of labeled values below this width (200–1800). Sort buttons, row actions, selection and paging keep their source indices. |
 | `.selection(field)` | Store comma-separated one-based row IDs. |
 | `.visible(field)` | Read zero-based column indexes from this text field. |
 | `.widths(field)` | Store comma-separated column weights (40–300). |
@@ -95,7 +96,8 @@ Accepts one `onChange` action.
   "sort": "sort",
   "selection": "checked",
   "page": "page",
-  "limit": 2
+  "limit": 2,
+  "breakpoint": 460
 }
 ```
 

@@ -581,6 +581,38 @@ test('Wasm / templates mount, validate and update records through the shared wor
   assert.ok(paint(page).runs.some(r=>r.text==='Studio'))
 })
 
+test('Wasm / narrow records keep custom cells, sort and dispatch actions by source row',async t=>{
+  for(const width of [390,1080]){
+    const w=await openWindow(ui,width,820,true)
+    t.after(()=>w.close())
+    const state={picked:"",sort:0,row:0}
+    const widget=run({...catalog.table.widgets[0],state,initialState:state,
+      program:`export default function People({ui,state}){
+        return ui.dataGrid([{id:"a",name:"Zoe",city:"Oslo",price:17,status:"Active"},
+          {id:"b",name:"Ana",city:"Lima",price:2,status:"Pending"}],
+          ["name","city","price",ui.tableColumn("status").badge("mint")],
+          {sort:"sort",bind:"row",rowActions:r=>ui.button("Open "+r.name).onClick(()=>state.picked=r.id)})
+      }`})
+    w.scene(JSON.stringify({title:'People',widgets:[widget]}),true)
+    let now=1,frame=w.step(now)
+    function click(r){
+      assert.ok(r,frame.runs.map(r=>r.text).join('/'))
+      const point=[0,(r.x+r.w/2)*16,(r.y+r.h/2)*16]
+      w.step(++now,EV.down,...point)
+      frame=w.step(++now,EV.up,...point)
+    }
+    const find=t=>frame.runs.find(r=>r.text===t)
+    assert.equal(find("Zoe").y===find("Oslo").y,width===1080)
+    assert.ok(find("Pending"))
+    click(frame.runs.find(r=>r.text.startsWith("name")))
+    assert.equal(frame.snapshot.state.sort,1)
+    assert.ok(find("Ana").y<find("Zoe").y)
+    click(find("Ana"))
+    assert.equal(frame.snapshot.state.row,2)
+    click(find("Open Ana"))
+    assert.equal(run({...widget,state:frame.snapshot.state},frame.snapshot.action).state.picked,"b")
+  }
+})
 test('Wasm / custom button cells sort by numeric values and dispatch to the original record',async t=>{
   const w=await openWindow(ui,520,420,true)
   t.after(()=>w.close())

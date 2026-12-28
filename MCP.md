@@ -279,6 +279,8 @@ Inspect `row` for measured `.wrap()` groups and `card` for `.variant()`
 and `.selected()` on interactive list items.
 See `toolbar` for `.overflow("menu")`, `grid` for `.columns({sm:1,md:2,lg:4})`
 and `masterDetail` for `.sidebarWidth(280).mobile("pane")`.
+Check `table` for `.breakpoint(480)` or pass `breakpoint:480` to
+`resourceTable` to show labeled records in narrow panes.
 For CSV and literal source inspect `code`. Its `.copyable()` modifier
 previews the first 2048 UTF-8 bytes and copies up to 32768 bytes on click.
 For CRUD see `get_guide({topic:"layouts"})` and `describe_component` for

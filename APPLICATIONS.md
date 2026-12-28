@@ -821,6 +821,15 @@ source array as the table; selections are comma-separated one-based source
 positions. Each action takes `{label,run,confirm}` and receives the selected
 records. Clear selection when changing the underlying rows.
 
+For a narrow pane use `ui.table(rows).breakpoint(480)` or pass
+`{breakpoint:480}` to `ui.resourceTable` or `ui.dataGrid`. Below that
+width each record shows labeled fields with its actions underneath.
+Sort controls stay above the records. Filtering, paging, custom cells,
+bulk selection, editing and one-based source positions are unchanged.
+Column resizing is available in the wide layout. The breakpoint accepts
+200–1800 points. `ui.dataGrid` defaults to 112 points per column for
+four or more columns. Plain tables keep columns unless you opt in.
+
 `ui.toolbar(ui.badge("8 tickets"), ui.button("Refresh").onClick(refresh))`
 uses measured widths, with the title or badge on the left and actions on
 the right. A string title also works. The two groups wrap when needed.

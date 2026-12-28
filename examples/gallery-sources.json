@@ -392,7 +392,7 @@
     ]
   },
   "table": {
-    "source": "export default function Table({ ui, state }) {\n  return ui\n    .table([\n      [\"Account\", \"Revenue\", \"Status\"],\n      [\"Pine\", \"4200\", \"Paid\"],\n      [\"Halo\", \"280\", \"Pending\"],\n      [\"Lotus\", \"120\", \"Paid\"],\n    ])\n    .options([\"text\", \"usd\", \"status\"])\n    .bind(\"row\")\n    .sort(\"sort\")\n    .selection(\"checked\")\n    .page(\"page\")\n    .limit(2)\n}",
+    "source": "export default function Table({ ui, state }) {\n  return ui\n    .table([\n      [\"Account\", \"Revenue\", \"Status\"],\n      [\"Pine\", \"4200\", \"Paid\"],\n      [\"Halo\", \"280\", \"Pending\"],\n      [\"Lotus\", \"120\", \"Paid\"],\n    ])\n    .options([\"text\", \"usd\", \"status\"])\n    .bind(\"row\")\n    .sort(\"sort\")\n    .selection(\"checked\")\n    .page(\"page\")\n    .limit(2)\n    .breakpoint(460)\n}",
     "fields": [
       "row",
       "sort",

@@ -127,13 +127,13 @@ export const defaults = {
 
 `ui.dataGrid(rows, columns, options = {})`
 
-Searchable resourceTable with string keys or tableColumn definitions. Use search, sort, page, selection and rowActions options. Apply optional filters choices in your own query. SQLite paging requires page. Use an array for bulk actions.
+Searchable resourceTable with string keys or tableColumn definitions. Use search, sort, page, selection and rowActions options. Four or more columns switch to labeled records below 112 points per column. Set breakpoint to choose the width. Apply optional filters choices in your own query. SQLite paging requires page. Use an array for bulk actions.
 
 Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.fillHeight(reserved = 180)`, `.onClick(action)`.
 
 ```js
 export default function DataGridExample({ui, state, literal}) {
-  return ui.dataGrid(state.rows, ["name","status"], {search:"term", sort:"sort", page:"page"})
+  return ui.dataGrid(state.rows, ["name","status"], {search:"term", sort:"sort", page:"page", breakpoint:480})
 }
 
 export const defaults = {
@@ -757,7 +757,7 @@ export const defaults = {
 
 `ui.resourceTable(rows, columns, options = {})`
 
-Accept an array, query result or database builder and up to eight column definitions. Pass bindings and rowActions or bulkActions in options.
+Accept an array, query result or database builder and up to eight column definitions. Pass bindings and rowActions or bulkActions in options. Set breakpoint (200–1800) to switch to labeled records on narrow screens.
 
 ```js
 export default function ResourceTableExample({ui, state, literal}) {

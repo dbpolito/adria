@@ -634,7 +634,7 @@ priv fn layout_warnings(node:kit.Node,path:str,width:f32,state:Vec<kit.Binding>,
         }
         child_width=(width+node.gap)/std.num.min(want,fit).to_f32()-node.gap
     }
-    if node.kind=="table" && !node.rows.is_empty() && node.rows[0].len().to_f32()*88.0>width {
+    if node.kind=="table" && !node.rows.is_empty() && !(node.stack_records && width<node.breakpoint) && node.rows[0].len().to_f32()*88.0>width {
         warnings.push("$path: narrow table; check column clipping or horizontal scrolling.")
     }
     for i in 0..node.kids.len() { layout_warnings(node.kids[i],"$path.${node.kind}[$i]",child_width,state,mut warnings,mut hints,nested) }

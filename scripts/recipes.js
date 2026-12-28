@@ -35,6 +35,7 @@ ui.filters=(search,choices=[],page)=>{
 }
 ui.dataGrid=(rows,columns,options={})=>{
   const {search,filters=[],...config}=options
+  if(columns.length>=4 && config.breakpoint===undefined) config.breakpoint=columns.length*112
   const data=ui.resourceTable(rows,columns.map(c=>typeof c==="string"?ui.tableColumn(c):c),
     search?{...config,filter:search}:config)
   return ui.column(search?ui.filters(search,filters,config.page):null,data)
@@ -590,7 +591,7 @@ ui.resourceTable = (rows,columns,options={}) => {
   if(defs.some(d=>Object.values(d).some(x=>x!==undefined))) table.columnDefs(defs)
   if(totalRows!==undefined) table.node.totalRows=totalRows
   if(options.rowActions) table.rowActions(rows.map((row,i)=>options.rowActions(row,i)))
-  for(const prop of ["key","bind","selection","filter","sort","limit","page","widths","visible","expanded"])
+  for(const prop of ["key","bind","selection","filter","sort","limit","page","widths","visible","expanded","breakpoint"])
     if(options[prop]!==undefined) table[prop](options[prop])
   if(options.actions || options.bulkActions) table.onChange({script:"mount"})
   const actions = []
