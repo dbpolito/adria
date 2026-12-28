@@ -104,6 +104,39 @@ test('the shared canvas opens every example and retains edits across gallery nav
   for(const {title} of widgets) assert.ok(find(title),`Missing narrow preview: ${title}`)
 })
 
+test('group controls move a constellation together and detach its members',async t=>{
+  const w=await openWindow(readFileSync('site-demo/surface.wasm'),1080,790,true)
+  t.after(()=>w.close())
+  const widgets=['Alpha','Beta','Gamma'].map((id,i)=>({
+    id,title:id,position:[(i-1)*320,-100,0.5],preview:{text:id},detail:{text:id}
+  }))
+  w.scene(':'+JSON.stringify({title:'Workspace',widgets}),false)
+  let time=1,frame=w.step(time)
+  function gesture(label,dx=0,dy=0){
+    const run=frame.runs.find(r=>r.text===label)
+    assert.ok(run,`Missing ${label}: ${frame.runs.map(r=>r.text).join(' ')}`)
+    const x=run.x+run.w/2,y=run.y+run.h/2
+    for(const [kind,a,b] of [[EV.move,x,y],[EV.down,x,y],[EV.move,x+dx,y+dy],[EV.up,x+dx,y+dy],[0,0,0]]){
+      frame=w.step(time+=32,kind,0,Math.round(a*16),Math.round(b*16))
+    }
+  }
+  gesture('Group')
+  gesture('Alpha')
+  gesture('Beta')
+  gesture('Group (2)')
+  assert.deepEqual(frame.snapshot.layout.map(w=>w.group),['Group 1','Group 1',''])
+  gesture('Beta',40,70)
+  assert.deepEqual(frame.snapshot.layout.map(w=>w.position),[[-280,-30,.5],[40,-30,.5],[320,-100,.5]])
+  gesture('Group')
+  gesture('Alpha')
+  gesture('Ungroup')
+  assert.deepEqual(frame.snapshot.layout.map(w=>w.group),['','',''])
+  gesture('Alpha',20,0)
+  assert.equal(frame.snapshot.layout[1].position[0],40)
+  gesture('Beta')
+  assert.equal(frame.snapshot.selected,'Beta')
+})
+
 const examples=()=>JSON.parse(readFileSync('site-demo/workspace.json')).workspace
 const script=new WebAssembly.Module(readFileSync('site-demo/worker.wasm'))
 const host=new WebAssembly.Instance(new WebAssembly.Module(readFileSync('site-demo/surface.wasm'))).exports

@@ -147,6 +147,13 @@ in and manage access. New servers default to **All apps**. Choose **Selected
 apps** to restrict a server. Try `./run.sh --showcase` to search **Microsoft
 Learn** without an API key. Node is used at build time only.
 
+### Group widgets
+
+Choose **Group** in the canvas dock, select widgets, optionally enter a
+name, then click **Group (N)**. Drag any member to move the constellation.
+Clicking and resizing still work per widget. To change membership or ungroup,
+choose **Group** and click a member first. Escape cancels.
+
 ### Run a connected workspace
 
 ```sh
@@ -438,6 +445,9 @@ In page source, the SDK converts fluent components to these nodes.
 ```
 
 `position` is `[centerX, centerY, depth]`, positive right/down, depth 0–1.
+Give widgets the same `"group": "Reports"` to move them as a constellation.
+Group names are case-sensitive, single-line strings up to 48 UTF-8 bytes.
+Use `""` to detach a widget in an update.
 Avoid the central hub. Default size is 280×186; `wide:true` gives 346×186.
 Keep `compact` to one line (defaults to the title) and `preview` short. Only
 `detail` accepts component input. Each node has one component key plus options.

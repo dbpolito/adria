@@ -276,7 +276,7 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
         if args.get_field("widgets")? is .Some(items) {
             let changes = items
             while changes.next_elem()? is .Some(item) {
-                keys(item,["id","position","dimensions","wide"])?
+                keys(item,["id","group","position","dimensions","wide"])?
                 author_layout(mut s.board,item.field("id")?.as_str()?,item)?
             }
         }
@@ -461,7 +461,7 @@ priv fn author_layout(mut board:Board,id:str,item:std.json.Cursor) fails { kit.I
     let out=std.json.Writer.new()
     out.begin_object()
     out.field_str("update",id)
-    for key in ["position","dimensions","wide"] {
+    for key in ["group","position","dimensions","wide"] {
         if item.get_field(key)? is .Some(value) { out.field_raw(key,raw(value)?)? }
     }
     out.end_object()

@@ -15,6 +15,7 @@ pub struct Widget {
     card_drag: Option<CardDrag> = .None
     id: str
     title: str
+    group: str = ""
     x: f32
     y: f32
     depth: f32

@@ -97,6 +97,9 @@ console.log(connected.widgets)
 Use a fresh code for `redeem`. All requests use `Authorization: Bearer …`.
 Send JSON with a content length, up to 512 KiB. For actions send the widget
 ID, revision, callback name from the rendered tree and only changed bindings.
+Use `POST /api/v1/layout` for a group edit or move. Include `revision` and a
+`widgets` array of `{id, group, position, dimensions}` patches. All members
+commit together. Supply absolute positions for every moved widget.
 Leave database-bound table values out of `state`. Set `confirmed` only after
 the user approves a write. Clients must never retry writes automatically.
 HTTP 202 indicates an asynchronous operation: read `session` or `connections`

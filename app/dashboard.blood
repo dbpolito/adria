@@ -128,7 +128,9 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
     let right = p.x + cw * 0.5
     let bottom = p.y + ch * 0.5
     if right < 0.0 || bottom < 0.0 || right - cw > cam.width || bottom - ch > cam.height { return }
-    let tone = kit.tint(w.color)
+    let picked=s.grouping.open && s.grouping.members.contains(w.id)
+    let grouped=!w.group.is_empty()
+    let tone = if picked { kit.MINT } else if grouped { kit.LILAC } else { kit.tint(w.color) }
     let fade = if s.flight == .Some(i) { (s.progress - 0.31) / 0.19 } else { s.progress / 0.38 }
     if fade >= 1.0 { return }
     let id = ui.key("root").child("slot-$i").child("widget")
@@ -143,7 +145,7 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
             opacity, clip_children: true, corners: .Squircle
             radius: if compact { 22.0 } else { 29.0 * scale }
             bg: .Some(ui.Color.from_rgb(tone, 0.003 + 0.029 * light))
-            border_w: 1.0, border: .Some(ui.Color.from_rgb(tone, 0.016 + 0.13 * light))
+            border_w: if picked { 2.0 } else { 1.0 }, border: .Some(ui.Color.from_rgb(tone, if picked { 0.95 } else if grouped { 0.32+0.3*light } else { 0.016 + 0.13 * light }))
             glass: .Surface
             glass_rim: .Some(ui.GlassRim {
                 glow: 0.001 + 0.014 * light, sheen: 0.018 + 0.16 * light
@@ -157,7 +159,7 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
         let pad = if dot { 0.0 } else if compact { 8.0 } else { 19.0 * scale }
         v.col("widget", ui.Box { w: .Fixed(cw), h: .Fixed(ch), style: st, pad: ui.Insets.all(pad), gap: 9.0 * scale, justify: .Center }) { mut v =>
             v.on_click(.Open(i))
-            v.on_drag { ev => .Some(.Drag(.Some(i), ev)) }
+            if !s.grouping.open { v.on_drag { ev => .Some(.Drag(.Some(i), ev)) } }
             if !dot {
                 if compact {
                     render(w, w.compact, i, "compact", cw - 2.0 * pad, 0.9, false, mut v)
@@ -165,6 +167,12 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
                     render(w, w.preview, i, "preview", cw - 2.0 * pad, scale, false, mut v)
                 }
             }
+        }
+    }
+    if !dot && s.flight.is_none() && (picked || grouped) && bottom-ch>20.0 {
+        let label=if picked { "✓  Selected" } else { "✦  ${w.group}" }
+        v.col("group-tag-$i",ui.Box { w:.Fixed(right),h:.Fixed(bottom-ch-4.0),align:.End,justify:.End }) { mut v =>
+            v.text("label",label,kit.font(mut v,11.0,if picked { kit.MINT } else { kit.LILAC },true))
         }
     }
     // Paint above the preview without adding a second drag target.
@@ -204,7 +212,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 v.text_box("title", s.board.title, .Fill, .Hug, kit.font(mut v, 15.0, kit.MUTED, false))
             } else { v.space() }
             if width > 780.0 { v.text("source", s.source, kit.font(mut v, 12.0, kit.MINT, true)) }
-            if !s.busy {
+            if !s.busy && !s.grouping.open {
                 let compact = width - inset < 540.0
                 let kit_label = if s.toolkit { if s.external || compact { "←  Canvas" } else { "←  Playground" } }
                     else if compact { "Kit" } else { "Component kit  →" }
@@ -226,9 +234,11 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                     v.text_box("notice", s.notice, .Fixed(310.0), .Hug, kit.font(mut v, 12.0, kit.AMBER, false))
                 }
                 v.row("dock", ui.Box { w: .Hug, style: bar, gap: 8.0, align: .Center }) { mut v =>
+                    if s.grouping.open { group_dock(s,width,mut v); return }
                     kit.toolbar_button(mut v, "minus", "−", false, .Zoom(0.8))
                     v.text("zoom", "${std.f32.round(s.camera.zoom * 100.0).to_u64()}%", kit.font(mut v, 12.0, kit.INK, true))
                     kit.toolbar_button(mut v, "plus", "+", false, .Zoom(1.25))
+                    if !s.toolkit && !s.busy && s.board.widgets.len()>1 { kit.toolbar_button(mut v,"group","Group",false,.Group("start")) }
                     if std.os.target() is .Wasm {
                         kit.toolbar_button(mut v,"grid",if s.snap_grid { "Snap on" } else { "Snap to grid" },s.snap_grid,.Grid)
                     } else if s.busy && s.stage is .GenerateBoard {
@@ -238,7 +248,11 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                     }
                 }
                 let key = if std.os.macos() { "⌘G" } else { "Ctrl+G" }
-                v.text("hint", if std.os.target() is .Wasm { "Click to open   ·   Drag to move   ·   Drag corner to resize" } else if s.snap_grid { "Grid snap on   ·   $key to turn off" } else { "Drag to move   ·   Drag corner to resize   ·   $key to snap" }, kit.font(mut v, 11.0, kit.MUTED, false))
+                let hint=if !s.grouping.error.is_empty() { s.grouping.error.clone() }
+                    else if s.grouping.open { "Select widgets or click a group to edit it" }
+                    else if std.os.target() is .Wasm { "Click to open   ·   Drag to move   ·   Drag corner to resize" }
+                    else if s.snap_grid { "Grid snap on   ·   $key to turn off" } else { "Drag to move   ·   Drag corner to resize   ·   $key to snap" }
+                v.text("hint",hint,kit.font(mut v,11.0,if s.grouping.error.is_empty() { kit.MUTED } else { kit.AMBER },false))
             }
             v.space()
         }

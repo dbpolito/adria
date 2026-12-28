@@ -116,7 +116,7 @@ priv fn read_workspace(mut s:State) needs { std.sys.Fs }
     let data = read_live("$root/state.sqlite",mut s.revision)?
     let items = doc.field("widgets")?
     while items.next_elem()? is .Some(item) {
-        keys(item,["id","title","position","dimensions","wide","color","schema","drop","source","compact","preview","detail"])?
+        keys(item,["id","title","group","position","dimensions","wide","color","schema","drop","source","compact","preview","detail"])?
         let id = item.field("id")?.as_str()?
         let dir = app_directory(root,id)?
         require_directory(dir)?

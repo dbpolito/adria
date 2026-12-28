@@ -1,0 +1,153 @@
+namespace adria
+
+priv struct Grouping {
+    open:bool = false
+    members:Vec<str> = []
+    original:str = ""
+    name:str = ""
+    error:str = ""
+}
+
+priv fn valid_group(name:str) -> bool {
+    if name.len()>48 || name!=name.trim() { return false }
+    for i in 0..name.len() { if name.byte(i)<32 { return false } }
+    true
+}
+
+priv fn pick_member(mut s:State,i:u64) {
+    let w=s.board.widgets[i]
+    s.grouping.error=""
+    if s.grouping.members.is_empty() && s.grouping.original.is_empty() && !w.group.is_empty() {
+        s.grouping.original=w.group.clone()
+        s.grouping.name=w.group.clone()
+        for other in s.board.widgets {
+            if other.group==w.group { s.grouping.members.push(other.id.clone()) }
+        }
+        return
+    }
+    for j in 0..s.grouping.members.len() {
+        if s.grouping.members[j]==w.id {
+            let _=s.grouping.members.remove(j) ?? ""
+            return
+        }
+    }
+    s.grouping.members.push(w.id.clone())
+}
+
+priv fn group_action(mut s:State,op:str) {
+    if op=="start" && !s.busy && s.flight.is_none() {
+        s.grouping=Grouping { open:true }
+        return
+    }
+    if !s.grouping.open { return }
+    if op=="cancel" { s.grouping=Grouping {}; return }
+    let name=s.grouping.name.trim()
+    if op=="save" {
+        if s.grouping.members.len()<2 { s.grouping.error="Choose at least two widgets."; return }
+        if name.is_empty() {
+            for j in 1..MAX_WIDGETS+2 {
+                let candidate="Group $j"
+                let taken=for w in s.board.widgets { if w.group==candidate { break true } } else { false }
+                if !taken { name=move candidate; break }
+            }
+        }
+        if !valid_group(name) { s.grouping.error="Use a shorter name (48 bytes maximum)."; return }
+        for w in s.board.widgets {
+            if w.group==name && name!=s.grouping.original && !s.grouping.members.contains(w.id) {
+                s.grouping.error="That name is in use. Choose another."
+                return
+            }
+        }
+    }
+    let board=s.board.clone()
+    for w in mut board.widgets {
+        if op=="save" && s.grouping.members.contains(w.id) { w.group=name.clone() }
+        else if w.group==s.grouping.original { w.group="" }
+    }
+    // Moving a member to another group may leave a single widget behind.
+    for i in 0..board.widgets.len() {
+        let label=board.widgets[i].group.clone()
+        if label.is_empty() { continue }
+        let shared=for j in 0..board.widgets.len() {
+            if i!=j && board.widgets[j].group==label { break true }
+        } else { false }
+        if !shared { board.widgets[i].group="" }
+    }
+    if board_json(board).len()>MAX_JSON { s.grouping.error="Canvas size limit reached."; return }
+    s.board=move board
+    s.grouping=Grouping {}
+    s.demo_grid=false
+}
+
+// Drag events report total screen displacement. Snap only the handle and
+// clamp one shared translation to keep even off-grid members in formation.
+priv fn move_group(mut s:State,i:u64,dx:f32,dy:f32) {
+    let group=s.board.widgets[i].group.clone()
+    let x=s.origin.x+dx
+    let y=s.origin.y+dy
+    if s.snap_grid { x=std.f32.round(x/20.0)*20.0; y=std.f32.round(y/20.0)*20.0 }
+    x-=s.board.widgets[i].x
+    y-=s.board.widgets[i].y
+    for w in s.board.widgets {
+        if w.group!=group { continue }
+        x=std.num.clamp(x,-50000.0-w.x,50000.0-w.x)
+        y=std.num.clamp(y,-50000.0-w.y,50000.0-w.y)
+    }
+    for w in mut s.board.widgets {
+        if w.group==group { w.x+=x; w.y+=y }
+    }
+}
+
+// Fraction along a center-to-center line at which it leaves the card.
+priv fn group_edge(size:WindowSize,dx:f32,dy:f32) -> f32 {
+    std.num.min((size.width*0.5+3.0)/std.num.max(std.f32.abs(dx),0.001),
+                (size.height*0.5+3.0)/std.num.max(std.f32.abs(dy),0.001))
+}
+
+priv fn group_links(s:State,cam:Camera,mut c:ui.canvas.Ctx) {
+    for i in 0..s.board.widgets.len() {
+        let w=s.board.widgets[i]
+        if w.group.is_empty() { continue }
+        let p=project(cam,w)
+        let distance=1.0e20f32
+        let nearest:Option<u64>=.None
+        for j in 0..i {
+            let other=s.board.widgets[j]
+            if other.group!=w.group { continue }
+            let q=project(cam,other)
+            let d=(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y)
+            if d<distance { distance=d; nearest=.Some(j) }
+        }
+        if nearest is .Some(j) {
+            let q=project(cam,s.board.widgets[j])
+            let dx=q.x-p.x
+            let dy=q.y-p.y
+            let start=group_edge(window_size(w,s.camera.zoom),dx,dy)
+            let end=1.0-group_edge(window_size(s.board.widgets[j],s.camera.zoom),dx,dy)
+            if end<=start { continue }
+            let a=kit.pt(p.x+dx*start,p.y+dy*start)
+            let b=kit.pt(p.x+dx*end,p.y+dy*end)
+            c.line(a,b,kit.stroke(kit.LILAC,0.5,1.5))
+            for t in [start,end] {
+                let x=p.x+dx*t
+                let y=p.y+dy*t
+                c.line(kit.pt(x,y),kit.pt(x+0.25,y),kit.stroke(kit.LILAC,0.9,5.0))
+            }
+        }
+    }
+}
+
+priv fn group_dock(s:State,width:f32,mut v:ui.View<Msg>) {
+    let g=s.grouping
+    let field=v.style(ui.Style { bg:.Some(kit.ink(0x1b1d2c)),radius:10.0,
+        color:.Some(kit.field_ink(kit.Theme {},g.name)),pad:ui.Insets.xy(10.0,6.0) })
+    v.col("group-controls",ui.Box { w:.Fixed(std.num.min(width-66.0,350.0)),gap:6.0 }) { mut v =>
+        v.field("group-name","Group name (optional)",g.name,ui.FieldSpec { style:field,h:.Fixed(34.0) },{ move text => .GroupName(move text) })
+        v.row("group-actions",ui.Box { gap:5.0,align:.Center }) { mut v =>
+            kit.toolbar_button(mut v,"cancel","Cancel",false,.Group("cancel"))
+            if !g.original.is_empty() { kit.toolbar_button(mut v,"remove","Ungroup",false,.Group("remove")) }
+            v.space()
+            kit.toolbar_button(mut v,"save","Group (${g.members.len()})",true,.Group("save"))
+        }
+    }
+}

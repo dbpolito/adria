@@ -23,6 +23,7 @@ add('post','pairing','pairing',object({code:string},['code']),object())
 add('get','workspace','workspace',workspace)
 add('get','status','status',object({...revision,serial:integer,notice:string}))
 add('get','events','events').responses[200].content={'text/event-stream':{schema:string}}
+add('post','layout','layout',workspace,object({...revision,widgets:array(object({id:string,group:string,position:array({type:'number'}),dimensions:array({type:'number'})},['id']))},['revision','widgets']))
 add('post','actions','action',workspace,{...object({...revision,id:string,action:string,resultField:string,confirmed:boolean,state:object(),position:array({type:'number'}),dimensions:array({type:'number'})},['revision','id']),additionalProperties:false})
 add('get','jobs','jobs',object({apps:array(string),paused:boolean,status:string}))
 add('post','jobs','pause',object(),object({paused:boolean},['paused']))

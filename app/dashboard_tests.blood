@@ -431,6 +431,37 @@ test "zoom stays anchored and fit brings the workspace back" {
     assert state.camera.zoom == 1.0
 }
 
+test "group movement preserves offsets at snap and canvas limits" {
+    let s=State { board:demo_board(),snap_grid:true }
+    group_action(mut s,"start")
+    pick_member(mut s,0)
+    pick_member(mut s,1)
+    s.grouping.name=" Team "
+    group_action(mut s,"save")
+    assert s.board.widgets[0].group=="Team" && s.board.widgets[1].group=="Team"
+    s.board.widgets[0].x=3.0
+    s.board.widgets[1].x=84.0
+    s.origin=kit.Point { x:3.0,y:s.board.widgets[0].y }
+    move_group(mut s,0,10.0,0.0)
+    assert s.board.widgets[0].x==20.0 && s.board.widgets[1].x==101.0
+    move_group(mut s,0,50000.0,0.0)
+    assert s.board.widgets[0].x==49919.0 && s.board.widgets[1].x==50000.0
+    let restored=parse_board(board_json(s.board))?
+    assert restored.widgets[1].group=="Team"
+    group_action(mut s,"start")
+    pick_member(mut s,1)
+    pick_member(mut s,2)
+    group_action(mut s,"cancel")
+    assert s.board.widgets[2].group.is_empty()
+    group_action(mut s,"start")
+    pick_member(mut s,1)
+    pick_member(mut s,2)
+    pick_member(mut s,0)
+    s.grouping.name="Planning"
+    group_action(mut s,"save")
+    assert s.board.widgets[0].group.is_empty() && s.board.widgets[1].group=="Planning" && s.board.widgets[2].group=="Planning"
+}
+
 test "manual camera survives resize notifications until Fit" {
     let s = State { board:demo_board(),demo_grid:true }
     fit(mut s)

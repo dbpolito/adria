@@ -39,6 +39,7 @@ One UTF-8 JSON object, up to 512 KiB (524,288 bytes). `title` is a nonblank stri
 | `id` | Unique identifier, stable across updates and navigation |
 | `title` | Nonblank string, up to 64 bytes |
 | `position` | `[centerX, centerY, depth]`, x and y from −50,000 to 50,000, positive right and down. Depth 0–1. Keep clear of the central hub. |
+| `group` | Optional constellation name, up to 48 UTF-8 bytes. Widgets with the same name move together. Omit or use `""` to detach. |
 | `preview` | Short node for the canvas |
 | `detail` | One interactive root node for the focused page |
 

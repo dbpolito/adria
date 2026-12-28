@@ -91,6 +91,7 @@ priv struct State {
     resizing: bool = false
     resize_hover: Option<u64> = .None
     snap_grid: bool = false
+    grouping:Grouping = Grouping {}
     front: Option<u64> = .None
     palette: bool = false
     inspect: bool = false
@@ -148,6 +149,8 @@ priv enum Msg {
     Zoom(f32)
     Fit
     Grid
+    Group(str)
+    GroupName(str)
     Palette
     AgentPicker(str)
     PickAgent(u64)
@@ -373,6 +376,8 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .Fit => fit(mut s)
         .Grid => { s.snap_grid = !s.snap_grid }
+        .Group(op) => group_action(mut s,op)
+        .GroupName(text) => { s.grouping.name=move text }
         .Inspect => {
             if s.selected is .Some(i) && !s.board.widgets[i].program.is_empty() {
                 s.inspect = !s.inspect
@@ -469,12 +474,16 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.palette = !s.palette
             if s.palette { cmds.focus(ui.key("root").child("shade").child("palette").child("prompt")) }
         }
-        .Open(i) => focus(mut s, i)
+        .Open(i) => {
+            if s.grouping.open { pick_member(mut s,i) }
+            else { focus(mut s,i) }
+        }
         .Canvas => {
             s.history.clear()
             s.selected = .None
         }
         .Back => {
+            if s.grouping.open { s.grouping=Grouping {}; return move cmds }
             if s.palette && !s.ai.picker.is_empty() { s.ai.picker=""; return move cmds }
             if s.pending_action.is_some() { s.pending_action = .None; return move cmds }
             if !s.palette && !s.popovers.is_empty() { close_popover(mut s,mut cmds); return move cmds }

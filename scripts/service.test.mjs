@@ -13,7 +13,7 @@ async function launch(t,setup){
   const root=join(dir,'test.workspace')
   const env={...process.env,HOME:dir,USERPROFILE:dir}
   const {page,flags=[]}=setup?await setup(dir):{page:'examples/counter.js'}
-  execFileSync(app,[...flags,'--init-workspace',root,page],{env})
+  execFileSync(app,[...flags,'--init-workspace',root,...[page].flat()],{env})
   const child=spawn(app,[...flags,'serve','--workspace',root,'--port','0'],{env,stdio:['ignore','pipe','inherit']})
   t.after(async()=>{
     if(child.exitCode===null && child.signalCode===null) await new Promise(resolve=>{child.once('exit',resolve);child.kill()})
@@ -63,6 +63,19 @@ test('headless workspace authenticates, streams changes, rejects stale actions a
   assert.equal((await (await call('jobs')).json()).paused,true)
   assert.equal((await call('connections',{op:'add',kind:'local',address:'no'})).status,422)
   assert.equal(JSON.parse(execFileSync(app,['--compile-workspace',root],{env})).widgets[0].state.count,1)
+})
+
+test('connected canvas saves grouped positions in one revision or rejects the whole move',async t=>{
+  const {request,link,root,env}=await launch(t,async()=>({page:['examples/counter.js','examples/settings.js']}))
+  const {token}=await (await request('pair',link.hash.slice(1),{})).json()
+  const client=adria(link.origin,token)
+  const {revision,connected}=await client.workspace()
+  const widgets=connected.widgets.map(({id},i)=>({id,group:'Team',position:[i*300,50,.5]}))
+  const saved=await client.layout({revision,widgets})
+  assert.equal(saved.revision,revision+1)
+  await assert.rejects(client.layout({revision:saved.revision,widgets:[{...widgets[0],position:[200,10,.5]},{id:'missing'}]}))
+  const compiled=JSON.parse(execFileSync(app,['--compile-workspace',root],{env}))
+  assert.deepEqual(compiled.widgets.map(({id,group,position})=>({id,group,position})),widgets)
 })
 
 test('a connected SQLite action commits once and survives a fresh process',async t=>{
@@ -124,7 +137,7 @@ test('server renders through a local MCP worker and drives a persistent ACP sess
 
 test('embedded web client opens a paired workspace', {skip:!process.env.ADRIA_CHROMIUM,timeout:30000},async t=>{
   const {chromium}=await import('@playwright/test')
-  const {link,request}=await launch(t)
+  const {link,request}=await launch(t,async()=>({page:['examples/counter.js','examples/settings.js']}))
   const browser=await chromium.launch({executablePath:process.env.ADRIA_CHROMIUM,args:['--disable-gpu']})
   t.after(()=>browser.close())
   const page=await browser.newPage({reducedMotion:'reduce'})
@@ -139,8 +152,28 @@ test('embedded web client opens a paired workspace', {skip:!process.env.ADRIA_CH
   const other=await browser.newPage({reducedMotion:'reduce'})
   await other.goto(`${link.origin}/#${code}`)
   await other.waitForSelector('#server')
-  const synced=other.waitForResponse(r=>r.url().endsWith('/workspace'),{timeout:8000})
+  const button=name=>page.getByRole('button',{name,exact:true}).first().evaluate(el=>el.click())
+  await button('Group')
   await page.mouse.click(430,228)
+  await page.mouse.click(850,228)
+  await page.getByRole('textbox').first().fill('Operations',{timeout:4000})
+  const grouping=page.waitForResponse(r=>r.url().endsWith('/layout'),{timeout:5000})
+  const updated=other.waitForResponse(r=>r.url().endsWith('/workspace'),{timeout:5000})
+  await button('Group (2)')
+  const result=await (await grouping).json()
+  assert.deepEqual(result.connected.widgets.map(w=>w.group),['Operations','Operations'])
+  assert.equal((await (await updated).json()).revision,result.revision)
+  const moved=other.waitForResponse(r=>r.url().endsWith('/workspace'),{timeout:5000})
+  await page.mouse.move(430,228)
+  await page.mouse.down()
+  await page.mouse.move(460,248,{steps:4})
+  await page.mouse.up()
+  const after=await (await moved).json()
+  assert.equal(after.revision,result.revision+1)
+  assert.deepEqual(after.connected.widgets.map(w=>w.position),
+    result.connected.widgets.map(({position:[x,y,z]})=>[x+30,y+20,z]))
+  const synced=other.waitForResponse(r=>r.url().endsWith('/workspace'),{timeout:8000})
+  await page.mouse.click(460,248)
   const increment=page.getByRole('button',{name:'Increment'}).first()
   await increment.waitFor({timeout:4000})
   const action=page.waitForResponse(r=>r.url().endsWith('/actions'),{timeout:4000})

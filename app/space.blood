@@ -140,6 +140,10 @@ priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent) {
             s.board.widgets[i].y = std.num.clamp(s.origin.y + (height * scale - event.rect.h) * 0.5 / s.camera.zoom,-50000.0,50000.0)
             return
         }
+        if !s.board.widgets[i].group.is_empty() {
+            move_group(mut s,i,event.dx/s.camera.zoom,event.dy/s.camera.zoom)
+            return
+        }
         if event.kind is .End && drop_widget(mut s,i,event.x,event.y) { return }
         let old = project(s.camera, s.board.widgets[i])
         s.board.widgets[i].x = std.num.clamp(s.origin.x + event.dx / s.camera.zoom, -50000.0, 50000.0)
@@ -209,6 +213,7 @@ priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
 }
 
 priv fn clear_motion(mut s: State) {
+    s.grouping=Grouping {}
     s.hover_action = ui.Id.none()
     s.popovers.clear()
     s.toasts.clear()

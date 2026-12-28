@@ -611,7 +611,9 @@ priv fn named_page_program(program: str) -> bool {
 }
 
 priv fn read_widget(c: std.json.Cursor,hydrate: bool = true) -> kit.Widget fails { kit.InvalidBoard, std.json.Bad } {
-    keys(c, ["id","title","position","color","wide","dimensions","state","initialState","compact","preview","detail","program","schema","drop"])?
+    keys(c, ["id","title","group","position","color","wide","dimensions","state","initialState","compact","preview","detail","program","schema","drop"])?
+    let group=c.str_or("group","")?
+    if !valid_group(group) { fail kit.InvalidBoard { message:"Use a single-line group name of up to 48 bytes." } }
     let dimensions: Vec<f32> = if c.get_field("dimensions")? is .Some(d) { d.decode<Vec<f32>>()? } else { [] }
     if !dimensions.is_empty() && (dimensions.len() != 2 || !(dimensions[0] >= 180.0 && dimensions[0] <= 900.0 &&
         dimensions[1] >= 100.0 && dimensions[1] <= 700.0)) { fail kit.InvalidBoard {} }
@@ -666,7 +668,7 @@ priv fn read_widget(c: std.json.Cursor,hydrate: bool = true) -> kit.Widget fails
     let small = read_node(preview, state, 0, false, mut count)?
     let full = read_node(detail, state, 0, false, mut count)?
     kit.Widget {
-        id: move id, title: move title, color: move color, wide: c.bool_or("wide",false)?,dimensions:move dimensions,
+        id: move id, title: move title, group:move group, color: move color, wide: c.bool_or("wide",false)?,dimensions:move dimensions,
         x: pos[0], y: pos[1], depth: pos[2], state: move state, initial_state: move initial_state, compact: move compact,
         preview: move small, detail: move full, sources: move sources,program:move program,schema:move schema,drop:move drop
     }
@@ -677,6 +679,7 @@ priv fn widget_json(w: kit.Widget,layout:bool = false) -> str {
     out.begin_object()
     out.field_str("id", w.id)
     out.field_str("title", w.title)
+    if !w.group.is_empty() { out.field_str("group",w.group) }
     let position: Vec<f32> = [w.x, w.y, w.depth]
     out.field("position", position)
     if w.wide { out.field_bool("wide", true) }

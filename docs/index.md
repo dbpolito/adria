@@ -78,6 +78,17 @@ Press ⌘L to switch appearance. To set the accent at launch:
 | `./adria --gallery` | Choose an example in the grouped menu or use the arrows. Compare its Initial and live State tabs. |
 | `./adria --scripts --scene examples/schedule.json` | Month navigation and local event creation |
 
+## Group widgets on the canvas
+
+Choose **Group** in the bottom toolbar, click two or more widgets, then
+choose **Group (2)** or the count shown. Give the constellation a name or
+leave it blank for an automatic name. Drag any member to move the whole
+group. You can still click a widget to open it or drag its corner to resize it.
+
+To edit a group, choose **Group** and click one of its members first.
+Click widgets to add or remove them, rename the group, or choose **Ungroup**.
+Escape cancels the selection. Saved workspaces remember the groups.
+
 ## Build a page
 
 Start with a [PsychoScript function](scripting.md). Run `./adria --page examples/counter.js` to try one. Add [state and actions](actions.md) or connect a [data source](data.md). The [snapshot schema](schema.md) describes how Blood stores the rendered result.

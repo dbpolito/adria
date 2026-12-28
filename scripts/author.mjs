@@ -21,8 +21,8 @@ function tool(name,description,properties={},required=[],write=false,destructive
   tools.push({name,description,schema:JSON.stringify(schema),fields:Object.keys(properties),required,write,destructive})
 }
 tool("get_canvas","Read workspace title, revision and all app/widget IDs and layout without live state.")
-tool("update_canvas","Rename the canvas and/or arrange widgets in one validated change.",{title:string,widgets:{type:"array",items:{
-  type:"object",additionalProperties:false,properties:{id,...layout},required:["id"]}}},[],true)
+tool("update_canvas","Rename the canvas, group or arrange widgets in one validated change.",{title:string,widgets:{type:"array",items:{
+  type:"object",additionalProperties:false,properties:{id,...layout,group:{type:"string",description:"Same group name links widgets for dragging. Empty string detaches. Maximum 48 UTF-8 bytes."}},required:["id"]}}},[],true)
 tool("get_app","Read a widget's source files and defaults. Live state is separate.",{id},["id"])
 tool("create_app","Create and mount a JavaScript app. ID is the lowercased exported function name.",{source,files,...layout},["source"],true)
 tool("update_app","Replace index.js and/or upsert linked files together. Existing defaults and compatible live state are preserved.",{id,source,files},["id"],true)

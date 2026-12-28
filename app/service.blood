@@ -177,8 +177,23 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
         respond(mut p,202,"{}")
         return
     }
-    if path!="/api/v1/actions" { respond(mut p,404,"{}"); return }
-    server.action=.Some(service_action(s,args)?)
+    if path=="/api/v1/layout" {
+        keys(args,["revision","widgets"])?
+        let widgets=args.field("widgets")?
+        let job=State { board:s.board.clone(),save_path:s.save_path.clone(),revision:s.revision,manifest:s.manifest.clone(),saved:s.saved.clone(),
+            bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),tool_due:s.tool_due.clone(),background_apps:s.background_apps.clone() }
+        let ids:Vec<str>=[]
+        while widgets.next_elem()? is .Some(item) {
+            keys(item,["id","group","position","dimensions"])?
+            let id=item.field("id")?.as_str()?
+            if ids.contains(id) { fail kit.InvalidBoard {} }
+            author_layout(mut job.board,id,item)?
+            ids.push(move id)
+        }
+        if ids.is_empty() { fail kit.InvalidBoard {} }
+        server.action=.Some(move job)
+    } else if path=="/api/v1/actions" { server.action=.Some(service_action(s,args)?) }
+    else { respond(mut p,404,"{}"); return }
     p.waiting=true
 }
 

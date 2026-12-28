@@ -71,7 +71,7 @@ async function commit(change){
   draft=null
   pending=true
   try{
-    const next=await api('actions',{revision:current.revision,...change})
+    const next=await api(change.widgets?'layout':'actions',{revision:current.revision,...change})
     if(change.action) install(next)
     else { current=next; schedule() }
   }catch(e){
@@ -109,12 +109,13 @@ function changes(frame){
     const state=Object.fromEntries(Object.entries(bindings).filter(([key,value])=>!same(before[key],value)))
     if(action || Object.keys(state).length) change={id:selected,state,action,resultField,confirmed}
   }else if(layout){
-    change=layout.find(({id,position,dimensions})=>{
+    const changed=layout.filter(({id,position,dimensions,group})=>{
       const widget=widgets.find(w=>w.id===id)
-      return widget && (!same(widget.position,position)||!same(widget.dimensions||[],dimensions))
+      return widget && ((widget.group||'')!==group||!same(widget.position,position)||!same(widget.dimensions||[],dimensions))
     })
+    if(changed.length) change={widgets:changed}
   }
-  if(action && change) return void commit(change)
+  if((action || layout) && change) return void commit(change)
   if(change && !same(change,draft)){
     clearTimeout(timer)
     draft=change

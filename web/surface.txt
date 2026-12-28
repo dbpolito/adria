@@ -235,6 +235,7 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
             for w in p.app.board.widgets {
                 json.begin_object()
                 json.field_str("id",w.id)
+                json.field_str("group",w.group)
                 let pos:Vec<f32>=[w.x,w.y,w.depth]
                 json.field("position",pos)
                 json.field("dimensions",w.dimensions)

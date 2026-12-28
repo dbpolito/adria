@@ -16,10 +16,11 @@ priv fn edit(mut board: Board, op: std.json.Cursor) fails { kit.InvalidBoard, st
         let _ = board.widgets.remove(index) catch { std.NotFound {} => fail kit.InvalidBoard {} }
         return
     }
-    keys(op, ["update","title","state","position","wide","dimensions","color","compact","preview","detail","program","drop"])?
+    keys(op, ["update","title","group","state","position","wide","dimensions","color","compact","preview","detail","program","drop"])?
     let id = op.field("update")?.as_str()?
     let .Some(index) = find_widget(board, id) else { fail kit.InvalidBoard {} }
     let w = board.widgets[index].clone()
+    if op.opt_str("group")? is .Some(group) { w.group=move group }
     if op.get_field("dimensions")? is .Some(d) { w.dimensions = d.decode<Vec<f32>>()? }
     if op.opt_str("program")? is .Some(program) {
         if !named_page_program(program) { w.initial_state = "" }

@@ -100,6 +100,31 @@ priv fn remote_send(mut client:Remote,pipe:ToolPipe,path:str,body:str="") -> boo
 
 priv fn remote_change(s:State) -> str fails { std.json.Bad,kit.InvalidBoard } {
     let previous=parse_board(s.saved,true)?
+    if !s.busy {
+        let layout=std.json.Writer.new()
+        layout.begin_object()
+        layout.field("revision",s.revision)
+        layout.key("widgets")
+        layout.begin_array()
+        let changed=false
+        for w in s.board.widgets {
+            let j=find_widget(previous,w.id) ?? continue
+            let old=previous.widgets[j]
+            if old.group==w.group && old.x==w.x && old.y==w.y && old.depth==w.depth &&
+                std.json.encode(old.dimensions)==std.json.encode(w.dimensions) { continue }
+            layout.begin_object()
+            layout.field_str("id",w.id)
+            layout.field_str("group",w.group)
+            let pos:Vec<f32>=[w.x,w.y,w.depth]
+            layout.field("position",pos)
+            layout.field("dimensions",w.dimensions)
+            layout.end_object()
+            changed=true
+        }
+        layout.end_array()
+        layout.end_object()
+        if changed { return std.json.Writer.finish(move layout) }
+    }
     for i in 0..s.board.widgets.len() {
         let w=s.board.widgets[i]
         let j=find_widget(previous,w.id) ?? continue
@@ -142,7 +167,7 @@ priv fn remote_result(mut s:State,mut client:Remote,path:str,reply:str) fails { 
     let bytes=std.bytes.of_str(response.body)
     let data=std.json.Cursor.new(bytes.view_of())
     if response.status>=300 { fail kit.InvalidBoard { message:data.str_or("error","Server rejected the request.")? } }
-    if path=="POST actions" && client.saving {
+    if path=="POST layout" || (path=="POST actions" && client.saving) {
         // A binding or layout save has no script result to install. Preserve
         // any input received since dispatch, including a new button action.
         s.revision=data.field("revision")?.as_i64()?
@@ -264,7 +289,9 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
             let change=remote_change(s) ?? ""
             if !change.is_empty() {
                 client.saving=!s.busy
-                return remote_send(mut client,pipe,"actions",change)
+                let body=std.bytes.of_str(change)
+                let layout=(std.json.Cursor.new(body.view_of()).get_field("widgets") ?? .None).is_some()
+                return remote_send(mut client,pipe,if layout { "layout" } else { "actions" },change)
             }
         }
     }
