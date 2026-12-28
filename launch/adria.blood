@@ -1,0 +1,345 @@
+/// Adria. Build a Linear board with linked issue pages and local notes.
+namespace bloodshot.adria
+
+priv const WHITE: ui.Color = ui.Color.srgb(255u8,250u8,245u8,1.0)
+priv const LILAC: ui.Color = ui.Color.srgb(196u8,173u8,255u8,1.0)
+priv const INK: ui.Color = ui.Color.srgb(119u8,65u8,250u8,1.0)
+priv const NIGHT: ui.Color = ui.Color.srgb(11u8,9u8,25u8,1.0)
+
+priv fn ease(t:f32,start:f32,d:f32) -> f32 {
+    let u=ui.clamp01((t-start)/d)
+    u*u*u*(10.0+u*(6.0*u-15.0))
+}
+
+priv fn cue(t:f32,start:f32,end:f32) -> f32 {
+    ease(t,start,0.56)-ease(t,end-0.46,0.46)
+}
+
+priv fn label(mut v:ui.View<bloodshot.PreviewMsg>,mut s:bloodshot.Stage,key:str,msg:str,x:f32,y:f32,size:f32,color:ui.Color,a:f32) {
+    let face=if size>=30.0 { ui.FACE_BOLD } else { ui.FACE_MEDIUM }
+    let w=bloodshot.text_w(msg,size,face)
+    bloodshot.draw_text(mut v,mut s,key,msg,bloodshot.TextSpec {
+        x:x-w*0.5,y:y+18.0*(1.0-a),size_pt:size,face:face,ink:bloodshot.with_alpha(color,a)
+    })
+}
+
+// Front hemisphere in polar coordinates. Deform the silhouette as the bead
+// turns, with a cool rim, a warm transmitted highlight and two studio lights.
+priv fn vertex(u:f32,v:f32,x:f32,y:f32,r:f32,t:f32) -> (ui.canvas.Pt,ui.Color) {
+    let ph=u*std.f32.TAU
+    let th=v*1.570796
+    let nx=std.f32.sin(th)*std.f32.cos(ph)
+    let ny=std.f32.sin(th)*std.f32.sin(ph)
+    let nz=std.f32.cos(th)
+    let stretch=1.0+0.13*std.f32.sin(t+ny*2.6)+0.08*std.f32.cos(nx*3.0-t)
+    let pt=ui.canvas.Pt.new(x+r*nx*stretch,y+r*ny/stretch)
+    let l=ui.clamp01(-0.34*nx-0.44*ny+0.83*nz)
+    let h=l*l*l*l
+    let k=h*h*h*h
+    let shine=k*k*k*k
+    let edge=(1.0-nz)*(1.0-nz)
+    let glow=ui.clamp01(0.37*nx+0.74*ny+0.56*nz)
+    let ruby=glow*glow*glow*glow
+    let rim=ui.clamp01(0.92*nx-0.35*ny+0.16*nz)
+    let strip=rim*rim*rim*rim
+    let spec=shine+0.52*strip*strip*strip*strip
+    (pt,ui.Color { r:0.057+0.49*h+0.92*ruby+0.47*edge+spec,
+        g:0.002+0.016*ruby+0.15*edge+0.85*spec,
+        b:0.014+0.053*h+0.24*edge+0.97*spec,a:1.0 })
+}
+
+priv fn drop(mut s:bloodshot.Stage,x:f32,y:f32,r:f32,t:f32,steps:u64,rings:u64) {
+    for i in 0..steps {
+        let a=i.to_f32()/steps.to_f32()
+        let b=(i+1).to_f32()/steps.to_f32()
+        for j in 0..rings {
+            let lo=j.to_f32()/rings.to_f32()
+            let hi=(j+1).to_f32()/rings.to_f32()
+            let (p,c)=vertex(a,lo,x,y,r,t)
+            let (q,d)=vertex(b,lo,x,y,r,t)
+            let (m,e)=vertex(b,hi,x,y,r,t)
+            let (n,f)=vertex(a,hi,x,y,r,t)
+            s.fill_quad_gradient([p,q,m,n],[c,d,e,f])
+        }
+    }
+}
+
+// One bead hits the crown. Adjacent strips of the red mark reveal the
+// advancing liquid front, keeping the negative space of the SVG intact.
+priv fn opening(mut v:ui.View<bloodshot.PreviewMsg>,mut s:bloodshot.Stage,time:f32) {
+    let a=cue(time,0.0,4.42)
+    let rect=ui.Rect.new(244.0,143.0+30.0*(1.0-a),168.0,168.0)
+    let fill=0.12*ease(time,1.32,0.18)+0.88*ease(time,1.43,1.52)
+    s.image(1u32,rect,a*(1.0-ease(time,2.75,0.22)))
+    label(mut v,mut s,"intro-title","Adria",567.0,149.0,123.0,WHITE,a)
+    if time>0.52 && time<1.58 {
+        let u=ui.clamp01((time-0.52)/0.91)
+        let y=12.0+150.0*u*u
+        let radius=15.0*ease(time,0.52,0.35)*(1.0-ease(time,1.38,0.20))
+        drop(mut s,328.0,y,radius,time*4.0,36,16)
+        if time>0.88 { drop(mut s,328.0,y-22.0,radius*0.31,time,18,8) }
+    }
+    if fill>0.0 {
+        for j in 0..56 {
+            let x=j.to_f32()*3.0
+            let dx=(x-84.0)/84.0
+            let flow=std.f32.sin(0.145*x+time*5.0)+0.55*std.f32.sin(0.34*x-time*4.0)
+            let h=ui.clamp01((196.0*fill-28.0*dx*dx+flow*8.0*ease(time,1.45,0.33))/168.0)*168.0
+            if h>0.0 {
+                s.image_clipped(2u32,rect,ui.Rect.new(244.0+x,rect.y,3.0,h),a,false)
+            }
+        }
+    }
+    let built=ease(time,2.56,0.42)*a
+    if built>0.0 {
+        label(mut v,mut s,"built-with","Built with",429.0,348.0,31.0,WHITE,built)
+        label(mut v,mut s,"blood-title","Blood",562.0,348.0,31.0,ui.Color.srgb(255u8,63u8,92u8,1.0),built)
+    }
+}
+
+@derive(Copy)
+pub struct Adria { pub capture:bloodshot.VideoPlate,pub canvas:bloodshot.VideoPlate }
+
+priv fn slab(mut s:bloodshot.Stage,x:f32,y:f32,w:f32,h:f32,c:ui.Color) {
+    if w<=0.0 || h<=0.0 { return }
+    s.fill_quad_gradient([ui.canvas.Pt.new(x,y),ui.canvas.Pt.new(x+w,y),
+        ui.canvas.Pt.new(x+w,y+h),ui.canvas.Pt.new(x,y+h)],[c,c,c,c])
+}
+
+// Each word lands on a subdivision. Size to the available line length.
+priv fn hit(mut v:ui.View<bloodshot.PreviewMsg>,mut s:bloodshot.Stage,id:str,text:str,b:f32,x:f32,y:f32,w:f32,max_size:f32,c:ui.Color) {
+    if b<=0.0 { return }
+    let size=std.num.min(max_size,w*100.0/bloodshot.text_w(text,100.0,ui.FACE_BOLD))
+    let u=ease(b,0.0,0.68)
+    bloodshot.draw_text(mut v,mut s,id,text,bloodshot.TextSpec {
+        x:x+48.0*(1.0-u),y:y+24.0*(1.0-u),size_pt:size,face:ui.FACE_BOLD,ink:bloodshot.with_alpha(c,ease(b,0.0,0.42))
+    })
+}
+
+// The plate is 3x the logical dimensions. Cut directly between the chat
+// composer and the response instead of racing through the empty panel.
+priv fn shot(mut s:bloodshot.Stage,p:bloodshot.VideoPlate,pts:f32,x:f32,y:f32,w:f32,h:f32,cx:f32,cy:f32,cw:f32) {
+    let k=w/cw
+    s.video_clipped(p,(pts*1000000000.0).to_u64(),ui.Rect.new(x-cx*k,y-cy*k,1080.0*k,790.0*k),ui.Rect.new(x,y,w,h),1.0,false)
+}
+
+priv fn cut(mut v:ui.View<bloodshot.PreviewMsg>,mut s:bloodshot.Stage,r:Adria,b:f32) {
+    let p=r.capture
+    if b<8.0 {
+        opening(mut v,mut s,b*0.59)
+    } else if b<40.0 {
+        // Keep the same camera through the zoom, page visit and return.
+        let u=b-8.0
+        let pts=if u<28.0 { u*0.5 } else { 14.0+(u-28.0)*0.09 }
+        let focus=ease(u,7.0,5.0)-ease(u,16.0,1.5)+ease(u,26.0,1.8)
+        shot(mut s,r.canvas,pts,270.0,21.0,674.0,493.0,115.0*focus,61.0*focus,1079.0-246.0*focus)
+        let start=if u<8.0 { 0.0 } else if u<17.0 { 8.0 } else if u<26.0 { 17.0 } else { 26.0 }
+        let end=if u<8.0 { 8.0 } else if u<17.0 { 17.0 } else if u<26.0 { 26.0 } else { 31.4 }
+        let a=if u<8.0 { "One" } else if u<17.0 { "Zoom" } else if u<26.0 { "Open" } else { "Back on" }
+        let c=if u<8.0 { "canvas." } else if u<17.0 { "in." } else if u<26.0 { "the app." } else { "canvas." }
+        let line1=if u<8.0 { "30 widgets in" } else if u<17.0 { "Preview revenue" } else if u<26.0 { "Switch from three" } else { "The widget now" }
+        let line2=if u<8.0 { "6 constellations." } else if u<17.0 { "at a glance." } else if u<26.0 { "months to a year." } else { "shows $198k." }
+        let t=std.num.min(u-start,end-u)
+        hit(mut v,mut s,"lead$start",a,t,22.0,140.0,221.0,60.0,WHITE)
+        hit(mut v,mut s,"verb$start",c,t,22.0,205.0,222.0,60.0,LILAC)
+        hit(mut v,mut s,"sub$start",line1,t,25.0,316.0,220.0,22.0,WHITE)
+        hit(mut v,mut s,"sub2$start",line2,t,25.0,348.0,220.0,22.0,WHITE)
+    } else if b<46.0 || (b>=70.0 && b<76.0) {
+        let ask=b<46.0
+        let u=if ask { b-40.0 } else { b-70.0 }
+        slab(mut s,0.0,0.0,960.0,540.0,WHITE)
+        hit(mut v,mut s,"first",if ask { "Need a new" } else { "How does" },std.num.min(u-0.48,5.52-u),32.0,55.0,850.0,145.0,NIGHT)
+        hit(mut v,mut s,"next",if ask { "widget?" } else { "it work?" },std.num.min(u-0.9,5.61-u),32.0,213.0,854.0,174.0,INK)
+        for i in 0..12 {
+            let x=i.to_f32()
+            slab(mut s,43.0+74.0*x,454.0,60.0,25.0*ease(u,1.8+x*0.15,0.62),INK)
+        }
+    } else if b<50.0 {
+        hit(mut v,mut s,"askbtn","Open Ask AI.",std.num.min(b-46.0,50.0-b),34.0,40.0,844.0,104.0,WHITE)
+        shot(mut s,p,1.22+(b-46.0)*0.46,36.0,205.0,888.0,290.0,207.0,592.0,605.0)
+    } else if b<62.0 || (b>=118.0 && b<128.0) {
+        let more=b>=118.0
+        let u=if more { (b-118.0)*1.2 } else { b-50.0 }
+        let sent=u>=6.0
+        slab(mut s,0.0,0.0,960.0,540.0,if sent { NIGHT } else { INK })
+        let title=if sent { if more { "Issue pages ready." } else { "Board ready." } } else if more { "Add a page." } else { "Ask for a board." }
+        hit(mut v,mut s,"ask",title,std.num.min(u%6.0,if sent { 11.8-u } else { 6.0-u }),33.0,23.0,853.0,106.0,if sent { LILAC } else { WHITE })
+        let start=if more { 39.0 } else { 3.18 }
+        let pts=if sent { start+3.1+(u-6.0)*0.455 } else { start+u*0.466 }
+        shot(mut s,p,pts,42.0,167.0,876.0,298.0,620.0,if sent { if more { 175.0 } else { 14.0 } } else if more { 578.0 } else { 633.0 },460.0)
+        label(mut v,mut s,"fixture","Scripted ACP demo    /    Sample Linear data",480.0,481.0,24.0,WHITE,cue(u,0.35,11.86))
+    } else if b<70.0 {
+        let u=b-62.0
+        let z=ease(u,3.5,1.7)
+        hit(mut v,mut s,"result","Open the new widget.",std.num.min(u,7.45-u),32.0,20.0,841.0,78.0,WHITE)
+        shot(mut s,p,9.67+u*0.45,36.0,142.0,888.0,365.0,415.0-399.0*z,401.0-352.0*z,498.0+550.0*z)
+    } else if b<160.0 {
+        let start=if b<88.0 { 76.0 } else if b<94.0 { 88.0 } else if b<106.0 { 94.0 }
+            else if b<118.0 { 106.0 } else if b<134.0 { 128.0 } else if b<140.0 { 134.0 }
+            else if b<146.0 { 140.0 } else if b<154.0 { 146.0 } else { 154.0 }
+        let u=b-start
+        let title=if b<88.0 { "PsychoScript" } else if b<94.0 { "UI Kit" } else if b<106.0 { "MCP Manager" }
+            else if b<118.0 { "Linear → Kanban" } else if b<134.0 { "Linked pages" } else if b<140.0 { "SQLite migration" }
+            else if b<146.0 { "Issue.js" } else if b<154.0 { "Add a note." } else { "Saved locally." }
+        let detail=if b<82.0 { "Open the inspector. The entry script imports Board.js." }
+            else if b<88.0 { "Board.js calls list_issues and turns each issue into a task." }
+            else if b<94.0 { "The button loads tasks. The Kanban widget groups them by lane." }
+            else if b<100.0 { "Choose the Linear server and select the board." }
+            else if b<106.0 { "The board can read issues. It can’t change them in Linear." }
+            else if b<118.0 { "Load six sample issues, then drag a card to In progress." }
+            else if b<134.0 { "Each card opens an issue page inside the board." }
+            else if b<140.0 { "Create a notes table with an issue ID and a body." }
+            else if b<146.0 { "Save writes the issue ID and note to SQLite." }
+            else if b<154.0 { "Open APP-42 and save a reminder." }
+            else { "The Database tab shows the new row for APP-42." }
+        let light=start==88.0 || start==106.0 || start==134.0 || start==154.0
+        let bg=if light { WHITE } else if start==94.0 || start==146.0 { INK } else { NIGHT }
+        slab(mut s,0.0,0.0,960.0,540.0,bg)
+        let span=if start==76.0 || start==94.0 || start==106.0 { 12.0f32 } else if start==146.0 { 8.0 } else { 6.0 }
+        let wipe=start==88.0 || start==106.0 || start==154.0
+        hit(mut v,mut s,"h$start",title,std.num.min(u,span-u-if wipe { 0.5 } else { 0.0 }),30.0,13.0,850.0,76.0,if light { NIGHT } else { WHITE })
+        let split=start==76.0 || start==94.0
+        label(mut v,mut s,"detail",detail,480.0,481.0,25.0,if light { NIGHT } else { WHITE },if split { cue(u%6.0,0.1,6.0) } else { cue(u,0.1,span-0.24) })
+        let y=117.0+20.0*(1.0-ease(u,0.0,1.0))
+        let w=888.0
+        let h=342.0
+        if b<88.0 {
+            shot(mut s,p,13.42+u*0.545,36.0,y,w,h,16.0,103.0,666.0)
+        } else if b<94.0 {
+            shot(mut s,p,20.16+u*0.05,36.0,y,w,h,16.0,383.0,844.0)
+        } else if b<106.0 {
+            shot(mut s,p,23.32+u*0.55,36.0,y,w,h,175.0,122.0+12.0*ease(u,6.0,1.0),730.0)
+        } else if b<118.0 {
+            shot(mut s,p,32.03+u*0.48,36.0,y,w,h,22.0,85.0+75.0*ease(u,2.1,2.6),1036.0)
+        } else if b<134.0 {
+            shot(mut s,p,46.9+u*0.55,36.0,y,w,h,20.0,331.0,647.0)
+        } else if b<140.0 {
+            shot(mut s,p,51.4+u*0.5,36.0,y,w,h,16.0,103.0,636.0)
+        } else if b<146.0 {
+            shot(mut s,p,55.4+u*0.52,36.0,y,w,h,16.0,103.0,636.0)
+        } else if b<154.0 {
+            shot(mut s,p,60.15+u*0.827,36.0,y,w,h,26.0,70.0,1028.0)
+        } else {
+            shot(mut s,p,71.87+u*0.61,36.0,y,w,h,18.0,38.0,1044.0)
+        }
+    } else {
+        let u=b-160.0
+        slab(mut s,0.0,0.0,960.0,540.0,WHITE)
+        let size=210.0*ease(u,0.0,0.68)
+        if size>0.0 { s.image(1u32,ui.Rect.new(186.0-size*0.5,221.0-size*0.5,size,size),1.0) }
+        hit(mut v,mut s,"logo","Adria",u-0.36,301.0,90.0,573.0,216.0,NIGHT)
+        slab(mut s,90.0,367.0,780.0*ease(u,1.0,0.9),82.0,NIGHT)
+        label(mut v,mut s,"link","adria.dbpolito.dev",480.0,377.0,46.0,WHITE,ease(u,1.85,0.44))
+    }
+    // Reserve the shutter for chapter changes.
+    for beat in [8.0f32,40.0,46.0,70.0,76.0,94.0,118.0,160.0] {
+        let d=b-beat
+        if d > -0.85 && d<0.86 {
+            for j in 0..8 {
+                let k=j.to_f32()
+                let l=ease(d,0.035*k,0.51)
+                let r=ease(d,-0.77+0.035*k,0.51)
+                slab(mut s,l*960.0,67.5*k,(r-l)*960.0,67.5,if beat==94.0 || beat==118.0 { LILAC } else { INK })
+            }
+        }
+    }
+}
+
+impl bloodshot.Painter for Adria {
+    fn draw(r:Adria,sample:bloodshot.Sample,mut s:bloodshot.Stage,mut v:ui.View<bloodshot.PreviewMsg>) {
+        let style=v.style(ui.Style { bg:.Some(NIGHT) })
+        v.stack("root",ui.Box { style:style,w:ui.Sizing.Fill,h:ui.Sizing.Fill }) { mut v =>
+            cut(mut v,mut s,r,sample.t_ns.to_f32()/440000000.0)
+        }
+    }
+}
+
+priv fn film(plate:bloodshot.VideoPlate,canvas:bloodshot.VideoPlate) -> bloodshot.Scene<Adria> needs {std.sys.Fs} fails {bloodshot.Error} {
+    let g=bloodshot.BeatGrid.new(60.0/0.44)
+    let seq=bloodshot.Seq.new()
+    let track=audio.sfx.Track.new(g.beat_ns(168),48000u32)
+    // Sixteenth-note grid. Pitch envelope on the kick, syncopated octave
+    // bass, doubled backbeat, bright offbeat hats and a stereo synth hook.
+    for i in 0..656 {
+        let at=i*110000000u64
+        let n=i%16
+        let bar=i/16
+        let root=if bar%4==0 || bar>=40 { 55.0f64 } else if bar%4==1 { 65.406 } else if bar%4==2 { 43.654 } else { 49.0 }
+        let breakbeat=bar==0 || bar==9 || bar==17 || bar==18 || bar==29 || bar==39
+        if n%8==0 {
+            track.glide_tone(at,1370.0,root*3.0,root*3.0,-0.32,-0.24,0.155)
+            track.glide_tone(at,1420.0,root*4.01,root*4.0,0.35,0.25,0.13)
+        }
+        if !breakbeat && (n%4==0 || (n==14 && bar%4==3)) {
+            track.tap(at,169.0,0.235,192.0,0.18,0.0,0.85)
+            track.glide_tone(at,157.0,81.0,42.0,0.0,0.0,0.44)
+        }
+        if !breakbeat && (n==4 || n==12 || (bar%4==3 && n==15)) {
+            track.tap(at,256.0,0.62,112.0,0.34,0.0,0.39)
+            track.brush(at,123.0,2900.0,-0.15,0.34)
+            track.brush(at+11000000,96.0,4800.0,0.24,0.23)
+        }
+        if bar>0 {
+            let open=n%4==2
+            let ghost=n%2==1 && bar%4!=3
+            track.brush(at,if open { 98.0 } else { 68.0 },9200.0,if open { 0.36 } else { -0.41 },if open { 0.15 } else if ghost { 0.035 } else { 0.085 })
+        }
+        if !breakbeat && (n==1 || n==3 || n==6 || n==9 || n==10 || n==14) {
+            let f=if n==3 || n==9 { root*2.0 } else { root }
+            let dur=if n==9 || n==3 { 86.0f64 } else { 181.0 }
+            for h in [1.0f64,2.0,3.0,5.0,7.0] {
+                track.glide_tone(at,dur,f*h*1.022,f*h,0.0,0.0,0.49/h)
+            }
+        }
+        if n==0 || n==6 || (bar%8<5 && (n==12 || (n==10 && bar%2==0) || (n==15 && bar%2==1))) {
+            let f=if n==0 { root*8.0 } else if n==6 { root*6.0 } else if n==12 { root*4.0 } else { root*12.0 }
+            for h in [1.0f64,2.0,3.0,4.0] {
+                track.glide_tone(at,187.0,f*h*1.008,f*h,-0.47,-0.38,0.16/h)
+                track.glide_tone(at+8000000,205.0,f*h*0.996,f*h,0.48,0.38,0.15/h)
+            }
+            track.glide_tone(at+300000000,140.0,f,f,0.6,0.3,0.051)
+        }
+    }
+    for beat in [2u64,8,16,25,40,46,56,62,70,76,88,94,106,118,128,146,154,160,164] {
+        let at=g.beat_s(beat)
+        track.add_anticipation_riser(at,0.34,-15.0)
+        track.add_cinema_impact(at,1.28,-10.0)
+        seq.seek(g.beat_ns(beat))
+        let _=seq.beat("Cut $beat")
+    }
+    seq.seek(g.beat_ns(168))
+    for j in 0..19200 { track.samples[j]*=ease(j.to_f32(),0.0,19200.0) }
+    let wav="target/adria.wav"
+    bloodshot.write_wav_i16(wav,track.master_clean(-14.0,-1.8))?
+    bloodshot.Scene<Adria> {
+        title:"Adria",duration_ns:g.beat_ns(168),tl:seq.compile_timeline()?,
+        rig:Adria { capture:plate,canvas:canvas },
+        spec:bloodshot.CanvasSpec { fps:bloodshot.Fps(30u32),..bloodshot.CanvasSpec.hd1080p60() },
+        images:[
+            bloodshot.ImageSpec { slot:1u32,path:"target/mark.png" },
+            bloodshot.ImageSpec { slot:2u32,path:"target/ruby.png" }
+        ],
+        auto_glide:true,audio:[bloodshot.AudioClip.single(wav)]
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        let params=try { bloodshot.FilmParams.parse(std.os.args())? } catch { u => return cli.report(u) }
+        try {
+            params.apply_cli_overrides()?
+            match params.finish()? {
+                .Some(opts) => {
+                    let footage=bloodshot.VideoSource.open("target/Adria-window.mp4")?
+                    defer footage.close()
+                    let canvas=bloodshot.VideoSource.open("target/Canvas.mp4")?
+                    defer canvas.close()
+                    bloodshot.run_scene_cli(film(footage.plate(),canvas.plate())?,opts)
+                }
+                .None => 0u8
+            }
+        } catch {
+            e => { std.sys.Stdio.eprintln(e.detail); 1u8 }
+        }
+    }
+}
