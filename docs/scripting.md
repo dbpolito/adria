@@ -768,6 +768,46 @@ under 49 bytes. On narrow layouts, include essential units in the label too.
 
 ### Reusable layouts
 
+Start a business page with `ui.container(...sections)` (960-point maximum,
+20-point gaps). Use `ui.pageHeader(title,{description,breadcrumbs,actions})`
+for section navigation and `ui.statGrid([["Active",8],["Closed",3]])` for
+responsive metrics. `ui.tokens()` returns fresh `space`, `type` and `color`
+objects. The defaults use 4/8/12/20/28-point gaps, small/body/title/display
+type and semantic colors. Use `.maxWidth()` for shorter reading lines.
+
+`ui.resource` supplies create, read, edit, cancel and confirmed delete for
+text records. Initialize `mode`, each draft field and the search binding
+to `""`, and `selected` (integer ID), `sort` and `page` to `0`. Use an
+auto-incrementing integer primary key. Each field needs a distinct string
+draft binding. A canceled edit clears the drafts. Other columns are untouched.
+
+```js
+return ui.container(
+  ui.resource(
+    db.table("clients"),
+    { name: "draftName", email: "draftEmail" },
+    { search: "term", sort: "sort", page: "page" },
+  ),
+)
+```
+
+For local records pass the array's binding name and a `newId(rows)` callback
+that returns a unique ID. Use `ui.recordForm(fields,save,cancel)` for custom
+validation or non-text fields and `ui.recordDetail(title,groups,...actions)`
+for grouped key-value sections. `ui.timeline` displays time and event pairs.
+`ui.action(label,run,options)` accepts button options including `confirm`,
+`shortcut` and a disabled binding. A canceled confirmation skips `run`.
+External writes still require a grant and confirmation.
+
+`ui.dataGrid(rows,columns,options)` accepts string field names or
+`ui.tableColumn` definitions and resourceTable options. Add `search:"term"`
+and `filters:[["stage","Stage",["All","Open"]]]` to show `ui.filters`
+with removable chips. Index zero means all. Apply the stage filter to the
+data yourself. For `ui.bulkActions(rows,selection,actions)` use the same
+source array as the table; selections are comma-separated one-based source
+positions. Each action takes `{label,run,confirm}` and receives the selected
+records. Clear selection when changing the underlying rows.
+
 `ui.toolbar(ui.badge("8 tickets"), ui.button("Refresh").onClick(refresh))`
 uses measured widths, with the title or badge on the left and actions on
 the right. A string title also works. The two groups wrap when needed.

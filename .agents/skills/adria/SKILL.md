@@ -153,6 +153,11 @@ To copy a linked component from another app, supply
 `{"path":"pages/Heading.js","fromApp":"directory"}`. Import it and call
 `ui.component(Heading)({name:"Teams"})`. Each copy is independently editable.
 For wrapping layouts use `ui.responsive(180, first, second)`.
+For business pages start with `ui.container`, `ui.pageHeader`, `ui.statGrid`
+and `ui.tokens()`. For simple text CRUD use `ui.resource` with distinct
+draft bindings, mode and selected ID. For custom behavior combine `ui.dataGrid`,
+`ui.filters`, `ui.recordForm`, `ui.recordDetail`, `ui.action`, `ui.bulkActions`
+and `ui.timeline`. Read `layouts` and the specific builder before coding.
 Use `ui.toolbar(titleOrBadge, ...buttons)` for compact actions. Inside
 `ui.form`, put fields in `ui.formGrid(...fields)` and actions below in a
 `ui.buttonGroup`. For invoices use `ui.toCents(rate, hours)`, then

@@ -20,7 +20,7 @@ const sections = [
   ["actions", "Native action protocol", "Snapshot actions and validated updates"],
   ["patterns", "Common patterns", "Filtering a table from a search field"],
   ["forms", "Field feedback", "Responsive form grids, validation, decimal prices, integer cents and tax"],
-  ["layouts", "Reusable layouts", "Horizontal panels, sortable lists, draggable items, drop zones and page helpers"],
+  ["layouts", "Reusable layouts", "Design tokens, responsive dashboards, CRUD resources, filters, actions and sortable boards"],
   ["psychoscript", "Trust boundary", "Worker isolation, host capabilities and execution limits"],
   ["controls", "Layout, controls and events", "Native control bindings, events and layout rules"],
   ["records", "Records, planning and charts", "Table, board, chart and planning data"],

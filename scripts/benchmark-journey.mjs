@@ -2,6 +2,19 @@ import {DatabaseSync} from "node:sqlite"
 import {readFile,writeFile} from "node:fs/promises"
 import {join} from "node:path"
 import {withReviewer} from "./benchmark-flows.mjs"
+import {execFile} from "node:child_process"
+import {promisify} from "node:util"
+import {app} from "./native.mjs"
+
+function splitView(node){
+  if(!node || typeof node!=="object") return false
+  const children=node.split??node.row??node.grid
+  if(Array.isArray(children) && children.length===2){
+    const parts=children.map(c=>JSON.stringify(c))
+    if(parts.some((p,i)=>p.includes('"input":"draft"') && parts[1-i].includes("Northwind"))) return true
+  }
+  return Object.values(node).some(splitView)
+}
 
 export const journey=[
   'Create CRM (id crm). Use SQLite companies with integer id and name, seed Northwind. Show all names and a draft name input bound to draft plus an Add company button keyed add. It inserts the draft and clears it. Leave Counter unchanged.',
@@ -40,7 +53,7 @@ export async function checkTurn(options,index){
       const migrations=saved.files.filter(f=>f.path.startsWith("migrations/"))
       checks.migrations=migrations.length>=Math.min(index+1,3) && (options.previous??[]).every(old=>migrations.some(f=>f.path===old.path && f.content===old.content))
       options.previous=migrations
-      if(index) checks.relationship=db.prepare("PRAGMA foreign_key_list(app_crm__contacts)").all().some(f=>f.table==="app_crm__companies" && f.from==="company")
+      if(index) checks.relationship=db.prepare("PRAGMA foreign_key_list(app_crm__contacts)").all().some(f=>f.table==="app_crm__companies" && f.to==="id")
       const counter=await call("get_app",{id:"counter"})
       checks.unrelated=counter.source===options.counter && (await call("get_state",{id:"counter"})).state.count===37
       const {widget}=await call("render_app",{id,fixtures:{queries:{}}})
@@ -56,16 +69,10 @@ export async function checkTurn(options,index){
       checks.rollback=!names().includes("Orchid")
       if(index) checks.linked=saved.files.some(f=>f.path.startsWith("pages/"))
       if(index>=2) checks.count=detail.includes('"kpi"') && detail.includes("4")
-      if(index>=3) checks.split=detail.includes('"split"')
+      if(index>=3) checks.split=splitView(widget.detail)
       if(index===4){
-        const program=[saved.source,...saved.files.map(f=>f.content)].join("\n")
-        const key=program.match(/\bquery\(\s*["'`]([^"'`]+)["'`]/)?.[1]
-        checks.integration=false
-        for(const data of [{packages:[{name:"Sample shipment"}]},[{name:"Sample shipment"}],"Sample shipment",{name:"Sample shipment"}]){
-          if(!key) break
-          const probe=await call("render_app",{id,fixtures:{tools:["shipping.list"],queries:{[key]:{data}}}}).catch(()=>null)
-          if(JSON.stringify(probe?.widget.detail??{}).includes("Sample shipment")){checks.integration=true;break}
-        }
+        const {stdout}=await promisify(execFile)(app,["--tools",options.config,"--compile-workspace",root],{timeout:15000})
+        checks.integration=JSON.stringify(JSON.parse(stdout).widgets.find(w=>w.id===id).detail).includes("Orchid parcel")
       }
       if(index===5) checks.undo=![saved.source,...saved.files.map(f=>f.content)].some(s=>/\bshipping\b|\bquery\s*\(/.test(s))
       row.layouts={}

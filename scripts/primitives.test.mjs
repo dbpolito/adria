@@ -109,6 +109,45 @@ test("conditional children skip only null and false without filtering data array
   assert.throws(()=>render(()=>[0]),/fluent modifiers/)
 })
 
+test("resource edits preserve opaque ids and custom fields; cancel and invalid saves leave records intact",()=>{
+  const Page=({ui})=>ui.resource("rows",{name:"draft"},{newId:()=>"new / 2"})
+  const state={rows:[{id:"α: 1",name:"A",other:9}],draft:"",mode:"",selected:""}
+  const buttons=object=>!object || typeof object!=="object"?[]:object.button?[object]:Object.values(object).flatMap(buttons)
+  const click=name=>{
+    const control=buttons(run(Page,"mount",state).detail).find(b=>b.button===name)
+    if(name==="Delete") assert.ok(control.confirm)
+    return run(Page,control.onClick.script,state)
+  }
+  click("Edit")
+  assert.equal(state.draft,"A")
+  state.draft="B"
+  click("Cancel")
+  assert.equal(state.rows[0].name,"A")
+  click("Edit")
+  state.draft="B"
+  click("Save")
+  assert.deepEqual(state.rows,[{id:"α: 1",name:"B",other:9}])
+  click("Add")
+  assert.match(JSON.stringify(click("Save").detail),/required/)
+  state.draft="C"
+  click("Save")
+  click("Delete")
+  assert.deepEqual(state.rows,[{id:"new / 2",name:"C"}])
+})
+
+test("filter chips reset pagination and bulk actions use original order",()=>{
+  const state={rows:[{id:1},{id:2}],term:"Ada",status:1,page:3,picked:"2,1",sent:""}
+  const Page=({ui})=>ui.column(ui.filters("term",[["status","Status",["All","Active"]]],"page"),
+    ui.bulkActions(state.rows,"picked",[{label:"Send",confirm:"Send?",run:rows=>state.sent=rows.map(r=>r.id).join()}]))
+  const [filters,group]=run(Page,"mount",state).detail.column
+  run(Page,filters.column[1].row[1].onClick.script,state)
+  assert.equal(state.page,0)
+  assert.equal(state.status,0)
+  assert.equal(group.buttonGroup[0].confirm,"Send?")
+  run(Page,run(Page,"mount",state).detail.column[1].buttonGroup[0].onClick.script,state)
+  assert.equal(state.sent,"2,1")
+})
+
 test("every kind chains, preserves payload shape and rejects legacy props", () => {
   const data = [[1,2],[3,4]]
   const nodes = render(({ui})=>components.map(kind=>{

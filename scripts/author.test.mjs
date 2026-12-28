@@ -89,6 +89,28 @@ export const defaults = {"draft":""}`
   }
 })
 
+test('SQLite resource adds through the generated form and can edit the inserted row',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const source=`export default function Clients({ui,db}){
+    return ui.resource(db.table("clients"),{name:"draft"},{page:"page"})
+  }
+export const defaults = {"draft":"","selected":0,"mode":"","page":0}`
+  const files=[{path:"migrations/2026_12_28_000001_clients.js",content:`export default function ClientsTable({schema}) {
+    schema.create("clients",t=>{t.id();t.string("name")})
+  }`}]
+  const {id}=await call("create_app",{revision:1,source,files})
+  const steps=[]
+  let {widget}=await call("render_app",{id})
+  const buttons=node=>!node||typeof node!=="object"?[]:node.button?[node]:Object.values(node).flatMap(buttons)
+  for(const [label,draft] of [["Add"],["Save","Ada"],["Edit"],["Save","Lin"]]){
+    const action=buttons(widget.detail).find(b=>b.button===label).onClick.script
+    steps.push({action,...(draft?{state:{draft}}:{})})
+    widget=(await call("test_workflow",{id,steps})).widget
+  }
+  assert.match(JSON.stringify(widget.detail),/Lin/)
+  assert.doesNotMatch(JSON.stringify((await call("render_app",{id})).widget.detail),/Lin/)
+})
+
 test('related records require an explicit grant and support read-only lookups',async t=>{
   const root=await workspace(t)
   const {call}=await client(t,root)

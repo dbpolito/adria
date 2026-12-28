@@ -3,7 +3,7 @@ import {join} from 'node:path'
 
 const root = join(import.meta.dirname, '..')
 export const sources = ['workspace.blood', ...globSync(['app/*.blood','kit/*.blood'], {cwd: root})
-  .filter(name => !name.endsWith('_tests.blood'))]
+  .filter(name => !name.endsWith('_tests.blood')).map(name=>name.replaceAll('\\','/'))]
 
 // Both headless Metal and WebAssembly compile the same two workspace members.
 export function stageWorkspace(dir, {desktop = false} = {}) {
@@ -12,7 +12,7 @@ export function stageWorkspace(dir, {desktop = false} = {}) {
     unlinkSync(join(dir,file))
   }
   for (const file of sources) {
-    if (!desktop && ['app/storage.blood','app/oauth.blood','app/tools.blood','app/author.blood','app/agent.blood','app/history.blood','app/service.blood','app/client.blood'].includes(file)) continue
+    if (!desktop && ['app/storage.blood','app/oauth.blood','app/tools.blood','app/author.blood','app/audit.blood','app/agent.blood','app/history.blood','app/service.blood','app/client.blood'].includes(file)) continue
     if (!desktop && file === 'app/main.blood') {
       // Filesystem access are confined to the native entry point.
       writeFileSync(join(dir,file),readFileSync(join(root,file),'utf8').split('pub fn main()',1)[0])

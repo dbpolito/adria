@@ -1,6 +1,96 @@
 // Embedded inside renderPage. These helpers return ordinary Kit nodes.
 const safe = value => literal ? literal(value) : String(value)
 const listOf = items => items.length===1 && Array.isArray(items[0]) ? items[0] : items
+const design={space:{xs:4,sm:8,md:12,lg:20,xl:28},type:{caption:"small",body:"body",heading:"title",hero:"display"},
+  color:{primary:"accent",secondary:"muted",positive:"success",negative:"danger",warning:"warning",text:"ink"}}
+ui.tokens=()=>JSON.parse(JSON.stringify(design))
+ui.container=(...children)=>ui.column(...children).maxWidth(960).gap(design.space.lg)
+ui.pageHeader=(title,{description,breadcrumbs,actions=[]}={})=>ui.column(
+  breadcrumbs?.length?ui.breadcrumbs(breadcrumbs):null,
+  actions.length?ui.toolbar(title,actions):ui.text(title).size(design.type.heading),
+  description?ui.text(description).color(design.color.secondary):null
+).gap(design.space.sm)
+ui.statGrid=(...metrics)=>ui.grid(listOf(metrics).map(item=>isComponent(item)?item:
+  ui.kpi(safe(item[1])).label(safe(item[0])))).columns(Math.min(4,listOf(metrics).length)).minWidth(160).gap(design.space.md)
+ui.action=(label,run,options={})=>{
+  const button=ui.button(label).onClick(run)
+  for(const field of ["key","variant","icon","disabled","loading","confirm","shortcut"])
+    if(options[field]!==undefined) button[field](options[field])
+  return button
+}
+ui.filters=(search,choices=[],page)=>{
+  const reset=()=>{if(page) state[page]=0}
+  const controls=[ui.input(search).label("Search").clearable().onChange(reset)]
+  const active=[]
+  function chip(key,title,empty){
+    active.push(ui.badge(safe(title)).onRemove(()=>{state[key]=empty;reset()}))
+  }
+  if(state[search]) chip(search,state[search],"")
+  for(const [key,label,options] of choices){
+    controls.push(ui.select(key).label(label).options(options).onChange(reset))
+    if(state[key]) chip(key,label+": "+options[state[key]],0)
+  }
+  return ui.column(ui.grid(controls).columns(Math.min(4,controls.length)).minWidth(168),
+    active.length?ui.row(active).minWidth(120):null).gap(design.space.sm)
+}
+ui.dataGrid=(rows,columns,options={})=>{
+  const {search,filters=[],...config}=options
+  const data=ui.resourceTable(rows,columns.map(c=>typeof c==="string"?ui.tableColumn(c):c),
+    search?{...config,filter:search}:config)
+  return ui.column(search?ui.filters(search,filters,config.page):null,data)
+}
+ui.bulkActions=(rows,selection,actions)=>{
+  const selected=state[selection]?state[selection].split(",").map(i=>rows[Number(i)-1]):[]
+  if(selected.some(r=>!r)) throw Error("Stale table selection")
+  return selected.length?ui.buttonGroup(actions.map(({label,run,...options})=>
+    ui.action(label,()=>run(selected),options))):ui.text("Select rows for bulk actions").color("muted")
+}
+ui.recordDetail=(title,groups,...actions)=>ui.column(ui.pageHeader(title,{actions}),
+  ...Object.entries(groups).map(([label,values])=>ui.card(ui.descriptionList(values)).label(label)))
+ui.recordForm=(fields,save,cancel)=>ui.form(ui.formGrid(fields),
+  ui.buttonGroup(cancel?ui.action("Cancel",cancel):null,ui.button("Save").variant("primary").submit())
+).maxWidth(760).gap(design.space.lg).onSubmit(save)
+
+// Route edits through a draft. Field descriptors map record keys to
+// independent text bindings; never serialize the selected row as its ID.
+ui.resource=(source,fields,{mode="mode",selected="selected",search,page,sort,newId}={})=>{
+  const local=typeof source==="string"?ui.records(source):null
+  const spec=Object.entries(fields)
+  if(!spec.length || spec.length>8 || spec.some(([key,binding])=>
+      ["id","__proto__","constructor","prototype"].includes(key) || typeof state[binding]!=="string") ||
+      new Set([mode,selected,...Object.values(fields)]).size!==spec.length+2 ||
+      !["","new","edit"].includes(state[mode]) || !Object.hasOwn(state,selected))
+    throw Error("Use 1–8 text fields, distinct draft bindings, a mode string and a selected ID binding")
+  const close=()=>{state[mode]="";for(const [,binding] of spec) state[binding]=""}
+  const open=row=>{
+    state[mode]=row?"edit":"new"
+    if(row) state[selected]=row.id
+    for(const [key,binding] of spec) state[binding]=row?.[key]??""
+  }
+  const remove=id=>{
+    if(local) local.remove(id)
+    else source.where("id",id).delete()
+    if(page) state[page]=0
+  }
+  if(state[mode]){
+    const edit=state[mode]==="edit",id=state[selected]
+    return ui.recordForm(spec.map(([key,binding])=>ui.input(binding).label(key).required()),()=>{
+      const values=Object.fromEntries(spec.map(([key,binding])=>[key,state[binding].trim()]))
+      if(edit){
+        if(local) local.edit(id,values)
+        else source.where("id",id).update(values)
+      }else if(local){
+        if(!newId) throw Error("Supply newId(rows) for state records")
+        local.add({...values,id:newId(local.rows)})
+      }else source.insert(values)
+      close()
+    },close)
+  }
+  return ui.column(ui.buttonGroup(ui.action("Add",()=>open(null),{variant:"primary"})),
+    ui.dataGrid(local?local.rows:source,Object.keys(fields),{search,page,sort,rowActions:row=>
+      ui.buttonGroup(ui.action("Edit",()=>open(row)),ui.action("Delete",()=>remove(row.id),
+        {variant:"danger",confirm:"Delete this record?"}))}))
+}
 // Keep records and callbacks in the VM. Only the component trees and integer
 // positions cross the worker boundary. A horizontal scroll owns one drag scope.
 const componentList=(items,render,sortable)=>{

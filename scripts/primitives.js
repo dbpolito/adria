@@ -28,5 +28,5 @@ export function embedSdk(js) {
     .replaceAll("ADRIA_MODIFIERS", JSON.stringify(modifiers))
     .replaceAll("ADRIA_REACTIVE_CHANGE", JSON.stringify(reactiveChange))
     .replaceAll("ADRIA_REACTIVE_SUBMIT", JSON.stringify(reactiveSubmit))
-  return transformSync(source,{minifyWhitespace:true}).code
+  return transformSync(source,{minifyWhitespace:true,minifyIdentifiers:true}).code
 }

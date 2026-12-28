@@ -3,6 +3,215 @@
 These examples are also available through `adria guide ui.NAME` and MCP `describe_component`.
 See [the layout guide](../scripting.md#psychoscript-page-functions-reusable-layouts-scrollable-panels-and-sortable-lists) for how to combine scrolling and drag-and-drop.
 
+## tokens
+
+`ui.tokens()`
+
+Return a fresh set of semantic color, type and spacing tokens. Use space.xs/sm/md/lg/xl, type.caption/body/heading/hero or color.primary/secondary/positive/negative/warning/text.
+
+```js
+export default function TokensExample({ui, state, literal}) {
+  return ui.text("Saved").color(ui.tokens().color.positive)
+}
+```
+
+## container
+
+`ui.container(...children)`
+
+Responsive page content, capped at 960 points with 20 point section gaps. Override with maxWidth and gap.
+
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+
+```js
+export default function ContainerExample({ui, state, literal}) {
+  return ui.container(ui.text("Summary"), ui.text("Ready"))
+}
+```
+
+## pageHeader
+
+`ui.pageHeader(title, options = {})`
+
+Section heading with optional description, breadcrumbs (array) and actions (array of buttons). Avoid repeating the page title.
+
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+
+```js
+export default function PageHeaderExample({ui, state, literal}) {
+  return ui.pageHeader("Open orders", {breadcrumbs:["Sales","Orders"], description:"Updated today", actions:[ui.button("Refresh").onClick(()=>state.count++)]})
+}
+
+export const defaults = {
+  "count": 0
+}
+```
+
+## statGrid
+
+`ui.statGrid(...metrics)`
+
+Wrap up to four dashboard metrics per row, minimum width 160. Pass an array of [label,value] pairs or KPI components.
+
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.columns(count)`, `.minWidth(points)`, `.align(position)`.
+
+```js
+export default function StatGridExample({ui, state, literal}) {
+  return ui.statGrid([["Orders",12],["Customers",8]])
+}
+```
+
+## action
+
+`ui.action(label, run, options = {})`
+
+Button callback with optional key, variant, icon, disabled or loading binding, shortcut and confirm message. Chain other button modifiers. External writes require a grant and confirmation. Cancellation skips the callback.
+
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.color(name)`, `.variant(style)`, `.required(fields)`, `.confirm(message)`, `.disabled(field)`, `.loading(field)`, `.onClick(action)`, `.size(size)`, `.icon(name)`, `.trailingIcon(name)`, `.submit()`, `.shortcut(letter)`.
+
+```js
+export default function ActionExample({ui, state, literal}) {
+  return ui.action("Archive",()=>state.archived=1,{confirm:"Archive?",key:"archive"})
+}
+
+export const defaults = {
+  "archived": 0
+}
+```
+
+## filters
+
+`ui.filters(search, choices = [], page)`
+
+Search field and removable chips. Choices are [binding,label,options] with zero meaning all. Resets the optional page index to zero on changes. Filter your data using the bound indices.
+
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+
+```js
+export default function FiltersExample({ui, state, literal}) {
+  return ui.filters("term", [["status","Status",["All","Open"]]], "page")
+}
+
+export const defaults = {
+  "term": "",
+  "status": 0,
+  "page": 0
+}
+```
+
+## dataGrid
+
+`ui.dataGrid(rows, columns, options = {})`
+
+Searchable resourceTable with string keys or tableColumn definitions. Use search, sort, page, selection and rowActions options. Apply optional filters choices in your own query. SQLite paging requires page. Use an array for bulk actions.
+
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+
+```js
+export default function DataGridExample({ui, state, literal}) {
+  return ui.dataGrid(state.rows, ["name","status"], {search:"term", sort:"sort", page:"page"})
+}
+
+export const defaults = {
+  "rows": [
+    {
+      "id": 1,
+      "name": "Lee",
+      "status": "Active"
+    }
+  ],
+  "term": "",
+  "sort": 0,
+  "page": 0
+}
+```
+
+## bulkActions
+
+`ui.bulkActions(rows, selection, actions)`
+
+Resolve a table's comma-separated one-based original positions to records. Pass the same array and selection binding to the grid, refresh on selection change and clear selection after mutation. Actions receive selected records; use confirm for destructive operations.
+
+```js
+export default function BulkActionsExample({ui, state, literal}) {
+  return ui.column(ui.resourceTable(state.rows,[ui.tableColumn("name")],{selection:"picked",bulkActions:[]}),ui.bulkActions(state.rows,"picked",[{label:"Count",run:items=>state.count=items.length}]))
+}
+
+export const defaults = {
+  "rows": [
+    {
+      "id": 1,
+      "name": "Lee",
+      "status": "Active"
+    }
+  ],
+  "picked": "1",
+  "count": 0
+}
+```
+
+## recordDetail
+
+`ui.recordDetail(title, groups, ...actions)`
+
+Render a record with named property groups and optional header buttons.
+
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+
+```js
+export default function RecordDetailExample({ui, state, literal}) {
+  return ui.recordDetail("Sam", {Contact:{Email:"sam@example.org"},Team:{Role:"Lead"}})
+}
+```
+
+## recordForm
+
+`ui.recordForm(fields, save, cancel)`
+
+Responsive validated form capped at 760 points. Save runs on valid submission; optional cancel must reset your draft.
+
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+
+```js
+export default function RecordFormExample({ui, state, literal}) {
+  return ui.recordForm([ui.input("name").label("Name").required()],()=>state.saved=state.name,()=>state.name="")
+}
+
+export const defaults = {
+  "name": "",
+  "saved": ""
+}
+```
+
+## resource
+
+`ui.resource(source, fields, options = {})`
+
+CRUD with a table, required text inputs, Add, Edit, Cancel, Save and confirmed Delete. Pass db.table(name) with auto integer id and a page binding, or a state array field plus newId(rows). Map each record key to a separate string draft binding. Initialize mode (empty string) and selected (same type as id); options can rename those bindings and supply search, sort, page. Use a dedicated form for other types.
+
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.width(points)`, `.minWidth(points)`, `.maxWidth(points)`, `.height(points)`, `.onClick(action)`.
+
+```js
+export default function ResourceExample({ui, state, literal}) {
+  return ui.resource("rows", {name:"draftName",status:"draftStatus"}, {search:"term",newId:rows=>Math.max(0,...rows.map(r=>r.id))+1})
+}
+
+export const defaults = {
+  "rows": [
+    {
+      "id": 1,
+      "name": "Lee",
+      "status": "Active"
+    }
+  ],
+  "draftName": "",
+  "draftStatus": "",
+  "term": "",
+  "mode": "",
+  "selected": 0
+}
+```
+
 ## formGrid
 
 `ui.formGrid(...fields)`

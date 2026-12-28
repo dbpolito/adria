@@ -54,6 +54,33 @@ test('Lucide paths render on controls and the icon button has an accessible acti
   step(2,EV.down)
   assert.equal(run(widget,step(3,EV.up).snapshot.action).state.query,'saved')
 })
+test('resource forms create records at phone and desktop widths',async t=>{
+  const program=`export default function Clients({ui,state}){
+    return ui.container(ui.pageHeader("Directory",{description:"Manage contacts"}),
+      ui.statGrid([["Clients",state.rows.length],["Regions",2]]),
+      ui.resource("rows",{name:"draft"},{newId:()=>1}))
+  }`
+  for(const width of [360,1024]){
+    const w=await openWindow(ui,width,850,true)
+    t.after(()=>w.close())
+    const state={rows:[],draft:"",mode:"",selected:0}
+    let widget=run({...catalog.card.widgets[0],program,state,initialState:state})
+    let time=1
+    function activate(name){
+      w.scene(JSON.stringify({title:'Clients',widgets:[widget]}),true)
+      const frame=w.step(time++)
+      const [x,y,bw,bh]=frame.controls.find(c=>c.name===name).rect
+      assert.ok(x+bw<=width && y+bh<=850)
+      const event=type=>w.step(time++,type,0,Math.round((x+bw/2)*16),Math.round((y+bh/2)*16))
+      event(EV.down)
+      widget=run(widget,event(EV.up).snapshot.action)
+    }
+    activate("Add")
+    widget.state.draft="Ada"
+    activate("Save")
+    assert.deepEqual(widget.state.rows,[{id:1,name:"Ada"}])
+  }
+})
 test('responsive form grids stack at phone width and toolbar actions stay compact',async t=>{
   const program=`export default function Bill({ui,state}){
     return ui.column(ui.toolbar(ui.badge("Invoice").icon("inbox"),ui.button("Refresh").key("refresh").onClick(()=>{
