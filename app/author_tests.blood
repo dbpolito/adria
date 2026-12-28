@@ -1,5 +1,21 @@
 namespace adria
 
+test "Ask AI owns scrolling while composing and streaming, then releases the canvas when hidden" {
+    let s=State { board:demo_board(),save_path:"Test.workspace",palette:true,prompt:"Explain" }
+    let pan=ui.engine.HostEvent { kind:ui.engine.EV_SCROLL,mods:ui.engine.WHEEL_PRECISE,a:160,b:320,t_ns:0 }
+    let wheel=ui.engine.HostEvent { kind:ui.engine.EV_SCROLL,mods:0,a:0,b:160,t_ns:0 }
+    let zoom=s.camera.zoom
+    assert !camera_event(mut s,pan) && !camera_event(mut s,wheel)
+    let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
+    assert s.busy && !s.palette && chat_visible(s)
+    assert !camera_event(mut s,pan) && !camera_event(mut s,wheel)
+    assert s.camera.zoom==zoom && !s.camera.manual
+    let _=on(mut s,.ToggleChat,ui.Cmds.new<Msg>())
+    assert camera_event(mut s,pan) && s.camera.manual
+    let _=on(mut s,.ToggleChat,ui.Cmds.new<Msg>())
+    assert !camera_event(mut s,pan) && !camera_interactive(s)
+}
+
 test "Ask AI ignores blank drafts and accepts pasted messages above 16 KiB" {
     let s=State { board:demo_board(),save_path:"Test.workspace",prompt:"   " }
     let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
@@ -84,8 +100,10 @@ test "Ask AI follows replies, respects scrollback and copies errors during a tur
     let .Some(view)=scene.rect_of(thread) else { assert false; return }
     let .Some(error)=scene.rect_of(thread.child("group-37")) else { assert false; return }
     assert scene.scroll_of(thread)>0.0 && error.y+error.h<=view.y+view.h+1.0
-    let _=scene.eph.scroll_by(thread,-100.0,bottom ?? 0.0,std.perf.now_ns())
+    let before=scene.scroll_of(thread)
+    scene.input_with(mut s,.Wheel { x:view.x+30.0,y:view.y+60.0,dy:-100.0 },draw,on)
     let y=scene.scroll_of(thread)
+    assert y<before
     chat(mut s.ai,"Assistant","Retrying")
     scene.invalidate()
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)

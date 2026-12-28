@@ -1,5 +1,10 @@
 namespace adria
 
+// Sending closes the prompt palette, but the streaming thread stays on screen.
+priv fn chat_visible(s:State) -> bool {
+    s.palette || (s.busy && s.stage is .GenerateBoard && !s.ai.minimized)
+}
+
 priv fn tool_line(line:ChatLine) -> bool {
     line.role=="Tool" || line.role=="Tool failed"
 }

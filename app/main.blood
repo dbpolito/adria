@@ -905,7 +905,7 @@ pub fn main() -> u8 {
                 scene.invalidate()
             }
             let factor = Trackpad.pinch()
-            if factor != 1.0 && state.flight.is_none() && !state.palette && !state.mcp.open {
+            if factor != 1.0 && camera_interactive(state) {
                 let anchor = state.camera.pointer
                 magnify(mut state.camera, factor, anchor)
                 scene.invalidate()

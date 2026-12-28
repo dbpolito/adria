@@ -94,7 +94,7 @@ priv fn resize_corner(rect: ui.Rect, x: f32, y: f32) -> bool {
 }
 
 priv fn resize_target(s: State, scene: ui.Scene<Msg>) -> Option<u64> {
-    if s.palette || s.flight.is_some() || s.camera.zoom < 0.66 { return .None }
+    if chat_visible(s) || s.flight.is_some() || s.camera.zoom < 0.66 { return .None }
     if s.resizing { return s.held }
     if scene.is_dragging() { return .None }
     let id = scene.hovered()
@@ -186,8 +186,11 @@ priv fn drop_widget(mut s: State,source: u64,x: f32,y: f32) -> bool {
     false
 }
 
+priv fn camera_interactive(s:State) -> bool {
+    s.flight.is_none() && !chat_visible(s) && s.ai.permission.is_empty() && !s.mcp.open
+}
+
 priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
-    if s.mcp.open && ev.kind != ui.engine.EV_RESIZE { return false }
     let a = ev.a.to_f32() / 16.0
     let b = ev.b.to_f32() / 16.0
     if ev.kind == ui.engine.EV_RESIZE {
@@ -197,7 +200,7 @@ priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
         if !s.camera.manual && s.demo_grid && !s.toolkit && s.flight.is_none() { fit(mut s) }
         return true
     }
-    if s.flight.is_some() || s.palette { return false }
+    if !camera_interactive(s) { return false }
     if ev.kind == ui.engine.EV_MOVE {
         s.camera.pointer = kit.Point { x: a, y: b }
         return true

@@ -37,7 +37,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
     let root = v.style(ui.Style { bg: .Some(kit.ink(0x060911)), clip_children: true })
     let cam = flight_camera(s, width, height)
     v.stack("root", ui.Box { h: .Fill, style: root }) { mut v =>
-        if !s.mcp.open && !s.palette && s.pending_action.is_none() {
+        if !s.mcp.open && !chat_visible(s) && s.pending_action.is_none() {
             if !(std.os.target() is .Wasm) { v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette) }
             if s.flight.is_none() { v.key(.Char { ch:'g' },ui.Mods { cmd:true },.Grid) }
             v.key(.Escape, ui.Mods {}, .Back)
@@ -80,7 +80,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                 }
             }
         }
-        if s.palette || (s.busy && s.stage is .GenerateBoard && !s.ai.minimized) { composer(s, width, mut v) }
+        if chat_visible(s) { composer(s, width, mut v) }
         if !s.ai.permission.is_empty() {
             let shade=v.style(ui.Style { overlay:true,bg:.Some(ui.Color.from_rgb(0x040713,0.8)) })
             v.col("agent-permission",ui.Box { style:shade,h:.Fill,align:.Center,justify:.Center }) { mut v =>
@@ -134,7 +134,7 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
     let fade = if s.flight == .Some(i) { (s.progress - 0.31) / 0.19 } else { s.progress / 0.38 }
     if fade >= 1.0 { return }
     let id = ui.key("root").child("slot-$i").child("widget")
-    let active = !s.palette && s.flight.is_none() &&
+    let active = !chat_visible(s) && s.flight.is_none() &&
         (s.held == .Some(i) || (s.held.is_none() && v.hover_within(id)))
     let light = v.spring("light-$i", if active { 1.0 } else { 0.0 }, motion.SNAP)
     let opacity = 1.0 - ease(std.num.clamp(fade, 0.0, 1.0))
@@ -179,7 +179,7 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
     }
     // Paint above the preview without adding a second drag target.
     let pressed = s.resizing && s.held == .Some(i)
-    if !compact && s.flight.is_none() && !s.palette && (pressed || s.resize_hover == .Some(i)) {
+    if !compact && s.flight.is_none() && !chat_visible(s) && (pressed || s.resize_hover == .Some(i)) {
         let radius = 29.0 * scale
         let alpha = if pressed { 0.42 } else { 0.25 }
         v.col("corner-$i",ui.Box { w:.Fixed(right),h:.Fixed(bottom),align:.End,justify:.End }) { mut v =>
@@ -302,7 +302,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     let max_width = if gallery.is_some() { 880.0 } else { 1120.0 }
     let margin = std.num.max(if width < 700.0 { 18.0 } else { 40.0 },(width - max_width) * 0.5)
     v.col("detail", ui.Box { h: .Fill, style: v.style(ui.Style { opacity,bg:.Some(kit.ink(t.paper)) }) }) { mut v =>
-        if !s.palette && s.overlay.is_none() && s.pending_action.is_none() {
+        if !chat_visible(s) && s.overlay.is_none() && s.pending_action.is_none() {
             if !w.program.is_empty() { v.key(.Char { ch:'i' },ui.Mods { cmd:true },.Inspect) }
             if s.scripts && !s.connected && !(std.os.target() is .Wasm) { v.key(.Char { ch:'e' },ui.Mods { cmd:true },.EditPage) }
             v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance)
