@@ -576,19 +576,15 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .Edit(text) => { s.prompt = move text; s.ai.hint="" }
         .Generate => {
             if s.busy { return move cmds }
+            let request = s.prompt.trim()
+            if request.is_empty() { return move cmds }
             if (s.save_path.is_empty() && !s.connected) || s.toolkit {
                 s.ai.hint = "Open a workspace to generate and save apps (adria --workspace DIR)."
                 return move cmds
             }
             s.generation_target = s.selected
-            let request = s.prompt.trim()
             if board_json(s.board).len() > MAX_JSON {
                 s.ai.hint = "Canvas exceeds $MAX_JSON bytes. Shorten form text or remove a widget."
-                return move cmds
-            }
-            if request.is_empty() { return move cmds }
-            if request.len() > 16384 {
-                s.ai.hint = "Message exceeds 16 KiB. Split it into smaller messages."
                 return move cmds
             }
             s.request = move request

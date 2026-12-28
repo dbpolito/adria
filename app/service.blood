@@ -167,7 +167,7 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
             s.ai.model=move model
         }
         let prompt=args.field("prompt")?.as_str()?
-        if prompt.trim().is_empty() || prompt.len()>16384 { fail kit.InvalidBoard {} }
+        if prompt.trim().is_empty() { fail kit.InvalidBoard {} }
         s.generation_target=find_widget(s.board,args.str_or("id","")?)
         s.request=prompt.clone()
         chat(mut s.ai,"You",prompt)

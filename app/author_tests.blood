@@ -1,5 +1,14 @@
 namespace adria
 
+test "Ask AI ignores blank drafts and accepts pasted messages above 16 KiB" {
+    let s=State { board:demo_board(),save_path:"Test.workspace",prompt:"   " }
+    let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
+    assert !s.busy && s.ai.messages.is_empty() && s.ai.hint.is_empty()
+    s.prompt=std.text.join(Vec.filled<str>(1024,"Long pasted example"),"\n")
+    let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
+    assert s.busy && s.request.len()>16384 && s.ai.messages[0].text==s.prompt
+}
+
 test "Ask AI answers stay in the thread with chat open or hidden" {
     provide { std.sys.Host } {
         for hidden in [false,true] {

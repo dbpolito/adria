@@ -122,7 +122,7 @@ test('server renders through a local MCP worker and drives a persistent ACP sess
   assert.equal(connected.widgets[0].detail.table[1][0],'Ada')
   assert.deepEqual((await call('jobs')).apps,['sample'])
   assert.equal(JSON.stringify(await call('connections')).includes('fixture.mjs'),false)
-  for(const prompt of ['hello','again']){
+  for(const prompt of ['hello','Long pasted example\n'.repeat(1024)]){
     assert.equal((await request('session/prompt',token,{revision,prompt})).status,202)
     let session
     for(let i=0;i<300;i++){
@@ -131,6 +131,7 @@ test('server renders through a local MCP worker and drives a persistent ACP sess
     }
     assert.equal(session.busy,false)
     assert.equal(session.agent,'Fixture')
+    assert.equal(session.messages.filter(m=>m.role==='You').at(-1).text,prompt)
     assert.equal(session.messages.filter(m=>m.text==='Ready').length,prompt==='hello'?1:2,session.status)
   }
 })
