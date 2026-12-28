@@ -21,7 +21,7 @@ Type a dot after `ui.jsonViewer(…)` in the editor for suggestions.
 
 | Method | Behavior |
 | --- | --- |
-| `.key(id)` | Stable name for focus and callbacks across renders. Keep it unique among siblings. |
+| `.key(id)` | Stable text ID for focus and callbacks. Up to 512 UTF-8 bytes, no ASCII controls. Unique among siblings and per callback kind across the page. Use the exact rendered script for simulation. |
 | `.show(field)` | Show when the numeric field equals 1, or the value set by equals. |
 | `.equals(value)` | Change the value that makes show pass. |
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |

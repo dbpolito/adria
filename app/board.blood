@@ -202,8 +202,13 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
 }
 
 priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes:bool,mut count:u64,kind:str,seen:Vec<str>) -> kit.Node fails { kit.InvalidBoard,std.json.Bad } {
-    if c.opt_str("key")? is .Some(key) && !identifier(key,128) {
-        fail kit.InvalidBoard { message:"Component key must use 1–128 ASCII letters, digits, _ or -." }
+    if c.opt_str("key")? is .Some(key) {
+        if key.trim().is_empty() || key.len()>512 {
+            fail kit.InvalidBoard { message:"Component key must use 1–512 UTF-8 bytes and contain non-whitespace text." }
+        }
+        for j in 0..key.len() {
+            if key.byte(j)<32 || key.byte(j)==127 { fail kit.InvalidBoard { message:"Component key must use text without ASCII control characters." } }
+        }
     }
     let payload=c.field(kind)?
     if seen.contains("tracks") && kind!="row" { fail kit.InvalidBoard { message:"Use .tracks() on a row." } }

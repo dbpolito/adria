@@ -89,6 +89,26 @@ export const defaults = {"draft":""}`
   }
 })
 
+test('opaque component keys preserve identity independently of action separators',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const keys=["task:1 / α","task%3A1%20%2F%20%CE%B1","plain-key"]
+  const source=`export default function Tasks({ui,state}){
+    return ui.column(state.ids.map(id=>ui.button("Pick").key(id).onClick(()=>state.selected=id)))
+  }
+export const defaults = ${JSON.stringify({ids:keys,selected:""})}`
+  const {id}=await call("create_app",{source,revision:1})
+  for(const key of keys){
+    const {node}=await call("inspect_component",{id,key})
+    assert.equal(node.key,key)
+    assert.equal(node.onClick.script,"onClick:"+encodeURIComponent(key))
+    const {widget}=await call("simulate_action",{id,action:node.onClick.script})
+    assert.equal(widget.state.selected,key)
+  }
+  for(const bad of [" ","line\nbreak","α".repeat(257)]){
+    await assert.rejects(call("validate_app",{source:source.replace("function Tasks","function Invalid").replace(JSON.stringify(keys),JSON.stringify([bad]))}),/Component key/)
+  }
+})
+
 test('SQLite resource adds through the generated form and can edit the inserted row',async t=>{
   const {call}=await client(t,await workspace(t))
   const source=`export default function Clients({ui,db}){

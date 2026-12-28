@@ -129,6 +129,8 @@ its mutations. Pass external text through `literal` when braces are data.
   live values; changes to defaults preserve compatible existing values.
 - Pass a function to `.onClick`, `.onChange` or `.onSubmit`. Conditional
   controls and repeated rows need stable unique keys such as `.key("row-" + id)`.
+  Opaque IDs may contain Unicode, spaces or punctuation. Use raw keys for
+  inspection and exact rendered scripts for action simulation.
 - For text refresh on Return, use `.onSubmit(fn)`. For automatic control
   refresh and cross-widget updates using `widget` or `share`, read `state`.
 

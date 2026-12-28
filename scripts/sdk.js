@@ -206,7 +206,9 @@ function renderPage(Page, context) {
       for(const hook of ["onClick","onCardClick","onCardMove","onChange","onSubmit","onHover","onMove","onColumnMove","onItemClick"]) {
         if(typeof options[hook]!=="function") continue
         const key = options.key ??= "auto-" + serial++
-        const name = hook+":"+key
+        // Keep raw keys for identity and inspection. Only the callback wire
+        // format needs escaping: colons separate the drag and click indices.
+        const name = hook+":"+encodeURIComponent(key)
         if(handlers[name]) throw Error("Duplicate handler "+name)
         const handler=options[hook]
         handlers[name] = hook==="onColumnMove" ? (from,to)=>{

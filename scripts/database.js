@@ -2,11 +2,27 @@
 let cursor=0
 const tables=new Map()
 const reads=new Map()
+// A connected mount can render twice: first without data, then with a
+// selected remote record. Reuse only the final read-only batch by exact
+// statement, never by position across those two views. Actions and writes
+// retain strict replay ordering.
+let tail=context.answers?.length??0
+if(event==="mount" && context.tools){
+  while(tail && ["get","count","sum"].includes(context.answers[tail-1].query.op)) tail--
+}
 function request(op) {
   const write=["insert","update","delete","sync","migrate"].includes(op.op)
   const key=JSON.stringify(op)
   if(write) reads.clear()
   else if(reads.has(key)) return reads.get(key)
+  if(event==="mount" && context.tools && cursor===tail && cursor<context.answers?.length){
+    for(;cursor<context.answers.length;cursor++){
+      const cached=context.answers[cursor]
+      reads.set(JSON.stringify(cached.query),cached.value)
+    }
+    if(!write && reads.has(key)) return reads.get(key)
+    if(write) reads.clear()
+  }
   const answer=context.answers[cursor++]
   if(!answer) throw {request:op}
   if(key!==JSON.stringify(answer.query)) throw Error("Database requests changed during render")

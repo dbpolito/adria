@@ -313,6 +313,29 @@ test('background loaders can send a custom message once per completed load',asyn
   assert.doesNotMatch(await run({background:true}),/Inbox: 2 new/)
 })
 
+test('a loaded record can change the SQLite reads on the same mount',async t=>{
+  let calls=0
+  const run=await page(t,`export default function Sample({ui,tools,db,query}){
+// @adria-page migrations/20261010000000_records auto
+function Up(){}
+// @adria-main
+    const selected=query("selected",()=>tools.demo.list()).data??""
+    const notes=db.table("records").where("owner",selected).get()
+    return ui.text(notes[0]?.name??"No notes")
+  }`,[{path:"demo.list",kind:"read",call:()=>{calls++;return "owner / α"}}])
+  const answers=[{query:{op:"catalog"},value:{runs:[{filename:"20261010000000_records.js"}],
+    tables:[{name:"records",definition:'{"owner":{"type":"string"},"name":{"type":"string"}}'}]}}]
+  for(const owner of ["","owner / α"]){
+    const reply=await run({wait:true,live:true,answers})
+    assert.match(reply,/^@/)
+    const query=JSON.parse(reply.slice(1))
+    assert.equal(query.where.owner,owner)
+    answers.push({query,value:[{name:owner?"Correct":"Wrong"}]})
+  }
+  assert.match(await run({wait:true,answers}),/Correct/)
+  assert.equal(calls,1)
+})
+
 test('confirmed actions resume once across database replay; loaders cannot write',async t=>{
   let count=0
   const tools=[{path:'demo.send',kind:'write',call:async()=>++count}]

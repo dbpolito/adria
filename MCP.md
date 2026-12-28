@@ -226,7 +226,9 @@ stay deferred. Additional checks run with external tools disabled:
 - `preview_changes({id,source,files,position,dimensions,wide})` validates an
   edit offline and returns a source and layout diff (12,000 bytes maximum),
   `truncated` and the proposed layout. Layout changes use `update_canvas`.
-- `inspect_component({id,key})` returns a rendered detail node as `node`;
+- `inspect_component({id,key})` takes the original key, including punctuation
+  or Unicode. For `simulate_action` and `test_workflow` copy the rendered
+  script, which percent-encodes the key. Inspection returns the node as `node`;
   omit `key` for the whole detail. Like `render_app`, it can expose private data.
 - `measure_app({id})` returns `mountMicros` including worker startup,
   `widgetBytes`, `detailNodes`, `depth`, `actions` and `accessibility`

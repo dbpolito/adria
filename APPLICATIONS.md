@@ -73,6 +73,11 @@ Each modifier updates the
 same builder, so create a fresh one for each variation. Avoid spreading the
 builder or reading its properties as a plain object. Set `.key("save")`
 before or after `.onClick(save)`; both register the same handler.
+Keys accept opaque IDs including spaces, punctuation and Unicode. Use nonblank
+strings of up to 512 UTF-8 bytes without ASCII control characters. Keep them
+unique among siblings and across handlers of the same kind. Kit preserves
+the original key. Callback names use `encodeURIComponent` on the key to keep
+index separators unambiguous. Copy the rendered script for simulation.
 
 ### Notifications
 

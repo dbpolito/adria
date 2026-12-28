@@ -161,12 +161,12 @@ async function render(line){
   if(loading && r.wait){
     await collect(true)
     out=await evaluate(discover)
+    if(out.request) return "@"+JSON.stringify(out.request)
     loading=false
     // A headless service waits for the initial result and still needs the
     // next wakeup. One-shot compiler requests do not own a scheduler.
     if(r.live && out.schedules.length) delay=1
   }
-  if(out.request) return "@"+JSON.stringify(out.request)
   const message=p.notice && !r.wait && !r.defer && out.keys.includes(p.notice.key)?p.notice.message:undefined
   p.notice=undefined
   const reply=await runPage("",{inputJSON:message===undefined?line:JSON.stringify({...r,loaderNotice:message}),outputJSON:JSON.stringify(out.patches)},null)
