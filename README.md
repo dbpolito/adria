@@ -271,8 +271,8 @@ for shared components and [recipes](docs/recipes.md) for the live examples.
    on the canvas, then evaluate `widget(state.source).state` in Console.
 
 See [custom actions and advanced components](APPLICATIONS.md) for the API,
-limits and data integration. `./adria --scripts --catalog` prints the same
-component instructions sent to OpenCode.
+limits and data integration. `./adria --scripts --catalog` prints a compact
+component reference.
 
 ### Try the component kit
 
@@ -295,10 +295,11 @@ Select a file in the inspector to copy or edit only that file. See
 **⌘E** edits the selected file. On the **State** tab, it edits
 live values in SQLite. Apply runs the page with the updated values.
 In `--page` previews, edits stay in memory. **Remix** prepares a page-specific
-request. **⌘K** creates a page from the canvas or replaces the focused page.
-Generation sends your request and
-the active canvas, including field values, to the OpenCode session in the
-current directory. Keep secrets out of forms. An `ask` button opens a draft
+request. **⌘K** (Ctrl+K) opens [Ask OpenCode](MCP.md#ask-opencode)
+in a saved workspace. The agent can inspect code and field values, edit
+multiple apps and change the layout. Each edit saves as it succeeds.
+Esc stops the run and keeps saved changes. Keep secrets out of forms.
+An `ask` button opens a draft
 and waits for submission. Example request:
 
 > Update analytics only. Build a shipping dashboard with Overview and Parcels

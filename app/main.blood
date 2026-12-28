@@ -1,7 +1,7 @@
 namespace adria
 
 @derive(Copy)
-priv enum RequestStage { CreateSession, GenerateBoard, Script }
+priv enum RequestStage { GenerateBoard, Script }
 
 priv struct State {
     preview: bool = false
@@ -32,7 +32,6 @@ priv struct State {
     tool_confirmed: bool = false
     tool_due: Map<str,u64> = Map.new()
     tool_catalog: str = ""
-    worker: bool = false
     executable: str = ""
     history: Vec<str> = []
     overlay: Option<kit.Node> = .None
@@ -73,13 +72,14 @@ priv struct State {
     held: Option<u64> = .None
     wake: kit.Point = kit.Point {}
     session: str = ""
+    cancel_agent: bool = false
     source: str = "Demo"
     prompt: str = ""
     request: str = ""
     generation_target: Option<u64> = .None
     notice: str = ""
     busy: bool = false
-    stage: RequestStage = .CreateSession
+    stage: RequestStage = .GenerateBoard
 }
 
 priv enum Msg {
@@ -126,102 +126,11 @@ priv enum Msg {
     Reset
 }
 
-priv fn begin_request(mut s: State, mut pending: Option<std.sys.IoChild>)
-    needs { std.sys.Process, std.sys.Fs } {
-    let child = try {
-        if s.session.is_empty() {
-            s.stage = .CreateSession
-            create_session()?
-        } else {
-            s.stage = .GenerateBoard
-            start_generation(s.session, s.request, s.board,s.generation_target)?
-        }
-    } catch {
-        std.sys.IoError { .. } => {
-            s.notice = "Could not start OpenCode. Check that the opencode CLI is on your PATH."
-            s.busy = false
-            return
-        }
-    }
-    let previous = std.mem.replace(mut pending, .Some(move child))
-    if move previous is .Some(old) { std.sys.IoChild.abort(move old) }
-    s.busy = true
-    s.notice = "OpenCode is composing your canvas…"
-}
-
-priv fn poll_request(mut s: State, mut pending: Option<std.sys.IoChild>) -> bool
-    needs { std.sys.Process, std.sys.Stdio, std.sys.Fs } {
-    if s.stage is .Script {
-        s.worker = true
-        return poll_script(mut s,mut pending)
-    }
-    if s.worker {
-        let worker = std.mem.replace(mut pending,.None)
-        if move worker is .Some(old) { std.sys.IoChild.abort(move old) }
-        s.worker = false
-    }
-    let current = std.mem.replace(mut pending, .None)
-    let .Some(child) = move current else {
-        begin_request(mut s, mut pending)
-        return true
-    }
-    let done = try { child.wait_within(1_000_000)? } catch {
-        std.sys.IoError { kind:.TimedOut,.. } => {
-            std.sys.IoChild.abort(move child)
-            s.notice = "OpenCode timed out after 120 seconds. Try a smaller request."
-            s.busy = false
-            return true
-        }
-        std.sys.IoError { .. } => {
-            std.sys.IoChild.abort(move child)
-            s.notice = "OpenCode did not finish the request. Try again."
-            s.busy = false
-            return true
-        }
-    }
-    if done.is_none() {
-        let previous = std.mem.replace(mut pending, .Some(move child))
-        if move previous is .Some(old) { std.sys.IoChild.abort(move old) }
-        return false
-    }
-    s.busy = false
-    let output = try { std.sys.IoChild.close(move child)? } catch {
-        std.sys.IoError { .. } => {
-            s.notice = "Could not read the OpenCode response."
-            return true
-        }
-    }
-    if !(output.status is .Code { code: 0 }) {
-        s.notice = "OpenCode rejected the request. Check the server and its default model."
-        std.sys.Stdio.eprintln(output.stderr)
-        return true
-    }
-    match s.stage {
-        .Script => return false
-        .CreateSession => {
-            s.session = try { session_id(output.stdout)? } catch {
-                kit.InvalidBoard {} | std.json.Bad { .. } => {
-                    s.notice = "OpenCode did not return a usable session."
-                    return true
-                }
-            }
-            begin_request(mut s, mut pending)
-        }
-        .GenerateBoard => {
-            let source = response_text(output.stdout,"text") catch { std.json.Bad { .. } => {
-                s.notice = "OpenCode response is missing the page text."
-                return true
-            } }
-            stage_generated_page(mut s,source,s.generation_target) catch {
-                kit.InvalidBoard { message } => { s.notice = if message.is_empty() { "Invalid page state or layout." } else { message } }
-                std.json.Bad { .. } => { s.notice = "Invalid generated state. Expected a JSON object matching the page schema." }
-            }
-        }
-    }
-    true
-}
-
 priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    if s.busy && s.stage is .GenerateBoard {
+        if msg is .Back { s.cancel_agent=true }
+        return move cmds
+    }
     if s.mcp.open && !(msg is .Mcp(_,_)) {
         if msg is .Back { mcp_action(mut s,"back","") }
         return move cmds
@@ -492,10 +401,6 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 return move cmds
             }
             s.generation_target = s.selected
-            if s.selected.is_none() && s.board.widgets.len() >= MAX_WIDGETS {
-                s.notice = "Canvas already has $MAX_WIDGETS pages. Edit or remove a page first."
-                return move cmds
-            }
             let request = s.prompt.trim()
             if board_json(s.board).len() > MAX_JSON {
                 s.notice = "Canvas exceeds $MAX_JSON bytes. Shorten form text or remove a widget."
@@ -506,7 +411,10 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 return move cmds
             }
             s.request = move request
-            s.stage = .CreateSession
+            s.palette = false
+            s.cancel_agent = false
+            s.feedback = ""
+            s.stage = .GenerateBoard
             s.busy = true
             s.notice = "OpenCode is composing your canvas…"
         }
@@ -612,6 +520,8 @@ pub fn main() -> u8 {
         let scene = ui.Scene.new<Msg>(1080.0, 790.0)
         let events = [ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 }; 32]
         let pending: Option<std.sys.IoChild> = .None
+        let agent = AgentRun {}
+        let generation:Option<std.sys.IoChild> = .None
         let manager: Option<std.sys.IoChild> = .None
         let other: Option<State> = .None
         let scrolls = Map.new<str,f32>()
@@ -646,7 +556,6 @@ pub fn main() -> u8 {
             if refresh_author(mut feed,mut state,now) {
                 let old = std.mem.replace(mut pending,.None)
                 if move old is .Some(child) { std.sys.IoChild.abort(move child) }
-                state.worker = false
                 scene.invalidate()
             }
             let elapsed = now - last
@@ -718,11 +627,21 @@ pub fn main() -> u8 {
                 state.result_field = ""
                 state.busy = true
             }
-            let changed = state.busy && poll_request(mut state, mut pending)
+            let changed = false
+            if state.busy && state.stage is .GenerateBoard {
+                // Drop any cached app context before the agent can edit it.
+                let old=std.mem.replace(mut pending,.None)
+                if move old is .Some(child) { std.sys.IoChild.abort(move child) }
+                changed=poll_agent(mut state,mut agent,mut generation,mut feed)
+            } else if state.busy {
+                changed=poll_script(mut state,mut pending)
+            }
             if changed { scene.invalidate() }
             if !state.save_path.is_empty() && (n > 0 || changed || !running) && save_workspace(mut state) { scene.invalidate() }
             if refresh_table(mut state) { scene.invalidate() }
         }
+        if move generation is .Some(job) { std.sys.IoChild.abort(move job) }
+        cleanup_agent(agent)
         if move manager is .Some(job) { std.sys.IoChild.abort(move job) }
         match move pending {
             .Some(child) => std.sys.IoChild.abort(move child)

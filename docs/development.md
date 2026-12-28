@@ -15,7 +15,7 @@ Retain `w` in application state. Draw with `w.view(width,mut v)` and handle `.Ac
 
 ## How a scene reaches the screen
 
-1. `main.blood` selects the CLI mode. `feed.blood` reads a local scene or watches a producer. `server.blood` supplies the component catalog to OpenCode. Inspect the instructions with `./adria --scripts --catalog`.
+1. `main.blood` selects the CLI mode. `feed.blood` reads a local scene or watches a producer. `author.blood` serves MCP. Inspect the standalone component catalog with `./adria --scripts --catalog`.
 2. `app/board.blood` validates the document and bindings. `kit/primitives.blood` lists the component names shared by the SDK, OpenCode and the documentation. The original JSON for each supplied view is kept for serialization.
 3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. `app/components.blood` maps Kit events into Adria messages. `kit/components.blood` dispatches to specialized renderers. `kit/design.blood` holds appearance tokens. `app/package.blood` selects the platform bridge for window geometry, native panels and gallery launching: `pinch.m`, `linux.c` or `windows.c`.
 4. Input updates local bindings or dispatches an action. `scripts.blood` exchanges JSON with a separate `adria --worker` process for script actions. The host validates returned updates before installing them. See [runtime boundaries](scripting.md).
@@ -24,7 +24,7 @@ Retain `w` in application state. Draw with `w.view(width,mut v)` and handle `.Ac
 
 Keep the example in `server.blood` and the playground sources aligned with the fluent API for all components. Page code chains modifiers on builders, passes children directly or as one array, and returns a component or `ui.page().detail(node)`. The SDK converts the result into snapshot JSON for validation and rendering. Keep fixtures and native patches in that [snapshot format](schema.md).
 
-Adria invokes `opencode api post` with a 120-second subprocess timeout. It creates an “Adria canvas” session at `/api/session` using the current working directory. Generation posts to `/api/session/{sessionID}/generate` with the catalog, page IDs, titles, state, schemas, focused source and submitted prompt. `pages.blood` mounts the returned function on a draft canvas. A failed render leaves the live page intact.
+`agent.blood` runs `opencode run --standalone --agent adria --format json` in a temporary directory. It builds the agent's permission list from the MCP catalog, excluding deletion. OpenCode starts Adria's stdio server for the current workspace. The desktop consumes JSON events for progress and session continuity. It reloads saved revisions through `storage.blood`. Stop, Escape and the ten-minute timeout interrupt the run and keep completed edits.
 
 If generation cannot start, check that the CLI is on PATH for the process launching Adria. If OpenCode rejects a request, check its server and default model. If the layout is invalid, the previous board stays visible. Inspect a widget with ⌘I and try a smaller update targeting one ID.
 

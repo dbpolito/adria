@@ -195,7 +195,6 @@ priv fn poll_mcp(mut s:State,mut job:Option<std.sys.IoChild>,mut pending:Option<
         // Discard cached grants and tokens before any management operation.
         let worker = std.mem.replace(mut pending,.None)
         if move worker is .Some(w) { std.sys.IoChild.abort(move w) }
-        s.worker = false
         let started = mcp_job(s) ?? return mcp_failure(mut s,"Could not start the MCP worker.")
         let prev = std.mem.replace(mut job,.Some(move started))
         if move prev is .Some(other) { std.sys.IoChild.abort(move other) }

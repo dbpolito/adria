@@ -225,7 +225,7 @@ priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
     needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
     if s.save_path.is_empty() || s.toolkit || now<feed.workspace_next { return false }
     feed.workspace_next=now+200_000_000
-    if s.busy || s.held.is_some() || s.flight.is_some() || s.mcp.open || s.palette ||
+    if (s.busy && s.stage is .Script) || s.held.is_some() || (s.flight.is_some() && s.progress!=1.0) || s.mcp.open || s.palette ||
         s.pending_action.is_some() || s.overlay.is_some() || !s.popovers.is_empty() ||
         s.draft.is_some() || !s.pending_db.is_empty() || s.document.is_some() { return false }
     let marker = "${s.save_path}/.adria-revision"
@@ -260,10 +260,10 @@ priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
         return true
     }
     let inspect=s.inspect
+    let notice=s.notice.clone()
     let part=s.code.part.clone()
     install(mut s,std.mem.replace(mut next.board,Board { title:"",widgets:[] }),"Updated by MCP")
-    // The selected page was already open before install restored its ID.
-    s.flight=.None
+    if s.busy { s.notice=move notice }
     if inspect && s.selected is .Some(i) {
         s.inspect=true
         s.code=source_code(s.board.widgets[i],if part=="Tools" { "Script" } else { part.clone() })

@@ -18,17 +18,20 @@ priv struct AuthorHost {
     exe:str
     config:str
     readonly:bool
+    agent:bool = false
 }
 
 priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
     let root = "Adria.workspace"
     let config = ""
     let readonly = false
+    let agent = false
     let i = 1u64
     while i < args.len() {
         if args[i] == "--workspace" && i+1 < args.len() { i+=1; root=args[i].clone() }
         else if args[i] == "--tools" && i+1 < args.len() { i+=1; config=std.sys.Fs.resolve(args[i]) ?? return 2 }
         else if args[i] == "--read-only" { readonly=true }
+        else if args[i] == "--agent" { agent=true }
         else {
             std.sys.Stdio.eprintln("Usage: adria --mcp [--workspace DIR] [--tools FILE] [--read-only]")
             return 2
@@ -40,7 +43,7 @@ priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdi
         std.sys.Stdio.eprintln("Open or initialize the workspace first: adria --init-workspace $root")
         return 2
     }
-    let host = AuthorHost { root:move path,exe:exe.clone(),config:move config,readonly }
+    let host = AuthorHost { root:move path,exe:exe.clone(),config:move config,readonly,agent }
     try { author_stdio(host)?; 0u8 } catch {
         _ => { std.sys.Stdio.eprintln("Adria MCP: could not start or serve the stdio session."); 1u8 }
     }
@@ -51,7 +54,7 @@ priv fn author_stdio(host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.sys.P
     let specs = std.json.decode<Vec<AuthorTool>>(worker.author_tools())?
     let tools:Vec<mcp.Tool> = []
     for spec in specs {
-        if host.readonly && spec.write { continue }
+        if (host.readonly && spec.write) || (host.agent && spec.destructive) { continue }
         let hints = mcp.Tool.Annotations { read_only_hint:.Some(!spec.write),destructive_hint:.Some(spec.destructive),
             open_world_hint:.Some(spec.name=="describe_tool") }
         let tool = mcp.Tool.new(spec.name.clone(),spec.description.clone(),mcp.Schema.parse(spec.schema)?)
@@ -83,7 +86,7 @@ priv fn author_stdio(host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.sys.P
 priv fn author_dispatch(host:AuthorHost,specs:Vec<AuthorTool>,call:mcp.Tool.Call) -> mcp.Tool.Result
     needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
     for spec in specs {
-        if spec.name != call.name || (spec.write && host.readonly) { continue }
+        if spec.name != call.name || (spec.write && host.readonly) || (host.agent && spec.destructive) { continue }
         let text = try {
             let bytes = std.bytes.of_str(call.arguments_raw)
             let args = std.json.Cursor.new(bytes.view_of())

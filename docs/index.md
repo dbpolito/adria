@@ -91,7 +91,7 @@ With OpenCode v2 on your PATH, press ⌘K and try:
 
 Use ⌘I to read the full page script with syntax highlighting and line numbers. State shows live controls and records. Schema shows their declared types. **Copy** copies the selected section without line numbers or visual wrapping. See [separate page inputs](scripting.md) for the file layout.
 
-⌘E opens the page source for local editing. Apply runs the new function with the current state. Remix prepares a request about that widget. Review prompts before submitting: OpenCode receives the current scene, including field values. Keep credentials and private records out of examples.
+⌘E opens the page source for local editing. Apply runs the new function with the current state. Remix prepares a request about that widget. OpenCode can read field values and edit the whole workspace. Each successful edit saves immediately. Esc stops further work. Keep credentials and private records out of examples.
 
 The desktop app creates `Adria.workspace/` with the examples on first launch.
 Use `--showcase` for a temporary demo or `--workspace DIR` for a trusted

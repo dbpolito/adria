@@ -1,29 +1,6 @@
 namespace adria
 
-@derive(std.Json)
-priv struct SessionLocation { directory: str }
-@derive(std.Json)
-priv struct CreateSession { title: str, location: SessionLocation }
-@derive(std.Json)
-priv struct GenerateBoard { prompt: str }
-
-priv fn post(path: str, body: str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
-    let cmd = std.sys.command("opencode")
-    std.sys.arg(mut cmd, "api")
-    std.sys.arg(mut cmd, "post")
-    std.sys.arg(mut cmd, path)
-    std.sys.arg(mut cmd, "--data")
-    std.sys.arg(mut cmd, body)
-    std.sys.timeout(mut cmd, 120_000_000_000)
-    let options = std.sys.SpawnOptions { stdin: .Null, ..std.sys.SpawnOptions.piped() }
-    std.sys.spawn_io(cmd, options)?
-}
-
-priv fn create_session() -> std.sys.IoChild needs { std.sys.Process, std.sys.Fs } fails { std.sys.IoError } {
-    let location = SessionLocation { directory: std.sys.Fs.resolve(".")? }
-    post("/api/session", std.json.encode(CreateSession { title: "Adria canvas", location }))?
-}
-
+// Legacy standalone component reference for --scripts --catalog.
 priv fn component_catalog() -> str {
     let prompt = """
         Author one native Adria page in PsychoScript. Return one fenced javascript block, with no other text. Start with export default function Name({ui,state,initialState,widget,share,literal}) { ... }. For UI defaults append export const defaults = followed by a strict JSON object with quoted keys on a new line after the function. No imports, browser APIs, host access, fetch, timers or shell. Use a unique function name of 1–40 ASCII letters, digits or underscores starting with a letter or underscore. Source <=$MAX_PROGRAM UTF-8 bytes. The whole canvas including escaped source, state and rendered views must fit in $MAX_JSON bytes.
@@ -77,45 +54,4 @@ priv fn component_catalog() -> str {
         """)
     prompt.push("\nUse only these component names: ${std.text.join(kit.component_keys(),", ")}")
     move prompt
-}
-
-priv fn page_prompt(request: str,board: Board,target: Option<u64>) -> str {
-    let prompt = component_catalog()
-    if target is .Some(i) { prompt.push("\nReplace page ${board.widgets[i].id}. Return the full defaults export. Keep existing defaults unless asked to change them. Omitted keys keep their defaults. Persisted live values take precedence over defaults, including inside compatible nested objects. If the page has a required schema, keep its exact shape.") }
-    else { prompt.push("\nCreate a new page. The lowercased function name must be a new widget ID.") }
-    for i in 0..board.widgets.len() {
-        let w = board.widgets[i]
-        prompt.push("\nPage ${w.id}: ${w.title}\nState: ${kit.state_json(w.state)}")
-        if !w.schema.is_empty() { prompt.push("\nRequired schema (exact objects, [T] list, [A,B,...] tuple): ${w.schema}") }
-        if target == .Some(i) {
-            if !w.initial_state.is_empty() { prompt.push("\nInitial state: ${w.initial_state}") }
-            prompt.push("\nSource:\n${w.program}")
-            if w.program.contains("// @adria-page ") { prompt.push("\nPreserve every // @adria-page Name and // @adria-main boundary exactly. Each section is a separate file.") }
-        }
-    }
-    prompt.push("\n\nUser request:\n$request")
-    move prompt
-}
-
-priv fn start_generation(session: str, request: str, board: Board,target: Option<u64>) -> std.sys.IoChild
-    needs { std.sys.Process } fails { std.sys.IoError } {
-    let prompt = page_prompt(request,board,target)
-    post("/api/session/$session/generate", std.json.encode(GenerateBoard { prompt }))?
-}
-
-priv fn session_id(response: str) -> str fails { std.json.Bad, kit.InvalidBoard } {
-    let id = response_text(response, "id")?
-    if !id.starts_with("ses_") || id.len() <= 4 || id.len() > 80 { fail kit.InvalidBoard {} }
-    for i in 4..id.len() {
-        let b = id.byte(i)
-        if !((b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)) {
-            fail kit.InvalidBoard {}
-        }
-    }
-    move id
-}
-
-priv fn response_text(response: str, field: str) -> str fails { std.json.Bad } {
-    let bytes = std.bytes.of_str(response)
-    std.json.Cursor.new(bytes.view_of()).field("data")?.field(field)?.as_str()?
 }

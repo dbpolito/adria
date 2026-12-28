@@ -45,6 +45,16 @@ async function client(t,root,...flags){
   return {call,tools,request}
 }
 
+test('desktop agent cannot discover or invoke deletion',{timeout:30000},async t=>{
+  const root=await workspace(t)
+  const {call,tools}=await client(t,root,'--agent')
+  assert.ok(tools.some(x=>x.name==='create_app'))
+  assert.ok(!tools.some(x=>x.name==='delete_app'))
+  const {id,revision}=await call('create_app',{revision:1,source:"export default function Hello({ui}) {return ui.text('Hello')}"})
+  await assert.rejects(call('delete_app',{id,revision,confirm:true}))
+  assert.equal((await call('get_canvas')).revision,revision)
+})
+
 test('native authoring MCP: workspace, linked files, state, layout, conflict and rollback',{timeout:30000},async t=>{
   const root=await workspace(t)
   const {call,tools}=await client(t,root)

@@ -1,5 +1,23 @@
 namespace adria
 
+test "Generate restricts OpenCode to authoring and consumes split events" {
+    let config=agent_config(["adria","--mcp","--agent","--workspace","example"])?
+    assert config.contains("adria_create_app") && config.contains("adria_validate_app")
+    assert config.contains("\"effect\":\"deny\"") && !config.contains("delete_app")
+    let s=State { board:Board { title:"Demo",widgets:[] },save_path:"example",prompt:"Add a chart",palette:true }
+    let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
+    assert s.busy && !s.palette && agent_prompt(s).contains("Add a chart")
+    let run=AgentRun {}
+    run.buffer.push_str("{\"type\":\"tool_use\",\"sessionID\":\"ses_123\",\"part\":{\"tool\":\"adria_get_canvas\"}}\n{\"type\":\"te")
+    agent_output(mut s,mut run)
+    assert s.session=="ses_123" && s.notice.contains("get canvas")
+    run.buffer.push_str("xt\",\"part\":{\"text\":\"Saved ✓\"}}\n")
+    agent_output(mut s,mut run)
+    assert run.answer=="Saved ✓" && run.buffer.len()==0
+    let _=on(mut s,.Back,ui.Cmds.new<Msg>())
+    assert s.cancel_agent
+}
+
 test "MCP revisions refresh an open canvas without changing selection or losing dirty edits" {
     provide { std.sys.Host } {
         std.test.with_temp_dir("adria-live",{ dir =>
@@ -16,6 +34,7 @@ test "MCP revisions refresh an open canvas without changing selection or losing 
             assert refresh_author(mut feed,mut s,1)
             assert s.revision==2 && s.board.widgets[0].title=="Notes"
             s.selected=.Some(0)
+            s.flight=.Some(0)
             s.progress=1.0
             let change=AuthorTool { name:"update_widget",..add.clone() }
             let second=std.bytes.of_str("""
@@ -27,7 +46,7 @@ test "MCP revisions refresh an open canvas without changing selection or losing 
             assert s.board.widgets[0].title=="Draft"
             s.board.widgets[0].title="Notes"
             assert refresh_author(mut feed,mut s,600_000_000)
-            assert s.selected==.Some(0) && s.board.widgets[0].detail.text=="B"
+            assert s.selected==.Some(0) && s.flight==s.selected && s.board.widgets[0].detail.text=="B"
             assert s.saved==board_json(s.board)
             if std.sys.Fs.exists(worker_path())? {
                 let create=AuthorTool { name:"create_app",..add.clone() }
@@ -39,13 +58,14 @@ test "MCP revisions refresh an open canvas without changing selection or losing 
                 assert refresh_author(mut feed,mut s,900_000_000)
                 assert s.selected==.Some(0) && s.board.widgets[1].detail.text=="Tasks 1"
                 s.selected=.Some(1)
+                s.flight=.Some(1)
                 let patch=AuthorTool { name:"edit_file",..add.clone() }
                 let edit=std.bytes.of_str("""
                     {"revision":4,"id":"tasks","path":"index.js","old":"Tasks ","replacement":"Open "}
                     """)
                 let _=author_call(host,patch,std.json.Cursor.new(edit.view_of()))?
                 assert refresh_author(mut feed,mut s,1_200_000_000)
-                assert s.selected==.Some(1) && s.board.widgets[1].detail.text=="Open 1"
+                assert s.selected==.Some(1) && s.flight==s.selected && s.board.widgets[1].detail.text=="Open 1"
             }
         })?
     }

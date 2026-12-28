@@ -416,10 +416,10 @@ For large galleries, render only the selected category on each event.
 
 Press ⌘E to edit the script. Applying a page runs its first render on a
 draft and validates the result before replacing the current version.
-From a workspace canvas, ⌘K asks OpenCode for a new function. On a focused page
-it requests a replacement. Generated code runs inside the same confined
-worker. Adria saves the validated code and defaults to `apps/<id>/index.js`.
-Reopen to load external edits.
+From a workspace, ⌘K asks OpenCode to edit the canvas using Adria's MCP
+tools. Focus a page to target it. The agent can inspect linked files,
+validate code in the confined worker and save changes to multiple apps.
+Each save refreshes the window. Esc stops the run and keeps completed edits.
 
 ### Native action protocol
 
@@ -659,14 +659,14 @@ return ui.workspace("tab", {
   Their only callback suspends execution for a permission check by the
   bundled protocol code. Blood handles HTTP, TLS, subprocesses and SQLite.
 - Programs can read **all widget state on this canvas**. Do not put
-  secrets in the workspace. Sending a request to OpenCode includes the scene,
-  user-entered text, approved filenames, programs and data.
+  secrets in the workspace. OpenCode can read user-entered text, approved
+  filenames, programs and data when working on a request.
 - No filesystem, network, shell, imports or OpenCode tools are provided to
   interpreted code. Programs can update existing widgets. They cannot launch
   another script, send a prompt, select a file or remove a widget directly.
   A new button or input action still needs user interaction.
 - One persistent worker handles successive events. Each runs in a fresh VM;
-  another fresh VM normalizes its output. OpenCode requests release the worker.
+  another fresh VM normalizes its output. Workspace refresh releases the worker.
   Each VM has a 350 ms timeout, a 32 MiB interpreter heap limit and a
   512 KiB update limit. Worker requests allow 576 KiB including the envelope.
   The client aborts the worker after three seconds

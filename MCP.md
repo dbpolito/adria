@@ -44,8 +44,27 @@ Check `opencode mcp list`. Ask the agent:
 The [skill](.agents/skills/adria/SKILL.md) ships as the MCP resource
 `adria://authoring/skill` and via `get_guide`. For automatic discovery
 in another project, copy that file to `.agents/skills/adria/SKILL.md` there.
-The desktop's built-in **Generate** button still uses the separate text
-generation flow. Use an MCP client session to drive these tools.
+
+## Ask OpenCode
+
+For the desktop's **Generate** button, install OpenCode V2 on `PATH` and
+configure a default model that supports tools in your user settings. No
+project MCP configuration is required. Open a workspace, press ⌘K or Ctrl+K,
+and try “Add a linked settings page to this app and validate both pages.”
+The current selection tells the agent where to start. It can edit the
+whole workspace.
+
+Adria launches `opencode run --standalone` in a private temporary directory,
+registers this executable with `--mcp --agent`, and allows the agent to use
+only the listed Adria tools, excluding `delete_app`. Your OpenCode user
+configuration and provider credentials still apply. The prompt and any
+data the agent reads can reach your model provider and OpenCode history.
+Follow-up requests reuse the session while this window is open.
+
+Watch the canvas update as tools save changes. Stop or Esc ends the run;
+the same happens after ten minutes. Completed writes stay saved, including
+when a later step fails. Inspect the result before retrying. To continue,
+ask for just the remaining changes.
 
 ## Watch changes
 
