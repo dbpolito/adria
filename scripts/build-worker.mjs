@@ -4,6 +4,7 @@ import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeF
 import {homedir, tmpdir} from "node:os"
 import {dirname, join} from "node:path"
 import {embedSdk} from "./primitives.js"
+import {buildSync} from "esbuild"
 
 const root = dirname(import.meta.dirname)
 const wasm = process.argv.includes("--wasm")
@@ -36,6 +37,16 @@ function workerSource() {
     // Escape Blood interpolation in the embedded JavaScript.
     const literal = JSON.stringify(js).replaceAll("$", () => "$$")
     source += `\npriv fn ${name}() -> str { ${literal} }\n`
+  }
+  if (!wasm) {
+    const schema = buildSync({stdin:{contents:'export {Validator} from "@cfworker/json-schema"',resolveDir:root},
+      bundle:true,format:"iife",globalName:"schema",target:"es2020",minify:true,write:false}).outputFiles[0].text
+    // PsychoScript exposes well-known symbols only. The schema library uses
+    // these two private keys on its own URL lookup, never on page objects.
+    const validator = schema.replace(/Symbol\("(hasDynamicRef|retrievalAliases)"\)/g,'"@$1"')
+    const protocol = validator + `\nconst builtin=${read("tools/learn.json")}\nconst template=${JSON.stringify(read("tools/page.js"))}\n` +
+      ["config","oauth","transport","runtime"].map(name=>read(`tools/${name}.js`)).join("\n")
+    source += `\npriv fn protocol() -> str { ${JSON.stringify(protocol).replaceAll("$", () => "$$")} }\n`
   }
   return source
 }

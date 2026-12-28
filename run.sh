@@ -16,8 +16,4 @@ else
     make all >&2
 fi
 
-if command -v go >/dev/null; then
-    make adria-tools >&2
-fi
-
 exec ./adria "$@"

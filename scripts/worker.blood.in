@@ -129,19 +129,17 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
     execute(normalize(),line,result)
 }
 
-pub fn serve(tools:bool = false) -> u8 needs { std.sys.Stdio,std.sys.Clock } fails { std.sys.IoError } {
-    let rt = ps.rt_new()
+pub fn serve() -> u8 needs { std.sys.Stdio,std.sys.Clock } fails { std.sys.IoError } {
     let line = std.bytes.Bytes.new()
     loop {
         let chunk = std.bytes.Bytes.new()
         if std.sys.Stdio.read_in(mut chunk)? == 0 { break }
         for b in chunk.view_of() {
             if b != 10 {
-                if line.len() <= (if tools { 4194304u64 } else { MAX_FRAME }) { line.push_byte(b) }
+                if line.len() <= MAX_FRAME { line.push_byte(b) }
                 continue
             }
-            let result = if tools { step(mut rt,line.to_str() ?? "") ?? "!Invalid tool frame" }
-                else { request(line.to_str() ?? "") ?? "!Invalid input" }
+            let result = request(line.to_str() ?? "") ?? "!Invalid input"
             line.clear()
             if result.starts_with("!") {
                 let end = result.floor_char_boundary(std.num.min(300u64,result.len()))
@@ -177,17 +175,37 @@ priv layer SuspendCalls: ps.OsAbi {
     fn sys_http_exchange(_ip: [u8], _port: u32, _v6: i32, _req: [u8], _tm: u32, _mr: u64, mut _out: [u8]) -> i64 { -1i64 }
 }
 
-priv fn step(mut rt:ps.Runtime,line:str) -> str needs { std.sys.Clock } fails { std.json.Bad } {
+// Two independent VMs in the same worker. Only the fixed, bundled protocol
+// interpreter can request native I/O. Page suspensions are data for that
+// interpreter; they never reach the native dispatch loop directly.
+pub struct Bridge {
+    control:ps.Runtime
+    page:ps.Runtime
+}
+
+pub fn bridge() -> Bridge needs { std.sys.Clock } {
+    Bridge { control:ps.rt_new(),page:ps.rt_new() }
+}
+
+pub fn page_step(mut b:Bridge,line:str) -> str needs { std.sys.Clock } fails { std.json.Bad } {
+    step(mut b.page,line,false)?
+}
+
+pub fn control_step(mut b:Bridge,line:str) -> str needs { std.sys.Clock } fails { std.json.Bad } {
+    step(mut b.control,line,true)?
+}
+
+priv fn step(mut rt:ps.Runtime,line:str,control:bool) -> str needs { std.sys.Clock } fails { std.json.Bad } {
     let bytes = std.bytes.of_str(line)
     let doc = std.json.Cursor.new(bytes.view_of())
     provide { ps.NoHost,ps.InternalSecrets,ps.NoCodeStore,SuspendCalls } {
         let out = if doc.get_field("source")? is .Some(src) {
             let limits = ps.diag_limits_default()
             limits.has_timeout_ms = true
-            limits.timeout_ms = 350
+            limits.timeout_ms = if control { 3000 } else { 350 }
             limits.has_max_heap_bytes = true
-            limits.max_heap_bytes = 33554432
-            limits.max_array_length = 100000
+            limits.max_heap_bytes = if control { 134217728 } else { 33554432 }
+            limits.max_array_length = if control { 4194304 } else { 100000 }
             limits.max_value_depth = 64
             limits.has_max_result_bytes = true
             limits.max_result_bytes = MAX_JSON
@@ -198,7 +216,7 @@ priv fn step(mut rt:ps.Runtime,line:str) -> str needs { std.sys.Clock } fails { 
             // A non-native callback token is routed to SuspendCalls.invoke.
             ps.rt_register_host_fn(mut rt,"invokeTool",2,ps.HOST_FLAG_ASYNC | ps.HOST_FLAG_DURABLE,4096,0)
             let body = src.as_str()?
-            let source = if body.is_empty() { normalize() } else { "${context()}\n${sdk()}\n$body" }
+            let source = if control { protocol() } else if body.is_empty() { normalize() } else { "${context()}\n${sdk()}\n$body" }
             ps.rt_eval_resumable_batch(mut rt,source)
         } else {
             ps.rt_resume_call(mut rt,doc.field("id")?.as_u64()?,doc.field("failed")?.as_bool()?,"ToolError",doc.field("value")?.as_str()?)

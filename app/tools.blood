@@ -1,0 +1,312 @@
+namespace adria
+
+priv fn tool_hash(text:str) -> str {
+    let data:[u8] = text
+    std.enc.hex_str(std.crypto.sha256(data))
+}
+
+// A trusted config may contain headers and command arguments. Replace it
+// atomically without briefly creating a world-readable copy.
+priv fn save_tools(file:str,text:str) needs { std.sys.Fs,std.sys.Random }
+    fails { std.sys.IoError,std.os.Errno } {
+    let path = "$file.${std.Uuid.v4()?.text()}.tmp"
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path),.CreateNew,384u32)?
+    let saved = false
+    defer { if !saved { std.sys.Fs.remove(path) ?? () } }
+    {
+        defer std.sys.Fs.close(move fd) ?? ()
+        std.sys.Fs.write_all(fd,text)?
+        std.sys.Fs.sync(fd,.Ordered)?
+    }
+    std.sys.Fs.rename(path,file)?
+    saved = true
+}
+
+@derive(std.Json)
+priv struct ToolHttp {
+    url:str
+    method:str = "GET"
+    headers:Map<str,str> = Map.new()
+    body:str = ""
+    id:u64 = 0
+}
+
+@derive(std.Json)
+priv struct ToolResponse {
+    status:u16
+    body:str
+    session:str
+    challenge:str
+}
+
+priv fn tool_http(input:str) -> str needs { std.sys.Net,std.sys.Poll,std.sys.Clock,std.sys.Random,std.sys.TlsRoots,std.sys.Dns }
+    fails { std.json.Bad,http.BadUrl,http.ClientError,http.InvalidHeader,kit.InvalidBoard } {
+    let req = std.json.decode<ToolHttp>(input)?
+    let url = http.parse_url(req.url)?
+    if url.scheme is .Http && !kit.one_of(url.host,["127.0.0.1","localhost","::1"]) { fail kit.InvalidBoard {} }
+    let method:http.Method = match req.method {
+        "GET" => .Get
+        "POST" => .Post
+        "PUT" => .Put
+        "PATCH" => .Patch
+        "DELETE" => .Delete
+        _ => fail kit.InvalidBoard {}
+    }
+    let r = http.ClientRequest.new(method,req.url)
+    r.timeout = http.ClientTimeout { total_ms:20000,headers_ms:15000 }
+    if !req.body.is_empty() { r = r.with_text_body(req.body) }
+    for key in req.headers.keys() { r = r.with_header(key,req.headers.lookup(key) ?? "")? }
+    provide { http.DnsLookup,http.tls.Live } {
+        let stream = http.HttpStream.open(r,http.StreamConfig { allow_http:true,allow_private_ips:true,max_body_bytes:.Some(4194304) })?
+        defer http.HttpStream.close(move stream)
+        let body = ""
+        if (stream.header("content-type") ?? "").starts_with("text/event-stream") {
+            let parser = http.SseParser.new()
+            while stream.next_sse(mut parser)? is .Some(event) {
+                let data = std.bytes.of_str(event.data)
+                let json = std.json.Cursor.new(data.view_of())
+                if json.get_field("id")? is .Some(id) && id.as_u64()? == req.id { body = event.data.clone(); break }
+            }
+        } else { body = stream.read_all_text()? }
+        std.json.encode(ToolResponse { status:stream.status(),body:move body,
+            session:stream.header("mcp-session-id") ?? "",challenge:stream.header("www-authenticate") ?? "" })
+    }
+}
+
+@derive(std.Json)
+priv struct LocalRequest {
+    command:Vec<str>
+    cwd:str
+    environment:Map<str,str>
+}
+
+priv fn local_start(input:str,root:str,environment:std.sys.EnvMap) -> std.sys.IoChild needs { std.sys.Process }
+    fails { std.json.Bad,std.sys.IoError,kit.InvalidBoard } {
+    let spec = std.json.decode<LocalRequest>(input)?
+    if spec.command.is_empty() { fail kit.InvalidBoard {} }
+    let cmd = std.sys.command(spec.command[0])
+    for i in 1..spec.command.len() { std.sys.arg(mut cmd,spec.command[i]) }
+    std.sys.in_dir(mut cmd,if spec.cwd.is_empty() { root.clone() } else { std.path.join(root,spec.cwd) })
+    let env:Vec<str> = []
+    for key in ["HOME","PATH","USER","LANG","TMPDIR","TEMP","SystemRoot","USERPROFILE","APPDATA"] {
+        if !spec.environment.contains(key) && environment.get(key) is .Some(value) { env.push("$key=$value") }
+    }
+    for key in spec.environment.keys() { env.push("$key=${spec.environment.lookup(key) ?? ""}") }
+    cmd.env = .Some(move env)
+    std.sys.spawn_io(cmd,std.sys.SpawnOptions { stderr:.Null,..std.sys.SpawnOptions.piped() })?
+}
+
+priv fn local_rpc(mut child:std.sys.IoChild,input:str) -> str needs { std.sys.Clock }
+    fails { std.sys.IoError,std.Malformed,std.json.Bad,kit.InvalidBoard } {
+    let data = std.bytes.of_str(input)
+    let doc = std.json.Cursor.new(data.view_of())
+    let text = doc.field("text")?.as_str()?
+    let id = doc.field("id")?.as_u64()?
+    child.write_all("$text\n")?
+    if id == 0 { return "" }
+    let line = std.bytes.Bytes.new()
+    let end = std.sys.Clock.now()+20_000_000_000
+    loop {
+        let now = std.sys.Clock.now()
+        if now >= end { fail kit.InvalidBoard {} }
+        let chunk = std.bytes.Bytes.new()
+        if child.read_stdout_within(mut chunk,end-now)? == 0 { fail kit.InvalidBoard {} }
+        for b in chunk.view_of() {
+            if b == 10 {
+                let item = std.json.Cursor.new(line.view_of())
+                if item.get_field("id")? is .Some(key) && key.as_u64()? == id { return line.to_str()? }
+                line.clear()
+            } else {
+                if line.len() >= 4194304 { fail kit.InvalidBoard {} }
+                line.push_byte(b)
+            }
+        }
+    }
+}
+
+@derive(std.Json)
+priv struct ToolCall { call_id:u64,args:Vec<str> }
+@derive(std.Json)
+priv struct ToolAnswer { id:u64,failed:bool,value:str }
+@derive(std.Json)
+priv struct ToolFrame { source:str,bindings:str }
+@derive(std.Json)
+priv struct ToolBoot { mode:str,config:str,file:str,operation:str,learn:bool }
+
+// Background query execution stays inside this worker. A bounded mailbox
+// lets the foreground VM render input and navigation while HTTP is pending.
+priv linear struct ToolPipe {
+    inbox:std.sync.Channel<str>
+    outbox:std.sync.Sink<str>
+}
+
+priv fn close_pipe(move pipe:ToolPipe) {
+    let ToolPipe { inbox,outbox } = move pipe
+    outbox.close()
+    std.sync.Sink.release(move outbox)
+    std.sync.Channel.release(move inbox)
+}
+
+priv linear struct Loader { boot:ToolBoot,dir:str,pipe:ToolPipe,environment:std.sys.EnvMap }
+
+priv fn load_tools(move loader:Loader) -> u8 needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Net,std.sys.Poll,std.sys.Random,std.sys.TlsRoots,std.sys.Dns } {
+    let Loader { boot,dir,pipe,environment } = move loader
+    let code = tools_loop(boot,dir,pipe,environment)
+    close_pipe(move pipe)
+    code
+}
+
+priv fn tools_main(args:Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Net,std.sys.Poll,std.sys.Random,std.sys.TlsRoots,std.sys.Dns,std.sys.Env,std.sys.Threads } {
+    let home = std.sys.Env.var(if std.os.windows() { "USERPROFILE" } else { "HOME" }) ?? ""
+    let dir = "$home/.adria"
+    let scoped = args[0] == "--manage" && args[1].starts_with("@")
+    if scoped && home.is_empty() { return 1 }
+    let file = if scoped { "$dir/mcp/${tool_hash(args[1])}.json" }
+        else if args[1] == "--learn" { "--learn" } else { std.sys.Fs.resolve(args[1]) ?? return 1 }
+    let exists = file != "--learn" && (std.sys.Fs.exists(file) ?? false)
+    if !exists && !scoped && file != "--learn" { return 1 }
+    // Most pages have no connections. Don't start the protocol VM just to
+    // report an empty profile during initial page compilation.
+    if scoped && !exists && args[1]!="@showcase" {
+        let req = std.json.decode<McpRequest>(args[2]) ?? return 1
+        if req.op=="init" && !req.learn {
+            std.sys.Stdio.write_out(std.json.encode(McpReport { ok:true })) ?? return 1
+            return 0
+        }
+    }
+    let boot = ToolBoot { mode:args[0].clone(),file:file.clone(),
+        config:if exists { load_document(file) ?? return 1 } else { "" },
+        operation:if args.len()==3 { args[2].clone() } else { "{}" },
+        learn:args[1]=="--learn" || args[1]=="@showcase" }
+    let incoming = std.sync.Channel.new<str>(8)
+    let outgoing = std.sync.Channel.new<str>(8)
+    let send = incoming.sink()
+    let receive = outgoing.sink()
+    let pipe = ToolPipe { inbox:move incoming,outbox:move receive }
+    let back = ToolPipe { inbox:move outgoing,outbox:move send }
+    if args[0]!="--worker" {
+        close_pipe(move back)
+        defer close_pipe(move pipe)
+        return tools_loop(boot,dir,pipe,std.sys.Env.snapshot())
+    }
+    let loader = Loader { boot:ToolBoot { mode:"--load",..boot.clone() },dir:dir.clone(),pipe:move back,environment:std.sys.Env.snapshot() }
+    {
+        let started = std.sys.Thread.spawn(move loader,std.sys.Thread.Options { stack_bytes:.Some(16777216) },load_tools)
+        match move started {
+            .Ok(thread) => {
+                let status = tools_loop(boot,dir,pipe,std.sys.Env.snapshot())
+                close_pipe(move pipe)
+                let _ = std.sys.Thread.join(move thread)
+                status
+            }
+            .Err(e) => {
+                let std.sys.Thread.SpawnError { arg,.. } = move e
+                let Loader { pipe:other,.. } = move arg
+                close_pipe(move other)
+                close_pipe(move pipe)
+                1
+            }
+        }
+    }
+}
+
+priv fn tools_loop(boot:ToolBoot,dir:str,pipe:ToolPipe,environment:std.sys.EnvMap) -> u8 needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Net,std.sys.Poll,std.sys.Random,std.sys.TlsRoots,std.sys.Dns } {
+    let file = boot.file.clone()
+    let root = std.path.parent(file.replace("\\","/")) ?? "."
+    let vm = worker.bridge()
+    let frame = std.json.encode(ToolFrame { source:"control",bindings:std.json.encode(boot) })
+    let children:Vec<std.sys.IoChild> = []
+    let listener:Option<std.os.Fd> = .None
+    defer {
+        for child in move children { std.sys.IoChild.abort(move child) }
+        if move listener is .Some(fd) { std.sys.Net.close_quiet(move fd) }
+    }
+    let buffer = std.bytes.Bytes.new()
+    let rest = std.bytes.Bytes.new()
+    loop {
+        let result = worker.control_step(mut vm,frame) ?? return 1
+        if result.starts_with("!") { std.sys.Stdio.eprintln(result); return 1 }
+        if !result.starts_with("@") {
+            let text = std.json.decode<str>(result) ?? return 1
+            std.sys.Stdio.write_out("$text\n") ?? return 1
+            return 0
+        }
+        let calls = std.json.decode<Vec<ToolCall>>(result[1..result.len()]) ?? return 1
+        if calls.len()!=1 || calls[0].args.len()!=2 { return 1 }
+        let op = calls[0].args[0]
+        let input = calls[0].args[1]
+        let value = ""
+        let failed = false
+        if op == "enqueue" {
+            if pipe.outbox.try_send(input.clone()) is .Err(_) { failed=true; value="Too many pending queries" }
+        } else if op == "collect" {
+            if input=="wait" { value = pipe.inbox.recv() ?? return 1 }
+            else if pipe.inbox.try_recv() is .Ok(item) { value = move item }
+        } else if op == "next" && boot.mode=="--load" {
+            if !input.is_empty() && pipe.outbox.send(input.clone()) is .Err(_) { return 0 }
+            value = pipe.inbox.recv() ?? return 0
+        } else if op == "next" {
+            if !input.is_empty() { std.sys.Stdio.write_out("$input\n") ?? return 1 }
+            loop {
+                if rest.len()==0 && (std.sys.Stdio.read_in(mut rest) ?? 0)==0 { return 0 }
+                let complete = false
+                let tail = std.bytes.Bytes.new()
+                for b in rest.view_of() {
+                    if complete { tail.push_byte(b) }
+                    else if b==10 { complete = true }
+                    else if buffer.len() < 589824 { buffer.push_byte(b) } else { return 1 }
+                }
+                rest = move tail
+                if complete { break }
+            }
+            value = buffer.to_str() ?? return 1
+            buffer.clear()
+        } else if op == "page" {
+            value = worker.page_step(mut vm,input) ?? "!Invalid tool frame"
+        } else if op == "http" {
+            value = tool_http(input) catch { _ => { failed = true; std.sys.Stdio.eprintln("MCP HTTP request failed"); "HTTP request failed. Check the endpoint and connection." } }
+        } else if op == "start" {
+            value = "${children.len()}"
+            try { children.push(local_start(input,root,environment)?) } catch { std.json.Bad { .. } | std.sys.IoError { .. } | kit.InvalidBoard { .. } => { failed=true; value="Could not start the local MCP command." } }
+        } else if op == "rpc" {
+            let data = std.bytes.of_str(input)
+            let index = std.json.Cursor.new(data.view_of()).field("index") ?? return 1
+            let i = index.as_u64() ?? return 1
+            if i>=children.len() { return 1 }
+            value = local_rpc(mut children[i],input) catch { std.json.Bad { .. } | std.Malformed {} | std.sys.IoError { .. } | kit.InvalidBoard { .. } => { failed=true; "Local MCP server failed or timed out." } }
+        } else if op == "save" && boot.mode=="--manage" && file!="--learn" {
+            try {
+                let scoped = root=="$dir/mcp".replace("\\","/")
+                if scoped && !std.sys.Fs.exists(dir)? { std.sys.Fs.create_dir_mode(dir,448u32)? }
+                if scoped && !std.sys.Fs.exists(root)? { std.sys.Fs.create_dir_mode(root,448u32)? }
+                save_tools(file,input)?
+            } catch { std.sys.IoError { .. } | std.os.Errno { .. } => { failed=true; value="Could not save server settings." } }
+        } else if op == "env" {
+            value = environment.get(input) ?? ""
+        } else if op == "auth" && dir!="/.adria" {
+            value = auth_store(dir,input) catch { _ => { failed=true; std.sys.Stdio.eprintln("MCP credential storage failed"); "Cannot access ~/.adria/auth.sqlite." } }
+        } else if op == "now" {
+            value = "${std.sys.Clock.wall().ns / 1_000_000_000}"
+        } else if op == "random" {
+            let bytes = std.sys.Random.bytes(32) ?? return 1
+            value = std.enc.base64_str(bytes.view_of(),.UrlNoPad)
+        } else if op == "challenge" {
+            let bytes:[u8] = input
+            value = std.enc.base64_str(std.crypto.sha256(bytes),.UrlNoPad)
+        } else if op == "listen" && boot.mode=="--manage" && listener.is_none() {
+            let port = std.json.decode<u16>(input) ?? return 1
+            try {
+                let fd = std.sys.Net.listen(std.sys.SocketAddr.localhost(port),std.sys.ListenOptions { reuse_addr:false })?
+                let old = std.mem.replace(mut listener,.Some(move fd))
+                if move old is .Some(other) { std.sys.Net.close_quiet(move other) }
+                if listener is .Some(sock) {
+                    std.sys.Net.set_nonblocking(sock,true)?
+                    value = "${std.sys.Net.local_port(sock)?}"
+                }
+            } catch { std.sys.IoError { .. } => { failed=true; value="Could not open the OAuth callback port." } }
+        } else if op=="browser" && listener is .Some(fd) {
+            value = oauth_code(fd,input) catch { std.sys.IoError { .. } | std.json.Bad { .. } | kit.InvalidBoard { .. } => { failed=true; "Browser sign-in failed or timed out." } }
+        } else { return 1 }
+        frame = std.json.encode(ToolAnswer { id:calls[0].call_id,failed:failed,value:std.json.encode(value) })
+    }
+}

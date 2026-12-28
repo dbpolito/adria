@@ -12,7 +12,7 @@ export function stageWorkspace(dir, {desktop = false} = {}) {
     unlinkSync(join(dir,file))
   }
   for (const file of sources) {
-    if (!desktop && file === 'app/storage.blood') continue
+    if (!desktop && ['app/storage.blood','app/oauth.blood','app/tools.blood'].includes(file)) continue
     if (!desktop && file === 'app/main.blood') {
       // Filesystem access are confined to the native entry point.
       writeFileSync(join(dir,file),readFileSync(join(root,file),'utf8').split('pub fn main()',1)[0])
@@ -21,7 +21,7 @@ export function stageWorkspace(dir, {desktop = false} = {}) {
     if (file === 'workspace.blood' && !desktop) {
       // Omit the standalone desktop example from the staged targets.
       const workspace = readFileSync(join(root,file),'utf8')
-      writeFileSync(join(dir,file),workspace.replace(/members:\s*\[[^\]]*\]/,'members: ["app", "kit"]'))
+      writeFileSync(join(dir,file),workspace.replace(/grants:[\s\S]*?members:/,'members:').replace(/members:\s*\[[^\]]*\]/,'members: ["app", "kit"]'))
     } else copyFileSync(join(root,file),join(dir,file))
   }
   if (desktop) {

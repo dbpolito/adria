@@ -18,6 +18,8 @@ Package {
         }
     } }
     deps: [
+        Dep { name:"http", source:.Blood, caps:[.Net,.Clock,.Random,.Fs,.Scheduler,.Process] },
+        Dep { name:"http.tls", source:.Blood, caps:[.Net,.Clock,.Random,.Fs,.Scheduler,.Process] },
         Dep { name:"worker", caps:[.Stdio,.Clock] },
         Dep { name:"bsqlite", source:.Blood, caps:[.Clock,.Fs,.Stdio] },
         Dep { name: "kit" },

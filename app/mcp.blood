@@ -46,7 +46,7 @@ priv struct McpPanel {
 }
 
 priv fn mcp_job(s:State) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
-    let cmd = std.sys.command(tool_executable(s.executable))
+    let cmd = std.sys.command(s.executable)
     std.sys.arg(mut cmd,"--manage")
     std.sys.arg(mut cmd,s.mcp.scope)
     let request = s.mcp.form.clone()
@@ -72,9 +72,8 @@ priv fn enable_learn_example(mut s:State,source:str) needs { std.sys.Process,std
 
 // Resolve the private profile before the first page mount. The init operation
 // only reads configuration: no credentials, network or local server startup.
-priv fn init_mcp(mut s:State,scope:str) needs { std.sys.Process,std.sys.Fs } {
+priv fn init_mcp(mut s:State,scope:str) needs { std.sys.Process } {
     s.mcp.scope = scope.clone()
-    if !(std.sys.Fs.exists(tool_executable(s.executable)) ?? false) { return }
     s.mcp.form.op = "init"
     let child = mcp_job(s) catch { std.sys.IoError { .. } => { s.mcp.form.op = ""; return } }
     s.mcp.form.op = ""
@@ -168,7 +167,7 @@ priv fn poll_mcp(mut s:State,mut job:Option<std.sys.IoChild>,mut pending:Option<
         let worker = std.mem.replace(mut pending,.None)
         if move worker is .Some(w) { std.sys.IoChild.abort(move w) }
         s.worker = false
-        let started = mcp_job(s) ?? return mcp_failure(mut s,"Build adria-tools and place it beside Adria.")
+        let started = mcp_job(s) ?? return mcp_failure(mut s,"Could not start the MCP worker.")
         let prev = std.mem.replace(mut job,.Some(move started))
         if move prev is .Some(other) { std.sys.IoChild.abort(move other) }
         return true
@@ -183,7 +182,7 @@ priv fn poll_mcp(mut s:State,mut job:Option<std.sys.IoChild>,mut pending:Option<
         return false
     }
     let output = std.sys.IoChild.close(move child) ?? return mcp_failure(mut s,"Could not read server settings.")
-    let report = std.json.decode<McpReport>(output.stdout) ?? return mcp_failure(mut s,"Update adria-tools to manage MCP servers.")
+    let report = std.json.decode<McpReport>(output.stdout) ?? return mcp_failure(mut s,"Could not read the MCP worker response.")
     if !report.ok { return mcp_failure(mut s,report.message) }
     let op = s.mcp.form.op.clone()
     if op == "grant" { report.tools = std.mem.replace(mut s.mcp.report.tools,[]) }

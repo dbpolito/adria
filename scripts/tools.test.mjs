@@ -8,11 +8,10 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {createInterface} from 'node:readline'
 import {app} from './native.mjs'
-const helper=app.replace(/adria(\.exe)?$/, 'adria-tools$1')
 
 function worker(t,file){
   // No Node, Go or npm packages on the runtime search path.
-  const child=spawn(helper,[file,app],{env:{...process.env,PATH:''},stdio:['pipe','pipe','inherit']})
+  const child=spawn(app,['--worker',file],{env:{...process.env,PATH:''},stdio:['pipe','pipe','inherit']})
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
   t.after(()=>child.stdin.end())
   return async request=>{
@@ -72,6 +71,27 @@ test('queries compose async tools, discover paths and refresh explicitly',async 
   assert.match(await run({action:'onClick:refresh'}),/^~/)
   await run({wait:true})
   assert.deepEqual([...calls].sort(),[1,1,2,2])
+})
+
+test('a slow query does not block input and a page cannot invoke native host operations',{timeout:12000},async t=>{
+  const started=Promise.withResolvers(), release=Promise.withResolvers()
+  t.after(()=>release.resolve())
+  const run=await page(t,`export default function Sample({ui,tools,query,state}){
+    const q=query("slow",()=>tools.demo.slow())
+    return ui.column(ui.text(state.draft??"empty"),ui.text(q.data??"pending"),
+      ui.button("Probe").key("probe").onClick(async()=>{await invokeTool("env","HOME")}))
+  }`,[{path:'demo.slow',kind:'read',call:async()=>{
+    started.resolve()
+    await release.promise
+    return 'finished'
+  }}])
+  assert.match(await run({}),/^~.*pending/)
+  await started.promise
+  try{
+    assert.match(await run({}),/^~.*pending/)
+    await assert.rejects(run({action:'onClick:probe'}),/not granted|not defined/)
+  }finally{release.resolve()}
+  assert.match(await run({wait:true}),/finished/)
 })
 
 test('confirmed actions resume once across database replay; loaders cannot write',async t=>{

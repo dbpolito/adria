@@ -4,9 +4,6 @@
 
 all: adria
 
-adria-tools: $(wildcard tools/*.go tools/*.js tools/*.json tools/go.*)
-	go -C tools build -trimpath -o ../adria-tools .
-
 rebuild: all
 
 deps: .adria-build/runtime/worker/main.blood
@@ -36,6 +33,11 @@ app_sources := $(wildcard app/*.blood kit/*.blood) workspace.blood package.lock 
 worker_sources := workspace.blood kit/primitives.blood scripts/primitives.js scripts/modifiers.js scripts/build-worker.mjs scripts/worker.blood.in scripts/context.js scripts/sdk.js scripts/recipes.js scripts/database.js scripts/normalize.js
 
 # Check the output too: a copied binary can be newer than its sources.
+worker_sources += package-lock.json $(wildcard tools/*.js tools/*.json)
+
+node_modules/@cfworker/json-schema/package.json: package-lock.json
+	npm ci
+	touch $@
 # Only save a new fingerprint after the build succeeds.
 define build_if_changed
 	@set -eu; \
@@ -52,11 +54,10 @@ endef
 adria: FORCE
 	$(call build_if_changed,$(app_sources) .adria-build/runtime/worker/main.blood $(worker_sources),blood build adria.main -o adria,-x)
 
-.adria-build/runtime/worker/main.blood: FORCE
+.adria-build/runtime/worker/main.blood: FORCE | node_modules/@cfworker/json-schema/package.json
 	$(call build_if_changed,$(worker_sources),node scripts/build-worker.mjs,-f)
 
-test: all counter adria-tools
-	go -C tools test -count=1 ./...
+test: all counter
 	blood test
 	blood check
 	blood lint

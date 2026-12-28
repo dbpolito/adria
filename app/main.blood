@@ -528,14 +528,13 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, std.sys.Host, Trackpad } {
+    provide { ui.WindowHost, std.sys.Host, std.sys.Threads.Live, Trackpad } {
         let args = std.os.args()
-        if args.len() == 2 && args[0] == "--auth-store" {
-            auth_store(args[1]) ?? return 1
-            return 0
+        if args.len() == 1 && args[0] == "--worker" {
+            return worker.serve() catch { std.sys.IoError { .. } => 1 }
         }
-        if args.len() == 1 && kit.one_of(args[0],["--worker","--tool-vm"]) {
-            return worker.serve(args[0] == "--tool-vm") catch { std.sys.IoError { .. } => 1 }
+        if (args.len() == 2 && kit.one_of(args[0],["--worker","--catalog"])) || (args.len() == 3 && args[0] == "--manage") {
+            return tools_main(args)
         }
         let path = [0u8; 32768]
         let n = Trackpad.executable(mut path)
@@ -558,8 +557,7 @@ pub fn main() -> u8 {
         }
         if offset > 0 { args = args.slice(offset,args.len()) }
         if args.is_empty() { args = ["--workspace","Adria.workspace"] }
-        if state.tool_config.is_empty() && args[0] == "--showcase" &&
-            (std.sys.Fs.exists(tool_executable(exe)) ?? false) { state.tool_config = "--learn" }
+        if state.tool_config.is_empty() && args[0] == "--showcase" { state.tool_config = "--learn" }
         if kit.one_of(args[0],["--showcase","--workspace","--init-workspace","--init-examples","--import-workspace","--page","--playground","--compile-workspace","--compile-page"]) {
             let scope = if !state.tool_config.is_empty() && state.tool_config != "--learn" { state.tool_config.clone() }
                 else if args[0] == "--showcase" { "@showcase" }

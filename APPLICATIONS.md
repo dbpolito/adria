@@ -181,12 +181,11 @@ Keep it private. Sign-out does not revoke access at the provider.
 #### Examples and configuration
 
 Run `./run.sh --showcase` and open **Microsoft Learn** for a working example.
-With Go 1.25+ installed, the launcher builds `adria-tools` automatically.
 Search or select a suggested topic to send a query to the
 [free Microsoft Learn MCP server](https://learn.microsoft.com/en-us/training/support/mcp).
 No credentials are required. The built-in grant in [tools/learn.json](tools/learn.json)
 allows only `microsoft_docs_search` for this page. Use **Article URL** to copy
-a result's address. Browser previews and installations without the helper use
+a result's address. Browser previews use
 three local samples. The unmodified Learn example also gets live search in
 the default desktop workspace and when opened directly. Keep `examples/`
 beside the executable so Adria can verify the page and its linked source.
@@ -194,12 +193,10 @@ An existing MCP profile or explicit `--tools` file takes precedence. For
 edited copies, grant the search tool in **MCP** or run
 `./adria --tools tools/learn.json --workspace Adria.workspace`.
 
-Build the optional `adria-tools` helper with Go 1.25+ and keep it beside
-`adria`. On Windows use `go -C tools build -o ../adria-tools.exe .`.
+The desktop executable includes the MCP client and OAuth flow.
 Try the public GitHub example:
 
 ```sh
-make adria-tools
 ./adria --tools examples/connected/tools.json --page examples/connected/issues.js
 ```
 
@@ -208,7 +205,7 @@ for a workspace. Only use a trusted configuration and trusted page code:
 local MCP commands run as you, and grants apply by app ID, including after
 source edits. Keep the file outside untrusted workspaces. A page can read
 other widgets' state and send data to authorized tools. No OpenCode session,
-model, or shared OAuth credentials are involved. The two executables run
+model, or shared OAuth credentials are involved. Adria runs
 without Node, Go or `node_modules`. Local MCP servers may have their own
 runtime requirements. Browser previews have no connections.
 
@@ -263,7 +260,7 @@ export default function Orders({ui, query, tools}) {
 
 Pass `search` into a page and call `search("list")` or
 `search({namespace: "inventory"})` for granted paths and schemas. The Tools
-inspector and `./adria-tools /path/to/tools.json` show the catalog.
+inspector and `./adria --catalog /path/to/tools.json` show the catalog.
 Use bracket notation for names with hyphens. Compose independent calls with
 `await Promise.all([...])`. A query exposes `data`, `loading`, `error` and
 `refresh()`. Include filters in its key. Results and errors are cached in
@@ -578,9 +575,9 @@ return ui.workspace("tab", {
   [The build](scripts/build-worker.mjs) pins upstream PsychoScript
   and uses its pure Blood core with zero OS capabilities. The interpreter
   receives the snapshot through a JSON binding. The default worker registers
-  no host functions. With `--tools`, granted pages run in separate `--tool-vm`
-  processes with one callback that suspends execution for a host permission
-  check and an asynchronous result.
+  no host functions. Connected pages use a separate VM in the same worker.
+  Their only callback suspends execution for a permission check by the
+  bundled protocol code. Blood handles HTTP, TLS, subprocesses and SQLite.
 - Programs can read **all widget state on this canvas**. Do not put
   secrets in the workspace. Sending a request to OpenCode includes the scene,
   user-entered text, approved filenames, programs and data.

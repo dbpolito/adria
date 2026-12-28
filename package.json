@@ -10,7 +10,7 @@
     "studio": "node scripts/studio.mjs",
     "demo:build": "node web/build.mjs --if-needed && node web/demo/build.mjs && node --test web/demo/test.mjs",
     "build:windows": "node scripts/build-worker.mjs && blood pkg fetch && blood build adria.main -o adria.exe",
-    "test:windows": "npm run build:windows && go -C tools build -trimpath -o ../adria-tools.exe . && go -C tools test -count=1 ./... && blood build counter.main -o counter.exe && blood test && blood check && blood lint && npm test && adria.exe --validate examples/apps.json && adria.exe --validate examples/schedule.json",
+    "test:windows": "npm run build:windows && blood build counter.main -o counter.exe && blood test && blood check && blood lint && npm test && adria.exe --validate examples/apps.json && adria.exe --validate examples/schedule.json",
     "docs:editor": "esbuild web/code.mjs --bundle --format=esm --minify --outfile=docs/assets/live/code.js",
     "docs": "npm run docs:editor && node web/build.mjs --if-needed && docmd dev --host 0.0.0.0 --no-open",
     "docs:wasm": "node web/build.mjs && node --test web/*.test.mjs",
@@ -23,6 +23,7 @@
     "examples": "node scripts/gallery.mjs && node scripts/showcase-page.mjs"
   },
   "devDependencies": {
+    "@cfworker/json-schema": "^4.2.0",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-javascript": "^6.2.5",

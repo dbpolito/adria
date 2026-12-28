@@ -1,0 +1,140 @@
+function link(program){
+  let code=program.trim().slice(15).replace(/;$/,"")
+  const files=[]
+  const sections=code.split("\n// @adria-main\n")
+  if(sections.length===2){
+    const blocks=sections[0].split("\n// @adria-page ")
+    code=blocks.shift()
+    for(const block of blocks){
+      const i=block.indexOf("\n"),name=block.slice(0,i),body=block.slice(i+1)
+      if(name.endsWith(" auto")) files.push("["+JSON.stringify(name.slice(0,-5))+","+body+"\n]")
+      else code+="\n"+body
+    }
+    code+="\n"+sections[1]
+  }
+  return template.replace("ADRIA_FILES",()=>"["+files.join(",")+"]").replace("ADRIA_PAGE",()=>code)
+}
+const byteSize=text=>new TextEncoder().encode(text).length
+async function runPage(source,bindings,dispatch){
+  let frame={source,bindings:JSON.stringify(bindings)}
+  for(let slot=0;slot<=24;slot++){
+    const reply=await io("page",frame)
+    if(reply.startsWith("!")) throw Error(reply.slice(1))
+    if(!reply.startsWith("@")) return JSON.parse(reply)
+    check(dispatch && slot<24,"Unexpected or excessive tool calls")
+    // A batch includes earlier unsettled promises. Resume each call once.
+    const call=JSON.parse(reply.slice(1))[0]
+    const key=JSON.stringify(call.args)
+    if(dispatch.calls[slot]){
+      const previous=dispatch.calls[slot]
+      check(previous.key===key,"Tool call order changed during replay")
+      frame={...previous.answer,id:call.call_id}
+      continue
+    }
+    try{
+      const [path,args]=call.args
+      const entry=(await catalog(dispatch.id)).find(item=>item.names.join(".")===path)
+      check(entry,"Tool not granted")
+      check(entry.kind!=="write" || dispatch.write,"Writes require a confirmed click or submit")
+      check(args && typeof args==="object" && !Array.isArray(args) &&
+        new schema.Validator(entry.input,"2020-12").validate(args).valid,"Invalid arguments for "+path)
+      const value=JSON.stringify(await callTool(entry,args))
+      check(byteSize(value)<=262144,"Tool result exceeds 256 KiB")
+      frame={id:call.call_id,failed:false,value}
+    }catch(e){
+      frame={id:call.call_id,failed:true,value:JSON.stringify(e.message)}
+    }
+    dispatch.calls.push({key,answer:frame})
+  }
+  throw Error("Too many tool calls")
+}
+
+const pages=new Map()
+let ticket=0
+const jobs=new Map()
+async function runLoader(line){
+  const {id,source,inputJSON,cacheJSON,loadKey,ticket}=JSON.parse(line)
+  try{
+    const list=await catalog(id)
+    const item=JSON.parse(await runPage(source,{inputJSON,cacheJSON,loadKey,catalog:list},{id,calls:[],write:false}))
+    check(own(item,"data") && byteSize(JSON.stringify(item.data))<=262144,"Return up to 256 KiB from query(); use db outside the loader")
+    return JSON.stringify({ticket,item})
+  }catch(e){return JSON.stringify({ticket,item:{error:e.message}})}
+}
+async function collect(wait){
+  while(jobs.size){
+    const result=await io("collect",wait?"wait":"")
+    if(!result) break
+    const {ticket,item}=JSON.parse(result)
+    const {page,key}=jobs.get(ticket)
+    jobs.delete(ticket)
+    if(page.pending.get(key)!==ticket) continue
+    page.pending.delete(key)
+    if(page.cache.size>=16) page.cache.delete([...page.cache.keys()][0])
+    page.cache.set(key,item)
+  }
+}
+async function render(line){
+  const r=JSON.parse(line),id=r.id
+  const allowed=grants(id)
+  check(allowed.length,"This application has no tool grants")
+  if(r.catalog) return "#"+JSON.stringify(await catalog(id))
+  const program=r.widgets.find(w=>w.id===id).program
+  check(program.trim().startsWith("export default function") && !r.resultField,"Expected a connected page")
+  if(pages.get(id)?.program!==program) pages.set(id,{program,source:link(program),cache:new Map(),pending:new Map()})
+  const p=pages.get(id)
+  const action=r.action
+  if(!r.answers?.length || !p.action){
+    await collect(false)
+    p.action={id,calls:[],write:!!r.confirmed && /^(onClick|onSubmit):/.test(action)}
+  }
+  const inputJSON=JSON.stringify({id,event:action,answers:r.answers??[],
+    widgets:r.widgets.map(w=>({id:w.id,state:w.state??{},initialState:w.initialState}))})
+  async function evaluate(discover){
+    const list=discover?await catalog(id):allowed
+    return JSON.parse(await runPage(p.source,{inputJSON,cacheJSON:JSON.stringify([...p.cache]),loadKey:"",catalog:list},
+      action==="mount"?null:p.action))
+  }
+  let out=await evaluate(false)
+  const discover=out.searched && !r.defer
+  if(discover) out=await evaluate(true)
+  if(out.request) return "@"+JSON.stringify(out.request)
+  for(const key of out.refresh){p.cache.delete(key);p.pending.delete(key)}
+  check(out.keys.length<=8,"Use at most eight queries per page")
+  let loading=r.defer && out.searched
+  for(const key of out.keys){
+    if(p.cache.has(key)) continue
+    loading=true
+    if(r.defer || action!=="mount" || p.pending.has(key) || jobs.size>=8) continue
+    ticket++
+    await io("enqueue",{ticket,id,source:p.source,inputJSON,loadKey:key,cacheJSON:JSON.stringify([...p.cache])})
+    p.pending.set(key,ticket)
+    jobs.set(ticket,{page:p,key})
+  }
+  if(loading && r.wait){
+    await collect(true)
+    out=await evaluate(discover)
+    loading=false
+  }
+  if(out.request) return "@"+JSON.stringify(out.request)
+  const reply=await runPage("",{inputJSON:line,outputJSON:JSON.stringify(out.patches)},null)
+  return (loading?"~":"")+reply
+}
+
+if(mode==="--manage"){
+  try{return JSON.stringify(await manage())}
+  catch(e){return JSON.stringify({ok:false,message:e.message,rows:[],active:[],tools:[],grants:[],config:""})}
+}
+if(mode==="--catalog"){
+  const output=[]
+  for(const app of Object.keys(apps)) if(grants(app).length) output.push(app+" "+JSON.stringify(await catalog(app)))
+  return output.join("\n")
+}
+let response=""
+while(true){
+  const line=await io("next",response)
+  try{
+    response=mode==="--load"?await runLoader(line):await render(line)
+    check(byteSize(response)<=524288,"Update exceeds 512 KiB")
+  }catch(e){response="!"+String(e.message).slice(0,300).replace(/[\r\n]/g," ")}
+}
