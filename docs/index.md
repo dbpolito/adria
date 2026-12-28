@@ -1,6 +1,6 @@
 # Adria
 
-Adria is a native client for building dashboards and small applications with OpenCode on macOS, Linux and Windows (experimental). A scene describes the entire canvas. Each widget has a short preview and a focused page where you can edit values, explore data or run a script.
+Adria is a native client for building dashboards and small applications on macOS, Linux and Windows (experimental). A scene describes the entire canvas. Each widget has a short preview and a focused page where you can edit values, explore data or run a script.
 
 Drag a task between columns, then open **State** to see what changed. Edit the page in **PsychoScript** and press **Run** to try your changes. **Reset** restores the original example.
 
@@ -85,13 +85,13 @@ export default function Capacity({ ui, state, initialState }) {
 export const defaults = {"used": 64}
 ```
 
-With OpenCode v2 on your PATH, press ⌘K and try:
+Install and sign in to an ACP agent. Press ⌘K or Ctrl+K, select the agent beside **Ask AI** and try:
 
 > Build a capacity planner with a usage slider, a remaining-capacity metric, and a Reset button. Show usage in the canvas preview.
 
 Use ⌘I to read the full page script with syntax highlighting and line numbers. State shows live controls and records. Schema shows their declared types. **Copy** copies the selected section without line numbers or visual wrapping. See [separate page inputs](scripting.md) for the file layout.
 
-⌘E opens the page source for local editing. Apply runs the new function with the current state. Remix prepares a request about that widget. OpenCode can read field values and edit the whole workspace. Each successful edit saves immediately. Esc stops further work. Keep credentials and private records out of examples.
+⌘E opens the page source for local editing. Apply runs the new function with the current state. Remix prepares a request about that widget. Your agent can read field values and edit the whole workspace. Each successful edit saves immediately. Esc stops further work. Keep credentials and private records out of examples.
 
 The desktop app creates `Adria.workspace/` with the examples on first launch.
 Use `--showcase` for a temporary demo or `--workspace DIR` for a trusted

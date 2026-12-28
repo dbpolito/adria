@@ -69,5 +69,5 @@ seconds. The viewer deletes its temporary scene on normal exit.
 `--token` reads a hidden value in an interactive terminal. Only use an
 endpoint you trust. The launcher includes the token in the HTTPS Authorization
 header and refuses redirects. Keep secrets out of URLs, scripts and records.
-Returned data can be displayed, inspected and shared with OpenCode. The
+Returned data can be displayed, inspected and shared with your agent. The
 interpreter cannot choose files, provide an endpoint or request credentials.

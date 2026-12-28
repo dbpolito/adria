@@ -20,13 +20,13 @@ Retain `w` in application state. Draw with `w.view(width,mut v)` and handle `.Ac
 3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. `app/components.blood` maps Kit events into Adria messages. `kit/components.blood` dispatches to specialized renderers. `kit/design.blood` holds appearance tokens. `app/package.blood` selects the platform bridge for window geometry, native panels and gallery launching: `pinch.m`, `linux.c` or `windows.c`.
 4. Input updates local bindings or dispatches an action. `scripts.blood` exchanges JSON with a separate `adria --worker` process for script actions. The host validates returned updates before installing them. See [runtime boundaries](scripting.md).
 
-## OpenCode requests
+## ACP sessions
 
 Keep the example in `server.blood` and the playground sources aligned with the fluent API for all components. Page code chains modifiers on builders, passes children directly or as one array, and returns a component or `ui.page().detail(node)`. The SDK converts the result into snapshot JSON for validation and rendering. Keep fixtures and native patches in that [snapshot format](schema.md).
 
-`agent.blood` runs `opencode run --standalone --agent adria --format json` in a temporary directory. It builds the agent's permission list from the MCP catalog, excluding deletion. OpenCode starts Adria's stdio server for the current workspace. The desktop consumes JSON events for progress and session continuity. It reloads saved revisions through `storage.blood`. Stop, Escape and the ten-minute timeout interrupt the run and keep completed edits.
+`agent.blood` starts the selected ACP v1 agent in a temporary directory and supplies Adria's stdio MCP server in `session/new`. It keeps the process open across prompts, parses `session/update` events, handles one-time permission requests and reloads saved revisions through `storage.blood`. Stop, Escape and the ten-minute timeout send `session/cancel`. If the agent fails to respond within two seconds, Adria ends the process. Completed edits stay saved.
 
-If generation cannot start, check that the CLI is on PATH for the process launching Adria. If OpenCode rejects a request, check its server and default model. If the layout is invalid, the previous board stays visible. Inspect a widget with ⌘I and try a smaller update targeting one ID.
+If generation cannot start, check that the selected ACP command is on PATH for the process launching Adria. Check the agent's sign-in and default model. If the layout is invalid, the previous board stays visible. Inspect a widget with ⌘I and try a smaller update targeting one ID.
 
 ## Checks
 

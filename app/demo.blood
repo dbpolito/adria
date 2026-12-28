@@ -21,7 +21,7 @@ priv fn gallery() -> str {
            {"column":[{"badge":"01   /   STATE","color":"mint"},{"text":"In Activity goals, move a slider. The number, bar and ring read the same value."}]},
            {"column":[{"badge":"02   /   LAYOUT","color":"blue"},{"text":"Resize the window in Layout studio. The grid and rows adjust to the available space."}]},
            {"column":[{"badge":"03   /   SOURCE","color":"amber"},{"text":"Open JSON to see the nested layout with your latest values. Esc returns to the preview."}]},
-           {"column":[{"badge":"04   /   REMIX","color":"rose"},{"text":"Choose Edit code to write a page function, or Remix to draft a request for OpenCode."}]}
+           {"column":[{"badge":"04   /   REMIX","color":"rose"},{"text":"Choose Edit code to write a page function, or Remix to draft a request for your agent."}]}
          ],"gap":22},
          {"button":"Design a new habit tracker","color":"lilac","onClick":{"ask":"Replace guide with a daily habit tracker using checkboxes and a progress slider."}}
        ],"gap":20}},
@@ -54,7 +54,7 @@ priv fn gallery() -> str {
          {"text":"Your checks stay in sync across the preview, detail page and inspector.","color":"muted"},
          {"checkbox":"tune","label":"Tune the rings in Activity goals","color":"amber"},
          {"checkbox":"review","label":"Inspect any example’s JSON","color":"amber"},
-         {"checkbox":"send","label":"Remix an example with OpenCode","color":"amber"},
+         {"checkbox":"send","label":"Remix an example with AI","color":"amber"},
          {"button":"Toggle remix task","onClick":{"toggle":"send"},"color":"lilac"}
        ]}},
       {"id":"focus","title":"Focus trends","wide":true,"color":"blue","position":[330,134,0.6],

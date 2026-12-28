@@ -45,21 +45,56 @@ The [skill](.agents/skills/adria/SKILL.md) ships as the MCP resource
 `adria://authoring/skill` and via `get_guide`. For automatic discovery
 in another project, copy that file to `.agents/skills/adria/SKILL.md` there.
 
-## Ask OpenCode
+## Ask AI
 
-For the desktop's **Generate** button, install OpenCode V2 on `PATH` and
-configure a default model that supports tools in your user settings. No
-project MCP configuration is required. Open a workspace, press ⌘K or Ctrl+K,
-and try “Add a linked settings page to this app and validate both pages.”
-The current selection tells the agent where to start. It can edit the
-whole workspace.
+Adria Desktop uses the [Agent Client Protocol (ACP)](https://agentclientprotocol.com/protocol/session-setup)
+to talk to your chosen agent. The agent uses MCP to work on the canvas.
+The desktop supplies the MCP configuration automatically. You can skip
+the client setup above if you only use Ask AI.
 
-Adria launches `opencode run --standalone` in a private temporary directory,
-registers this executable with `--mcp --agent`, and allows the agent to use
-only the listed Adria tools, excluding `delete_app`. Your OpenCode user
-configuration and provider credentials still apply. The prompt and any
-data the agent reads can reach your model provider and OpenCode history.
-Follow-up requests reuse the session while this window is open.
+1. Install one agent or adapter and sign in with that tool. Make sure its
+   command is on the desktop app's `PATH`. Configure a tool-capable default model.
+2. Open a workspace, press ⌘K or Ctrl+K, and click the agent name beside
+   **Ask AI**. Select a preset or a custom command. Adria remembers the choice
+   in `~/.adria/selected-agent`.
+3. Try “Add a linked settings page to this app and validate both pages.”
+   The focused page tells the agent where to start. It can edit the whole workspace.
+4. Reopen Ask AI to continue the conversation. **Change model** appears
+   after session setup if the agent advertises multiple models through ACP
+   config options. Selection applies to your next prompt.
+
+| Preset | Command | Install separately |
+| --- | --- | --- |
+| OpenCode (default) | `opencode acp` | OpenCode V2 |
+| Codex | `codex-acp` | `@agentclientprotocol/codex-acp` |
+| Claude Code | `claude-agent-acp` | `@agentclientprotocol/claude-agent-acp` |
+| Gemini | `gemini --acp` | Gemini CLI |
+
+For another ACP v1 stdio agent, create `~/.adria/agents.json` and restart
+Adria. Use a unique name of up to 24 bytes and one array element per argument.
+On Windows use `%USERPROFILE%\.adria\agents.json`. For a JavaScript adapter
+without a native executable, supply the runtime and absolute script path.
+
+```json
+{
+  "My agent": ["/absolute/path/to/my-agent", "--acp"]
+}
+```
+
+Adria runs the selected command directly, without a shell. Only add trusted
+executables. Keep credentials out of arguments, which are visible in the
+picker. Agents run in a temporary directory and receive the workspace's
+`--mcp --agent` server, which excludes `delete_app`. The OpenCode preset
+also requests an allowlist of Adria tools through its local configuration.
+Other agents can have their own filesystem, shell and network tools.
+**ACP is not a sandbox.** Review the agent's permissions before connecting.
+Prompts and workspace data may reach its provider and history.
+
+Adria offers **Allow once** and **Decline** for ACP permission requests
+with a one-time option and a short description. Unsupported requests are
+declined. Adria provides no ACP terminal or file operations. **New chat**,
+switching agents and closing the window end the local session. Adria does
+not reload a previous chat on startup.
 
 Watch the canvas update as tools save changes. Stop or Esc ends the run;
 the same happens after ten minutes. Completed writes stay saved, including

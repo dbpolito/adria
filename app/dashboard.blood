@@ -83,6 +83,20 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             }
         }
         if s.palette { composer(s, width, mut v) }
+        if !s.ai.permission.is_empty() {
+            let shade=v.style(ui.Style { overlay:true,bg:.Some(ui.Color.from_rgb(0x040713,0.8)) })
+            v.col("agent-permission",ui.Box { style:shade,h:.Fill,align:.Center,justify:.Center }) { mut v =>
+                let panel=v.style(ui.Style { pad:ui.Insets.all(20.0),..kit.surface(kit.Theme {},12.0) })
+                v.col("request",ui.Box { style:panel,w:.Fixed(std.num.min(520.0,width-40.0)),gap:14.0 }) { mut v =>
+                    v.text("title","${s.ai.names[s.ai.index]} requests permission",kit.font(mut v,17.0,kit.INK,true))
+                    v.text_box("detail",s.ai.permission,.Fill,.Hug,kit.font(mut v,14.0,kit.INK,false))
+                    v.row("choices",ui.Box { gap:10.0 }) { mut v =>
+                        kit.toolbar_button(mut v,"deny","Decline",false,.Permission(false))
+                        kit.toolbar_button(mut v,"allow","Allow once",true,.Permission(true))
+                    }
+                }
+            }
+        }
         if s.mcp.open { mcp_panel(s,width,height,mut v) }
         if s.pending_action is .Some(a) && s.selected is .Some(i) {
             let shade = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0x040713, 0.75)) })
@@ -207,7 +221,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
             v.space()
             v.col("dock-area", ui.Box { w: .Hug, gap: 10.0, align: .Center }) { mut v =>
                 if s.busy && s.stage is .GenerateBoard {
-                    v.text("busy", s.notice, kit.font(mut v, 13.0, kit.LILAC, true))
+                    v.text_box("busy",s.notice,.Fixed(340.0),.Hug,kit.font(mut v,13.0,kit.LILAC,true))
                 } else if !s.notice.is_empty() {
                     v.text_box("notice", s.notice, .Fixed(310.0), .Hug, kit.font(mut v, 12.0, kit.AMBER, false))
                 }
@@ -220,7 +234,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                     } else if s.busy && s.stage is .GenerateBoard {
                         kit.toolbar_button(mut v,"stop","Stop   Esc",false,.Back)
                     } else {
-                        kit.toolbar_button(mut v, "ask", if std.os.macos() { "✦   Ask OpenCode    ⌘K" } else { "Ask OpenCode    Ctrl+K" }, true, .Palette)
+                        kit.toolbar_button(mut v, "ask", if std.os.macos() { "✦   Ask AI    ⌘K" } else { "Ask AI    Ctrl+K" }, true, .Palette)
                     }
                 }
                 let key = if std.os.macos() { "⌘G" } else { "Ctrl+G" }
@@ -298,10 +312,10 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                 kit.nav_action(mut v,t,"remix","Remix",.Remix)
             }
             if s.busy && s.stage is .GenerateBoard {
-                kit.nav_action(mut v,t,"stop","Stop OpenCode   Esc",.Back)
+                kit.nav_action(mut v,t,"stop","Stop   Esc",.Back)
             } else if !s.inspect && !(std.os.target() is .Wasm) {
                 let key = if std.os.macos() { "⌘K" } else { "Ctrl+K" }
-                kit.nav_action(mut v,t,"ask",if compact { key } else { "OpenCode   $key" },.Palette)
+                kit.nav_action(mut v,t,"ask",if compact { key } else { "Ask AI   $key" },.Palette)
             }
         }
         v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
@@ -331,10 +345,37 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
         let panel = v.style(ui.Style { fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0), ..kit.surface(kit.Theme {},12.0) })
         v.col("palette", ui.Box { w: .Fixed(std.num.min(620.0, width - 44.0)), gap: 16.0, style: panel }) { mut v =>
-            v.row("heading", ui.Box { align: .Center }) { mut v =>
-                v.text("title",if std.os.macos() { "✦   Ask OpenCode" } else { "Ask OpenCode" },kit.font(mut v,19.0,kit.INK,true))
+            v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
+                v.text("title","Ask AI",kit.font(mut v,19.0,kit.INK,true))
+                kit.toolbar_button(mut v,"agent","${s.ai.names[s.ai.index]}  ›",false,.AgentPicker("agent"))
+                if !s.session.is_empty() { kit.toolbar_button(mut v,"new","New chat",false,.NewChat) }
                 v.space()
-                kit.toolbar_button(mut v, "close", "Esc   ×", false, .Back)
+                kit.toolbar_button(mut v, "close", if s.ai.picker.is_empty() { "Esc   ×" } else { "Back" }, false, .Back)
+            }
+            if !s.ai.picker.is_empty() {
+                let agents=s.ai.picker=="agent"
+                v.text("choose",if agents { "Switching agents starts a new chat." } else { "Choose a model for your next message." },kit.font(mut v,13.0,kit.MUTED,false))
+                v.scroll("choices",ui.Box { h:.Fixed(230.0),gap:6.0 }) { mut v =>
+                    if agents {
+                        for i in 0..s.ai.names.len() {
+                            v.row("agent-$i",ui.Box { align:.Center,gap:12.0 }) { mut v =>
+                                kit.toolbar_button(mut v,"pick",s.ai.names[i],s.ai.index==i,.PickAgent(i))
+                                v.text_box("command",std.text.join(s.ai.commands[i]," "),.Fill,.Hug,kit.font(mut v,12.0,kit.MUTED,false))
+                            }
+                        }
+                    } else {
+                        for i in 0..s.ai.models.len() {
+                            kit.toolbar_button(mut v,"model-$i",s.ai.models[i],s.ai.model==s.ai.models[i],.PickModel(i))
+                        }
+                    }
+                }
+                return
+            }
+            if !s.ai.model.is_empty() {
+                v.row("model",ui.Box { align:.Center,gap:8.0 }) { mut v =>
+                    v.text_box("name",s.ai.model,.Fill,.Hug,kit.font(mut v,13.0,kit.MUTED,false))
+                    if s.ai.models.len()>1 { kit.toolbar_button(mut v,"next","Change model",false,.AgentPicker("model")) }
+                }
             }
             let field = v.style(ui.Style { bg: .Some(kit.ink(0x1b1d21)), radius: 8.0, color: .Some(kit.field_ink(kit.Theme {},s.prompt)), pad: ui.Insets.xy(14.0, 8.0) })
             v.field("prompt", if s.selected.is_some() { "Change this page…" } else { "Build a new page…" }, s.prompt, ui.FieldSpec { style: field, h: .Fixed(46.0) },
@@ -345,11 +386,11 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                     if s.scripts { kit.toolbar_button(mut v,"local",if std.os.macos() { "Edit code   ⌘E" } else { "Edit code   Ctrl+E" },false,.EditPage) }
                 }
             }
-            let hint = if !s.notice.is_empty() { s.notice.clone() } else if s.selected.is_some() {
+            let hint = if !s.notice.is_empty() { s.notice[0..s.notice.floor_char_boundary(std.num.min(s.notice.len(),160u64))].clone() } else if s.selected.is_some() {
                 if std.os.macos() { "⌘I   Inspect page      ⌘L   Switch appearance" } else { "Ctrl+I   Inspect page      Ctrl+L   Switch appearance" }
             } else { "Try: Build an interactive savings goal with a slider and a progress ring." }
             v.text_box("hint", hint, .Fill, .Hug, kit.font(mut v, 13.0, kit.MUTED, false))
-            v.text_box("scope", "OpenCode can read and edit this workspace, including app code and form values. Changes save as it works.", .Fill, .Hug, kit.font(mut v, 12.0, kit.MUTED, false))
+            v.text_box("scope", "${s.ai.names[s.ai.index]} can read and edit the whole workspace. Saves are immediate. The agent’s own tools and permissions also apply.", .Fill, .Hug, kit.font(mut v, 12.0, kit.MUTED, false))
             v.row("actions", ui.Box { align: .Center }) { mut v =>
                 if !s.busy {
                     if !s.external || s.toolkit { kit.toolbar_button(mut v, "reset", "Reset demo", false, .Reset) }

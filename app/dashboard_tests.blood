@@ -405,6 +405,20 @@ test "palette gives focus to the prompt and closes with Escape" {
     assert !state.palette
 }
 
+test "Ask AI switches ACP agents without discarding the prompt" {
+    let s=State { board:demo_board(),palette:true,prompt:"A chart",session:"first" }
+    let scene=ui.Scene.open<Msg>(128,540.0,620.0)
+    let shell=ui.FakeShell {}
+    let panel=ui.key("root").child("shade").child("palette")
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Activate { id:panel.child("heading").child("agent") },draw,on)
+    assert s.ai.picker=="agent"
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Activate { id:panel.child("choices").child("agent-1").child("pick") },draw,on)
+    assert s.ai.index==1 && s.ai.reset && s.ai.picker.is_empty() && s.session.is_empty()
+    assert s.prompt=="A chart" && s.palette
+}
+
 test "zoom stays anchored and fit brings the workspace back" {
     let state = State { board: demo_board() }
     let pivot = project(state.camera, state.board.widgets[0])

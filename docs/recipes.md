@@ -350,4 +350,4 @@ and `.badges(["{count}",""])` in option order. Use
 
 For file selection use `ui.attachment("filename")`. The browser picker accepts
 drag and drop. Approval stores just the name. Page state can be saved and
-sent to OpenCode, so never put credentials or sensitive file contents there.
+sent to your agent, so never put credentials or sensitive file contents there.

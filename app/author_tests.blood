@@ -1,21 +1,59 @@
 namespace adria
 
-test "Generate restricts OpenCode to authoring and consumes split events" {
-    let config=agent_config(["adria","--mcp","--agent","--workspace","example"])?
+test "Generate negotiates ACP and consumes split events" {
+    let config=opencode_permissions()?
     assert config.contains("adria_create_app") && config.contains("adria_validate_app")
     assert config.contains("\"effect\":\"deny\"") && !config.contains("delete_app")
     let s=State { board:Board { title:"Demo",widgets:[] },save_path:"example",prompt:"Add a chart",palette:true }
     let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
     assert s.busy && !s.palette && agent_prompt(s).contains("Add a chart")
-    let run=AgentRun {}
-    run.buffer.push_str("{\"type\":\"tool_use\",\"sessionID\":\"ses_123\",\"part\":{\"tool\":\"adria_get_canvas\"}}\n{\"type\":\"te")
+    let run=AgentRun { setup:"{}",prompt:agent_prompt(s),seq:1,method:"initialize" }
+    agent_event(mut s,mut run,"{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":1}}")?
+    assert run.method=="session/new"
+    agent_event(mut s,mut run,"{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"sessionId\":\"abc\"}}")?
+    assert run.method=="session/prompt" && run.output.to_str()?.contains("Add a chart")
+    run.buffer.push_str("{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"abc\",\"update\":{\"sessionUpdate\":\"tool_call\",\"title\":\"get canvas\"}}}\n{\"jsonrpc\":\"2.")
     agent_output(mut s,mut run)
-    assert s.session=="ses_123" && s.notice.contains("get canvas")
-    run.buffer.push_str("xt\",\"part\":{\"text\":\"Saved ✓\"}}\n")
+    assert s.session=="abc" && s.notice.contains("get canvas")
+    run.buffer.push_str("0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"abc\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"Saved ✓\"}}}}\n")
     agent_output(mut s,mut run)
     assert run.answer=="Saved ✓" && run.buffer.len()==0
     let _=on(mut s,.Back,ui.Cmds.new<Msg>())
     assert s.cancel_agent
+}
+
+test "ACP permission responses require a matching session and a one-time option" {
+    let s=State { board:Board { title:"Demo",widgets:[] },session:"current",busy:true }
+    let run=AgentRun { method:"session/prompt" }
+    let request="""
+        {"jsonrpc":"2.0","id":"p1","method":"session/request_permission","params":{"sessionId":"current","toolCall":{"title":"Read canvas"},"options":[{"kind":"allow_once","optionId":"once"}]}}
+        """
+    agent_event(mut s,mut run,request.replace("current","other"))?
+    assert s.ai.permission.is_empty() && run.output.to_str()?.contains("cancelled")
+    agent_event(mut s,mut run,request.replace("allow_once","allow_always"))?
+    assert s.ai.permission.is_empty()
+    agent_event(mut s,mut run,request)?
+    assert s.ai.permission=="Read canvas"
+    let _=on(mut s,.Permission(true),ui.Cmds.new<Msg>())
+    assert s.ai.decision=="allow"
+    acp_permission(mut s,mut run,true)
+    assert run.output.to_str()?.contains("\"optionId\":\"once\"") && s.ai.permission.is_empty()
+    agent_event(mut s,mut run,"{\"jsonrpc\":\"2.0\",\"method\":\"terminal/create\",\"id\":99}")?
+    assert run.output.to_str()?.contains("-32601")
+}
+
+test "ACP advertised model choices apply before the next prompt and switching resets the session" {
+    let s=State { board:Board { title:"Demo",widgets:[] },session:"chat" }
+    let run=AgentRun { seq:2,method:"session/new" }
+    agent_event(mut s,mut run,"""
+        {"jsonrpc":"2.0","id":2,"result":{"sessionId":"chat","configOptions":[{"id":"which","category":"model","type":"select","currentValue":"a","options":[{"group":"A","options":[{"value":"a"},{"value":"b"}]}]}]}}
+        """)?
+    assert s.ai.models.len()==2 && s.ai.model=="a"
+    let _=on(mut s,.PickModel(1),ui.Cmds.new<Msg>())
+    acp_prompt(s,mut run)
+    assert run.method=="session/set_config_option" && run.output.to_str()?.contains("\"value\":\"b\"")
+    let _=on(mut s,.PickAgent(1),ui.Cmds.new<Msg>())
+    assert s.ai.reset && s.session.is_empty() && s.ai.models.is_empty() && s.ai.commands[s.ai.index][0]=="codex-acp"
 }
 
 test "MCP revisions refresh an open canvas without changing selection or losing dirty edits" {

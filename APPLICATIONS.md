@@ -384,7 +384,7 @@ For large galleries, render only the selected category on each event.
 
 Press ⌘E to edit the script. Applying a page runs its first render on a
 draft and validates the result before replacing the current version.
-From a workspace, ⌘K asks OpenCode to edit the canvas using Adria's MCP
+From a workspace, ⌘K opens Ask AI. Choose an ACP agent to edit the canvas using Adria's MCP
 tools. Focus a page to target it. The agent can inspect linked files,
 validate code in the confined worker and save changes to multiple apps.
 Each save refreshes the window. Esc stops the run and keeps completed edits.
@@ -584,7 +584,7 @@ return ui.workspace("tab", {
   Their only callback suspends execution for a permission check by the
   bundled protocol code. Blood handles HTTP, TLS, subprocesses and SQLite.
 - Programs can read **all widget state on this canvas**. Do not put
-  secrets in the workspace. OpenCode can read user-entered text, approved
+  secrets in the workspace. Your agent can read user-entered text, approved
   filenames, programs and data when working on a request.
 - No filesystem, network, shell, imports or OpenCode tools are provided to
   interpreted code. Programs can update existing widgets. They cannot launch
@@ -747,5 +747,5 @@ seconds. The viewer deletes its temporary scene on normal exit.
 `--token` reads a hidden value in an interactive terminal. Only use an
 endpoint you trust. The launcher includes the token in the HTTPS Authorization
 header and refuses redirects. Keep secrets out of URLs, scripts and records.
-Returned data can be displayed, inspected and shared with OpenCode. The
+Returned data can be displayed, inspected and shared with your agent. The
 interpreter cannot choose files, provide an endpoint or request credentials.

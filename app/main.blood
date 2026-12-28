@@ -3,6 +3,18 @@ namespace adria
 @derive(Copy)
 priv enum RequestStage { GenerateBoard, Script }
 
+priv struct Assistant {
+    names:Vec<str> = ["OpenCode","Codex","Claude Code","Gemini"]
+    commands:Vec<Vec<str>> = [["opencode","acp"],["codex-acp"],["claude-agent-acp"],["gemini","--acp"]]
+    index:u64 = 0
+    picker:str = ""
+    reset:bool = false
+    models:Vec<str> = []
+    model:str = ""
+    permission:str = ""
+    decision:str = ""
+}
+
 priv struct State {
     preview: bool = false
     titlebar_left: f32 = 0.0
@@ -72,6 +84,7 @@ priv struct State {
     held: Option<u64> = .None
     wake: kit.Point = kit.Point {}
     session: str = ""
+    ai:Assistant = Assistant {}
     cancel_agent: bool = false
     source: str = "Demo"
     prompt: str = ""
@@ -111,6 +124,11 @@ priv enum Msg {
     Fit
     Grid
     Palette
+    AgentPicker(str)
+    PickAgent(u64)
+    PickModel(u64)
+    NewChat
+    Permission(bool)
     Inspect
     InspectPart(str)
     BrowseTable(u64,u64,u64)
@@ -126,9 +144,22 @@ priv enum Msg {
     Reset
 }
 
+priv fn reset_chat(mut s:State) {
+    s.ai.reset=true
+    s.ai.picker=""
+    s.ai.models.clear()
+    s.ai.model=""
+    s.session=""
+    s.notice=""
+    s.feedback=""
+}
+
 priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     if s.busy && s.stage is .GenerateBoard {
         if msg is .Back { s.cancel_agent=true }
+        if msg is .Permission(allow) && !s.ai.permission.is_empty() {
+            s.ai.decision=if allow { "allow" } else { "deny" }
+        }
         return move cmds
     }
     if s.mcp.open && !(msg is .Mcp(_,_)) {
@@ -365,7 +396,22 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
             }
         }
+        .Permission(_) => ()
+        .AgentPicker(kind) => s.ai.picker=move kind
+        .PickAgent(i) => {
+            s.ai.picker=""
+            if i<s.ai.names.len() && s.ai.index!=i {
+                s.ai.index=i
+                reset_chat(mut s)
+            }
+        }
+        .NewChat => reset_chat(mut s)
+        .PickModel(i) => {
+            s.ai.picker=""
+            if i<s.ai.models.len() { s.ai.model=s.ai.models[i].clone() }
+        }
         .Palette => {
+            s.ai.picker=""
             s.palette = !s.palette
             if s.palette { cmds.focus(ui.key("root").child("shade").child("palette").child("prompt")) }
         }
@@ -375,6 +421,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.selected = .None
         }
         .Back => {
+            if s.palette && !s.ai.picker.is_empty() { s.ai.picker=""; return move cmds }
             if s.pending_action.is_some() { s.pending_action = .None; return move cmds }
             if !s.palette && !s.popovers.is_empty() { close_popover(mut s,mut cmds); return move cmds }
             s.feedback = ""
@@ -416,7 +463,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.feedback = ""
             s.stage = .GenerateBoard
             s.busy = true
-            s.notice = "OpenCode is composing your canvas…"
+            s.notice = "Starting ${s.ai.names[s.ai.index]}…"
         }
         .Reset => {
             if s.busy { return move cmds }
@@ -521,6 +568,7 @@ pub fn main() -> u8 {
         let events = [ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 }; 32]
         let pending: Option<std.sys.IoChild> = .None
         let agent = AgentRun {}
+        load_agents(mut state.ai)
         let generation:Option<std.sys.IoChild> = .None
         let manager: Option<std.sys.IoChild> = .None
         let other: Option<State> = .None
@@ -628,6 +676,13 @@ pub fn main() -> u8 {
                 state.busy = true
             }
             let changed = false
+            if state.ai.reset {
+                let old=std.mem.replace(mut generation,.None)
+                if move old is .Some(child) { std.sys.IoChild.abort(move child) }
+                cleanup_agent(agent)
+                agent=AgentRun {}
+                save_agent(mut state)
+            }
             if state.busy && state.stage is .GenerateBoard {
                 // Drop any cached app context before the agent can edit it.
                 let old=std.mem.replace(mut pending,.None)

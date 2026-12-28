@@ -3,13 +3,13 @@
 Adria renders a spatial workspace with Blood UI on macOS (Metal), Linux (Vulkan)
 and Windows (experimental Direct3D 12 support). Each glass
 widget opens into a scrollable page. Write a page as a PsychoScript function
-or have OpenCode generate one. Blood validates and renders its output.
+or have an ACP agent generate one. Blood validates and renders its output.
 
 [Live demo](https://adria-demo.dbpolito.dev/) · [Documentation](docs/index.md) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md)
 
 After `make` and `npm ci`, run `npm run demo:build` and serve `site-demo/` over HTTP.
 The browser and desktop demos open the same canvas of 30 examples. Changes
-last until reload. OpenCode generation and local file editing require the desktop app.
+last until reload. Ask AI and local file editing require the desktop app.
 
 For native Blood apps, see the [UI kit](kit/README.md). Try the standalone
 [counter](examples/counter/main.blood) without OpenCode or PsychoScript:
@@ -28,7 +28,8 @@ Use Git, Node.js 24.2+ and Blood 0.0.25. For Windows, follow the [Windows instru
 On macOS and Linux, install Make.
 On macOS, use Apple Silicon, macOS 15+ and Xcode Command Line Tools 16.3+.
 On Linux, see the dependencies below.
-OpenCode v2 on `PATH` is needed only for generation. The application and
+For optional [Ask AI](MCP.md#ask-ai) generation, install an ACP agent
+such as OpenCode, Codex ACP, Claude Agent ACP or Gemini CLI. The application and
 [PsychoScript worker](https://github.com/anomalyco/psychoscript/tree/dev/blood)
 share the toolchain pinned in `workspace.blood`. From a trusted checkout:
 
@@ -295,7 +296,7 @@ Select a file in the inspector to copy or edit only that file. See
 **⌘E** edits the selected file. On the **State** tab, it edits
 live values in SQLite. Apply runs the page with the updated values.
 In `--page` previews, edits stay in memory. **Remix** prepares a page-specific
-request. **⌘K** (Ctrl+K) opens [Ask OpenCode](MCP.md#ask-opencode)
+request. **⌘K** (Ctrl+K) opens [Ask AI](MCP.md#ask-ai)
 in a saved workspace. The agent can inspect code and field values, edit
 multiple apps and change the layout. Each edit saves as it succeeds.
 Esc stops the run and keeps saved changes. Keep secrets out of forms.

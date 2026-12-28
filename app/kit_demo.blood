@@ -100,7 +100,7 @@ priv fn kit_json() -> str {
          {"tabs":[
            {"column":[{"text":"Build in layers.","size":"display"},{"text":"“The canvas responds to the state you change.”","size":"title","weight":"regular","color":"lilac"},{"style":"bullets","list":["A heading sets the hierarchy.","A caption gives context."]},{"style":"numbered","list":["Pick a component","Bind a value","Remix the page"]},{"style":"chips","list":["Design","Product","Engineering"],"bind":"tag","color":"blue"},{"text":"Selected tag index: {tag}","color":"muted","size":"small"}]},
            {"column":[{"callout":"Your preview is ready.","tone":"success"},{"callout":"Two records still need review.","tone":"warning"},{"callout":"Choose a tone to set the icon and color."},{"callout":"No attachments yet.","tone":"neutral","align":"center","color":"muted"},{"skeleton":true},{"button":"Show notification","onClick":{"notify":"This feedback message can be dismissed."},"color":"lilac"}]},
-           {"column":[{"grid":[{"symbol":"chart.bar.fill","color":"mint"},{"symbol":"heart.fill","color":"rose"},{"symbol":"calendar","color":"amber"},{"symbol":"star.fill","color":"lilac"}],"columns":4},{"code":"⌘ K   /   Ask OpenCode"},{"avatar":"AP","color":"blue"},{"link":"Open project brief","bind":"brief","color":"lilac"}]}
+           {"column":[{"grid":[{"symbol":"chart.bar.fill","color":"mint"},{"symbol":"heart.fill","color":"rose"},{"symbol":"calendar","color":"amber"},{"symbol":"star.fill","color":"lilac"}],"columns":4},{"code":"⌘ K   /   Ask AI"},{"avatar":"AP","color":"blue"},{"link":"Open project brief","bind":"brief","color":"lilac"}]}
          ],"bind":"tab","options":["Type","Feedback","Identity"],"color":"lilac"}
        ]}}
     ]}
