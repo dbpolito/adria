@@ -81,7 +81,7 @@ ui.routes = (field,...roots) => {
       if(page.parent) state[field]=resolve(page.parent)
       page.leave?.()
     }
-    path.unshift({name,title:page.title,back,when:true,render:()=>page.render({ui,state,literal,route,go,back,db,tools,query,search})})
+    path.unshift({name,title:page.title,back,when:true,render:()=>page.render({ui,state,literal,route,go,back,db,tools,query,search,notify})})
     if(!page.parent) break
     name=page.parent
   }
@@ -89,7 +89,7 @@ ui.routes = (field,...roots) => {
   return ui.pages(path[0])
 }
 ui.component = render => (props={}) => {
-  const node=render(props,{ui,state,literal,db})
+  const node=render(props,{ui,state,literal,db,notify})
   if(!isComponent(node)) throw Error("Custom components must return a UI node")
   return node
 }

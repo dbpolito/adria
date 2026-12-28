@@ -14,7 +14,8 @@ self.onmessage = async ({data:{request,widget,action,resultField,changes}}) => {
       host.__wasm_call_ctors?.()
     }
     const database=previewDatabase(host,changes)
-    const result=runPage(e,widget,action,resultField,database)
-    self.postMessage({widget:result,changes:database.snapshot()})
+    let notification
+    const result=runPage(e,widget,action,resultField,database,message=>notification=message)
+    self.postMessage({widget:result,changes:database.snapshot(),notification})
   } catch(error) { self.postMessage({error:error.message}) }
 }

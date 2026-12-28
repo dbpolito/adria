@@ -269,7 +269,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
         if s.feedback.is_empty() {
             if background { s.background_apps.insert(s.exchange.app.clone(),true) }
             else { let _=s.background_apps.remove(s.exchange.app) }
-            if notify { s.data_notice="${s.exchange.app}: new data available" }
+            if notify && s.data_notice.is_empty() { s.data_notice="${s.exchange.app}: new data available" }
         }
         let _ = s.tool_due.remove(s.exchange.app)
         if loading && s.feedback.is_empty() { s.tool_due.insert(s.exchange.app.clone(),now + 150_000_000) }
@@ -279,12 +279,33 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>) -> boo
     changed
 }
 
+// Notices are ephemeral. Strip them before validating the normal update batch.
+priv fn action_result(s:State,reply:str,mut notice:str) -> Option<Board> fails { kit.InvalidBoard,std.json.Bad } {
+    if !reply.contains("\"notification\":") {
+        if s.background_read { return .None }
+        return .Some(script_result(s,reply)?)
+    }
+    let bytes=std.bytes.of_str(reply)
+    let result=std.json.Cursor.new(bytes.view_of())
+    if result.opt_str("notification")? is .Some(text) {
+        if s.draft.is_some() || (s.request=="mount" && !s.tool_worker) || s.selected.is_none() || text.is_empty() || text.len()>720 {
+            fail kit.InvalidBoard {}
+        }
+        keys(result,["patches","notification"])?
+        notice=move text
+        if s.background_read { return .None }
+        return .Some(script_result(s,"{\"patches\":${raw(result.field("patches")?)?}}")?)
+    }
+    if s.background_read { return .None }
+    .Some(script_result(s,reply)?)
+}
+
 priv fn finish_script(mut s: State,reply:str) -> bool {
     s.busy = false
     if reply.starts_with("!") { s.feedback = "Script: ${reply[1..reply.len()].trim()}"; return true }
     // Background results stay in the connected worker until the next foreground render.
-    if s.background_read { return true }
-    let next = script_result(s,reply.trim()) catch {
+    let notice=""
+    let result = action_result(s,reply.trim(),mut notice) catch {
         kit.InvalidBoard { message } => {
             s.feedback = if message.is_empty() { "Invalid component properties or state bindings. Nothing changed." } else { message }
             return true
@@ -293,6 +314,10 @@ priv fn finish_script(mut s: State,reply:str) -> bool {
             s.feedback = "Missing or mistyped component data. Nothing changed."
             return true
         }
+    }
+    let .Some(next)=move result else {
+        if !notice.is_empty() { s.data_notice="${s.exchange.app}: $notice" }
+        return true
     }
     s.draft = .None
     for key in s.exchange.bindings {
@@ -307,6 +332,10 @@ priv fn finish_script(mut s: State,reply:str) -> bool {
     }
     let hovered = s.hover_action
     install(mut s,move next,"PsychoScript")
+    if !notice.is_empty() && s.selected is .Some(i) {
+        if std.os.target() is .Wasm { show_toast(mut s,kit.toast(notice)) }
+        else { s.data_notice="${s.board.widgets[i].id}: $notice" }
+    }
     s.hover_action = hovered
     true
 }

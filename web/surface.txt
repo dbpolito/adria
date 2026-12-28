@@ -99,6 +99,12 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
         if docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
         return State { board:move board,light,scripts:true,preview:true,gallery:move gallery,gallery_part:move part,header_height:0.0 }
     }
+    if root.opt_str("notification")? is .Some(text) {
+        keys(root,["scene","notification"])?
+        if text.len()>720 || docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
+        let board=parse_board(std.text.from_utf8_slice(root.field("scene")?.raw()?)?)?
+        return State { board:move board,light,scripts:true,preview:true,data_notice:move text }
+    }
     State { board:parse_board(std.text.from_utf8_slice(bytes)?)?,light,scripts:true,preview:true }
 }
 
@@ -147,6 +153,10 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
     p.app = move app
     if p.app.preview {
         focus(mut p.app,0)
+        if !p.app.data_notice.is_empty() {
+            let text=std.mem.replace(mut p.app.data_notice,"")
+            show_toast(mut p.app,kit.toast(text))
+        }
         p.app.hover_action = hovered
         p.app.progress = 1.0
     } else { fit(mut p.app) }

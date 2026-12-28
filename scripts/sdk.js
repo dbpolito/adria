@@ -20,6 +20,12 @@ function renderPage(Page, context) {
   let page = {}
   const writes = []
   const share = (target,fields) => writes.push(update(fields,target))
+  let handling=false,notification
+  const notify=(message,body)=>{
+    if(handling) notification=notificationText(message,body)
+    else if(context.loaderNotice) context.loaderNotice(notificationText(message,body))
+    else throw Error("Use notify inside an action or query loader")
+  }
   const ui = {}
   const reactiveChange = ADRIA_REACTIVE_CHANGE
   const reactiveSubmit = ADRIA_REACTIVE_SUBMIT
@@ -187,7 +193,7 @@ function renderPage(Page, context) {
     pending = []
     page = {}
     const initialState = JSON.parse(baseline)
-    let tree = Page({ui,state,initialState,widget,share,literal,db,tools,query,search})
+    let tree = Page({ui,state,initialState,widget,share,literal,db,tools,query,search,notify})
     if(tree?.detail===pageProto.detail) {
       page = tree.node
       if(page.density && !["sm","md","lg"].includes(page.density)) throw Error("Choose sm, md or lg density")
@@ -202,13 +208,17 @@ function renderPage(Page, context) {
   }
   const finish = detail => batch(update({...page,detail,state}),...writes)
   const rerender = () => {
+    handling=false
     for(const name of Object.keys(handlers)) delete handlers[name]
-    return finish(render())
+    const result=finish(render())
+    if(notification!==undefined) result.notification=notification
+    return result
   }
   const detail = render()
   if(event!=="mount") {
     if(!Object.hasOwn(handlers,event)) throw Error("Unknown component action")
     context.beforeAction?.()
+    handling=true
     const result=handlers[event]()
     if(result?.then) {
       if(!tools) throw Error("Async actions require a tools connection")

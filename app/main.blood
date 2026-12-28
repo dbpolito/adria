@@ -775,6 +775,10 @@ pub fn main() -> u8 {
                 state.pending_action.is_none() && state.overlay.is_none() && state.popovers.is_empty() {
                 background=start_background(state,now)
             }
+            if !state.save_path.is_empty() && (n > 0 || changed || !running) && save_workspace(mut state) {
+                if state.source!="Saved" { state.data_notice="" }
+                scene.invalidate()
+            }
             if !state.data_notice.is_empty() {
                 let message=std.mem.replace(mut state.data_notice,"")
                 show_toast(mut state,kit.toast(message))
@@ -785,7 +789,6 @@ pub fn main() -> u8 {
                 changed=true
             }
             if changed { scene.invalidate() }
-            if !state.save_path.is_empty() && (n > 0 || changed || !running) && save_workspace(mut state) { scene.invalidate() }
             if refresh_table(mut state) { scene.invalidate() }
         }
         if move generation is .Some(job) { std.sys.IoChild.abort(move job) }

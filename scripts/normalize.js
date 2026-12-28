@@ -1,4 +1,4 @@
-const {id,widgets,action}=JSON.parse(inputJSON)
+const {id,widgets,action,loaderNotice}=JSON.parse(inputJSON)
 const value=JSON.parse(outputJSON)
 if(!value || typeof value!=="object") throw Error("Expected an update")
 const patches=Array.isArray(value.patches)?value.patches:[value]
@@ -43,4 +43,11 @@ for(const patch of patches) {
   }
   output.push(JSON.parse(JSON.stringify(op)))
 }
-return JSON.stringify({patches:output})
+if(action==="mount" && value.notification!==undefined) throw Error("Use notify inside an action")
+const notification=value.notification??loaderNotice
+if(notification!==undefined){
+  if(typeof notification!=="string" || !notification.trim() ||
+     notification.length>180 || /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(notification))
+    throw Error("Use a single-line notification of 1–180 characters inside an action")
+}
+return JSON.stringify({patches:output,notification})

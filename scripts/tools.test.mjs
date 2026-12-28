@@ -143,15 +143,35 @@ test('a slow query does not block input and a page cannot invoke native host ope
   assert.match(await run({wait:true}),/finished/)
 })
 
+test('background loaders can send a custom message once per completed load',async t=>{
+  const run=await page(t,`export default function Sample({ui,tools,query,notify}) {
+    const result=query("alerts",async()=>{
+      const data=await tools.demo.list()
+      if(data.count>0) notify("Inbox",data.count+" new")
+      return data
+    },{every:60,background:true})
+    return ui.text(result.data?"Ready":"Loading")
+  }`,[{path:'demo.list',kind:'read',call:()=>({count:2})}])
+  assert.match(await run({background:true}),/^\*~/)
+  let result
+  for(let i=0;i<50;i++){
+    result=await run({background:true})
+    if(!result.startsWith('*~')) break
+  }
+  assert.equal(JSON.parse(result.slice(result.indexOf('{'))).notification,'Inbox: 2 new')
+  assert.doesNotMatch(await run({background:true}),/Inbox: 2 new/)
+})
+
 test('confirmed actions resume once across database replay; loaders cannot write',async t=>{
   let count=0
   const tools=[{path:'demo.send',kind:'write',call:async()=>++count}]
-  const run=await page(t,`export default function Sample({ui,tools,state,db}) {
+  const run=await page(t,`export default function Sample({ui,tools,state,db,notify}) {
 // @adria-page migrations/20261010000000_records auto
 function Up(){}
 // @adria-main
     return ui.button("Send").key("send").confirm("Send?").onClick(async()=>{
       state.sent=await tools.demo.send({})
+      notify("Sent")
       db.table("records").get()
     })
   }`,tools)
@@ -164,7 +184,10 @@ function Up(){}
   assert.match(await run({...click,answers:[]}),/^@.*catalog/)
   const reply=await run(click)
   assert.match(reply,/^@/)
-  assert.match(await run({...click,answers:[catalog,{query:JSON.parse(reply.slice(1)),value:[]}]}),/"sent":1/)
+  assert.doesNotMatch(reply,/notification/)
+  const finished=JSON.parse(await run({...click,answers:[catalog,{query:JSON.parse(reply.slice(1)),value:[]}]}))
+  assert.equal(finished.notification,'Sent')
+  assert.equal(finished.patches[0].state.sent,1)
   const load=await page(t,`export default function Sample({ui,tools,query}) {
     return ui.resourceTable(query("send",()=>tools.demo.send({})),[])
   }`,tools)

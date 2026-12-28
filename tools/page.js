@@ -1,4 +1,4 @@
-let active=false
+let active=false,notification
 const tools=Object.create(null)
 for(const item of catalog){
   const [server,name]=item.names
@@ -44,12 +44,17 @@ try {
   const patches=await renderPage((ADRIA_PAGE
   ),{state,initialState,event,widget,update,batch,literal,
     files:ADRIA_FILES,answers:JSON.parse(inputJSON).answers,tools,query,search,
+    loaderNotice:message=>{
+      if(!active || !loadKey) throw Error("Use notify inside an action or query loader")
+      notification=message
+    },
     beforeRender:()=>{active=false;loaders.clear();schedules.clear();notifications.clear()},beforeAction:()=>{active=true}})
   if(loadKey){
     const load=loaders.get(loadKey)
     if(!load) throw Error("Query disappeared")
     active=true
-    return JSON.stringify({data:await load()})
+    const data=await load()
+    return JSON.stringify({data,notification})
   }
   return JSON.stringify({patches,keys:[...loaders.keys()],refresh:[...refresh],schedules:[...schedules],notifications:[...notifications],searched})
 } catch(e){

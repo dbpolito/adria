@@ -7,6 +7,7 @@ import {pageSource} from "./page-source.mjs"
 const sections = [
   ["start", "Start with a page", "Entry files, app IDs and mounting order"],
   ["fluent", "Fluent syntax", "Builders, children, defaults and callbacks"],
+  ["notifications", "Notifications", "Send in-app and optional desktop messages from actions or query loaders"],
   ["state", "Page functions", "Live values, reactive controls, stable keys and cross-page updates"],
   ["pages", "Linked page files", "Imports, routes, breadcrumbs and back navigation"],
   ["database", "Application tables", "SQLite migrations, table definitions, queries and mutations"],

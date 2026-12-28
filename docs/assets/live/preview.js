@@ -16,13 +16,13 @@ function fail(error) {
   el('error').hidden=false
 }
 
-function show(widget) {
+function show(widget,notification) {
   // Long task lists and contact editors can outgrow their iframe. Keep the
   // scroll container in the host so the worker sees the original page tree.
   const {trail,...content}=widget.detail
   const view=recipe ? {...widget,detail:{scroll:[content],trail,height:parseInt(surface.style.height)-(trail?.length?74:32)}} : widget
   const board={title:'Playground',widgets:[view,...related]}
-  const scene=JSON.stringify(browsing?{gallery,scene:board,part:galleryPart}:board)
+  const scene=JSON.stringify(browsing?{gallery,scene:board,part:galleryPart}:notification?{scene:board,notification}:board)
   const previous=current
   current=widget
   try { load(scene,light) }
@@ -35,14 +35,14 @@ function evaluate(widget,action,resultField,changes=database) {
   el('error').hidden=true
   for(const id of ['run','reset','theme','edit','backup']) el(id).disabled=true
   surface.inert=true
-  function finish(error,result,writes) {
+  function finish(error,result,writes,notification) {
     clearTimeout(timeout)
     pending=false
     surface.inert=false
     for(const id of ['run','reset','theme','edit','backup']) el(id).disabled=false
     try {
       if(error) throw error
-      show(result)
+      show(result,notification)
       database=writes
     } catch(err) {
       fail(err)
@@ -52,7 +52,7 @@ function evaluate(widget,action,resultField,changes=database) {
   try {
     worker ??= new Worker(globalThis.adriaWorkerURL ?? './evaluate.js',{type:'module'})
   } catch(error){finish(error);return}
-  worker.onmessage=({data})=>finish(data.error?Error(data.error):null,data.widget,data.changes)
+  worker.onmessage=({data})=>finish(data.error?Error(data.error):null,data.widget,data.changes,data.notification)
   worker.onerror=()=>{ worker.terminate();worker=null;finish(Error('Could not load PsychoScript.')) }
   timeout=setTimeout(()=>{
     worker.terminate()

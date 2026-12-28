@@ -107,7 +107,7 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
         source.push(sdk())
         source.push("\ntry { return JSON.stringify(renderPage((${code[15..code.len()]}\n),{state,initialState,event,widget,update,batch,literal,files:$files,answers:JSON.parse(inputJSON).answers})) } catch(e) { if(e?.request) return '@'+JSON.stringify(e.request); throw e }")
     } else {
-        source.push("\nconst result=(()=>{\n$code\n})(); return JSON.stringify(result) ?? 'null'")
+        source.push("\nlet actionNotice; const notify=(message,body)=>{actionNotice=notificationText(message,body)}\nconst result=(()=>{\n$code\n})(); if(actionNotice===undefined) return JSON.stringify(result) ?? 'null'\nreturn JSON.stringify({patches:result?.patches??[result??update({})],notification:actionNotice})")
     }
     let result = execute(source,std.json.Writer.finish(move snapshot),"")
     if result.starts_with("!") { return move result }

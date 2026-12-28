@@ -126,6 +126,10 @@ To copy a linked component from another app, supply
 `{"path":"pages/Heading.js","fromApp":"directory"}`. Import it and call
 `ui.component(Heading)({name:"Teams"})`. Each copy is independently editable.
 For wrapping layouts use `ui.responsive(180, first, second)`.
+Destructure `notify` alongside `ui` in pages, routes or custom components.
+Call `notify("Saved")` or `notify("Inbox", "New message")` in a handler or
+query loader, never during render. Use one line up to 180 characters and
+avoid sensitive text. `simulate_action` returns the message without sending it.
 
 ## SQLite records
 

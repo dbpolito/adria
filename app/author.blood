@@ -369,7 +369,8 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
         if op=="create_app" || op=="duplicate_app" { author_layout(mut s.board,target,args)? }
         if !spec.write {
             let i = find_widget(s.board,target) ?? fail kit.InvalidBoard {}
-            return "{\"revision\":${s.revision},\"widget\":${widget_json(s.board.widgets[i])}}"
+            let notice=if op=="simulate_action" && !s.data_notice.is_empty() { ",\"notification\":${std.json.encode(s.data_notice)}" } else { "" }
+            return "{\"revision\":${s.revision},\"widget\":${widget_json(s.board.widgets[i])}$notice}"
         }
     }
     let snapshot = board_json(s.board)

@@ -77,6 +77,10 @@ async function collect(wait){
     jobs.delete(ticket)
     if(page.pending.get(key)!==ticket) continue
     page.pending.delete(key)
+    if(own(item,"data") && item.notification!==undefined) {
+      page.notice={key,message:item.notification}
+      delete item.notification
+    }
     if(previous!==undefined && own(item,"data") && JSON.stringify(item.data)!==previous) page.changed.add(key)
     if(previous!==undefined && !own(item,"data")) item.previous=previous
     if(page.cache.size>=16) page.cache.delete([...page.cache.keys()][0])
@@ -155,7 +159,9 @@ async function render(line){
     loading=false
   }
   if(out.request) return "@"+JSON.stringify(out.request)
-  const reply=await runPage("",{inputJSON:line,outputJSON:JSON.stringify(out.patches)},null)
+  const message=p.notice && !r.wait && !r.defer && out.keys.includes(p.notice.key)?p.notice.message:undefined
+  p.notice=undefined
+  const reply=await runPage("",{inputJSON:message===undefined?line:JSON.stringify({...r,loaderNotice:message}),outputJSON:JSON.stringify(out.patches)},null)
   const notify=!r.wait && out.notifications.some(key=>p.changed.has(key))
   p.changed.clear()
   return (background.size && !r.wait?"*":"")+(notify?"+":"")+(loading?"~":delay && !r.wait?"^"+delay+":":"")+reply

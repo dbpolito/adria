@@ -54,6 +54,22 @@ test('Lucide paths render on controls and the icon button has an accessible acti
   step(2,EV.down)
   assert.equal(run(widget,step(3,EV.up).snapshot.action).state.query,'saved')
 })
+test('PsychoScript notifications render in the playground without persisting in the page',async t=>{
+  const w=await openWindow(ui,480,420,true)
+  t.after(()=>w.close())
+  const program=`export default function Inbox({ui,notify}){
+    return ui.button("Mark read").key("read").onClick(()=>notify("All caught up"))
+  }`
+  const widget=run({...catalog.button.widgets[0],program})
+  const e=new WebAssembly.Instance(script).exports
+  e.__wasm_call_ctors?.()
+  let notification
+  const page=runPage(e,widget,'onClick:read','',undefined,message=>notification=message)
+  assert.equal(notification,'All caught up')
+  assert.equal(page.notification,undefined)
+  w.scene(JSON.stringify({scene:{title:'Inbox',widgets:[page]},notification}),false)
+  assert.ok(w.step(1).runs.some(r=>r.text==='All caught up'))
+})
 test('fluent page metadata and helper compositions survive the Wasm boundary',()=>{
   const program=`export default function Overview({ui,state}){
     return ui.page()

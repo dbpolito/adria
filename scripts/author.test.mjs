@@ -98,13 +98,14 @@ export const defaults = {"note":"start"}`
 test('simulate saved callbacks in isolation and diagnose render errors',async t=>{
   const root=await workspace(t)
   const {call,request}=await client(t,root)
-  const source=`export default function Count({ui,state}) {
-    return ui.column(ui.text(state.n),ui.button("Add").key("add").onClick(()=>state.n++))
+  const source=`export default function Count({ui,state,notify}) {
+    return ui.column(ui.text(state.n),ui.button("Add").key("add").onClick(()=>{state.n++;notify("Total: "+state.n)}))
   }
 export const defaults = {"n":1}`
   const {id,revision}=await call('create_app',{revision:1,source})
   const result=await call('simulate_action',{id,action:'onClick:add',state:{n:9}})
   assert.equal(result.widget.state.n,10)
+  assert.equal(result.notification,'count: Total: 10')
   assert.equal((await call('get_state',{id})).state.n,1)
   assert.equal((await call('get_canvas')).revision,revision)
   assert.deepEqual((await call('get_errors')).errors,[])

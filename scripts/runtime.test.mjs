@@ -15,6 +15,40 @@ const compile = (...names) => JSON.parse(execFileSync(app,["--compile-page",...n
 const {widgets} = JSON.parse(await readFile(new URL("../examples/apps.json",import.meta.url)))
 const call = async (id,action,items=widgets) => JSON.parse(await run({id,action,widgets:items})).patches
 
+test("notifications stay outside patches and require a successful action",async()=>{
+  const invoke=(program,action="onClick:save")=>run({id:"sample",action,widgets:[{id:"sample",program,state:{}}]})
+  const source=`export default function Sample({ui,notify}) {
+    return ui.button("Save").key("save").onClick(()=>notify("Contacts","Saved"))
+  }`
+  assert.equal(JSON.parse(await invoke(source,"mount")).notification,undefined)
+  const result=JSON.parse(await invoke(source))
+  assert.equal(result.notification,"Contacts: Saved")
+  assert.equal(result.patches[0].notification,undefined)
+  assert.equal(JSON.parse(await invoke('notify("Ready")')).notification,"Ready")
+  assert.equal(JSON.parse(await invoke('notify("First");notify("Last");return update({title:"OK"})')).notification,"Last")
+  await assert.rejects(invoke(source.replace('return ui.button','notify("Oops");return ui.button'),"mount"),/inside an action/)
+  await assert.rejects(invoke('notify("Failed"); throw Error("Stopped")'),/Stopped/)
+  for(const message of ["","line\nbreak","x".repeat(181)]){
+    await assert.rejects(invoke(`notify(${JSON.stringify(message)})`),/single-line/)
+  }
+})
+
+test("linked routes and reusable components receive notify",async()=>{
+  const program=`export default function Sample({ui}) {
+// @adria-page Home
+function Home({ui,notify}) {
+  const Save=ui.component((props,{ui,notify})=>ui.button("Save").key("save").onClick(()=>notify(props.message)))
+  return ui.column(Save({message:"Saved"}),ui.button("Open").key("open").onClick(()=>notify("Opened")))
+}
+// @adria-main
+  return ui.routes("view",ui.route("home",Home))
+}`
+  for(const [key,message] of [["save","Saved"],["open","Opened"]]){
+    const reply=await run({id:"sample",action:"onClick:"+key,widgets:[{id:"sample",program,state:{view:"home"}}]})
+    assert.equal(JSON.parse(reply).notification,message)
+  }
+})
+
 test("large generated page compiles, handles a callback and rejects oversized UTF-8",async t=>{
   const dir=await mkdtemp(join(tmpdir(),"adria-pages-"))
   t.after(()=>rm(dir,{recursive:true,force:true}))

@@ -68,6 +68,49 @@ same builder, so create a fresh one for each variation. Avoid spreading the
 builder or reading its properties as a plain object. Set `.key("save")`
 before or after `.onClick(save)`; both register the same handler.
 
+### Notifications
+
+Use `notify(message)` or `notify(title, body)` inside an action. Entry
+pages, linked routes and `ui.component` builders receive `notify` alongside
+`ui`. Plain PsychoScript actions can call it directly.
+
+```js
+export default function Tasks({ ui, state, notify }) {
+  return ui.button("Complete").onClick(() => {
+    state.done = true
+    notify("Tasks", "Marked complete")
+  })
+}
+
+export const defaults = {
+  "done": false
+}
+```
+
+Messages are single-line strings up to 180 characters including `: ` between
+title and body. Adria shows the last message when the action succeeds.
+Rendering a page cannot trigger a notification. Browser previews show
+in-app messages only. The desktop adds the app ID and can send the text
+to the operating system when **MCP → Desktop alerts** is on. Avoid sensitive
+details: messages can appear on the lock screen.
+
+A connected query loader can call `notify` after reading data. This sends
+an explicit message on each successful load that calls it, including the
+first. To alert only on changes, use the `notify:true` query option instead.
+
+```js
+const inbox = query(
+  "inbox",
+  async () => {
+    const data = await tools.mail.summary()
+    if (data.urgent > 0)
+      notify("Inbox", data.urgent + " urgent messages")
+    return data
+  },
+  { background: true, every: 300 },
+)
+```
+
 ### Application tables
 
 Save these two files, then run `./adria --init-workspace Team notes.js`
@@ -339,8 +382,9 @@ The next foreground render uses the refreshed cache.
 `notify:true` shows a toast when a successful scheduled result differs
 from the previous successful load. Initial loads are silent. **MCP servers**
 has **Pause background** and **Desktop alerts** controls for this session.
-Desktop alerts default to off and send only the app ID and a generic message,
-at most once every ten seconds across the workspace. OS settings may silence
+Desktop alerts default to off. Automatic change notices use the app ID and
+a generic message. Explicit `notify()` calls supply their own text. Desktop
+alerts are limited to one every ten seconds across the workspace. OS settings may silence
 alerts. Unbundled macOS builds request Dock attention instead.
 Refresh waits while editing or another action is running. Results and errors are cached in
 memory per app and source until refresh, eviction or worker restart. Keep
@@ -672,7 +716,7 @@ under 49 bytes. On narrow layouts, include essential units in the label too.
 | --- | --- |
 | `ui.dashboard(metrics, ...sections)` | A row of metric nodes above the remaining sections. |
 | `ui.responsive(minimum, ...children)` | Wrap a row of components when each would have less than `minimum` points. |
-| `ui.component(build)` | Return a reusable function that calls `build(props, {ui, state, db, literal})` and checks its result. |
+| `ui.component(build)` | Return a reusable function that calls `build(props, {ui, state, db, literal, notify})` and checks its result. |
 | `ui.emptyState(title, description, ...actions)` | Center a title and description in a card. Pass buttons or dropdowns to offer a next step. |
 | `ui.accordionGroup(...items)` | Group `ui.accordion(content).label("Heading").bind("open")` sections with dividers. Give each a numeric binding: `1` starts open, `0` closed. Accepts an array too. |
 | `ui.resourceList(filters, grid, ...footer)` | Filter nodes in a toolbar, then a table or grid and optional footer nodes. |
