@@ -392,7 +392,7 @@ memory per app and source until refresh, eviction or worker restart. Keep
 SQLite operations outside loaders. Desktop opens with a deferred render;
 `--compile-page` and `--compile-workspace` wait for the initial queries.
 
-Writes require a confirmed click or submit. Confirmation authorizes the
+Writes require a confirmed click, submit or Kanban card move. Confirmation authorizes the
 handler, which may call several granted tools. SQLite replay reuses tool
 results for that interaction. A remote write cannot roll back if a later
 render fails or the connection drops; check the remote service before retrying.

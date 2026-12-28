@@ -160,13 +160,17 @@ function renderPage(Page, context) {
         if(builder.mountChange && !options.onChange) options.onChange = {script:"mount"}
         if(builder.mountSubmit && !options.onSubmit) options.onSubmit = {script:"mount"}
       }
-      for(const hook of ["onClick","onCardClick","onChange","onSubmit","onHover","onMove"]) {
+      const afterMove=options.onChange
+      if(options.onCardMove!==undefined && (typeof options.onCardMove!=="function" ||
+        (afterMove && typeof afterMove!=="function" && afterMove.script!=="mount")))
+        throw Error("Use callbacks for onCardMove and onChange")
+      for(const hook of ["onClick","onCardClick","onCardMove","onChange","onSubmit","onHover","onMove"]) {
         if(typeof options[hook]!=="function") continue
         const key = options.key ??= "auto-" + serial++
         const name = hook+":"+key
         if(handlers[name]) throw Error("Duplicate handler "+name)
         const handler=options[hook]
-        handlers[name] = hook==="onCardClick" ? index=>{
+        handlers[name] = hook==="onCardMove" ? cardMove(options,handler,afterMove) : hook==="onCardClick" ? index=>{
           const tasks=state[options.kanban]
           if(!Array.isArray(tasks) || !Number.isInteger(index) || index<0 || index>=tasks.length)
             throw Error("Unknown Kanban card")
@@ -224,7 +228,7 @@ function renderPage(Page, context) {
   }
   const finish = detail => batch(update({...page,detail,state}),...writes)
   const cardEvent=event.startsWith("onCardClick:")
-  const moveEvent=event.startsWith("onMove:")
+  const moveEvent=event.startsWith("onMove:") || event.startsWith("onCardMove:")
   const rerender = value => {
     handling=false
     const panel=(cardEvent || event.startsWith("onClick:")) && isComponent(value) && value.node.dialog ? value : undefined

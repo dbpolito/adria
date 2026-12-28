@@ -239,6 +239,23 @@ test("sortable lists resolve records and zones in the worker, including empty de
   assert.throws(()=>run(Page,"onMove:flow:0:2:1:0",state),/Invalid list move/)
 })
 
+test("Kanban moves stage the complete task and run onChange once after onCardMove",()=>{
+  const Page=({ui,state})=>ui.kanban("tasks").bind("columns").key("board")
+    .onCardMove(move=>state.events.push(move)).onChange(()=>state.events.push("changed"))
+  const state={columns:[{id:"Open"},{id:"Team B: review"}],events:[],
+    tasks:[{id:"t1",column:"Open"},{id:"t2",column:"Team B: review"},
+      {id:"issue:α",column:"Open",owner:"Sam"}]}
+  run(Page,"onCardMove:board:0:1:1:0",state)
+  assert.deepEqual(state.events,[{task:{id:"issue:α",column:"Team B: review",owner:"Sam"},
+    fromColumn:"Open",toColumn:"Team B: review",fromIndex:1,toIndex:0},"changed"])
+  assert.deepEqual(state.tasks.map(t=>t.id),["t1","issue:α","t2"])
+  run(Page,"onCardMove:board:1:0:1:1",state)
+  assert.deepEqual(state.tasks.map(t=>t.id),["t1","t2","issue:α"])
+  assert.equal(state.events.length,4)
+  for(const move of ["1:0:1:0","1:0:1:2","1:9:0:0","1:0:8:0"])
+    assert.throws(()=>run(Page,"onCardMove:board:"+move,state),/Invalid Kanban move/)
+})
+
 test("Kanban clicks receive the full task and its array index independently of drops",()=>{
   const [compact,recipe]=render(({ui})=>[ui.sortable("tasks").bind("columns"),ui.kanban("tasks").bind("columns")])
   assert.deepEqual(compact,recipe)

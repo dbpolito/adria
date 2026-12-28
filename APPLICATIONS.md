@@ -353,7 +353,7 @@ memory per app and source until refresh, eviction or worker restart. Keep
 SQLite operations outside loaders. Desktop opens with a deferred render;
 `--compile-page` and `--compile-workspace` wait for the initial queries.
 
-Writes require a confirmed click or submit. Confirmation authorizes the
+Writes require a confirmed click, submit or Kanban card move. Confirmation authorizes the
 handler, which may call several granted tools. SQLite replay reuses tool
 results for that interaction. A remote write cannot roll back if a later
 render fails or the connection drops; check the remote service before retrying.
@@ -807,6 +807,32 @@ Navigating away clears the stack.
   a column by ID and can include a description. Dropping a card updates its
   column and array position, preserving extra fields. Escape or dropping
   outside cancels. `onChange` runs once on a changed drop.
+
+  `onCardMove` receives `{task, fromColumn, toColumn, fromIndex, toIndex}`.
+  The task includes its extra fields and new column. Column values are IDs;
+  indices are zero-based within each column, after removal for `toIndex`.
+  The worker stages the move before calling the handler. A successful handler
+  runs any explicit `onChange` callback next. Throw or reject to discard local
+  changes. Unchanged drops and canceled confirmations run neither callback.
+
+  For Linear, check the granted issue-update tool and its argument schema
+  first. Use real workflow state IDs as column IDs, or map to them. Here
+  `updateIssue` is an app helper that calls the granted write tool and
+  throws if the service reports failure:
+
+  ```js
+  ui.kanban("boardTasks").bind("boardColumns").key("issues")
+    .confirmMove("Move this issue?")
+    .onCardMove(async ({ task, fromColumn, toColumn }) => {
+      if (fromColumn === toColumn) return
+      await updateIssue(task.id, toColumn)
+    })
+  ```
+
+  `confirmMove` prompts on every changed drop, including local reorders.
+  A read grant alone cannot update the remote issue. If a response is lost,
+  verify the remote status before retrying.
+
   `onCardClick` receives the full task and its zero-based index in the tasks
   array. Use it to navigate, update state or return a temporary details dialog:
 

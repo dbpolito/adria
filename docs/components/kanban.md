@@ -3,7 +3,7 @@ title: kanban
 ---
 # kanban
 
-Click a card with `.onCardClick((task, index) => ui.dialog(ui.text(literal(task.description || "No description"))).title(literal(task.name)).secondary("Close"))` or navigate to a linked page. The index is zero-based in the task array. Drag to change the column and position. Extra fields survive moves. Escape or dropping outside cancels. `onChange` runs once per changed drop. Try Manage columns in `./adria --page examples/projects.js`.
+Click a card with `.onCardClick((task, index) => ui.dialog(ui.text(literal(task.description || "No description"))).title(literal(task.name)).secondary("Close"))` or navigate to a linked page. The index is zero-based in the task array. For status updates use `.confirmMove("Update issue?").onCardMove(async ({task, fromColumn, toColumn}) => { if (fromColumn !== toColumn) await updateIssue(task.id, toColumn) })` with your own granted write helper. Extra fields survive moves. Escape or dropping outside cancels. `onChange` runs once after a successful changed drop. Try Manage columns in `./adria --page examples/projects.js`.
 
 <iframe title="Interactive kanban playground" src="../../assets/live/preview.html?kanban" loading="lazy" style="display:block;width:100%;height:788px;border:0;border-radius:12px"></iframe>
 
@@ -28,6 +28,8 @@ Type a dot after `ui.kanban(…)` in the editor for suggestions.
 | `.label(text)` | Visible label. Use {field} to include a state value. |
 | `.bind(field)` | Name the state field used by this component. |
 | `.onCardClick(callback)` | Receive (task, index) on a click without dragging. Return ui.dialog(…) for details or update state and navigate. |
+| `.onCardMove(callback)` | Receive {task, fromColumn, toColumn, fromIndex, toIndex} on a changed drop. Column IDs are strings; positions are zero-based within each column. The local move commits when the callback succeeds. |
+| `.confirmMove(message)` | Ask before running onCardMove. Required for tool writes. Cancel leaves the board unchanged. |
 | `.onChange(action)` | Run after the binding changes. |
 | `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 

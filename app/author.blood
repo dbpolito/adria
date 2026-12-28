@@ -351,17 +351,17 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
             let i=index ?? fail kit.InvalidBoard {}
             let action=args.field("action")?.as_str()?
             let name=action.clone()
-            if action.starts_with("onMove:") {
+            if action.starts_with("onMove:") || action.starts_with("onCardMove:") {
                 let parts=action.split(":")
-                if parts.len()!=6 { fail kit.InvalidBoard { message:"Use onMove:key:source:from:target:to with zero-based indices." } }
-                name="onMove:${parts[1]}"
+                if parts.len()!=6 { fail kit.InvalidBoard { message:"Append :source:from:target:to with zero-based indices." } }
+                name="${parts[0]}:${parts[1]}"
             }
             if action.starts_with("onCardClick:") {
                 let parts=action.split(":")
                 if parts.len()!=3 { fail kit.InvalidBoard { message:"Append :index to the onCardClick callback, starting at 0." } }
                 name="onCardClick:${parts[1]}"
             }
-            if !(action.starts_with("onClick:") || action.starts_with("onMove:") || action.starts_with("onCardClick:") || action.starts_with("onChange:") || action.starts_with("onSubmit:")) ||
+            if !(action.starts_with("onClick:") || action.starts_with("onMove:") || action.starts_with("onCardMove:") || action.starts_with("onCardClick:") || action.starts_with("onChange:") || action.starts_with("onSubmit:")) ||
                 !widget_json(s.board.widgets[i]).contains("\"script\":${std.json.encode(name)}") {
                 fail kit.InvalidBoard { message:"Use a script callback from render_app." }
             }

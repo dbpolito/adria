@@ -47,6 +47,29 @@ async function page(t,program,tools){
   return options=>run({id:'sample',action:'mount',widgets:[{id:'sample',program,state:{}}],...options})
 }
 
+test('a Kanban status write needs confirmation and skips same-column reorders',async t=>{
+  const calls=[]
+  const program=`export default function Sample({ui,tools,state}) {
+    return ui.kanban("tasks").bind("columns").key("issues").confirmMove("Update issue?")
+      .onCardMove(async ({task,fromColumn,toColumn})=>{
+        if(fromColumn!==toColumn) await tools.demo.update({id:task.id,stateId:toColumn})
+      }).onChange(()=>state.changes++)
+  }`
+  const run=await page(t,program,[{path:'demo.update',kind:'write',call:body=>{calls.push(body);return {ok:true}}}])
+  const state={changes:0,columns:[{id:'a',name:'Open'},{id:'b',name:'Review'}],
+    tasks:[{id:'issue:1',name:'Fix login',column:'a'},{id:'issue:2',name:'Test login',column:'a'}]}
+  const widgets=[{id:'sample',program,state}]
+  const request={widgets,action:'onCardMove:issues:0:0:1:0'}
+  await assert.rejects(run(request),/confirmed/)
+  assert.deepEqual(calls,[])
+  const moved=JSON.parse(await run({...request,confirmed:true})).patches[0].state
+  assert.deepEqual(calls,[{id:'issue:1',stateId:'b'}])
+  assert.equal(moved.tasks[1].column,'b')
+  assert.equal(moved.changes,1)
+  await run({widgets,action:'onCardMove:issues:0:0:0:1'})
+  assert.equal(calls.length,1)
+})
+
 test('tool-backed Kanban details use the clicked task without fetching again',async t=>{
   let calls=0
   const program=`export default function Sample({ui,tools,query,literal}) {

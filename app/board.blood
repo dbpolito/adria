@@ -182,7 +182,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
             "bind","options","filter","sort","page","limit","totalRows","show","equals","hint","description","error","prefix","suffix","min","max","step","confirm","year","month","required",
             "icon","trailingIcon","readOnly","clearable","copyable","panelWidth","descriptions","confirmDiscard","disabledDates","sundayFirst","shortcut","icons","badges","presence",
             "selection","visible","widths","editable","expanded","rowActions","columnDefs","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","onCardClick","trail",
-            "width","maxWidth","horizontal","lists","itemHeight","onMove"]) { continue }
+            "width","maxWidth","horizontal","lists","itemHeight","onMove","onCardMove","confirmMove"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
     }
@@ -413,6 +413,18 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         for line in n.descriptions { validate_text(line,state)? }
     }
     let clickable = kind == "button" || kind == "iconButton"
+    if c.get_field("onCardMove")? is .Some(move_action) {
+        let a=read_action(move_action,state)?
+        if kind!="kanban" || a.kind!="script" || !a.name.starts_with("onCardMove:") {
+            fail kit.InvalidBoard { message:"Use onCardMove with a Kanban callback." }
+        }
+        if c.get_field("confirmMove")? is .Some(prompt) {
+            a.confirm=prompt.as_str()?
+            if a.confirm.trim().is_empty() { fail kit.InvalidBoard { message:"Provide a move confirmation message." } }
+            validate_text(a.confirm,state)?
+        }
+        n.card_move=.Some(move a)
+    } else if seen.contains("confirmMove") { fail kit.InvalidBoard { message:"confirmMove requires onCardMove." } }
     if c.get_field("onCardClick")? is .Some(action) {
         if kind!="kanban" { fail kit.InvalidBoard { message:"onCardClick requires a Kanban board." } }
         n.action=read_action(action,state)?

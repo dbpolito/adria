@@ -154,7 +154,7 @@ priv fn mcp_detail(p:McpPanel,server:McpServer,mut v:ui.View<Msg>) {
         kit.toolbar_button(mut v,"pick",if p.form.app.is_empty() { "Customize per app" } else { "App: ${p.form.app}" },false,.Mcp("apps",""))
         mcp_field(mut v,"filter","Filter tools…",p.search)
     }
-    mcp_label(mut v,"help","Read allows automatic queries. Write requires a confirmed click or submit.")
+    mcp_label(mut v,"help","Read allows automatic queries. Write requires a confirmed click, submit or card move.")
     v.scroll("tools",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
         for tool in p.report.tools {
             if !std.text.lower(tool).contains(std.text.lower(p.search)) { continue }

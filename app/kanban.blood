@@ -201,9 +201,10 @@ priv fn drag_card(mut s: State,i: u64,n: kit.Node,ev: ui.DragEvent,mut cmds: ui.
         return
     }
     if !inside || !allowed { return }
-    if custom {
-        if col==d.source && slot==d.row { return }
-        let action=n.change.clone() ?? return
+    if col==d.source && slot==d.row { return }
+    if custom || n.card_move.is_some() {
+        let handler=if custom { n.change.clone() } else { n.card_move.clone() }
+        let action=move handler ?? return
         action.name="${action.name}:${d.source}:${d.row}:$col:$slot"
         component_action(mut s,i,action,mut cmds)
         return

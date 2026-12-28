@@ -37,7 +37,7 @@ tool("database_schema","Read the app's SQLite table definitions and applied migr
 tool("validate_app","Test a proposed create or update in memory. Omit id for a new page. Returns the rendered widget without saving.",{id,source,files})
 tool("render_app","Mount a saved app and inspect its component tree and state. External queries are deferred.",{id},["id"])
 const viewport={width:{type:"integer",minimum:360,maximum:1600},height:{type:"integer",minimum:360,maximum:1200}}
-tool("simulate_action","Run a script callback from render_app with optional temporary bindings. Append :index to onCardClick or :source:from:target:to to onMove (zero-based indices). No saves, external tools or confirmed writes.",{id,action:string,state:object},["id","action"])
+tool("simulate_action","Run a script callback from render_app with optional temporary bindings. Append :index to onCardClick or :source:from:target:to to onMove or onCardMove (zero-based indices). No saves, external tools or confirmed writes.",{id,action:string,state:object},["id","action"])
 tool("get_errors","Mount each saved page in isolation and report current render errors without external tools.",{id})
 tool("inspect_layout","Estimate wrapping and width constraints for a saved page at a viewport size.",{id,...viewport},["id"])
 tool("screenshot_app","Render a saved app as a PNG with external tools disabled. May include private bindings.",{id,...viewport},["id"])

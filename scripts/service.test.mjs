@@ -78,6 +78,31 @@ test('connected canvas saves grouped positions in one revision or rejects the wh
   assert.deepEqual(compiled.widgets.map(({id,group,position})=>({id,group,position})),widgets)
 })
 
+test('a rejected Kanban move keeps the original revision, column and task order',async t=>{
+  const {request,link}=await launch(t,async dir=>{
+    const page=join(dir,'tickets.js')
+    await writeFile(page,`export default function Tickets({ui,state}) {
+      return ui.kanban("tasks").bind("columns").key("board")
+        .onCardMove(({toColumn})=>{if(toColumn==="blocked") throw Error("Update refused")})
+        .onChange(()=>state.changes++)
+    }
+export const defaults = {"changes":0,"columns":[{"id":"a","name":"Open"},{"id":"blocked","name":"Blocked"},{"id":"done","name":"Done"}],"tasks":[{"id":"t1","name":"One","column":"a"},{"id":"t2","name":"Two","column":"a"}]}`)
+    return {page}
+  })
+  const {token}=await (await request('pair',link.hash.slice(1),{})).json()
+  const client=adria(link.origin,token)
+  const {revision,connected}=await client.workspace()
+  const {id,state}=connected.widgets[0]
+  await assert.rejects(client.action({revision,id,action:'onCardMove:board:0:0:1:0'}),/Update refused/)
+  const failed=await client.workspace()
+  assert.equal(failed.revision,revision)
+  assert.deepEqual(failed.connected.widgets[0].state,state)
+  const saved=await client.action({revision,id,action:'onCardMove:board:0:0:2:0'})
+  assert.equal(saved.revision,revision+1)
+  assert.equal(saved.connected.widgets[0].state.changes,1)
+  assert.deepEqual(saved.connected.widgets[0].state.tasks,[state.tasks[1],{...state.tasks[0],column:'done'}])
+})
+
 test('Kanban details are returned to the caller without changing the shared workspace',async t=>{
   const {request,link}=await launch(t,async()=>({page:'examples/projects.js'}))
   const {token}=await (await request('pair',link.hash.slice(1),{})).json()

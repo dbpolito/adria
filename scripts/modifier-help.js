@@ -71,6 +71,8 @@ const help = {
   suffix: ['text','Fixed text after the value, such as kg. Up to 48 bytes.'],
   onChange: ['action','Run after the binding changes.'],
   onCardClick: ['callback','Receive (task, index) on a click without dragging. Return ui.dialog(…) for details or update state and navigate.'],
+  onCardMove: ['callback','Receive {task, fromColumn, toColumn, fromIndex, toIndex} on a changed drop. Column IDs are strings; positions are zero-based within each column. The local move commits when the callback succeeds.'],
+  confirmMove: ['message','Ask before running onCardMove. Required for tool writes. Cancel leaves the board unchanged.'],
   onSubmit: ['action','Run on Return with the current field value in state.'],
   min: ['value','Lower bound of the control.'],
   max: ['value','Upper bound of the control.'],

@@ -35,7 +35,7 @@ async function runPage(source,bindings,dispatch){
       const [path,args]=call.args
       const entry=grants(dispatch.id).find(item=>item.names.join(".")===path)
       check(entry,"Tool not granted")
-      check(entry.kind!=="write" || dispatch.write,"Writes require a confirmed click or submit")
+      check(entry.kind!=="write" || dispatch.write,"Writes require a confirmed click, submit or card move")
       await resolveTool(entry)
       check(args && typeof args==="object" && !Array.isArray(args) &&
         new schema.Validator(entry.input,"2020-12").validate(args).valid,"Invalid arguments for "+path)
@@ -100,7 +100,7 @@ async function render(line){
   const action=r.action
   if(!r.answers?.length || !p.action){
     await collect(false)
-    p.action={id,calls:[],write:!!r.confirmed && /^(onClick|onSubmit):/.test(action)}
+    p.action={id,calls:[],write:!!r.confirmed && /^(onClick|onSubmit|onCardMove):/.test(action)}
   }
   const inputJSON=JSON.stringify({id,event:action,answers:r.answers??[],
     widgets:r.widgets.map(w=>({id:w.id,state:w.state??{},initialState:w.initialState}))})

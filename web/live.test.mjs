@@ -151,6 +151,35 @@ test('Kanban wheel scroll stays in one column and clicks follow the scrolled car
   w.step(4,EV.down,0,80*16,85*16)
   assert.equal(w.step(5,EV.up,0,80*16,85*16).snapshot.action,'onCardClick:board:2')
 })
+test('a Kanban move waits for confirmation and cancellation leaves the original board intact',async t=>{
+  const w=await openWindow(ui,640,600,true)
+  t.after(()=>w.close())
+  const program=`export default function Tickets({ui,state}){
+    return ui.kanban("tasks").bind("columns").key("board").confirmMove("Update issue?")
+      .onCardMove(({task,toColumn})=>state.last=task.id+":"+toColumn)
+  }`
+  const widget=run({...catalog.kanban.widgets[0],program})
+  w.scene(JSON.stringify({title:"Tickets",widgets:[widget]}),false)
+  let time=0
+  const step=(kind,x,y)=>w.step(++time,kind,0,x*16,y*16)
+  w.step(++time)
+  for(const choice of ["Cancel","Confirm"]){
+    step(EV.down,80,85)
+    step(EV.move,520,85)
+    const pending=step(EV.up,520,85)
+    assert.deepEqual(pending.snapshot.state.tasks,widget.state.tasks)
+    assert.ok(!pending.snapshot.action)
+    const [x,y,width,height]=pending.controls.find(c=>c.name===choice).rect
+    step(EV.down,x+width/2,y+height/2)
+    const {snapshot}=step(EV.up,x+width/2,y+height/2)
+    assert.deepEqual(snapshot.state.tasks,widget.state.tasks)
+    if(choice==="Cancel") assert.ok(!snapshot.action)
+    else {
+      assert.equal(snapshot.action,'onCardMove:board:0:0:2:0')
+      assert.equal(run(widget,snapshot.action).state.last,'keys:done')
+    }
+  }
+})
 test('a Kanban click opens the chosen card in a temporary dialog',async t=>{
   const w=await openWindow(ui,640,480,true)
   t.after(()=>w.close())

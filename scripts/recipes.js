@@ -22,6 +22,28 @@ ui.kanban=(field,...extra)=>{
   if(extra.length) invalidProps("kanban")
   return typeof field==="string" ? ui.sortable(field) : boundList(field)
 }
+// Stage the reorder in the worker. An exception or rejected tool call discards
+// this snapshot, so no client needs to undo an optimistic database write.
+function cardMove(options,handler,after) {
+  return (source,fromIndex,target,toIndex)=>{
+    const tasks=state[options.kanban],columns=state[options.bind]
+    const lanes=columns.map(()=>[])
+    const index=new Map(columns.map((column,i)=>[column.id,i]))
+    for(const task of tasks) lanes[index.get(task.column)].push(task)
+    const task=lanes[source]?.[fromIndex]
+    if(!task || !lanes[target] || toIndex>lanes[target].length-(source===target?1:0) ||
+       (source===target && fromIndex===toIndex)) throw Error("Invalid Kanban move")
+    const fromColumn=task.column,toColumn=columns[target].id
+    lanes[source].splice(fromIndex,1)
+    task.column=toColumn
+    lanes[target].splice(toIndex,0,task)
+    tasks.length=0
+    for(const lane of lanes) for(const row of lane) tasks.push(row)
+    const result=handler({task,fromColumn,toColumn,fromIndex,toIndex})
+    if(typeof after==="function") return result?.then ? result.then(()=>after()) : after()
+    return result
+  }
+}
 ui.draggable=(item,view)=>{
   if(!isComponent(view)) throw Error("Expected a draggable component")
   return {item,view}
