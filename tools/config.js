@@ -59,6 +59,17 @@ function grants(app){
 
 async function manage(){
   const {name,op,app,tool,access}=req
+  if(op==="list_connections" || op==="describe_tool"){
+    const list=grants(app)
+    if(op==="list_connections"){
+      const rows=Object.entries(servers).map(([name,s])=>({name,type:s.type,disabled:!!s.disabled,access:policy(name)}))
+      for(const name of Object.keys(api)) rows.push({name,type:"rest"})
+      return {ok:true,servers:rows,tools:list.map(item=>({path:item.names.join("."),kind:item.kind}))}
+    }
+    const entry=list.find(item=>item.names.join(".")===tool)
+    check(entry,"Tool unavailable for this app")
+    return {ok:true,tool:await resolveTool(entry)}
+  }
   let message="",tools=[],saved=false
   if(!["init","list"].includes(op)){
     check(valid(name),"Use a server name starting with a letter or underscore, followed by letters, digits, underscores or hyphens.")

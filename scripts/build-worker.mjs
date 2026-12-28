@@ -5,6 +5,7 @@ import {homedir, tmpdir} from "node:os"
 import {dirname, join} from "node:path"
 import {embedSdk} from "./primitives.js"
 import {buildSync} from "esbuild"
+import {authorData} from "./author.mjs"
 
 const root = dirname(import.meta.dirname)
 const wasm = process.argv.includes("--wasm")
@@ -39,6 +40,7 @@ function workerSource() {
     source += `\npriv fn ${name}() -> str { ${literal} }\n`
   }
   if (!wasm) {
+    source += authorData(root,read)
     const schema = buildSync({stdin:{contents:'export {Validator} from "@cfworker/json-schema"',resolveDir:root},
       bundle:true,format:"iife",globalName:"schema",target:"es2020",minify:true,write:false}).outputFiles[0].text
     // PsychoScript exposes well-known symbols only. The schema library uses

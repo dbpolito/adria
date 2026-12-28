@@ -1,0 +1,63 @@
+// Build-time only. Ship the schemas, skill and reference material in the
+// executable so a client never needs checkout access or a JavaScript runtime.
+import {globSync} from "node:fs"
+
+const string={type:"string"}, object={type:"object"}
+const id={...string,description:"App or widget ID from get_canvas"}
+const revision={type:"integer",description:"Current workspace revision returned by get_canvas. Reread on conflict."}
+const source={...string,description:"Full index.js, including imports and optional export const defaults"}
+const files={type:"array",items:{type:"object",required:["path","content"],additionalProperties:false,
+  properties:{path:{...string,description:"pages/Name.js or a new migrations/TIMESTAMP_name.js"},content:string}}}
+const position={type:"array",items:{type:"number"},minItems:3,maxItems:3,description:"[x,y,depth] in canvas coordinates, depth 0–1"}
+const dimensions={type:"array",items:{type:"number"},description:"[width,height] in 180–900 by 100–700, or [] for automatic"}
+const layout={position,dimensions,wide:{type:"boolean"}}
+const tools=[]
+function tool(name,description,properties={},required=[],write=false,destructive=false){
+  if(write){properties={revision,...properties};required=["revision",...required]}
+  const schema={type:"object",properties,required,additionalProperties:false}
+  tools.push({name,description,schema:JSON.stringify(schema),fields:Object.keys(properties),required,write,destructive})
+}
+tool("get_canvas","Read workspace title, revision and all app/widget IDs and layout without live state.")
+tool("update_canvas","Rename the canvas and/or arrange widgets in one validated change.",{title:string,widgets:{type:"array",items:{
+  type:"object",additionalProperties:false,properties:{id,...layout},required:["id"]}}},[],true)
+tool("get_app","Read a widget's source files and defaults. Live state is separate.",{id},["id"])
+tool("create_app","Create and mount a JavaScript app. ID is the lowercased exported function name.",{source,files,...layout},["source"],true)
+tool("update_app","Replace index.js and/or upsert linked files together. Existing defaults and compatible live state are preserved.",{id,source,files},["id"],true)
+tool("edit_file","Replace one unique literal occurrence in index.js or a linked page.",{id,path:string,old:string,replacement:string},["id","path","old","replacement"],true)
+tool("duplicate_app","Copy a page with its migrations and defaults under a fresh ID. No live rows or drafts are copied.",{id,name:string},["id","name"],true)
+tool("delete_app","Remove a widget and its live UI state. Source directory and database tables remain reserved. Requires confirm=true.",{id,confirm:{type:"boolean",const:true}},["id","confirm"],true,true)
+tool("add_widget","Add a declarative widget with id, title, position, preview and detail. For JavaScript use create_app.",{widget:object},["widget"],true)
+tool("update_widget","Patch a declarative widget's title, color, preview, compact, detail or layout. Use update_canvas for app layout.",{id,patch:object},["id","patch"],true)
+tool("get_state","Read an app's live UI bindings, which can contain private drafts.",{id},["id"])
+tool("update_state","Patch live UI bindings and validate the resulting widget.",{id,state:object},["id","state"],true)
+tool("database_schema","Read the app's SQLite table definitions and applied migration filenames.",{id},["id"])
+tool("validate_app","Test a proposed create or update in memory. Omit id for a new page. Returns the rendered widget without saving.",{id,source,files})
+tool("render_app","Mount a saved app and inspect its component tree and state. External queries are deferred.",{id},["id"])
+tool("list_connections","List configured connection names, status and effective tool grants for an app; omit id for a new app.",{id})
+tool("describe_tool","Discover the schema of one granted tool, e.g. linear.list_issues. Contacts its server without calling the tool.",{id,path:string},["path"])
+tool("get_guide","Read the authoring skill or a section of the embedded developer reference.",{topic:string})
+tool("search_components","Find gallery components by name. Omit query to list all.",{query:string})
+tool("describe_component","Read a gallery component's working JavaScript and bindings.",{name:string},["name"])
+tool("list_examples","List bundled JavaScript apps.")
+tool("get_example","Read a complete example including linked files and migrations.",{name:string},["name"])
+
+export function authorData(root,read){
+  const skill=read(".agents/skills/adria/SKILL.md")
+  const docs=read("APPLICATIONS.md").split(/^### /m).slice(1)
+  const topics=Object.fromEntries(docs.map(section=>[section.split("\n")[0],section.trim()]))
+  const examples={}
+  for(const file of globSync("examples/*.js",{cwd:root}).map(p=>p.replaceAll("\\","/")).sort()){
+    const name=file.slice(9,-3)
+    if(["showcase","report"].includes(name)) continue
+    const source=read(file)
+    const linked=[...source.matchAll(/^import \w+ from "\.\/(pages\/\w+\.js)"/gm)]
+      .map(([,path])=>({path,content:read("examples/"+path)}))
+    for(const path of globSync(`examples/${name}/migrations/*.js`,{cwd:root}).sort())
+      linked.push({path:"migrations/"+path.split(/[\\/]/).pop(),content:read(path)})
+    examples[name]={source,files:linked}
+  }
+  const data={tools,guide:{skill,topics:Object.keys(topics)},topics,examples,
+    components:JSON.parse(read("examples/gallery-sources.json"))}
+  return Object.entries(data).map(([key,value])=>
+    `\npub fn author_${key}() -> str { ${JSON.stringify(JSON.stringify(value)).replaceAll("$",()=>"$$")} }\n`).join("")
+}

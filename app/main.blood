@@ -540,6 +540,9 @@ pub fn main() -> u8 {
         let n = Trackpad.executable(mut path)
         if n <= 0 { return 1 }
         let exe = std.bytes.to_str(path[0..n.to_u64()]) ?? return 1
+        if !args.is_empty() && args[0] == "--mcp" {
+            return author_main(args,exe)
+        }
         let state = State { board: demo_board(),executable:exe.clone() }
         let feed = Feed {}
         let offset: u64 = 0
@@ -640,6 +643,12 @@ pub fn main() -> u8 {
                 scene.invalidate()
             }
             if state.gallery.is_empty() && refresh(mut feed,mut state,now) { scene.invalidate() }
+            if refresh_author(mut feed,mut state,now) {
+                let old = std.mem.replace(mut pending,.None)
+                if move old is .Some(child) { std.sys.IoChild.abort(move child) }
+                state.worker = false
+                scene.invalidate()
+            }
             let elapsed = now - last
             if elapsed >= 30_000_000 || (state.flight.is_some() && elapsed >= 8_000_000) {
                 last = now

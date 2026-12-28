@@ -148,6 +148,16 @@ Learn** without an API key. Node is used at build time only.
 `make test` checks both modes. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
 
+### Let an agent edit the canvas
+
+Run `./adria --mcp --workspace /absolute/path/to/team` as a local stdio
+server in your agent. Open `./adria --workspace /absolute/path/to/team`
+to see saved changes in the same canvas. The server also works with the
+window closed. Add `--read-only` to omit editing tools.
+
+See [MCP setup and tool reference](MCP.md) and the
+[Adria authoring skill](.agents/skills/adria/SKILL.md).
+
 ### Icons
 
 Use any [Lucide icon](https://lucide.dev/icons/) by its kebab-case name.

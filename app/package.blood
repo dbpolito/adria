@@ -18,6 +18,8 @@ Package {
         }
     } }
     deps: [
+        Dep { name:"mcp", source:.Blood },
+        Dep { name:"mcp.stdio", source:.Blood, caps:[.Stdio] },
         Dep { name:"http", source:.Blood, caps:[.Net,.Clock,.Random,.Fs,.Scheduler,.Process] },
         Dep { name:"http.tls", source:.Blood, caps:[.Net,.Clock,.Random,.Fs,.Scheduler,.Process] },
         Dep { name:"worker", caps:[.Stdio,.Clock] },

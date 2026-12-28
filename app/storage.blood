@@ -162,13 +162,17 @@ priv fn persist_workspace(mut s:State,move snapshot:str) needs { std.sys.Fs }
             let files = page_files(w.program)?
             let before = if old is .Some(j) { page_files(previous.widgets[j].program)? } else { PageFiles { entry:"" } }
             if !files.names.is_empty() {
-                for j in 0..files.names.len() {
-                    let name = files.names[j]
+                // Check all destinations before replacing any linked source.
+                for name in files.names {
                     let folder = "$dir/${module_folder(name)}"
                     if !std.sys.Fs.exists(folder)? { std.sys.Fs.create_dir_mode(folder,448u32)? }
                     require_directory(folder)?
                     let file = "$folder/${module_function(name)}.js"
                     if !before.names.contains(name) && std.sys.Fs.exists(file)? { fail kit.InvalidBoard { message:"$file already exists." } }
+                }
+                for j in 0..files.names.len() {
+                    let name = files.names[j]
+                    let file = "$dir/${module_folder(name)}/${module_function(name)}.js"
                     let same = false
                     for k in 0..before.names.len() {
                         if before.names[k] == name && before.pages[k] == files.pages[j] { same = true }
@@ -212,6 +216,66 @@ priv fn save_workspace(mut s:State) -> bool needs { std.sys.Fs,std.sys.Stdio } {
         }
     }
     s.source = "Saved"
+    true
+}
+
+// The signal contains only a revision. Reload from the same trusted root,
+// never a path or serialized command supplied by another process.
+priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
+    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
+    if s.save_path.is_empty() || s.toolkit || now<feed.workspace_next { return false }
+    feed.workspace_next=now+200_000_000
+    if s.busy || s.held.is_some() || s.flight.is_some() || s.mcp.open || s.palette ||
+        s.pending_action.is_some() || s.overlay.is_some() || !s.popovers.is_empty() ||
+        s.draft.is_some() || !s.pending_db.is_empty() || s.document.is_some() { return false }
+    let marker = "${s.save_path}/.adria-revision"
+    let stat=std.sys.Fs.lstat(marker) ?? return false
+    if stat.kind!=.File || stat.len>24 || stat.modified.ns==feed.workspace_seen { return false }
+    let revision=std.text.parse_i64(load_document(marker) ?? return false) ?? return false
+    if revision<=s.revision { feed.workspace_seen=stat.modified.ns; return false }
+    // A failed local save must leave edits visible for recovery.
+    if board_json(s.board)!=s.saved { return false }
+    let next=State { board:Board { title:"",widgets:[] },save_path:s.save_path.clone(),
+        executable:s.executable.clone(),scripts:true,mcp:s.mcp.clone(),tool_config:s.tool_config.clone() }
+    read_workspace(mut next) ?? return false
+    if next.revision!=revision { return false }
+    let reuse:Vec<str>=[]
+    for w in mut next.board.widgets {
+        let i = find_widget(s.board,w.id) ?? continue
+        let before=s.board.widgets[i]
+        if !named_page_program(w.program) || before.program!=w.program || before.initial_state!=w.initial_state ||
+            kit.state_json(before.state)!=kit.state_json(w.state) { continue }
+        w.compact=before.compact.clone()
+        w.preview=before.preview.clone()
+        w.detail=before.detail.clone()
+        w.sources=before.sources.clone()
+        reuse.push(w.id.clone())
+        if s.tool_due.lookup(w.id) is .Some(due) { next.tool_due.insert(w.id.clone(),due) }
+        if s.read_plan.lookup(w.id) is .Some(plan) { next.read_plan.insert(w.id.clone(),plan.clone()) }
+    }
+    for table in s.bound_tables { if reuse.contains(table.app) { next.bound_tables.push(table.clone()) } }
+    if mount_workspace(mut next,reuse).is_some() || !next.pending_db.is_empty() {
+        feed.workspace_seen=stat.modified.ns
+        s.feedback="Could not load the MCP changes. Reopen the workspace to check the files."
+        return true
+    }
+    let inspect=s.inspect
+    let part=s.code.part.clone()
+    install(mut s,std.mem.replace(mut next.board,Board { title:"",widgets:[] }),"Updated by MCP")
+    // The selected page was already open before install restored its ID.
+    s.flight=.None
+    if inspect && s.selected is .Some(i) {
+        s.inspect=true
+        s.code=source_code(s.board.widgets[i],if part=="Tools" { "Script" } else { part.clone() })
+    }
+    if !s.camera.manual { fit(mut s) }
+    s.revision=next.revision
+    s.manifest=next.manifest.clone()
+    s.tool_due=next.tool_due.clone()
+    s.read_plan=next.read_plan.clone()
+    s.bound_tables=next.bound_tables.clone()
+    s.saved=board_json(s.board)
+    feed.workspace_seen=stat.modified.ns
     true
 }
 

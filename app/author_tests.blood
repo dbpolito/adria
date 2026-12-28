@@ -1,0 +1,52 @@
+namespace adria
+
+test "MCP revisions refresh an open canvas without changing selection or losing dirty edits" {
+    provide { std.sys.Host } {
+        std.test.with_temp_dir("adria-live",{ dir =>
+            let root="$dir/Board"
+            let s=State { board:Board { title:"Start",widgets:[] },scripts:true }
+            let _ = workspace_command(["--init-workspace",root.clone()],mut s)
+            let host=AuthorHost { exe:worker_path(),root:root.clone(),config:"",readonly:false }
+            let feed=Feed {}
+            let add=AuthorTool { name:"add_widget",description:"",schema:"",fields:[],required:[],write:true,destructive:false }
+            let first=std.bytes.of_str("""
+                {"revision":1,"widget":{"id":"notes","title":"Notes","position":[0,0,0.5],"preview":{"text":"A"},"detail":{"text":"A"}}}
+                """)
+            let _=author_call(host,add,std.json.Cursor.new(first.view_of()))?
+            assert refresh_author(mut feed,mut s,1)
+            assert s.revision==2 && s.board.widgets[0].title=="Notes"
+            s.selected=.Some(0)
+            s.progress=1.0
+            let change=AuthorTool { name:"update_widget",..add.clone() }
+            let second=std.bytes.of_str("""
+                {"revision":2,"id":"notes","patch":{"detail":{"text":"B"}}}
+                """)
+            let _=author_call(host,change,std.json.Cursor.new(second.view_of()))?
+            s.board.widgets[0].title="Draft"
+            assert !refresh_author(mut feed,mut s,300_000_000)
+            assert s.board.widgets[0].title=="Draft"
+            s.board.widgets[0].title="Notes"
+            assert refresh_author(mut feed,mut s,600_000_000)
+            assert s.selected==.Some(0) && s.board.widgets[0].detail.text=="B"
+            assert s.saved==board_json(s.board)
+            if std.sys.Fs.exists(worker_path())? {
+                let create=AuthorTool { name:"create_app",..add.clone() }
+                let app=std.bytes.of_str("""
+                    {"revision":3,"source":"export default function Tasks({ui,db}) { return ui.text('Tasks '+db.table('tasks').count()) }",
+                    "files":[{"path":"migrations/2026_12_27_000001_tasks.js","content":"export default function CreateTasks({schema,db}) { schema.create('tasks',t=>{t.id();t.string('name')}); db.table('tasks').insert([{name:'Test'}]) }"}]}
+                    """)
+                let _=author_call(host,create,std.json.Cursor.new(app.view_of()))?
+                assert refresh_author(mut feed,mut s,900_000_000)
+                assert s.selected==.Some(0) && s.board.widgets[1].detail.text=="Tasks 1"
+                s.selected=.Some(1)
+                let patch=AuthorTool { name:"edit_file",..add.clone() }
+                let edit=std.bytes.of_str("""
+                    {"revision":4,"id":"tasks","path":"index.js","old":"Tasks ","replacement":"Open "}
+                    """)
+                let _=author_call(host,patch,std.json.Cursor.new(edit.view_of()))?
+                assert refresh_author(mut feed,mut s,1_200_000_000)
+                assert s.selected==.Some(1) && s.board.widgets[1].detail.text=="Open 1"
+            }
+        })?
+    }
+}
