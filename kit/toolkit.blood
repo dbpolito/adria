@@ -103,7 +103,7 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
         }
     } else if k == "card" || k == "section" {
         let pad = if k == "section" { 0.0 } else { std.num.min(width * 0.12,n.pad * scale) }
-        let st = v.style(if k == "section" { ui.Style {} } else if live { surface(w.theme,n.radius) }
+        let st = v.style(if k == "section" { ui.Style {} } else if live { card_style(w.theme,n) }
             else { ui.Style { bg:.Some(ui.Color.from_rgb(color,0.04)),radius:n.radius } })
         v.col(key,ui.Box { w: .Fixed(width),pad:ui.Insets.all(pad),gap:n.gap * scale,style:st }) { mut v =>
             if !label.is_empty() { v.text_box("label",label,.Fill,.Hug,font(mut v,17.0 * scale,color,true)) }

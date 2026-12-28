@@ -3,7 +3,7 @@ title: card
 ---
 # card
 
-Put related values on a surface. Adjust spacing and corners with `.pad(12).radius(8)`. For an empty collection, `ui.emptyState(title, description, ...actions)` returns a card with optional centered actions. Try creating a project, then removing it.
+Group related content. Choose `.variant("surface")`, `"outline"`, `"plain"` or `"tinted"`. Highlight the current record with `.selected(record.id === state.current)` and update the selection in `.onClick`. Adjust spacing with `.pad(12).radius(8)`. For an empty collection use `ui.emptyState(title, description, ...actions)`. Try creating a project, then removing it.
 
 <iframe title="Interactive card playground" src="../../assets/live/preview.html?card" loading="lazy" style="display:block;width:100%;height:750px;border:0;border-radius:12px"></iframe>
 
@@ -30,6 +30,8 @@ Type a dot after `ui.card(…)` in the editor for suggestions.
 | `.gap(points)` | Space between children, from 0 to 40. |
 | `.pad(points)` | Inside spacing, from 0 to 64. |
 | `.radius(points)` | Corner radius, from 0 to 60. |
+| `.variant(style)` | Use surface (default), outline, plain or tinted. Use color to choose the tint. |
+| `.selected(boolean = true)` | Highlight this card with an accent border and background. Derive the boolean from state; update state in onClick. |
 | `.onClick(callback)` | Run an action on click. Return ui.dialog(…) to show temporary details. |
 
 ## Snapshot schema

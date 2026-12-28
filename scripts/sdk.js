@@ -82,7 +82,7 @@ function renderPage(Page, context) {
           this.node.tracks=value
         } else if(field==="confirmDiscard") this.node[field]=value ?? "Discard changes?"
         else if(field==="fillHeight") this.node[field]=value ?? 180
-        else if(["clearable","copyable","readOnly","horizontal"].includes(field)) this.node[field]=value ?? true
+        else if(["clearable","copyable","readOnly","horizontal","wrap","selected"].includes(field)) this.node[field]=value ?? true
         else this.node[field] = value
         return this
       }

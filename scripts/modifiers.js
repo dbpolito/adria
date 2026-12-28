@@ -27,10 +27,10 @@ const series = [...common, "height", "bind", "options"]
 
 export const modifiers = {
   column: [...layout, "width", "minWidth", "maxWidth", "height", "fillHeight", "onClick"],
-  row: [...layout, "minWidth", "tracks", "align", "onClick"],
+  row: [...layout, "minWidth", "tracks", "wrap", "align", "onClick"],
   grid: [...layout, "columns", "minWidth", "align"],
   section: [...labeled, "gap", "onClick"],
-  card: [...labeled, "gap", "pad", "radius", "onClick"],
+  card: [...labeled, "gap", "pad", "radius", "variant", "selected", "onClick"],
   scroll: [...layout, "height", "horizontal", "width","fillHeight","onColumnMove","confirmMove"],
   stack: common,
   appShell: [...layout, "breakpoint"],

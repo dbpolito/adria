@@ -390,9 +390,11 @@ pub fn Node.align(move n: Node,value: str) -> Node {
     move n
 }
 pub fn Node.variant(move n: Node,value: str) -> Node {
-    if button_variant(value) { n.variant = value.clone() }
+    if (n.kind=="card" && card_variant(value)) || (n.kind!="card" && button_variant(value)) { n.variant = value.clone() }
     move n
 }
+pub fn Node.selected(move n:Node,value:bool) -> Node { n.selected=value; move n }
+pub fn Node.wrap(move n:Node,value:bool=true) -> Node { n.wrap=value; move n }
 pub fn Node.primary(move n: Node) -> Node { n.variant = "primary"; move n }
 pub fn Node.dismissible(move n: Node,value: bool) -> Node { n.dismissible = value; move n }
 pub fn Node.searchable(move n: Node,value: bool) -> Node { n.searchable = value; move n }

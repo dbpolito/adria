@@ -54,6 +54,33 @@ test('Lucide paths render on controls and the icon button has an accessible acti
   step(2,EV.down)
   assert.equal(run(widget,step(3,EV.up).snapshot.action).state.query,'saved')
 })
+test('wrapped actions use natural widths, omit hidden items and change the selected card',async t=>{
+  const program=`export default function Actions({ui,state}){
+    return ui.card(ui.row(
+      ui.button("Pin").key("pin").onClick(()=>state.selected=1),
+      ui.button("Hidden").show("visible").onClick(()=>{}),
+      ui.button("Open issue").onClick(()=>{}),
+      ui.button("Subscribe to updates").onClick(()=>{})
+    ).wrap().gap(8)).variant("plain").selected(state.selected===1)
+  }`
+  for(const width of [300,900]){
+    const w=await openWindow(ui,width,360,true)
+    t.after(()=>w.close())
+    const state={selected:0,visible:0}
+    const widget=run({...catalog.card.widgets[0],program,state,initialState:state})
+    w.scene(JSON.stringify({title:"Actions",widgets:[widget]}),false)
+    const controls=w.step(1).controls
+    const rect=name=>controls.find(c=>c.name===name)?.rect
+    const [x,y,bw,bh]=rect("Pin")
+    assert.equal(rect("Hidden"),undefined)
+    assert.ok(bw<90)
+    assert.equal(rect("Open issue")[0],x+bw+8)
+    assert.equal(rect("Subscribe to updates")[1]>y,width===300)
+    w.step(2,EV.down,0,(x+bw/2)*16,(y+bh/2)*16)
+    const action=w.step(3,EV.up,0,(x+bw/2)*16,(y+bh/2)*16).snapshot.action
+    assert.equal(run(widget,action).detail.selected,true)
+  }
+})
 test('responsive row tracks keep actions reachable when panes stack',async t=>{
   const program=`export default function Pane({ui,state}){
     return ui.row(

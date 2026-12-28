@@ -571,7 +571,7 @@ priv fn layout_warnings(node:kit.Node,path:str,width:f32,mut warnings:Vec<str>) 
             if !kit.one_of(child.kind,["space","text","badge","button","iconButton","select","drawer","dialog"]) { spaced=false; break }
         }
     }
-    if !spaced && !node.kids.is_empty() && (node.kind=="row" || node.kind=="grid") {
+    if !node.wrap && !spaced && !node.kids.is_empty() && (node.kind=="row" || node.kind=="grid") {
         let count=if node.kind=="grid" { std.num.min(node.columns,node.kids.len()) } else { node.kids.len() }
         let fit=std.num.max(1u64,((width+node.gap)/(node.min_width+node.gap)).to_u64())
         if fit<count { warnings.push("$path: ${node.kind} may wrap ($fit of $count columns fit).") }

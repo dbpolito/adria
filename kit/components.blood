@@ -103,6 +103,54 @@ priv fn badge_width(n:Node,b:ButtonState,scale:f32,mut v:ui.View<Msg>) -> f32 {
     v.measure_text(b.label,ui.Font.sized(badge_size(n,scale),ui.FACE_SEMIBOLD)) + 20.0 * scale + icon_span(b,scale)
 }
 
+pub fn wrap_item(kind:str) -> bool {
+    one_of(kind,["text","badge","button","iconButton","dialog","drawer","dropdown","popover","toggle"])
+}
+
+priv fn compact_width(w:Widget,child:Node,scale:f32,mut v:ui.View<Msg>) -> f32 {
+    if child.kind=="iconButton" { return if control_size(child.size) { control_height(child.size) } else { 38.0 } }
+    if child.kind=="badge" {
+        let badge=decorated(child,ButtonState { label:bound(child.text,w.state),loading:false,disabled:false,on:false })
+        return badge_width(child,badge,scale,mut v)
+    }
+    if child.kind=="text" {
+        let pts=text_size(child.size)
+        return v.measure_text(bound(child.text,w.state),ui.Font.sized(pts*scale,ui.FACE_SEMIBOLD))+4.0
+    }
+    let b=button_state(w,child)
+    let extra=if b.on || child.kind=="dropdown" || child.kind=="popover" { 20.0*scale } else { 0.0 }
+    v.measure_text(b.label,ui.Font.sized(13.0*scale,ui.FACE_SEMIBOLD))+24.0+icon_span(b,scale)+extra
+}
+
+priv fn wrapped_row(w:Widget,n:Node,i:u64,key:str,width:f32,scale:f32,live:bool,mut v:ui.View<Msg>) {
+    let gap=n.gap*scale
+    let sizes:Vec<f32>=[]
+    let indices:Vec<u64>=[]
+    let starts:Vec<u64>=[0]
+    let used=0.0f32
+    for j in 0..n.kids.len() {
+        let child=n.kids[j]
+        if !child.show.is_empty() && number(w.state,child.show)!=child.equals { continue }
+        let span=std.num.min(width,compact_width(w,child,scale,mut v))
+        if used>0.0 && used+span>width { starts.push(indices.len()); used=0.0 }
+        indices.push(j)
+        sizes.push(span)
+        used+=span+gap
+    }
+    if indices.is_empty() { return }
+    starts.push(indices.len())
+    v.col(key,ui.Box { w:.Fixed(width),gap }) { mut v =>
+        for line in 0..starts.len()-1 {
+            v.row_ix(line,ui.Box { w:.Fixed(width),gap,align:.Center }) { mut v =>
+                for at in starts[line]..starts[line+1] {
+                    let j=indices[at]
+                    render(w,n.kids[j],i,"n$j",sizes[at],scale,live,mut v)
+                }
+            }
+        }
+    }
+}
+
 priv fn spaced_row(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,mut v: ui.View<Msg>) -> bool {
     let split = n.kids.len()
     for j in 0..n.kids.len() {
@@ -118,17 +166,8 @@ priv fn spaced_row(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,mut v
         let size = 0.0
         if j == split { sizes.push(0.0); continue }
         if child.kind == "select" { size = std.num.min(208.0 * scale,width) }
-        else if child.kind == "iconButton" { size = if control_size(child.size) { control_height(child.size) } else { 38.0 } }
-        else if child.kind == "button" || child.kind == "dialog" || child.kind == "drawer" {
-            let b = button_state(w,child)
-            size = v.measure_text(b.label,ui.Font.sized(13.0 * scale,ui.FACE_SEMIBOLD)) + 24.0 + icon_span(b,scale)
-        } else if child.kind == "badge" {
-            let badge=decorated(child,ButtonState { label:bound(child.text,w.state),loading:false,disabled:false,on:false })
-            size=badge_width(child,badge,scale,mut v)
-        } else if child.kind == "text" {
-            let pts = text_size(child.size)
-            size = v.measure_text(bound(child.text,w.state),ui.Font.sized(pts * scale,ui.FACE_SEMIBOLD)) + 4.0
-        } else { return false }
+        else if wrap_item(child.kind) { size=compact_width(w,child,scale,mut v) }
+        else { return false }
         sizes.push(size)
         if j < split { left += size + gap } else { right += size + gap }
     }
@@ -229,6 +268,7 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
     if k == "buttonGroup" {
         button_group(w,n,i,key,width,scale,interactive,mut v)
     } else if k == "row" || k == "grid" {
+        if n.wrap { wrapped_row(w,n,i,key,width,scale,interactive,mut v); return }
         if !n.tracks.is_empty() {
             let sizes=row_tracks(n,width,scale)
             if sizes.is_empty() {

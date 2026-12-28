@@ -31,7 +31,7 @@ ui.filters=(search,choices=[],page)=>{
     if(state[key]) chip(key,label+": "+options[state[key]],0)
   }
   return ui.column(ui.grid(controls).columns(Math.min(4,controls.length)).minWidth(168),
-    active.length?ui.row(active).minWidth(120):null).gap(design.space.sm)
+    active.length?ui.row(active).wrap().gap(6):null).gap(design.space.sm)
 }
 ui.dataGrid=(rows,columns,options={})=>{
   const {search,filters=[],...config}=options

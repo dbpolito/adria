@@ -183,7 +183,7 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
             "icon","trailingIcon","readOnly","clearable","copyable","panelWidth","descriptions","confirmDiscard","disabledDates","sundayFirst","shortcut","icons","badges","presence",
             "selection","visible","widths","editable","expanded","rowActions","columnDefs","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","onCardClick","trail",
             "width","maxWidth","horizontal","lists","itemHeight","onMove","onCardMove","confirmMove",
-            "onColumnMove","onItemClick","fillHeight","tracks"]) { continue }
+            "onColumnMove","onItemClick","fillHeight","tracks","wrap","selected"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
     }
@@ -303,7 +303,19 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         if kind != "select" { fail kit.InvalidBoard {} }
         n.searchable = c.field("searchable")?.as_bool()?
     }
-    if seen.contains("variant") {
+    if seen.contains("selected") {
+        if kind!="card" { fail kit.InvalidBoard { message:"Use .selected(boolean) on a card." } }
+        n.selected=c.field("selected")?.as_bool()?
+    }
+    if seen.contains("wrap") {
+        if kind!="row" { fail kit.InvalidBoard {} }
+        n.wrap=c.field("wrap")?.as_bool()?
+        if n.wrap && seen.contains("tracks") { fail kit.InvalidBoard { message:"Choose either .wrap() or .tracks() on a row." } }
+    }
+    if kind=="card" && seen.contains("variant") {
+        n.variant=c.field("variant")?.as_str()?
+        if !kit.card_variant(n.variant) { fail kit.InvalidBoard { message:"Choose surface, outline, plain or tinted for a card." } }
+    } else if seen.contains("variant") {
         n.variant = c.field("variant")?.as_str()?
         if !kit.one_of(kind,["button","iconButton","dropdown","popover","toggle","dialog","drawer"]) ||
             !kit.button_variant(n.variant) { fail kit.InvalidBoard {} }
@@ -495,6 +507,7 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
                 for step in mut item.action.sequence { step.keep_parent = true }
             }
             if kind == "buttonGroup" && !kit.one_of(item.kind,["button","iconButton","dropdown"]) { fail kit.InvalidBoard {} }
+            if n.wrap && !kit.wrap_item(item.kind) { fail kit.InvalidBoard { message:"Use .wrap() for text, badges and buttons. For panels use .minWidth() or .tracks()." } }
             if !item.key.is_empty() {
                 for sibling in n.kids { if sibling.key == item.key { fail kit.InvalidBoard {} } }
             }

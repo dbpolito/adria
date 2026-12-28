@@ -706,6 +706,28 @@ a user-resizable pair. `.fillHeight(reserved)` sizes its divider, a column's
 scroll area or a sticky body's viewport to window height minus 0–4096 points
 (default 180, minimum result 48). Include headers and footers in the reserve.
 
+Use `.wrap()` for content-sized groups of text, badges, buttons, icon buttons,
+toggles, dropdowns, popovers and dialog or drawer triggers. Items flow left
+to right and wrap by measured width. It takes an optional boolean and cannot
+be combined with `.tracks()`. Use `.gap(6)` for related chips. For selectable
+lists, keep selection in state and show it on the card:
+
+```js
+return ui.column(rows.map(item =>
+  ui.card(
+    ui.text(literal(item.name)).weight("medium"),
+    ui.row(ui.badge(literal(item.stage)), ui.text(literal(item.owner))).wrap().gap(6)
+  ).key("item-" + item.id).pad(12).variant("plain")
+    .selected(state.current === item.id)
+    .onClick(() => state.current = item.id)
+)).gap(4)
+```
+
+`.selected()` defaults to true. Card variants are `surface` (default),
+`outline`, `plain` and `tinted`. Selection uses an accent border and tint;
+choose a different accent with `.color()`. Include the selected name or
+status in text so color is not the only signal.
+
 For pasted data, `ui.fromCSV(text)` returns rows of strings, including the
 header. `ui.toCSV(rows)` quotes text and finite numbers. Both require
 1–101 rectangular rows and 1–32 columns. Parsing accepts up to 32768

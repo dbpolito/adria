@@ -81,6 +81,8 @@ pub struct Node {
     min_width: f32 = 88.0
     // Positive tracks are fixed points; negative tracks are flex weights.
     tracks: Vec<f32> = []
+    wrap: bool = false
+    selected: bool = false
     list_style: str = ""
     lane_ids: Vec<str> = []
     lane_names: Vec<str> = []

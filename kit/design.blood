@@ -106,6 +106,24 @@ pub fn surface(t: Theme,radius: f32) -> ui.Style {
     ui.Style { bg:.Some(ink(t.surface)),border:.Some(hairline(t)),border_w:1.0,radius }
 }
 
+pub fn card_variant(value:str) -> bool { one_of(value,["surface","outline","plain","tinted"]) }
+
+pub fn card_style(t:Theme,n:Node) -> ui.Style {
+    let style=surface(t,n.radius)
+    let accent=ink(if n.color=="ink" { t.accent } else { tone(t,n.color) })
+    if n.selected || n.variant=="tinted" {
+        style.bg=.Some(ui.Color.mix_srgb(ink(t.surface),accent,if n.selected { 0.14 } else { 0.07 }))
+        style.border=.Some(ui.Color.mix_srgb(ink(t.surface),accent,if n.selected { 0.78 } else { 0.26 }))
+        if n.selected { style.border_w=2.0 }
+    } else if n.variant=="outline" { style.bg=.Some(ui.Color.clear()) }
+    else if n.variant=="plain" { style=ui.Style { radius:n.radius } }
+    if !n.action.kind.is_empty() {
+        style.hover_bg=.Some(ui.Color.mix_srgb(ink(t.surface),accent,if n.selected { 0.20 } else { 0.09 }))
+        style.pressed_bg=.Some(ui.Color.mix_srgb(ink(t.surface),accent,0.24))
+    }
+    move style
+}
+
 pub fn control(color: u32,active: bool) -> ui.Style {
     ui.Style {
         bg:.Some(ui.Color.from_rgb(color,if active { 0.12 } else { 0.035 }))

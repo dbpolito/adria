@@ -16,7 +16,7 @@
     "fields": []
   },
   "card": {
-    "source": "export default function Card({ ui, state }) {\n  return state.created\n    ? ui\n        .card(\n          ui.text(\"Meridian\").size(\"title\"),\n          ui\n            .button(\"Remove project\")\n            .variant(\"danger\")\n            .confirm(\"Remove Meridian?\")\n            .key(\"remove-project\")\n            .onClick(() => (state.created = 0)),\n        )\n        .label(\"Projects\")\n    : ui.emptyState(\n        \"No projects yet\",\n        \"Create a project to organize your tasks.\",\n        ui\n          .button(\"Create project\")\n          .variant(\"primary\")\n          .key(\"create-project\")\n          .onClick(() => (state.created = 1)),\n      )\n}",
+    "source": "export default function Card({ ui, state }) {\n  return state.created\n    ? ui\n        .card(\n          ui\n            .row(\n              ui.text(\"Meridian\").size(\"title\"),\n              ui.badge(\"Active\").color(\"mint\"),\n            )\n            .wrap()\n            .gap(8),\n          ui\n            .button(\"Remove project\")\n            .variant(\"danger\")\n            .confirm(\"Remove Meridian?\")\n            .key(\"remove-project\")\n            .onClick(() => (state.created = 0)),\n        )\n        .label(\"Projects\")\n        .variant(\"tinted\")\n        .selected(true)\n    : ui.emptyState(\n        \"No projects yet\",\n        \"Create a project to organize your tasks.\",\n        ui\n          .button(\"Create project\")\n          .variant(\"primary\")\n          .key(\"create-project\")\n          .onClick(() => (state.created = 1)),\n      )\n}",
     "fields": [
       "created"
     ]

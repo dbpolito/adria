@@ -21,15 +21,15 @@ for (const [key,description] of Object.entries({
   row:'Arrange controls in equal cells or set `.tracks([240,"1fr"])` for a fixed rail and flexible content. `.minWidth(120)` sets when equal cells wrap or explicit tracks stack (40–1,800, default 88). Use `.align("center")` to center them vertically. In a toolbar without explicit tracks, insert `ui.space(true)` to separate two compact groups. The second group moves below the first on narrow pages.',
   grid:'Request 1–6 equal columns with `.columns(3)` (default 2). Set `.minWidth(120)` (40–1,800, default 88) to control when columns wrap.',
   section:'Group related content under a heading with `.label("Workspace")`.',
-  card:'Put related values on a surface. Adjust spacing and corners with `.pad(12).radius(8)`. For an empty collection, `ui.emptyState(title, description, ...actions)` returns a card with optional centered actions. Try creating a project, then removing it.',
+  card:'Group related content. Choose `.variant("surface")`, `"outline"`, `"plain"` or `"tinted"`. Highlight the current record with `.selected(record.id === state.current)` and update the selection in `.onClick`. Adjust spacing with `.pad(12).radius(8)`. For an empty collection use `ui.emptyState(title, description, ...actions)`. Try creating a project, then removing it.',
   scroll:'Constrain children with `.height(130)` or `.fillHeight(180)`. Use `.horizontal().width(260)` for side-by-side panels. Group `ui.sortable(items, render).id(id).group("jobs").onMove(move)` children to drag between independently scrolling lists. For large boards use `.virtual(fields)` on each list and `.onColumnMove(({from,to})=>ui.moveItem(columns,from,columns,to))` on the scroll. See the layouts guide and Planner.'
 })) {
   if(key==='card'){
     entries.push({section,key,schema:children,behavior:description,state:{created:0},
       view:`state.created ? ui.card(
-        ui.text("Meridian").size("title"),
+        ui.row(ui.text("Meridian").size("title"),ui.badge("Active").color("mint")).wrap().gap(8),
         ui.button("Remove project").variant("danger").confirm("Remove Meridian?").key("remove-project").onClick(()=>state.created=0)
-      ).label("Projects") : ui.emptyState("No projects yet","Create a project to organize your tasks.",
+      ).label("Projects").variant("tinted").selected(true) : ui.emptyState("No projects yet","Create a project to organize your tasks.",
         ui.button("Create project").variant("primary").key("create-project").onClick(()=>state.created=1)
       )`})
     continue

@@ -262,7 +262,7 @@ export const defaults = {
 
 Place a string, text or badge on the left and compact buttons on the right. Wrap on narrow screens. Use literal for external titles.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function ToolbarExample({ui, state, literal}) {
@@ -506,7 +506,7 @@ export const defaults = {
 
 Center a title, optional description and actions inside a card.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.color(name)`, `.label(text)`, `.gap(points)`, `.pad(points)`, `.radius(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.color(name)`, `.label(text)`, `.gap(points)`, `.pad(points)`, `.radius(points)`, `.variant(style)`, `.selected(boolean = true)`, `.onClick(action)`.
 
 ```js
 export default function EmptyStateExample({ui, state, literal}) {
@@ -558,7 +558,7 @@ export const defaults = {
 
 Separate strings or components with chevrons.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function BreadcrumbsExample({ui, state, literal}) {
@@ -600,7 +600,7 @@ export default function DescriptionListExample({ui, state, literal}) {
 
 Display initials for a list of names.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function AvatarGroupExample({ui, state, literal}) {
@@ -882,7 +882,7 @@ export const defaults = {
 
 Display an inline message with optional undo callback and percentage.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.color(name)`, `.label(text)`, `.gap(points)`, `.pad(points)`, `.radius(points)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.color(name)`, `.label(text)`, `.gap(points)`, `.pad(points)`, `.radius(points)`, `.variant(style)`, `.selected(boolean = true)`, `.onClick(action)`.
 
 ```js
 export default function NoticeExample({ui, state, literal}) {
@@ -932,7 +932,7 @@ export default function DashboardExample({ui, state, literal}) {
 
 Wrap a row when each child would get less than the minimum width.
 
-Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.align(position)`, `.onClick(action)`.
+Methods: `.key(id)`, `.show(field)`, `.equals(value)`, `.onHover(contentOrAction)`, `.gap(points)`, `.minWidth(points)`, `.tracks(sizes)`, `.wrap(boolean = true)`, `.align(position)`, `.onClick(action)`.
 
 ```js
 export default function ResponsiveExample({ui, state, literal}) {

@@ -57,6 +57,19 @@ static void clip_box(cairo_t *ctx, Box b) {
         cairo_clip(ctx);
     }
 }
+static void rounded_box(cairo_t *ctx,Box b,const Quad *q,double inset) {
+    const double pi=3.14159265359;
+    double x=b.x+inset,y=b.y+inset,w=b.w-2*inset,h=b.h-2*inset;
+    if (w<=0 || h<=0) return;
+    double radius[4];
+    for (int j=0;j<4;j++) radius[j]=fmin(fmax(0,half_value(q->radius[j])-inset),fmin(w,h)*0.5);
+    cairo_new_sub_path(ctx);
+    cairo_arc(ctx,x+w-radius[1],y+radius[1],radius[1],-pi/2,0);
+    cairo_arc(ctx,x+w-radius[2],y+h-radius[2],radius[2],0,pi/2);
+    cairo_arc(ctx,x+radius[3],y+h-radius[3],radius[3],pi/2,pi);
+    cairo_arc(ctx,x+radius[0],y+radius[0],radius[0],pi,1.5*pi);
+    cairo_close_path(ctx);
+}
 #endif
 
 int32_t adria_paint(int32_t w,int32_t h,const Quad *quads,size_t nq,const Run *runs,size_t nr,
@@ -89,31 +102,40 @@ int32_t adria_paint(int32_t w,int32_t h,const Quad *quads,size_t nq,const Run *r
             clip=clips[index].box;
         }
         double a=half_value(q->fill[3]);
-        if (b.w<=0 || b.h<=0 || a<=0 || q->kind==4) continue;
-        double r=channel(q->fill[0],a),g=channel(q->fill[1],a),blue=channel(q->fill[2],a);
-        double rad=fmin(half_value(q->radius[0]),fmin(b.w,b.h)*0.5);
+        double bw=q->kind==0?half_value(q->border[0]):0;
+        double ba=bw>0?half_value(q->second[3]):0;
+        if (b.w<=0 || b.h<=0 || (a<=0 && ba<=0) || q->kind==4) continue;
 #ifdef __linux__
         cairo_save(ctx);
         clip_box(ctx,clip);
-        cairo_set_source_rgba(ctx,r,g,blue,a);
-        if (rad>0) {
-            const double pi=3.14159265359;
-            cairo_arc(ctx,b.x+b.w-rad,b.y+rad,rad,-pi/2,0);
-            cairo_arc(ctx,b.x+b.w-rad,b.y+b.h-rad,rad,0,pi/2);
-            cairo_arc(ctx,b.x+rad,b.y+b.h-rad,rad,pi/2,pi);
-            cairo_arc(ctx,b.x+rad,b.y+rad,rad,pi,1.5*pi);
-        } else cairo_rectangle(ctx,b.x,b.y,b.w,b.h);
-        cairo_fill(ctx);
+        if (a>0) {
+            cairo_set_source_rgba(ctx,channel(q->fill[0],a),channel(q->fill[1],a),channel(q->fill[2],a),a);
+            rounded_box(ctx,b,q,0);
+            cairo_fill(ctx);
+        }
+        // Blood stores the inner border in second_ink, including on
+        // transparent quads such as outline buttons.
+        if (ba>0) {
+            cairo_set_source_rgba(ctx,channel(q->second[0],ba),channel(q->second[1],ba),channel(q->second[2],ba),ba);
+            rounded_box(ctx,b,q,0);
+            rounded_box(ctx,b,q,bw);
+            cairo_set_fill_rule(ctx,CAIRO_FILL_RULE_EVEN_ODD);
+            cairo_fill(ctx);
+        }
         cairo_restore(ctx);
 #else
-        if (a<0.08) continue;
+        if (a<0.08 && ba<0.08) continue;
+        double rad=fmin(half_value(q->radius[0]),fmin(b.w,b.h)*0.5);
         SaveDC(dc);
         if (clip.w>0 && clip.h>0) IntersectClipRect(dc,clip.x,clip.y,clip.x+clip.w,clip.y+clip.h);
-        HBRUSH brush=CreateSolidBrush(RGB(r*255,g*255,blue*255));
-        SelectObject(dc,brush);
+        HBRUSH brush=a>=0.08?CreateSolidBrush(RGB(channel(q->fill[0],a)*255,channel(q->fill[1],a)*255,channel(q->fill[2],a)*255)):NULL;
+        HPEN pen=ba>=0.08?CreatePen(PS_SOLID,(int)ceil(bw),RGB(channel(q->second[0],ba)*255,channel(q->second[1],ba)*255,channel(q->second[2],ba)*255)):NULL;
+        SelectObject(dc,brush?(HGDIOBJ)brush:GetStockObject(NULL_BRUSH));
+        if (pen) SelectObject(dc,pen);
         RoundRect(dc,b.x,b.y,b.x+b.w,b.y+b.h,rad*2,rad*2);
         RestoreDC(dc,-1);
-        DeleteObject(brush);
+        if (brush) DeleteObject(brush);
+        if (pen) DeleteObject(pen);
 #endif
     }
     for (size_t i=0;i<ns;i++) {
@@ -165,7 +187,8 @@ int32_t adria_paint(int32_t w,int32_t h,const Quad *quads,size_t nq,const Run *r
         memcpy(label,src,run->len); label[run->len]=0;
         cairo_save(ctx);
         clip_box(ctx,clip);
-        cairo_select_font_face(ctx,"sans",CAIRO_FONT_SLANT_NORMAL,run->face==1?CAIRO_FONT_WEIGHT_BOLD:CAIRO_FONT_WEIGHT_NORMAL);
+        cairo_select_font_face(ctx,run->face==4?"monospace":"sans",CAIRO_FONT_SLANT_NORMAL,
+            run->face==2 || run->face==3?CAIRO_FONT_WEIGHT_BOLD:CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(ctx,size);
         cairo_set_source_rgba(ctx,c[0]/255.,c[1]/255.,c[2]/255.,c[3]/255.);
         cairo_text_extents_t ext;
@@ -178,8 +201,9 @@ int32_t adria_paint(int32_t w,int32_t h,const Quad *quads,size_t nq,const Run *r
         WCHAR *label=malloc(sizeof(WCHAR)*run->len);
         if (!label) continue;
         int n=MultiByteToWideChar(CP_UTF8,0,src,run->len,label,run->len);
-        HFONT font=CreateFontW(-(int)size,0,0,0,run->face==1?700:400,0,0,0,DEFAULT_CHARSET,
-            OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,L"Segoe UI");
+        const int weights[]={400,500,600,700,400,300};
+        HFONT font=CreateFontW(-(int)size,0,0,0,run->face<6?weights[run->face]:400,0,0,0,DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,run->face==4?L"Consolas":L"Segoe UI");
         HGDIOBJ before=SelectObject(dc,font);
         SetTextColor(dc,RGB(c[0],c[1],c[2]));
         RECT rect={(LONG)b.x,(LONG)b.y,(LONG)(b.x+b.w),(LONG)(b.y+b.h)};

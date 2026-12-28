@@ -28,6 +28,7 @@ Type a dot after `ui.row(…)` in the editor for suggestions.
 | `.gap(points)` | Space between children, from 0 to 40. |
 | `.minWidth(points)` | Wrap children when each would get less than this width (40–1800). |
 | `.tracks(sizes)` | One size per row child: fixed points (40–1800) or flexible weights ("1fr"–"100fr"). Stack at full width if a fixed track cannot fit or a flexible track falls below minWidth. |
+| `.wrap(boolean = true)` | Pack text, badges, buttons, toggles and menu or panel triggers by measured width, wrapping onto new lines. Incompatible with tracks. |
 | `.align(position)` | Choose start, center or end. |
 | `.onClick(callback)` | Run an action on click. Return ui.dialog(…) to show temporary details. |
 

@@ -1,5 +1,7 @@
 // Shared by the component reference and the editor's completion popup.
 const help = {
+  selected: ['boolean = true','Highlight this card with an accent border and background. Derive the boolean from state; update state in onClick.'],
+  wrap: ['boolean = true','Pack text, badges, buttons, toggles and menu or panel triggers by measured width, wrapping onto new lines. Incompatible with tracks.'],
   tracks: ['sizes','One size per row child: fixed points (40–1800) or flexible weights ("1fr"–"100fr"). Stack at full width if a fixed track cannot fit or a flexible track falls below minWidth.'],
   itemHeight: ['points','Fixed height for each virtual row (24–1000).'],
   virtual: ['fields','Build one template per list. Use row fields directly in text, badge or avatar. Use onItemClick for the actual record.'],
@@ -103,6 +105,7 @@ const help = {
 }
 
 export function modifierHelp(kind, name) {
+  if(kind==='card' && name==='variant') return ['style','Use surface (default), outline, plain or tinted. Use color to choose the tint.']
   if(kind==='kanban' && name==='bind') return ['fieldOrColumns','Pair a task field with a column field, or pair query-derived tasks with an array of columns.']
   if(kind==='sortable' && name==='horizontal') return ['','Render a list per column. Header drags call the outer onMove with {item, id, from, to}.']
   if(kind==='records') return {

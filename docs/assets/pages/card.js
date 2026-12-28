@@ -2,7 +2,13 @@ export default function Card({ ui, state }) {
   return state.created
     ? ui
         .card(
-          ui.text("Meridian").size("title"),
+          ui
+            .row(
+              ui.text("Meridian").size("title"),
+              ui.badge("Active").color("mint"),
+            )
+            .wrap()
+            .gap(8),
           ui
             .button("Remove project")
             .variant("danger")
@@ -11,6 +17,8 @@ export default function Card({ ui, state }) {
             .onClick(() => (state.created = 0)),
         )
         .label("Projects")
+        .variant("tinted")
+        .selected(true)
     : ui.emptyState(
         "No projects yet",
         "Create a project to organize your tasks.",
