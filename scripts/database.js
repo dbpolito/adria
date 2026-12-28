@@ -148,7 +148,7 @@ const db={
 if(context.files?.some(([key])=>key.startsWith("migrations/"))) {
   const files=new Map(context.files)
   const done=new Set()
-  const catalog=request({op:"catalog"})
+  const catalog=request({op:"catalog",now:context.answers?.length?context.answers[0].query.now:Date.now()})
   for(const row of catalog.runs) done.add(row.filename)
   for(const {name,definition,bound} of catalog.tables) {
     const columns=JSON.parse(definition)

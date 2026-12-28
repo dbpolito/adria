@@ -186,6 +186,9 @@ Repeated `.find(id)` calls on a small private table can share one lookup
 per render. Writes invalidate it. For larger collections, fetch a bounded
 page with `.get()` and index the rows by ID before rendering. Each script
 exchange allows at most 32 database requests, including migration work.
+On native pages with migrations, `Date.now()` and `new Date()` use one
+timestamp throughout each database exchange. A callback can use an ISO
+timestamp in an insert even when Adria replays it to resolve later reads.
 
 Pass a query directly to `ui.resourceTable` with a `page` binding for SQL
 paging. Sorting and searching use stored values. For bulk selection use

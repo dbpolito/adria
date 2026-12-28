@@ -313,6 +313,20 @@ test('background loaders can send a custom message once per completed load',asyn
   assert.doesNotMatch(await run({background:true}),/Inbox: 2 new/)
 })
 
+test('connected SQLite replay keeps the catalog timestamp across VM runs',async t=>{
+  const run=await page(t,`export default function Sample({ui}){
+// @adria-page migrations/20261010000000_records auto
+function Up(){}
+// @adria-main
+    return ui.text(new Date().toISOString()+" "+Date.now())
+  }`,[{path:"demo.list",kind:"read",call:()=>[]}])
+  const query=JSON.parse((await run({answers:[]})).slice(1))
+  assert.ok(Number.isSafeInteger(query.now))
+  query.now=1700000000000
+  const value={runs:[{filename:"20261010000000_records.js"}],tables:[]}
+  assert.match(await run({answers:[{query,value}]}),/2023-11-14T22:13:20.000Z 1700000000000/)
+})
+
 test('a loaded record can change the SQLite reads on the same mount',async t=>{
   let calls=0
   const run=await page(t,`export default function Sample({ui,tools,db,query}){

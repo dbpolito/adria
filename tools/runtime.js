@@ -15,9 +15,10 @@ function link(program){
   return template.replace("ADRIA_FILES",()=>"["+files.join(",")+"]").replace("ADRIA_PAGE",()=>code)
 }
 const byteSize=text=>new TextEncoder().encode(text).length
-async function runPage(source,bindings,dispatch){
+async function runPage(source,bindings,dispatch,replayTime){
   let frame={source,bindings:JSON.stringify(bindings),rerender:!!dispatch && !bindings.loadKey}
   for(let slot=0;slot<=24;slot++){
+    if(replayTime) frame.replayTime=replayTime
     const reply=await io("page",frame)
     if(reply.startsWith("!")) throw Error(reply.slice(1))
     if(!reply.startsWith("@")) return JSON.parse(reply)
@@ -107,7 +108,7 @@ async function render(line){
   async function evaluate(discover){
     const list=discover?await catalog(id):allowed
     return JSON.parse(await runPage(p.source,{inputJSON,cacheJSON:JSON.stringify([...p.cache]),loadKey:"",catalog:list},
-      action==="mount"?null:p.action))
+      action==="mount"?null:p.action,r.answers?.[0]?.query?.now))
   }
   let out=await evaluate(false)
   const discover=out.searched && !r.defer && !r.background

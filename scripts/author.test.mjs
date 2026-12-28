@@ -75,6 +75,25 @@ test('repeated find batches small tables, respects filters and invalidates on wr
   assert.equal(await read(),"AB false 0 64")
 })
 
+test('database replay preserves wall time through timestamped writes',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const source=`export default function Log({ui,db}){
+    const log=db.table("events")
+    const stamp=new Date().toISOString()
+    if(new Date(Date.UTC(2026,0,1)).getUTCFullYear()!==2026 || Date.parse(stamp)!==Date.now()) throw Error("Clock changed")
+    return ui.column(ui.button("Log").key("log").onClick(()=>{
+      log.insert({stamp})
+      if(log.find(1).stamp!==new Date().toISOString()) throw Error("Replay changed")
+    }),ui.text("Events "+log.count()))
+  }`
+  const files=[{path:'migrations/2026_12_28_000001_events.js',content:`export default function Events({schema}){
+    schema.create("events",t=>{t.id();t.string("stamp")})
+  }`}]
+  const {id}=await call("create_app",{source,files,revision:1})
+  const result=await call("simulate_action",{id,action:"onClick:log"})
+  assert.equal(result.widget.detail.column[1].text,"Events 1")
+})
+
 test('workflow checks conditional callbacks after each temporary state patch',async t=>{
   const {call}=await client(t,await workspace(t))
   const source=`export default function Flags({ui,state}){
