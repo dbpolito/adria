@@ -33,7 +33,6 @@ priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
     }
     if s.progress >= 0.38 { return }
     c.set_alpha(1.0 - ease(s.progress / 0.38))
-    group_links(s,cam,mut c)
     let r = std.num.clamp(z, 0.25, 1.6)
     halo(mut c, x, y, 108.0 * r, 108.0 * r, 0x846aff, 0.39)
     halo(mut c, x, y, 38.0 * r, 38.0 * r, 0x80baff, 0.7)

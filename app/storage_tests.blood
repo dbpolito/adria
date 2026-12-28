@@ -75,7 +75,7 @@ test "showcase fits six draggable constellations without regrouping after a move
             for i in 0..s.board.widgets.len() {
                 let w=s.board.widgets[i]
                 assert !w.group.is_empty()
-                if showcase_label(s.board,i) { headings+=1 }
+                if group_label(s.board,i) { headings+=1 }
                 for j in 0..i {
                     let other=s.board.widgets[j]
                     assert w.x!=other.x || w.y!=other.y

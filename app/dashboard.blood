@@ -130,7 +130,7 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
     if right < 0.0 || bottom < 0.0 || right - cw > cam.width || bottom - ch > cam.height { return }
     let picked=s.grouping.open && s.grouping.members.contains(w.id)
     let grouped=!w.group.is_empty()
-    let tone = if picked { kit.MINT } else if grouped { kit.LILAC } else { kit.tint(w.color) }
+    let tone = if picked { kit.MINT } else if grouped { group_tint(w.group) } else { kit.tint(w.color) }
     let fade = if s.flight == .Some(i) { (s.progress - 0.31) / 0.19 } else { s.progress / 0.38 }
     if fade >= 1.0 { return }
     let id = ui.key("root").child("slot-$i").child("widget")
@@ -145,7 +145,7 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
             opacity, clip_children: true, corners: .Squircle
             radius: if compact { 22.0 } else { 29.0 * scale }
             bg: .Some(ui.Color.from_rgb(tone, 0.003 + 0.029 * light))
-            border_w: if picked { 2.0 } else { 1.0 }, border: .Some(ui.Color.from_rgb(tone, if picked { 0.95 } else if grouped { 0.32+0.3*light } else { 0.016 + 0.13 * light }))
+            border_w: if picked { 2.0 } else { 1.0 }, border: .Some(ui.Color.from_rgb(tone, if picked { 0.95 } else if grouped { 0.18+0.22*light } else { 0.016 + 0.13 * light }))
             glass: .Surface
             glass_rim: .Some(ui.GlassRim {
                 glow: 0.001 + 0.014 * light, sheen: 0.018 + 0.16 * light
@@ -169,11 +169,11 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
             }
         }
     }
-    let show_group=grouped && (!s.showcase || s.grouping.open || showcase_label(s.board,i))
+    let show_group=grouped && (s.grouping.open || group_label(s.board,i))
     if !dot && s.flight.is_none() && (picked || show_group) && bottom-ch>20.0 {
         let label=if picked { "✓  Selected" } else { "✦  ${w.group}" }
         v.col("group-tag-$i",ui.Box { w:.Fixed(right),h:.Fixed(bottom-ch-4.0),align:.End,justify:.End }) { mut v =>
-            v.text("label",label,kit.font(mut v,11.0,if picked { kit.MINT } else { kit.LILAC },true))
+            v.text("label",label,kit.font(mut v,11.0,tone,true))
         }
     }
     // Paint above the preview without adding a second drag target.

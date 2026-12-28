@@ -10,6 +10,7 @@ priv struct Drop {
     tint: ui.Color
     strength: f32
     tilt: f32
+    fog: bool = false
 }
 
 priv fn drop(p: kit.Point, rx: f32, ry: f32, tint: u32, strength: f32, tilt: f32) -> Drop {
@@ -29,6 +30,17 @@ priv fn pools(s: State, cam: Camera) -> Vec<Drop> {
         let a = std.f32.sin(phase)
         let b = std.f32.cos(phase * 2.0)
         let size = window_size(w, z)
+        if !w.group.is_empty() {
+            // Overlap soft lobes beyond the glass edges. Summing them in
+            // the existing field gives neighboring cards a continuous wash.
+            if s.progress>=0.38 { continue }
+            let spread=std.num.clamp(113.0*s.camera.zoom,18.0,220.0)
+            let mist=drop(p,size.width*0.64+spread,size.height*0.65+spread,
+                group_tint(w.group),1.0-ease(s.progress/0.38),0.05*a)
+            mist.fog=true
+            drops.push(mist)
+            continue
+        }
         let rx = size.width * (0.92 + 0.04 * b)
         let ry = size.height * (1.02 + 0.06 * a)
         let color = kit.tint(w.color)
@@ -54,10 +66,12 @@ priv struct Sample {
     y: f32
     density: f32
     color: ui.Color
+    fog: f32 = 0.0
 }
 
 priv fn sample(drops: Vec<Drop>, x: f32, y: f32) -> Sample {
     let density: f32 = 0.0
+    let fog: f32 = 0.0
     let r: f32 = 0.0
     let g: f32 = 0.0
     let b: f32 = 0.0
@@ -66,7 +80,8 @@ priv fn sample(drops: Vec<Drop>, x: f32, y: f32) -> Sample {
         let v = (y - d.center.y) * d.inv_y + u * d.tilt
         let core = 1.0 - u * u - v * v
         if core <= 0.0 { continue }
-        let weight = d.strength * core * core * core
+        let weight = d.strength * core * core * (if d.fog { 1.0 } else { core })
+        if d.fog { fog+=weight }
         density += weight
         r += d.tint.r * weight
         g += d.tint.g * weight
@@ -74,12 +89,12 @@ priv fn sample(drops: Vec<Drop>, x: f32, y: f32) -> Sample {
     }
     let inv = 1.0 / std.num.max(density, 0.001)
     let color = ui.Color { r: r * inv, g: g * inv, b: b * inv, a: 1.0 }
-    Sample { x, y, density, color }
+    Sample { x, y, density, color, fog }
 }
 
 priv fn surface_color(p: Sample) -> ui.Color {
     let d = p.density
-    let strength = 0.027 * d / (0.38 + d)
+    let strength = 0.027 * d / (0.38 + d) + 0.065*p.fog/(0.55+p.fog)
     p.color.with_alpha(strength)
 }
 

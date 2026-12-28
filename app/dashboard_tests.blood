@@ -346,6 +346,21 @@ test "focus centers the clicked content and preserves the navigation camera" {
     assert restored.zoom == 0.57
 }
 
+test "constellation fog fills the gap and fades outside the group" {
+    let s=State { board:demo_board() }
+    for i in 0..2u64 {
+        s.board.widgets[i].group="Sales"
+        s.board.widgets[i].x=i.to_f32()*400.0-200.0
+        s.board.widgets[i].y=0.0
+        s.board.widgets[i].depth=0.5
+    }
+    let field=pools(s,s.camera)
+    assert sample(field,540.0,395.0).fog>0.0
+    assert sample(field,540.0,50.0).fog==0.0
+    s.progress=0.5
+    assert sample(pools(s,s.camera),540.0,395.0).fog==0.0
+}
+
 test "nearby drops join while separated drops leave a gap" {
     let left = drop(kit.Point {}, 100.0, 100.0, kit.MINT, 1.0, 0.0)
     let right = drop(kit.Point { x: 130.0 }, 100.0, 100.0, kit.LILAC, 1.0, 0.0)

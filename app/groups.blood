@@ -8,15 +8,21 @@ priv struct Grouping {
     error:str = ""
 }
 
-priv fn before_in_showcase(a:kit.Widget,b:kit.Widget) -> bool {
-    a.y<b.y || (a.y==b.y && a.x<b.x)
+// Derive the mist and heading color from the name so every client agrees.
+priv fn group_tint(name:str) -> u32 {
+    let palette=[0x94a5ffu32,0xea96c2,0x84dcf4,0x67dfcd,0xb097ff,0xffbb88,0x75adff,0x9bdaaa]
+    let key=0u64
+    for i in 0..name.len() { key=(key*31+name.byte(i).to_u64())%1001 }
+    palette[key%palette.len()]
 }
 
-// Show one heading above the top row of each showcase constellation.
-priv fn showcase_label(board:Board,i:u64) -> bool {
+// Show one heading above the top row of each constellation.
+priv fn group_label(board:Board,i:u64) -> bool {
     let w=board.widgets[i]
-    for other in board.widgets {
-        if other.group==w.group && before_in_showcase(other,w) { return false }
+    for j in 0..board.widgets.len() {
+        let other=board.widgets[j]
+        if other.group!=w.group { continue }
+        if other.y<w.y || (other.y==w.y && (other.x<w.x || (other.x==w.x && j<i))) { return false }
     }
     true
 }
@@ -108,49 +114,6 @@ priv fn move_group(mut s:State,i:u64,dx:f32,dy:f32) {
     }
     for w in mut s.board.widgets {
         if w.group==group { w.x+=x; w.y+=y }
-    }
-}
-
-// Fraction along a center-to-center line at which it leaves the card.
-priv fn group_edge(size:WindowSize,dx:f32,dy:f32) -> f32 {
-    std.num.min((size.width*0.5+3.0)/std.num.max(std.f32.abs(dx),0.001),
-                (size.height*0.5+3.0)/std.num.max(std.f32.abs(dy),0.001))
-}
-
-priv fn group_links(s:State,cam:Camera,mut c:ui.canvas.Ctx) {
-    for i in 0..s.board.widgets.len() {
-        let w=s.board.widgets[i]
-        if w.group.is_empty() { continue }
-        let p=project(cam,w)
-        let distance=1.0e20f32
-        let nearest:Option<u64>=.None
-        // Showcase source order differs from the visual order. Connect each
-        // card to an earlier neighbor in reading order to avoid skipping cards.
-        let limit=if s.showcase { s.board.widgets.len() } else { i }
-        for j in 0..limit {
-            let other=s.board.widgets[j]
-            if other.group!=w.group { continue }
-            if s.showcase && !before_in_showcase(other,w) { continue }
-            let q=project(cam,other)
-            let d=(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y)
-            if d<distance { distance=d; nearest=.Some(j) }
-        }
-        if nearest is .Some(j) {
-            let q=project(cam,s.board.widgets[j])
-            let dx=q.x-p.x
-            let dy=q.y-p.y
-            let start=group_edge(window_size(w,s.camera.zoom),dx,dy)
-            let end=1.0-group_edge(window_size(s.board.widgets[j],s.camera.zoom),dx,dy)
-            if end<=start { continue }
-            let a=kit.pt(p.x+dx*start,p.y+dy*start)
-            let b=kit.pt(p.x+dx*end,p.y+dy*end)
-            c.line(a,b,kit.stroke(kit.LILAC,0.5,1.5))
-            for t in [start,end] {
-                let x=p.x+dx*t
-                let y=p.y+dy*t
-                c.line(kit.pt(x,y),kit.pt(x+0.25,y),kit.stroke(kit.LILAC,0.9,5.0))
-            }
-        }
     }
 }
 
