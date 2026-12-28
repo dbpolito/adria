@@ -346,6 +346,25 @@ test "focus centers the clicked content and preserves the navigation camera" {
     assert restored.zoom == 0.57
 }
 
+test "constellation heading slides off the left edge without wrapping" {
+    let s=State { board:demo_board() }
+    s.board.widgets[0].group="Getting started"
+    s.board.widgets[0].x=0.0
+    s.board.widgets[0].y=0.0
+    s.camera.zoom=0.41
+    let scene=ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell=ui.FakeShell {}
+    let tag=ui.key("root").child("group-tag-0").child("label")
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let .Some(before)=scene.rect_of(tag) else { assert false; return }
+    s.camera.pan.x = -580.0
+    scene.invalidate()
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let .Some(after)=scene.rect_of(tag) else { assert false; return }
+    assert after.h==before.h && after.h<20.0 && after.y==before.y
+    assert after.x<0.0 && after.x+after.w>0.0 && after.x+after.w<40.0
+}
+
 test "constellation fog fills the gap and fades outside the group" {
     let s=State { board:demo_board() }
     for i in 0..2u64 {

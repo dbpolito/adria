@@ -174,7 +174,10 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
     if !dot && s.flight.is_none() && (picked || show_group) && bottom-ch>label_gap+16.0 {
         let label=if picked { "✓  Selected" } else { "✦  ${w.group}" }
         v.col("group-tag-$i",ui.Box { w:.Fixed(right),h:.Fixed(bottom-ch-label_gap),align:.End,justify:.End }) { mut v =>
-            v.text("label",label,kit.font(mut v,11.0,tone,true))
+            // `right` anchors the heading; it is not the available text width.
+            // Keep room for all 48 bytes of the name even at the viewport edge.
+            let style=v.style(ui.Style { color:.Some(kit.ink(tone)),font:ui.Font.aligned(11.0,ui.FACE_SEMIBOLD,.Right) })
+            v.text_box("label",label,.Fixed(640.0),.Hug,style)
         }
     }
     // Paint above the preview without adding a second drag target.
