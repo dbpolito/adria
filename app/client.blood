@@ -228,6 +228,10 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
             s.source="Disconnected"
             s.feedback=message.clone()
             s.notice=message.clone()
+            if client.prompting {
+                chat(mut s.ai,"Error",message)
+                s.palette=!s.ai.minimized
+            }
             if s.mcp.open { let _=mcp_failure(mut s,message) }
             client.prompting=false
             client.managing=false

@@ -1,5 +1,54 @@
 namespace adria
 
+test "Ask AI follows replies, respects scrollback and copies errors during a turn" {
+    let s=State { board:demo_board(),palette:true }
+    chat(mut s.ai,"You","Start here")
+    chat(mut s.ai,"Assistant","First reply")
+    let scene=ui.Scene.open<Msg>(512,850.0,780.0)
+    let shell=ui.FakeShell {}
+    let panel=ui.key("root").child("shade").child("palette")
+    let thread=panel.child("thread")
+    let bottom:Option<f32>=.None
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let .Some(user)=scene.rect_of(thread.child("user-0")) else { assert false; return }
+    let .Some(reply)=scene.rect_of(thread.child("body-1")) else { assert false; return }
+    assert reply.y>user.y
+    for _ in 0..34 { chat(mut s.ai,"Assistant","Another reply") }
+    s.palette=false
+    s.stage=.GenerateBoard
+    s.busy=true
+    chat(mut s.ai,"Tool failed","adria_validate_app: Invalid binding")
+    scene.invalidate()
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    sync_chat(mut s.ai,mut scene,mut bottom,std.perf.now_ns())
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let .Some(view)=scene.rect_of(thread) else { assert false; return }
+    let .Some(error)=scene.rect_of(thread.child("error-36")) else { assert false; return }
+    assert scene.scroll_of(thread)>0.0 && error.y+error.h<=view.y+view.h+1.0
+    let _=scene.eph.scroll_by(thread,-100.0,bottom ?? 0.0,std.perf.now_ns())
+    let y=scene.scroll_of(thread)
+    chat(mut s.ai,"Assistant","Retrying")
+    scene.invalidate()
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    sync_chat(mut s.ai,mut scene,mut bottom,std.perf.now_ns())
+    assert scene.scroll_of(thread)==y
+    let _=on(mut s,.ShowError(36),ui.Cmds.new<Msg>())
+    let _=on(mut s,.CopyDiagnostics,ui.Cmds.new<Msg>())
+    assert s.copy_source==.Some("adria_validate_app: Invalid binding")
+    let _=on(mut s,.Back,ui.Cmds.new<Msg>())
+    assert !s.cancel_agent && s.ai.picker.is_empty()
+}
+
+test "model search filters case insensitively and preserves the draft" {
+    let s=State { board:demo_board(),palette:true,prompt:"Keep this draft" }
+    s.ai.models=["first","provider/Second","other"]
+    let _=on(mut s,.AgentPicker("model"),ui.Cmds.new<Msg>())
+    let _=on(mut s,.SearchModels(" SECon "),ui.Cmds.new<Msg>())
+    assert matching_models(s.ai)==[1u64]
+    let _=on(mut s,.PickModel(1),ui.Cmds.new<Msg>())
+    assert s.ai.model=="provider/Second" && s.ai.picker.is_empty() && s.prompt=="Keep this draft"
+}
+
 test "diagnostics copy only the reviewed snapshot and accept prefixed UUID card keys" {
     let s=State { board:updated(toolkit_board(),"""
         {"update":"orders","detail":{"card":[{"text":"Private title"}],"key":"issue-12345678-1234-1234-1234-123456789abc"}}

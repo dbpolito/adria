@@ -41,6 +41,11 @@ priv fn report_script(mut s:State,app:str,loading:bool) {
     let worker=if s.tool_worker { "tools" } else { "local" }
     let outcome=if !s.feedback.is_empty() { "failed: ${error_summary(s.feedback,true)}" } else if loading { "loading" } else { "accepted" }
     record_event(mut s,"$worker $phase $app $outcome")
+    if !s.background_read && !s.feedback.is_empty() && !s.ai.messages.is_empty() {
+        let last=s.ai.messages[s.ai.messages.len()-1]
+        let text="$app: ${s.feedback}"
+        if last.role!="App error" || last.text!=text { chat(mut s.ai,"App error",text) }
+    }
 }
 
 priv fn diagnostic_report(s:State) -> str {

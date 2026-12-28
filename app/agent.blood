@@ -190,13 +190,13 @@ priv fn tool_diagnostic(update:std.json.Cursor) -> str fails { std.json.Bad } {
             let block=item.field("content")?
             if block.str_or("type","")?!="text" { continue }
             let text=block.field("text")?.as_str()?.trim()
-            if !text.is_empty() { return agent_tail(text,500) }
+            if !text.is_empty() { return agent_tail(text,8000) }
         }
     }
     if update.opt_field("rawOutput")? is .Some(output) {
         if output.opt_field("error")? is .Some(error) {
             let message=error.as_str() ?? error.str_or("message","")?
-            return agent_tail(message,500)
+            return agent_tail(message,8000)
         }
     }
     ""
@@ -277,7 +277,7 @@ priv fn agent_event(mut s:State,mut run:AgentRun,line:str) fails { std.json.Bad 
     if event.opt_field("error")? is .Some(error) {
         let message=error.str_or("message","Request failed")?
         run.error=if error.i64_or("code",0)? == -32000 { "Sign in to ${s.ai.names[s.ai.index]} outside Adria, then retry." }
-            else { agent_tail("${run.method}: $message",260) }
+            else { agent_tail("${run.method}: $message",8000) }
         return
     }
     let data=event.field("result")?
@@ -340,11 +340,11 @@ priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
         s.ai.undo_revision=s.revision
         s.ai.changes=turn_changes(s,run.backup) ?? "See the checkpoint for the previous workspace."
     }
-    chat(mut s.ai,"Result",if !run.error.is_empty() || run.answer.is_empty() { s.notice.clone() }
-        else if saved { "Saved revision ${s.revision}" } else { "No changes saved." })
+    if !run.error.is_empty() { chat(mut s.ai,"Error",run.error) }
+    chat(mut s.ai,"Result",if saved { "Saved revision ${s.revision}" } else { "No changes saved." })
     s.palette=!s.ai.minimized
     if s.selected.is_some() { s.feedback=s.notice.clone() }
-    s.prompt=if saved { "" } else { s.request.clone() }
+    s.prompt=""
     if !run.error.is_empty() {
         cleanup_agent(run)
         run=AgentRun {}
@@ -373,6 +373,8 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
             s.busy=false
             run.started=0
             s.notice="Save local edits before starting the agent."
+            s.palette=true
+            chat(mut s.ai,"Error",s.notice)
             return true
         }
         run.backup=if s.ai.readonly { "" } else { checkpoint(s) catch { _ => {
@@ -381,6 +383,7 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
             run.started=0
             s.palette=true
             s.notice="Cannot create a checkpoint. Check free space and workspace permissions."
+            chat(mut s.ai,"Error",s.notice)
             return true
         } } }
         if pending.is_some() { acp_prompt(s,mut run) }

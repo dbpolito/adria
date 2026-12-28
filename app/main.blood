@@ -8,6 +8,8 @@ priv struct Assistant {
     commands:Vec<Vec<str>> = [["opencode","acp"],["codex-acp"],["claude-agent-acp"],["gemini","--acp"]]
     index:u64 = 0
     picker:str = ""
+    model_query:str = ""
+    follow_chat:bool = false
     reset:bool = false
     models:Vec<str> = []
     model:str = ""
@@ -158,6 +160,8 @@ priv enum Msg {
     AgentPicker(str)
     PickAgent(u64)
     PickModel(u64)
+    SearchModels(str)
+    ShowError(u64)
     NewChat
     ToggleChat
     ToggleAccess
@@ -185,6 +189,7 @@ priv enum Msg {
 priv fn reset_chat(mut s:State) {
     s.ai.reset=true
     s.ai.picker=""
+    s.ai.model_query=""
     s.ai.models.clear()
     s.ai.model=""
     s.ai.messages.clear()
@@ -196,6 +201,20 @@ priv fn reset_chat(mut s:State) {
 }
 
 priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    // A failed tool can be inspected while the rest of the turn is streaming.
+    if msg is .ShowError(i) && i<s.ai.messages.len() {
+        let line=s.ai.messages[i]
+        if chat_error(line.role) {
+            s.diagnostics.preview=line.text.clone()
+            s.diagnostics.status=""
+            s.ai.picker="error"
+        }
+        return move cmds
+    }
+    if s.ai.picker=="error" {
+        if msg is .Back { s.ai.picker=""; return move cmds }
+        if msg is .CopyDiagnostics { s.copy_source=.Some(s.diagnostics.preview.clone()); return move cmds }
+    }
     if s.busy && s.stage is .GenerateBoard {
         if msg is .ToggleChat || msg is .Palette { s.ai.minimized=!s.ai.minimized }
         if msg is .ToggleChanges { s.ai.expanded=!s.ai.expanded }
@@ -444,6 +463,10 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .Permission(_) => ()
         .AgentPicker(kind) => {
+            if kind=="model" {
+                s.ai.model_query=""
+                cmds.focus(ui.key("root").child("shade").child("palette").child("model-search"))
+            }
             if kind=="diagnostics" {
                 s.diagnostics.preview=diagnostic_report(s)
                 s.diagnostics.status=""
@@ -482,7 +505,10 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .PickModel(i) => {
             s.ai.picker=""
             if i<s.ai.models.len() { s.ai.model=s.ai.models[i].clone() }
+            cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
         }
+        .SearchModels(query) => s.ai.model_query=move query
+        .ShowError(_) => ()
         .Palette => {
             s.ai.picker=""
             s.palette = !s.palette
@@ -535,6 +561,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 return move cmds
             }
             s.request = move request
+            s.ai.follow_chat=true
             s.ai.minimized=false
             s.ai.expanded=false
             chat(mut s.ai,"You",s.request)
@@ -733,6 +760,7 @@ pub fn main() -> u8 {
         let manager: Option<std.sys.IoChild> = .None
         let other: Option<State> = .None
         let scrolls = Map.new<str,f32>()
+        let chat_bottom:Option<f32>=.None
         let page = ""
         let announced = ""
         let running = true
@@ -797,6 +825,7 @@ pub fn main() -> u8 {
             if state.inspect || !state.gallery.is_empty() { sync_source_scroll(mut state,mut scene) }
             if sync_popovers(mut state,scene) { scene.invalidate() }
             let frame = scene.step_host_with(state, mut window, draw)
+            sync_chat(mut state.ai,mut scene,mut chat_bottom,now)
             if !(frame is .Idle) || window.has_pending_submit() {
                 let _ = window.present(mut scene, frame, scene.wants_frame())
                 let notice = latest_notice(state)
@@ -820,7 +849,7 @@ pub fn main() -> u8 {
             }
             if std.mem.replace(mut state.copy_source,.None) is .Some(text) {
                 let copied=window.clipboard_write(text)
-                if state.palette && state.ai.picker=="diagnostics" {
+                if state.ai.picker=="error" || (state.palette && state.ai.picker=="diagnostics") {
                     state.diagnostics.status=if copied { "Copied to clipboard" } else { "Copy failed" }
                 } else { state.feedback=if copied { "Copied to clipboard" } else { "Could not copy source." } }
                 scene.invalidate()

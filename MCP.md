@@ -82,9 +82,14 @@ the client setup above if you only use Ask AI.
    in `~/.adria/selected-agent`.
 3. Try “Add a linked settings page to this app and validate both pages.”
    The focused page tells the agent where to start. It can edit the whole workspace.
-4. Reopen Ask AI to continue the conversation. **Change model** appears
+4. Reopen Ask AI to continue the conversation. The model selector appears
    after session setup if the agent advertises multiple models through ACP
    config options. Selection applies to your next prompt.
+
+Click the current model to search the list. New messages appear at the bottom.
+Scroll up to read earlier replies without following new messages. Choose **View
+error** on a failed call to review the error, then **Copy error** to share it.
+Check the text for private information first.
 
 To share a failure from the standalone desktop app, open **Ask AI → Diagnostics**
 after the turn finishes. Review the report and click **Copy diagnostics**.

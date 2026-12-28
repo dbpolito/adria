@@ -131,7 +131,7 @@ function controls(){
   const style=document.createElement('style')
   style.textContent=`
     #server {position:fixed;bottom:14px;right:14px}
-    #server,dialog button,dialog input {color:inherit;background:#21243a;border:1px solid #464861;border-radius:9px;padding:9px 12px;font:inherit}
+    #server,dialog button,dialog input,dialog select {color:inherit;background:#21243a;border:1px solid #464861;border-radius:9px;padding:9px 12px;font:inherit}
     #server,dialog button {cursor:pointer}
     dialog {color:#ececfa;background:#111424;border:1px solid #383953;border-radius:16px;width:min(510px,85vw);padding:20px}
     dialog::backdrop {background:#03040b88}
@@ -139,11 +139,15 @@ function controls(){
     dialog input {flex:1;min-width:100px}
     dialog p {white-space:pre-wrap;overflow-wrap:anywhere}
     dialog article {max-height:48vh;overflow:auto}
+    dialog .user-message {margin-left:12%;background:#353051;padding:10px 14px;border-radius:12px}
+    dialog details {background:#39242c;padding:10px;border-radius:8px;margin:8px 0}
+    dialog summary {color:#ffa5af;cursor:pointer}
+    dialog select {max-width:100%}
     dialog button:hover,#server:hover {background:#373451}
     #error {z-index:10;pointer-events:none}`
   const dialog=document.createElement('dialog')
-  dialog.innerHTML=`<nav></nav><article></article><p role="status"></p><form></form>`
-  const [nav,list,status,form]=dialog.children
+  dialog.innerHTML=`<nav></nav><section></section><article></article><p role="status"></p><form></form>`
+  const [nav,options,list,status,form]=dialog.children
   function button(parent,label,run){
     const el=document.createElement('button')
     el.textContent=label
@@ -156,15 +160,20 @@ function controls(){
     const el=document.createElement('p')
     el.textContent=text
     list.append(el)
+    return el
   }
-  let tab,timeout,model
+  let tab,timeout,model,follow=true
   async function show(name){
     clearTimeout(timeout)
     tab=name
     const data=await api(name)
     if(tab!==name || !dialog.open) return
+    const top=list.scrollTop
+    const pinned=follow || list.scrollHeight-list.clientHeight-top<8
+    const expanded=new Set([...list.querySelectorAll('details[open] p')].map(el=>el.textContent))
+    options.replaceChildren()
     list.replaceChildren()
-    status.textContent=data.status||data.notice||''
+    status.textContent=name==='session' && data.messages.length ? '' : data.status||data.notice||''
     const send=async (path,body)=>{await api(path,body); await show(name)}
     if(name==='session'){
       model=data.model
@@ -178,19 +187,52 @@ function controls(){
           const select=document.createElement('select')
           for(const name of values) select.add(new Option(name,name,false,name===value))
           select.onchange=()=>Promise.resolve(change(select.value)).catch(e=>status.textContent=e.message)
-          list.append(select)
+          select.setAttribute('aria-label',values===data.models?'Model':'Agent')
+          if(values===data.models){
+            const search=document.createElement('input')
+            search.type='search'
+            search.placeholder='Search models…'
+            search.oninput=()=>{
+              const query=search.value.trim().toLowerCase()
+              select.replaceChildren()
+              for(const id of values.filter(id=>id.toLowerCase().includes(query)))
+                select.add(new Option(id,id,false,id===model))
+              select.disabled=!select.length
+              if(select.disabled) select.add(new Option('No matching models'))
+              else model=select.value
+            }
+            options.append(search)
+          }
+          options.append(select)
         }
-        button(list,data.readonly?'Read only':'Can edit',()=>reset({readonly:!data.readonly}))
-        button(list,'New chat',()=>reset({}))
-        if(data.undo===current.revision) button(list,'Undo',()=>send('session/undo',{revision:data.undo}))
+        button(options,data.readonly?'Read only':'Can edit',()=>reset({readonly:!data.readonly}))
+        button(options,'New chat',()=>reset({}))
+        if(data.undo===current.revision) button(options,'Undo',()=>send('session/undo',{revision:data.undo}))
       }
-      for(const {role,text} of data.messages) line(`${role}: ${text}`)
+      for(const {role,text} of data.messages){
+        if(role==='Error'||role==='Tool failed'||role==='App error'){
+          const detail=document.createElement('details')
+          const summary=document.createElement('summary')
+          summary.textContent=`${role} · View error`
+          const body=document.createElement('p')
+          body.textContent=text
+          detail.open=expanded.has(text)
+          detail.append(summary,body)
+          button(detail,'Copy error',async()=>{
+            await navigator.clipboard.writeText(text)
+            status.textContent='Error copied'
+          })
+          list.append(detail)
+        }else if(role==='You') line(text).className='user-message'
+        else line(role==='Assistant'?text:`${role}: ${text}`)
+      }
       if(data.permission){
         line(data.permission)
         for(const allow of [true,false]) button(list,allow?'Allow once':'Deny',()=>send('session/permission',{allow}))
       }
-      if(data.busy) button(list,'Cancel',()=>send('session/cancel',{}))
-      list.scrollTop=list.scrollHeight
+      if(data.busy) button(options,'Cancel',()=>send('session/cancel',{}))
+      list.scrollTop=pinned?list.scrollHeight:top
+      follow=false
     }else if(name==='connections'){
       for(const row of data.report.rows){
         line(`${row.name} · ${row.kind} · ${row.access} · ${row.read.length+row.write.length} tools`)
@@ -214,6 +256,7 @@ function controls(){
     if(data.busy || data.pending) timeout=setTimeout(()=>show(name).catch(e=>status.textContent=e.message),500)
   }
   function open(name){
+    follow=true
     if(!dialog.open) dialog.showModal()
     form.replaceChildren()
     if(name==='session' || name==='connections'){
@@ -223,7 +266,10 @@ function controls(){
       form.onsubmit=async event=>{
         event.preventDefault()
         try{
-          if(agent) await api('session/prompt',{revision:current.revision,prompt:form[0].value,id:selected,model})
+          if(agent) {
+            await api('session/prompt',{revision:current.revision,prompt:form[0].value,id:selected,model})
+            follow=true
+          }
           else await api(name,{op:'add',kind:'remote',name:form[0].value,address:form[1].value})
           form.reset()
           await show(name)
