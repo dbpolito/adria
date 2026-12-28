@@ -58,11 +58,6 @@ priv fn next_cron(input:str) -> i64 fails { std.json.Bad,kit.InvalidBoard } {
     next/1_000_000_000
 }
 
-priv fn tool_hash(text:str) -> str {
-    let data:[u8] = text
-    std.enc.hex_str(std.crypto.sha256(data))
-}
-
 // A trusted config may contain headers and command arguments. Replace it
 // atomically without briefly creating a world-readable copy.
 priv fn save_tools(file:str,text:str) needs { std.sys.Fs,std.sys.Random }
@@ -343,6 +338,12 @@ priv fn tools_loop(boot:ToolBoot,dir:str,pipe:ToolPipe,environment:std.sys.EnvMa
             } catch { std.sys.IoError { .. } | std.os.Errno { .. } => { failed=true; value="Could not save server settings." } }
         } else if op == "env" {
             value = environment.get(input) ?? ""
+        } else if op=="query_cache" && boot.mode=="--worker" {
+            if dir!="/.adria" && !boot.learn && (environment.get("ADRIA_QUERY_CACHE") ?? "")=="1" {
+                value=query_cache(dir,input) catch {
+                    _ => { std.sys.Stdio.eprintln("Adria query cache unavailable; using memory only."); "" }
+                }
+            }
         } else if op == "auth" && dir!="/.adria" {
             value = try {
                 let store=environment.get("ADRIA_CREDENTIAL_STORE") ?? "sqlite"

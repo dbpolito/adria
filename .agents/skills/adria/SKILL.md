@@ -235,6 +235,11 @@ Extract the array in the loader. Keep manual refresh outside this helper.
 3. In the page, use `query(key, async () => …)` for granted reads. Include
    filters in the key. Handle unavailable tools, loading, errors and empty
    results. Refresh with `result.refresh()`. Keep SQLite outside the loader.
+   For bounded reuse, set `cacheFor:900` (seconds, up to 86400). Include
+   account and cursor in the key. `ui.queryView` shows stale data with a
+   warning and Retry on temporary failures. Persistence requires the owner's
+   `ADRIA_QUERY_CACHE=1` and stores unencrypted results on the host. Leave
+   sensitive reads memory-only unless the owner authorizes retention.
    For requested periodic reads, pass `{every:60,notify:true}` as the third
    argument to `query` for a minute interval with in-app change notices.
    Add `background:true` for unfocused apps, or use

@@ -278,7 +278,7 @@ export const defaults = {
 
 `ui.queryView(result, render, empty = "No records")`
 
-Pass a query result or null for a missing connection. Shows loading, an error with Retry (result.refresh), or empty text/component for null data and empty arrays. Calls render(data) for populated results, including cached data during refresh. Extract arrays in the loader. Use granted reads only.
+Pass a query result or null for a missing connection. Shows loading, an error with Retry (result.refresh), or empty text/component for null data and empty arrays. Calls render(data) for populated results, including cached data during refresh. With cacheFor in seconds, a temporary failure can return stale data with a warning and Retry. Extract arrays in the loader. Use granted reads only.
 
 ```js
 export default function QueryViewExample({ui, state, literal}) {

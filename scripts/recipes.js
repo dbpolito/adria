@@ -467,8 +467,12 @@ ui.formatCents=(cents,symbol="$")=>{
 }
 ui.queryView=(result,render,empty="No records")=>{
   if(!result) return ui.callout("Connection unavailable").tone("warning")
-  if(result.error) return ui.column(ui.callout(safe(result.error)).tone("error"),
-    ui.button("Retry").onClick(()=>result.refresh()))
+  if(result.error) {
+    const stale=result.stale && result.data!=null
+    return ui.column(ui.callout(safe((stale?"Showing cached data. ":"")+result.error)).tone(stale?"warning":"error"),
+      ui.button("Retry").onClick(()=>result.refresh()),
+      stale?ui.queryView({data:result.data},render,empty):null)
+  }
   if(result.loading && result.data===undefined) return ui.skeleton(true)
   if(result.data==null || Array.isArray(result.data) && !result.data.length)
     return isComponent(empty)?empty:ui.emptyState(empty,"")
@@ -547,8 +551,9 @@ ui.tableColumn = field => {
 // Row and bulk callbacks use source records, even after a native sort or filter.
 ui.resourceTable = (rows,columns,options={}) => {
   if(rows?.refresh && typeof rows.refresh==="function") {
+    if(rows.stale && Array.isArray(rows.data)) return ui.queryView(rows,data=>ui.resourceTable(data,columns,options))
     if(rows.error) return ui.callout(safe(rows.error)).tone("error")
-    if(rows.loading) return ui.skeleton(true)
+    if(rows.loading && rows.data===undefined) return ui.skeleton(true)
     rows=rows.data
   }
   if(options.loading) return ui.skeleton(true)

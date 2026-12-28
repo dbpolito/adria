@@ -33,6 +33,7 @@ priv fn component_catalog() -> str {
         // @adria-main
         return NotesList({ui,db,literal})
         Verify connected pages with synthetic query fixtures on validate_app, render_app and simulate_action. See get_guide integrations. Omit fixtures on saves.
+        For bounded reuse use query(key,loader,{cacheFor:900}) in seconds, up to 86400. Include filters, account and cursor in keys. ui.queryView handles stale results with Retry. Persistence requires ADRIA_QUERY_CACHE=1 and stores unencrypted results on the host; avoid sensitive data without permission.
         Preview temporary state with render_app({id,state}) or screenshot_app({id,state,light:true,scrollY:600}).
         Find patterns with get_patterns and suggest_components. Review edits with preview_changes. Check saved pages with inspect_component, audit_app, measure_app and test_workflow for multi-step actions.
         After editing a page, render it and audit at 390×844 and 1280×900. Check that records and primary actions are easy to reach. Exercise the requested change and a previously working path with test_workflow using rendered callback keys and synthetic fixtures. Repair reproducible regressions within scope and repeat the failed checks. Report remaining failures. Never run a real external write as a test.

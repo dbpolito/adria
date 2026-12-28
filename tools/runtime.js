@@ -52,6 +52,45 @@ async function runPage(source,bindings,dispatch,replayTime){
 }
 
 const pages=new Map()
+// The page VM never receives the scope or credential material. Local
+// commands may choose an account independently, so keep them memory-only.
+async function cacheScope(page,id,allowed){
+  if(!page.workspace || embedded || await io("env","ADRIA_QUERY_CACHE")!=="1") return ""
+  const identity=[file,config,page.workspace,id,page.program]
+  for(const {names:[ns,name]} of allowed){
+    const entry=api[ns]?.[name]??servers[ns]
+    if(!entry || entry.type==="local") return ""
+    if(!api[ns]?.[name] && oauth(entry)){
+      const session=await credentials(ns,"get")
+      if(!session?.access_token) return ""
+      identity.push(session.access_token)
+    }else identity.push(await expand(entry.headers))
+  }
+  return await io("challenge",JSON.stringify(identity))
+}
+function remember(page,key,item){
+  if(!page.cache.has(key) && page.cache.size>=16) page.cache.delete([...page.cache.keys()][0])
+  page.cache.set(key,item)
+}
+async function restore(page,id,allowed,out,now){
+  if(page.scope===undefined){
+    try{page.scope=await cacheScope(page,id,allowed)}catch{page.scope=""}
+  }
+  if(!page.scope) return false
+  let restored=false
+  for(const [key,ttl] of out.lifetimes){
+    if(page.cache.has(key) || page.pending.has(key) || out.refresh.includes(key)) continue
+    const data=await io("query_cache",{scope:page.scope,key,ttl})
+    if(!data) continue
+    try{
+      const entry=JSON.parse(data)
+      if(!Number.isInteger(entry.received) || entry.received>now || !own(entry,"data")) continue
+      remember(page,key,{data:entry.data,received:entry.received,ttl})
+      restored=true
+    }catch{} // An unreadable entry is a miss, never a failed mount.
+  }
+  return restored
+}
 let ticket=0
 const jobs=new Map()
 async function runLoader(line){
@@ -74,9 +113,9 @@ async function collect(wait){
     const result=await io("collect",wait?"wait":"")
     if(!result) break
     const {ticket,item}=JSON.parse(result)
-    const {page,key,previous}=jobs.get(ticket)
+    const {page,key,previous,ttl,old}=jobs.get(ticket)
     jobs.delete(ticket)
-    if(page.pending.get(key)!==ticket) continue
+    if(page.pending.get(key)!==ticket || pages.get(page.id)!==page) continue
     page.pending.delete(key)
     if(own(item,"data") && item.notification!==undefined) {
       page.notice={key,message:item.notification}
@@ -84,8 +123,17 @@ async function collect(wait){
     }
     if(previous!==undefined && own(item,"data") && JSON.stringify(item.data)!==previous) page.changed.add(key)
     if(previous!==undefined && !own(item,"data")) item.previous=previous
-    if(page.cache.size>=16) page.cache.delete([...page.cache.keys()][0])
-    page.cache.set(key,{...item,received:Number(await io("now"))})
+    const now=Number(await io("now"))
+    const transient=/^(?:Error: )?(?:HTTP request failed|(?:MCP )?HTTP (?:429|5\d\d)\b)/.test(item.error??"")
+    if(ttl && transient && old && own(old,"data") && now>=old.received && now<old.received+ttl){
+      remember(page,key,{...item,data:old.data,received:old.received,attempted:now,stale:true,ttl})
+    }else{
+      remember(page,key,{...item,received:now,ttl})
+    }
+    if(ttl && page.scope){
+      if(own(item,"data")) await io("query_cache",{scope:page.scope,key,ttl,value:JSON.stringify(item.data)})
+      else if(!transient) await io("query_cache",{scope:page.scope,key,ttl:0})
+    }
   }
 }
 async function render(line){
@@ -96,7 +144,8 @@ async function render(line){
   if(r.catalog) return "#"+JSON.stringify(await catalog(id))
   const program=r.widgets.find(w=>w.id===id).program
   check(program.trim().startsWith("export default function") && !r.resultField,"Expected a connected page")
-  if(pages.get(id)?.program!==program) pages.set(id,{program,source:link(program),cache:new Map(),pending:new Map(),changed:new Set()})
+  if(pages.get(id)?.program!==program || pages.get(id)?.workspace!==r.cacheScope)
+    pages.set(id,{id,workspace:r.cacheScope,program,source:link(program),cache:new Map(),pending:new Map(),changed:new Set()})
   const p=pages.get(id)
   const action=r.action
   if(!r.answers?.length || !p.action){
@@ -110,20 +159,37 @@ async function render(line){
     return JSON.parse(await runPage(p.source,{inputJSON,cacheJSON:JSON.stringify([...p.cache]),loadKey:"",catalog:list},
       action==="mount"?null:p.action,r.answers?.[0]?.query?.now))
   }
+  const now=Number(await io("now"))
+  if(action==="mount") for(const [key,item] of p.cache){
+    if(item.ttl && !p.pending.has(key) && (item.received>now || item.received+item.ttl<=now)) p.cache.delete(key)
+  }
   let out=await evaluate(false)
   const discover=out.searched && !r.defer && !r.background
   if(discover) out=await evaluate(true)
   if(out.request) return "@"+JSON.stringify(out.request)
+  check(out.keys.length<=8,"Use at most eight queries per page")
+  if(action==="mount" && out.lifetimes.length && await restore(p,id,allowed,out,now)){
+    out=await evaluate(discover)
+    if(out.request) return "@"+JSON.stringify(out.request)
+  }
+  const ttlByKey=new Map(out.lifetimes)
   // A conditional query can disappear while its host request is in flight.
   // Release its ticket so a late completion cannot populate the new view.
   if(!r.background) for(const key of [...p.pending.keys()]){
-    if(!out.keys.includes(key)) p.pending.delete(key)
+    if(!out.keys.includes(key)){
+      p.pending.delete(key)
+      if(p.cache.get(key)?.refreshing) p.cache.delete(key)
+    }
   }
-  if(!r.background) for(const key of out.refresh){p.cache.delete(key);p.pending.delete(key)}
+  if(!r.background) for(const key of out.refresh){
+    const old=p.cache.get(key)
+    if(ttlByKey.has(key) && old && own(old,"data")) old.refreshing=true
+    else p.cache.delete(key)
+    p.pending.delete(key)
+  }
   check(out.keys.length<=8,"Use at most eight queries per page")
   let loading=r.defer && out.searched
   let delay=0
-  const now=out.schedules.length?Number(await io("now")):0
   const expired=new Map()
   const background=new Set()
   for(const [key,{every,cron,background:enabled}] of out.schedules){
@@ -133,31 +199,32 @@ async function render(line){
     let remaining
     if(cron){
       check(typeof cron==="string" && cron.length<=128 && cron.trim().split(/\s+/).length===5,"Expected five UTC cron fields")
-      const next=Number(await io("cron",{expression:cron,after:item?.received??now}))
+      const next=Number(await io("cron",{expression:cron,after:item?.attempted??item?.received??now}))
       // Recheck wall time after suspend or a clock change.
       remaining=Math.min(60,next-now)
     }else{
       check(Number.isInteger(every) && every>=10 && every<=86400,"Invalid query interval")
-      remaining=item?Math.min(every,item.received+every-now):every
+      remaining=item?Math.min(every,(item.attempted??item.received)+every-now):every
     }
     if(!item) continue
     if(remaining<=0 && !r.defer && action==="mount" && jobs.size<8) {
       expired.set(key,item)
-      p.cache.delete(key)
+      if(ttlByKey.has(key)) item.refreshing=true
+      else p.cache.delete(key)
     }
     else delay=delay?Math.min(Math.max(1,remaining),delay):Math.max(1,remaining)
   }
   for(const key of out.keys){
     if(r.background && !background.has(key)) continue
-    if(p.cache.has(key)) continue
+    if(p.cache.has(key) && !p.cache.get(key).refreshing) continue
     loading=true
     if(r.defer || action!=="mount" || p.pending.has(key) || jobs.size>=8) continue
     ticket++
     await io("enqueue",{ticket,id,source:p.source,inputJSON,loadKey:key,cacheJSON:JSON.stringify([...p.cache])})
     p.pending.set(key,ticket)
-    const old=expired.get(key)
-    const previous=out.notifications.includes(key)?old?.previous??JSON.stringify(old?.data):undefined
-    jobs.set(ticket,{page:p,key,previous})
+    const old=expired.get(key)??p.cache.get(key)
+    const previous=out.notifications.includes(key) && expired.has(key)?old?.previous??JSON.stringify(old?.data):undefined
+    jobs.set(ticket,{page:p,key,previous,ttl:ttlByKey.get(key),old})
   }
   if(loading && r.wait){
     await collect(true)

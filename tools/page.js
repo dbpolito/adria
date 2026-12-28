@@ -22,10 +22,15 @@ function search(options={}){
 }
 const loaders=new Map(), refresh=new Set(), schedules=new Map(), notifications=new Set()
 const cached=new Map(JSON.parse(cacheJSON))
-function query(key,load,{every=0,cron="",background=!!cron,notify=false}={}){
+const lifetimes=new Map()
+function query(key,load,{every=0,cron="",background=!!cron,notify=false,cacheFor=0}={}){
   if(typeof key!=="string" || !key || key.length>256 || typeof load!=="function")
     throw Error("Use query(name, async loader)")
   loaders.set(key,load)
+  if(!Number.isInteger(cacheFor) || cacheFor<0 || cacheFor>86400)
+    throw Error("Use cacheFor in whole seconds from 0 to 86400")
+  if(cacheFor) lifetimes.set(key,cacheFor)
+  else lifetimes.delete(key)
   if(every!==0 && (!Number.isInteger(every) || every<10 || every>86400))
     throw Error("Use a query interval of 10–86400 seconds")
   if(typeof cron!=="string" || cron.length>128 || (cron && every))
@@ -37,7 +42,8 @@ function query(key,load,{every=0,cron="",background=!!cron,notify=false}={}){
   if(notify===true) notifications.add(key)
   else notifications.delete(key)
   const item=cached.get(key)
-  return {loading:!item || refresh.has(key),data:item?.data,error:item?.error,
+  return {loading:!item || !!item.refreshing || refresh.has(key),data:item?.data,error:item?.error,
+    stale:!!item?.stale,receivedAt:item?.data===undefined?undefined:item.received,
     refresh:()=>refresh.add(key)}
 }
 try {
@@ -48,7 +54,7 @@ try {
       if(!active || !loadKey) throw Error("Use notify inside an action or query loader")
       notification=message
     },
-    beforeRender:()=>{active=false;loaders.clear();schedules.clear();notifications.clear()},beforeAction:()=>{active=true}})
+    beforeRender:()=>{active=false;loaders.clear();schedules.clear();notifications.clear();lifetimes.clear()},beforeAction:()=>{active=true}})
   if(loadKey){
     const load=loaders.get(loadKey)
     if(!load) throw Error("Query disappeared")
@@ -56,7 +62,7 @@ try {
     const data=await load()
     return JSON.stringify({data,notification})
   }
-  return JSON.stringify({patches,keys:[...loaders.keys()],refresh:[...refresh],schedules:[...schedules],notifications:[...notifications],searched})
+  return JSON.stringify({patches,keys:[...loaders.keys()],refresh:[...refresh],lifetimes:[...lifetimes],schedules:[...schedules],notifications:[...notifications],searched})
 } catch(e){
   if(e?.discover) return JSON.stringify({discover:true})
   if(e?.request) return JSON.stringify({request:e.request})

@@ -399,6 +399,40 @@ numeric Retry-After interval (1–86400 seconds, default 60 for other values).
 Refresh after the cooldown or wait for the next scheduled read. Writes
 are never automatically retried. Use independent queries for partial results.
 
+#### Keeping successful reads across restarts
+
+Set `cacheFor` to a whole number of seconds from 1 to 86400. Adria checks
+expiry on mount. Use `every` or `cron` for periodic refresh. `cacheFor:0`
+(the default) uses the original in-memory behavior without time expiry.
+
+```js
+const orders = query("orders:"+state.region,
+  () => tools.inventory.list({region:state.region}),
+  {every:60, cacheFor:900})
+return ui.queryView(orders, rows =>
+  ui.resourceTable(rows,[ui.tableColumn("name")]))
+```
+
+Include all filters, cursors and account choices in the key. During a
+refresh, the last successful value remains available. `receivedAt` is its
+Unix timestamp in seconds. On a network failure, HTTP 429 or 5xx within
+the lifetime, `stale` is true and `error` explains the failure. `ui.queryView`
+shows a warning, Retry and the previous data. Authentication failures
+discard the cached result. Never use stale data as authorization to write.
+
+The workspace owner must also start Adria with `ADRIA_QUERY_CACHE=1`
+to persist eligible results. This applies to saved workspaces using REST
+or remote MCP. Apps with local command grants stay memory-only. A different
+workspace, app, source, query key, configuration or credential selects a
+different cache entry. OAuth token rotation can cause a miss.
+
+Successful results are stored **unencrypted** in `~/.adria/query-cache.sqlite`
+on the host. Use only for data you may retain locally. Up to 128 results
+of at most 256 KiB each are kept. Expired entries are ignored and pruned
+on subsequent writes. Stop Adria before deleting this file to clear all
+saved query results. Disabling the environment setting stops disk access
+without deleting existing entries. Offline MCP fixtures bypass this cache.
+
 Writes require a confirmed click, submit or card/list move. Confirmation authorizes the
 handler, which may call several granted tools. SQLite replay reuses tool
 results for that interaction. A remote write cannot roll back if a later

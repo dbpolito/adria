@@ -306,6 +306,8 @@ values for alignment, color, spacing and grid columns.
 Check live services in the desktop. With `list_connections` and `describe_tool`,
 omit `id` to inspect default grants for a future app. Supply a saved ID to
 check its effective grants. Tool paths use `server.tool` without a `tools.` prefix.
+Offline fixtures bypass persistent query results. For live reads see
+`get_guide({topic:"integrations"})` for `cacheFor`, stale data and retry.
 
 ## Trust and permissions
 

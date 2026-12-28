@@ -67,7 +67,10 @@ The native client accepts HTTP on 127.0.0.1 and HTTPS for remote hosts.
   running unattended. A client cannot install a local command through the API.
 - **Server → Jobs** pauses or resumes scheduled background reads. Schedules
   are discovered on mount. The running server owns the timers and query cache.
-  A restart rebuilds them; missed runs are not replayed.
+  A restart rebuilds timers; missed runs are not replayed. To allow saved
+  reads across restarts, set `ADRIA_QUERY_CACHE=1` on the server and use
+  `cacheFor` on eligible queries. Results are unencrypted in the server
+  user's `~/.adria/query-cache.sqlite`. See [cache settings](APPLICATIONS.md#keeping-successful-reads-across-restarts).
 - **Server → Ask AI** uses agents installed on the server. Clients share one
   conversation, permission prompts and cancellation. The server keeps its
   conversation in memory. Configure commands in the server user's

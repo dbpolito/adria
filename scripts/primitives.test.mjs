@@ -52,6 +52,11 @@ test("query views retry failed reads and retain cached data on refresh",()=>{
   assert.equal(run(view(null)).detail.callout,"Connection unavailable")
   assert.equal(run(view({loading:true})).detail.skeleton,true)
   assert.equal(run(view({loading:true,data:["Cached"]})).detail.text,"Cached")
+  const stale=run(view({error:"Offline",data:["Previous"],stale:true})).detail.column
+  assert.equal(stale[0].tone,"warning")
+  assert.match(stale[0].callout,/Showing cached data.*Offline/)
+  assert.equal(stale[1].button,"Retry")
+  assert.equal(stale[2].text,"Previous")
   assert.match(JSON.stringify(run(view({data:[]})).detail),/Nothing here/)
   let retries=0
   const page=view({error:"Offline",refresh:()=>{retries++}})

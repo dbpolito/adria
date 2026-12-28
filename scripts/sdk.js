@@ -13,7 +13,7 @@ function renderPage(Page, context) {
     const refreshed=new Set()
     query=key=>{
       const item=Object.hasOwn(fixtures.queries,key)?fixtures.queries[key]:undefined
-      return {loading:!item || refreshed.has(key),data:item?.data,error:item?.error,refresh:()=>refreshed.add(key)}
+      return {loading:!item || refreshed.has(key),data:item?.data,error:item?.error,stale:false,receivedAt:undefined,refresh:()=>refreshed.add(key)}
     }
   }
   // Capture before handlers run, even when the request omits an equal baseline.

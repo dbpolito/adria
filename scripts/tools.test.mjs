@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {execFileSync,spawn} from 'node:child_process'
+import {execFile,execFileSync,spawn} from 'node:child_process'
+import {promisify} from 'node:util'
 import {mkdtemp,writeFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -8,10 +9,11 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {createInterface} from 'node:readline'
 import {app} from './native.mjs'
+import {DatabaseSync} from 'node:sqlite'
 
-function worker(t,file){
+function worker(t,file,env={}){
   // No Node, Go or npm packages on the runtime search path.
-  const child=spawn(app,['--worker',file],{env:{...process.env,PATH:''},stdio:['pipe','pipe','inherit']})
+  const child=spawn(app,['--worker',file],{env:{...process.env,PATH:'',...env},stdio:['pipe','pipe','inherit']})
   const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
   t.after(()=>child.stdin.end())
   return async request=>{
@@ -48,6 +50,93 @@ async function page(t,program,tools){
   const run=worker(t,file)
   return options=>run({id:'sample',action:'mount',widgets:[{id:'sample',program,state:{}}],...options})
 }
+
+test('opt-in cache survives a worker restart, isolates scopes and expires without leaking headers',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'adria-cache-'))
+  t.after(()=>rm(dir,{recursive:true,force:true,maxRetries:3}))
+  let calls=0,status=200
+  const server=createServer((req,res)=>{
+    res.writeHead(status)
+    res.end(JSON.stringify({name:"Order "+ ++calls}))
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const file=join(dir,"config.json")
+  const config={api:{demo:{list:{url:`http://127.0.0.1:${server.address().port}/list`,headers:{Authorization:"{env:SECRET}"}}}},
+    apps:{sample:{read:["demo.list"]}}}
+  await writeFile(file,JSON.stringify(config))
+  const program=`export default function Sample({ui,query,tools,state}){
+    const list=query("private-key",()=>tools.demo.list(),{cacheFor:600})
+    return ui.column(ui.text(list.data?.name??"Waiting"),ui.text(String(list.stale)),
+      ui.text(list.error??"OK"),ui.button("Refresh").key("refresh").onClick(()=>list.refresh()))
+  }`
+  const request={cacheScope:"one",id:"sample",action:"mount",wait:true,widgets:[{id:"sample",program,state:{}}]}
+  const start=(extra={})=>worker(t,file,{HOME:dir,USERPROFILE:dir,ADRIA_QUERY_CACHE:"1",SECRET:"first-secret",...extra})
+  assert.match(await start()(request),/Order 1/)
+  const second=start()
+  assert.match(await second(request),/Order 1/)
+  assert.equal(calls,1)
+  const db=new DatabaseSync(join(dir,".adria","query-cache.sqlite"))
+  try{
+    assert.doesNotMatch(JSON.stringify(db.prepare("select * from results").all()),/first-secret|private-key/)
+  }finally{db.close()}
+  status=503
+  await second({...request,action:"onClick:refresh",wait:false})
+  assert.match(await second(request),/Order 1.*true.*HTTP 503/)
+  assert.match(await start()(request),/Order 1/)
+  status=200
+  const expire=new DatabaseSync(join(dir,".adria","query-cache.sqlite"))
+  try{expire.exec("UPDATE results SET expires=0")}finally{expire.close()}
+  assert.match(await start()(request),/Order 3/)
+  assert.match(await start()({...request,cacheScope:"two"}),/Order 4/)
+  assert.match(await start({SECRET:"changed"})(request),/Order 5/)
+  assert.match(await start({ADRIA_QUERY_CACHE:"0"})(request),/Order 6/)
+  assert.match(await start()({...request,widgets:[{id:"sample",program:program+" ",state:{}}]}),/Order 7/)
+  status=403
+  const denied=start()
+  assert.match(await denied(request),/Order 3/)
+  await denied({...request,action:"onClick:refresh",wait:false})
+  assert.match(await denied(request),/Waiting.*false.*HTTP 403/)
+  assert.match(await start()(request),/Waiting.*HTTP 403/)
+  config.apps.sample.read=[]
+  await writeFile(file,JSON.stringify(config))
+  await assert.rejects(start()(request),/no tool grants/)
+  assert.equal(calls,9)
+})
+
+test('saved workspace reopens with fresh cached reads and uncached reads still run',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'adria-saved-query-'))
+  t.after(()=>rm(dir,{recursive:true,force:true,maxRetries:3}))
+  const calls={cached:0,live:0}
+  const server=createServer((req,res)=>{
+    const key=req.url.slice(1)
+    res.end(JSON.stringify(key+" "+ ++calls[key]))
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const file=join(dir,"config.json"),root=join(dir,"workspace"),source=join(dir,"sample.js")
+  const url=`http://127.0.0.1:${server.address().port}/`
+  await writeFile(file,JSON.stringify({api:{demo:{cached:{url:url+"cached"},live:{url:url+"live"}}},
+    apps:{sample:{read:["demo.cached","demo.live"]}}}))
+  await writeFile(source,`export default function Sample({ui,query,tools}){
+    const a=query("a",()=>tools.demo.cached(),{cacheFor:300})
+    const b=query("b",()=>tools.demo.live())
+    return ui.column(ui.text(a.data??"Loading"),ui.text(b.data??"Loading"))
+  }`)
+  const invoke=async(...args)=>(await promisify(execFile)(app,["--tools",file,...args],{
+    env:{...process.env,HOME:dir,USERPROFILE:dir,ADRIA_QUERY_CACHE:"1"},timeout:10000
+  })).stdout
+  await invoke("--init-workspace",root,source)
+  await invoke("--compile-workspace",root)
+  const initial={...calls}
+  const reopened=await invoke("--compile-workspace",root)
+  assert.ok(initial.cached>0 && initial.live>0)
+  assert.equal(calls.cached,initial.cached)
+  assert.equal(calls.live,initial.live+1)
+  assert.ok(reopened.includes("cached "+initial.cached) && reopened.includes("live "+calls.live))
+})
 
 test('a throttled related read preserves cursor results and suppresses immediate retries',async t=>{
   const cursors=[]

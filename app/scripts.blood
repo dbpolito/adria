@@ -1,5 +1,10 @@
 namespace adria
 
+priv fn tool_hash(text:str) -> str {
+    let data:[u8] = text
+    std.enc.hex_str(std.crypto.sha256(data))
+}
+
 @derive(std.Json)
 priv struct DbChange {
     app:str
@@ -30,6 +35,7 @@ priv struct ToolRequest {
     initial: bool = false
     live:bool = false
     fixtures:str = ""
+    cache_scope:str = ""
 }
 
 priv fn script_input(board: Board,index: u64,action: str,result_field: str,answers:Vec<str>,bound:Vec<BoundTable>,options:ToolRequest = ToolRequest {}) -> Vec<u8> {
@@ -43,6 +49,7 @@ priv fn script_input(board: Board,index: u64,action: str,result_field: str,answe
     if options.catalog { input.field_bool("catalog",true) }
     if options.wait { input.field_bool("wait",true) }
     if options.live { input.field_bool("live",true) }
+    if !options.cache_scope.is_empty() { input.field_str("cacheScope",options.cache_scope) }
     if !options.fixtures.is_empty() { input.field_raw("fixtures",options.fixtures) ?? () }
     if options.initial && !options.wait { input.field_bool("defer",true) }
     input.key("answers")
@@ -156,6 +163,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
     }
     if s.exchange.request.is_empty() {
         let options = ToolRequest { confirmed:s.tool_confirmed,catalog:s.inspect && s.code.part == "Tools",
+            cache_scope:if s.revision>0 && !s.save_path.is_empty() && s.query_fixtures.is_empty() { tool_hash(s.save_path) } else { "" },
             wait:s.tool_wait,initial:s.draft.is_some(),background:s.background_read,live:s.connected,fixtures:s.query_fixtures.clone() }
         let bytes = if s.draft is .Some((board,index)) {
                 s.exchange.app = board.widgets[index].id.clone()

@@ -186,6 +186,11 @@ query loader to show a custom message. Open **MCP** to pause background
 reads or enable desktop alerts for the session. In server mode schedules
 continue after the browser closes, until the server exits.
 
+For saved workspaces, `ADRIA_QUERY_CACHE=1` allows queries with an explicit
+`cacheFor` lifetime to reuse successful REST and remote MCP reads after a
+restart. Results are stored unencrypted on the host. See [query cache
+settings and limits](APPLICATIONS.md#keeping-successful-reads-across-restarts).
+
 `make test` checks both modes. `make frames` uses ffmpeg
 to export Metal captures under `examples/frames/` for visual review.
 

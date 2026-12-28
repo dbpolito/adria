@@ -1,0 +1,49 @@
+namespace adria
+
+// Only the trusted tool controller can issue these requests. No cached
+// results, endpoints or credentials travel with a portable workspace.
+@derive(std.Json)
+priv struct CacheRequest {
+    scope:str
+    key:str
+    ttl:i64
+    value:str = ""
+}
+
+priv fn query_cache(dir:str,input:str) -> str needs { std.sys.Fs,std.sys.Clock }
+    fails { std.sys.IoError,bsqlite.Error,std.json.Bad,std.Malformed,kit.InvalidBoard } {
+    let req=std.json.decode<CacheRequest>(input)?
+    if req.scope.is_empty() || req.key.is_empty() || req.ttl<0 || req.ttl>86400 || req.value.len()>262144 { fail kit.InvalidBoard {} }
+    let path="$dir/query-cache.sqlite"
+    if !std.sys.Fs.exists(path)? {
+        if req.value.is_empty() { return "" }
+        if !std.sys.Fs.exists(dir)? { std.sys.Fs.create_dir_mode(dir,448u32)? }
+        let fd=std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path),.CreateNew,384u32)?
+        std.sys.Fs.close(move fd)?
+    }
+    let stat=std.sys.Fs.lstat(path)?
+    if stat.kind!=.File || (!std.os.windows() && (stat.mode & 63u16)!=0) { fail kit.InvalidBoard {} }
+    let db=bsqlite.Database.open_rw(path)?
+    defer bsqlite.Database.close(move db)
+    let _=db.exec("CREATE TABLE IF NOT EXISTS results(id TEXT PRIMARY KEY, received INTEGER, expires INTEGER, data TEXT)")?
+    let now=std.sys.Clock.wall().ns / 1_000_000_000
+    let id=tool_hash("${req.scope}:${req.key}")
+    if req.ttl==0 {
+        let _=db.exec_params("DELETE FROM results WHERE id=?",[db_text(id)])?
+    } else if req.value.is_empty() {
+        let rows=db.query_params("SELECT received,data FROM results WHERE id=? AND expires>? AND received<=? AND received>?",
+            [db_text(id),.Int(now),.Int(now),.Int(now-req.ttl)])?
+        if rows.cell(0,0) is .Some(.Int(received)) && rows.cell(0,1) is .Some(.Text(data)) {
+            if data.len()>262144 { return "" }
+            return "{\"received\":$received,\"data\":${std.bytes.to_str(data.view_of())?}}"
+        }
+    } else {
+        let _=db.exec("BEGIN IMMEDIATE")?
+        let _=db.exec_params("DELETE FROM results WHERE expires<=? OR received>?",[.Int(now),.Int(now)])?
+        let _=db.exec_params("INSERT OR REPLACE INTO results VALUES(?,?,?,?)",
+            [db_text(id),.Int(now),.Int(now+req.ttl),db_text(req.value)])?
+        let _=db.exec("DELETE FROM results WHERE rowid IN (SELECT rowid FROM results ORDER BY rowid DESC LIMIT -1 OFFSET 128)")?
+        let _=db.exec("COMMIT")?
+    }
+    ""
+}
