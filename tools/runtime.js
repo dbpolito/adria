@@ -100,7 +100,7 @@ async function render(line){
   const action=r.action
   if(!r.answers?.length || !p.action){
     await collect(false)
-    p.action={id,calls:[],write:!!r.confirmed && /^(onClick|onSubmit|onCardMove):/.test(action)}
+    p.action={id,calls:[],write:!!r.confirmed && /^(onClick|onSubmit|onCardMove|onMove):/.test(action)}
   }
   const inputJSON=JSON.stringify({id,event:action,answers:r.answers??[],
     widgets:r.widgets.map(w=>({id:w.id,state:w.state??{},initialState:w.initialState}))})

@@ -31,7 +31,7 @@ export const modifiers = {
   grid: [...layout, "columns", "minWidth", "align"],
   section: [...labeled, "gap", "onClick"],
   card: [...labeled, "gap", "pad", "radius", "onClick"],
-  scroll: [...layout, "height", "horizontal", "width"],
+  scroll: [...layout, "height", "horizontal", "width","fillHeight","onColumnMove","confirmMove"],
   stack: common,
   appShell: [...layout, "breakpoint"],
   split: [...layout, "bind", "breakpoint", "height", "color"],
@@ -113,7 +113,7 @@ export const modifiers = {
   feed: color,
   virtualList: [...color, "page", "limit"],
   sheet: [...common, "label", "options", "columns", "limit"],
-  kanban: [...common, "label", "bind", "onCardClick", "onCardMove", "confirmMove", ...change],
+  kanban: [...common, "label", "bind", "onCardClick", "onCardMove", "confirmMove","onColumnMove","fillHeight", ...change],
   jsonViewer: [...color, "bind", "height"],
   console: [...common, "bind"],
 
@@ -149,9 +149,9 @@ export const modifiers = {
 
 // JavaScript helpers share the editor and guide catalog, but have no new
 // native wire kinds. Keep their fluent methods separate from the worker map.
-const listMethods=["key","id","group","header","width","height","itemHeight","onMove","onDrop"]
+const listMethods=["key","id","group","header","width","height","itemHeight","onMove","onDrop","confirmMove","dragHandle","fillHeight"]
 export const helperModifiers={
-  sortable:listMethods,dropZone:listMethods,draggable:[],
+  sortable:[...listMethods,"virtual","onItemClick","horizontal"],dropZone:listMethods,draggable:[],moveItem:[],
   component:[],records:["get","where","add","edit","remove"],
   accordionGroup:modifiers.column,emptyState:modifiers.card,
   form:[...modifiers.column,"onSubmit"],decimal:modifiers.number,

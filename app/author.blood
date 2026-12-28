@@ -362,7 +362,13 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
                 if parts.len()!=3 { fail kit.InvalidBoard { message:"Append :index to the onCardClick callback, starting at 0." } }
                 name="onCardClick:${parts[1]}"
             }
-            if !(action.starts_with("onClick:") || action.starts_with("onMove:") || action.starts_with("onCardMove:") || action.starts_with("onCardClick:") || action.starts_with("onChange:") || action.starts_with("onSubmit:")) ||
+            let pair=action.starts_with("onColumnMove:") || action.starts_with("onItemClick:")
+            if pair {
+                let parts=action.split(":")
+                if parts.len()!=4 { fail kit.InvalidBoard { message:"Append :from:to or :column:row, starting at 0." } }
+                name="${parts[0]}:${parts[1]}"
+            }
+            if !(pair || action.starts_with("onClick:") || action.starts_with("onMove:") || action.starts_with("onCardMove:") || action.starts_with("onCardClick:") || action.starts_with("onChange:") || action.starts_with("onSubmit:")) ||
                 !widget_json(s.board.widgets[i]).contains("\"script\":${std.json.encode(name)}") {
                 fail kit.InvalidBoard { message:"Use a script callback from render_app." }
             }

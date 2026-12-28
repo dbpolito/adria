@@ -3,24 +3,45 @@
 These examples are also available through `adria guide ui.NAME` and MCP `describe_component`.
 See [the layout guide](../scripting.md#psychoscript-page-functions-reusable-layouts-scrollable-panels-and-sortable-lists) for how to combine scrolling and drag-and-drop.
 
+## moveItem
+
+`ui.moveItem(source, from, target, to)`
+
+Move one item between arrays in an action and return it. For reordering pass the same array twice. Indices are zero-based after removal.
+
+```js
+export default function MoveItemExample({ui, state, literal}) {
+  return ui.button("Move first to end").onClick(() => ui.moveItem(state.jobs, 0, state.jobs, state.jobs.length - 1))
+}
+
+export const defaults = {
+  "jobs": [
+    "Plan",
+    "Build"
+  ]
+}
+```
+
 ## sortable
 
 `ui.sortable(items, render)`
 
-Render fixed-height rows with render(item, index). Within one horizontal scroll, lists with the same nonempty group accept cross-column drops. The destination onDrop takes precedence over the source onMove. Update your data in the callback: source and target are list IDs, from and to are zero-based positions, with to measured after removal. These callbacks do not authorize external writes. For the compact bound form ui.sortable("tasks").bind("columns"), see ui.kanban.
+Render fixed-height rows with render(item, index). For large lists use .virtual(["title"]) with a single template per column. Pass fields directly to ui.text, ui.badge or ui.avatar; compute derived strings before building the list. Use .onItemClick((item,index)=>...) for actual records. Drag headers with .onColumnMove on the horizontal scroll. Within one horizontal scroll, lists with the same nonempty group accept cross-column drops. The destination onDrop takes precedence over the source onMove. Update your data in the callback: source and target are list IDs, from and to are zero-based positions, with to measured after removal. For external writes require a granted tool and confirmMove on the board. For the compact bound form ui.sortable("tasks").bind("columns"), see ui.kanban.
 
-Methods: `.key(id)`, `.id(string)`, `.group(string)`, `.header(component)`, `.width(points)`, `.height(points)`, `.itemHeight(points)`, `.onMove(callback)`, `.onDrop(callback)`.
+Methods: `.key(id)`, `.id(string)`, `.group(string)`, `.header(component)`, `.width(points)`, `.height(points)`, `.itemHeight(points)`, `.onMove(callback)`, `.onDrop(callback)`, `.confirmMove(message)`, `.dragHandle()`, `.fillHeight(reserved = 180)`, `.virtual(fields)`, `.onItemClick(callback)`, `.horizontal()`.
 
 ```js
 export default function SortableExample({ui, state, literal}) {
   return ui.scroll(state.lists.map(list =>
-    ui.sortable(list.items, item => ui.card(ui.text(literal(item))).pad(10))
+    ui.sortable(list.items.map(title => ({title})), row => ui.card(ui.text(row.title)).pad(10))
+      .virtual(["title"]).onItemClick(item => ui.drawer(ui.text(literal(item.title))).title("Details").secondary("Close"))
       .id(list.id).group("jobs").header(ui.text(literal(list.id)))
-      .itemHeight(64).onMove(({item, source, from, target, to}) => {
-        state.lists.find(l => l.id === source).items.splice(from, 1)
-        state.lists.find(l => l.id === target).items.splice(to, 0, item)
+      .itemHeight(64).onMove(({source, from, target, to}) => {
+        const items = id => state.lists.find(l => l.id === id).items
+        ui.moveItem(items(source), from, items(target), to)
       })
-  )).horizontal().width(260).height(320).key("jobs")
+  )).horizontal().width(260).fillHeight().key("jobs")
+    .onColumnMove(({from, to}) => ui.moveItem(state.lists, from, state.lists, to))
 }
 
 export const defaults = {
@@ -44,7 +65,7 @@ export const defaults = {
 
 `ui.draggable(item, component)`
 
-Wrap a record and its view for use inside ui.dropZone. Within one horizontal scroll, lists with the same nonempty group accept cross-column drops. The destination onDrop takes precedence over the source onMove. Update your data in the callback: source and target are list IDs, from and to are zero-based positions, with to measured after removal. These callbacks do not authorize external writes.
+Wrap a record and its view for use inside ui.dropZone. Within one horizontal scroll, lists with the same nonempty group accept cross-column drops. The destination onDrop takes precedence over the source onMove. Update your data in the callback: source and target are list IDs, from and to are zero-based positions, with to measured after removal. For external writes require a granted tool and confirmMove on the board.
 
 ```js
 export default function DraggableExample({ui, state, literal}) {
@@ -71,9 +92,9 @@ export const defaults = {
 
 `ui.dropZone(id, ...children)`
 
-Accept ui.draggable children or an array. An empty zone can receive drops. Within one horizontal scroll, lists with the same nonempty group accept cross-column drops. The destination onDrop takes precedence over the source onMove. Update your data in the callback: source and target are list IDs, from and to are zero-based positions, with to measured after removal. These callbacks do not authorize external writes.
+Accept ui.draggable children or an array. An empty zone can receive drops. Within one horizontal scroll, lists with the same nonempty group accept cross-column drops. The destination onDrop takes precedence over the source onMove. Update your data in the callback: source and target are list IDs, from and to are zero-based positions, with to measured after removal. For external writes require a granted tool and confirmMove on the board.
 
-Methods: `.key(id)`, `.id(string)`, `.group(string)`, `.header(component)`, `.width(points)`, `.height(points)`, `.itemHeight(points)`, `.onMove(callback)`, `.onDrop(callback)`.
+Methods: `.key(id)`, `.id(string)`, `.group(string)`, `.header(component)`, `.width(points)`, `.height(points)`, `.itemHeight(points)`, `.onMove(callback)`, `.onDrop(callback)`, `.confirmMove(message)`, `.dragHandle()`, `.fillHeight(reserved = 180)`.
 
 ```js
 export default function DropZoneExample({ui, state, literal}) {

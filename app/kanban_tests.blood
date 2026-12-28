@@ -1,5 +1,29 @@
 namespace adria
 
+test "board headers reorder without moving a card at narrow and wide widths" {
+    for width in [480.0f32,1100.0f32] {
+        let s=State { board:updated(toolkit_board(),"""
+            {"update":"orders","state":{"tasks":[],"columns":[{"id":"a","name":"First"},{"id":"b","name":"Second"}]},
+            "detail":{"kanban":"tasks","bind":"columns","fillHeight":220,"onColumnMove":{"script":"onColumnMove:board"}}}
+            """)? }
+        focus(mut s,0)
+        s.progress=1.0
+        s.scripts=true
+        let scene=ui.Scene.open<Msg>(256,width,740.0)
+        let shell=ui.FakeShell {}
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let strip=page_id().child("lanes").child("strip")
+        let .Some(a)=scene.rect_of(strip.child("lane0").child("head")) else { assert false; return }
+        let .Some(b)=scene.rect_of(strip.child("lane1").child("head")) else { assert false; return }
+        scene.input_with(mut s,.Down { x:a.x+20.0,y:a.y+20.0 },draw,on)
+        scene.input_with(mut s,.Move { x:b.x+20.0,y:b.y+20.0 },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert !s.busy
+        scene.input_with(mut s,.Up { x:b.x+20.0,y:b.y+20.0 },draw,on)
+        assert s.request=="onColumnMove:board:0:1"
+    }
+}
+
 test "kanban scrolls by pixels under the pointer and leaves other lanes and headers fixed" {
     let tasks:Vec<str>=[]
     for col in ["a","b"] {

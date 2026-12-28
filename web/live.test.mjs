@@ -92,6 +92,46 @@ test('horizontal panels keep their widths and allow clicks after scrolling',asyn
   w.step(4,EV.down,0,100*16,40*16)
   assert.equal(w.step(5,EV.up,0,100*16,40*16).snapshot.action,'onClick:choose')
 })
+test('virtual row clicks, grips and header drags use absolute positions',async t=>{
+  const w=await openWindow(ui,640,600,true)
+  t.after(()=>w.close())
+  const program=`export default function Flow({ui,state}){
+    return ui.scroll(state.order.map(id=>
+      ui.sortable(state[id],row=>ui.card(ui.text(row.title))).virtual(["title"])
+        .id(id).group("jobs").header(ui.text(id)).itemHeight(72).dragHandle()
+        .onItemClick(item=>state.selected=item.id)
+        .onMove(({source,from,target,to})=>ui.moveItem(state[source],from,state[target],to))
+    )).key("flow").horizontal().width(280).fillHeight(300)
+      .onColumnMove(({from,to})=>ui.moveItem(state.order,from,state.order,to))
+  }`
+  const state={order:["left","right"],left:Array.from({length:600},(_,id)=>({id,title:"Job"+id})),right:[],selected:-1}
+  const widget=run({...catalog.kanban.widgets[0],program,state,initialState:state})
+  w.scene(JSON.stringify({title:'Flow',widgets:[widget]}),false)
+  let time=0
+  const step=(kind,x,y)=>w.step(++time,kind,0,x*16,y*16)
+  assert.ok(w.step(++time).runs.some(r=>r.text==="Job0"))
+  step(EV.move,80,85)
+  const last=w.step(++time,EV.scroll,0,0,-60000*16)
+  assert.ok(last.runs.some(r=>r.text==="Job599"))
+  const y=last.runs.find(r=>r.text==="Job599").y
+  step(EV.down,80,y)
+  const click=step(EV.up,80,y).snapshot.action
+  assert.equal(click,"onItemClick:flow:0:599")
+  assert.equal(run(widget,click).state.selected,599)
+  const drag=(x,y)=>{
+    w.scene(JSON.stringify({title:'Flow',widgets:[widget]}),false)
+    w.step(++time)
+    step(EV.down,x,y)
+    step(EV.move,350,y)
+    return step(EV.up,350,y).snapshot.action
+  }
+  assert.ok(!drag(80,85))
+  assert.match(drag(24,85),/^onMove:flow:0:\d+:1:0$/)
+  const action=drag(70,30)
+  assert.equal(action,"onColumnMove:flow:0:1")
+  assert.deepEqual(run(widget,action).state.order,["right","left"])
+})
+
 test('custom sortable cards scroll, open dialogs, and drop into empty columns',async t=>{
   const w=await openWindow(ui,640,600,true)
   t.after(()=>w.close())
@@ -418,6 +458,8 @@ test('Wasm / related contacts, task edits and regional sales update their views'
   page=act(page,'onClick:new')
   page=act(page,'onClick:save',{company:'Studio',amount:'4000'})
   assert.equal(rows(page,'companies').at(-1).amount,4000)
+  const reordered=act(recipes.planner.widgets[0],'onColumnMove:board:0:2')
+  assert.deepEqual(reordered.state.lanes.map(l=>l.id),['doing','done','todo'])
   page=act(recipes.planner.widgets[0],'onMove:board:0:0:1:0')
   assert.equal(rows(page,'tasks').find(t=>t.id==='task1').column,'doing')
   page=act(page,'onMove:board:1:0:0:0')

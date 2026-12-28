@@ -307,7 +307,7 @@ priv fn action_result(s:State,reply:str,mut notice:str,mut panel:Option<kit.Node
         if s.background_read { return .None }
         let next=script_result(s,"{\"patches\":${raw(result.field("patches")?)?}}")?
         if card is .Some(data) {
-            if !(s.request.starts_with("onCardClick:") || s.request.starts_with("onClick:")) || s.draft.is_some() { fail kit.InvalidBoard {} }
+            if !(s.request.starts_with("onCardClick:") || s.request.starts_with("onItemClick:") || s.request.starts_with("onClick:")) || s.draft.is_some() { fail kit.InvalidBoard {} }
             let i=s.selected ?? fail kit.InvalidBoard {}
             panel=.Some(read_card_dialog(next,i,data)?)
             dialog=raw(data)?

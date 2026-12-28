@@ -3,7 +3,7 @@ title: kanban
 ---
 # kanban
 
-Click a card with `.onCardClick((task, index) => ui.dialog(ui.text(literal(task.description || "No description"))).title(literal(task.name)).secondary("Close"))` or navigate to a linked page. The index is zero-based in the task array. For status updates use `.confirmMove("Update issue?").onCardMove(async ({task, fromColumn, toColumn}) => { if (fromColumn !== toColumn) await updateIssue(task.id, toColumn) })` with your own granted write helper. Extra fields survive moves. Escape or dropping outside cancels. `onChange` runs once after a successful changed drop. Try Manage columns in `./adria --page examples/projects.js`.
+Drag headers with `.onColumnMove(({from,to}) => ui.moveItem(state.columns,from,state.columns,to))`. Click a card with `.onCardClick((task, index) => ui.drawer(ui.text(literal(task.description || "No description"))).title(literal(task.name)).secondary("Close"))` or navigate to a linked page. The index is zero-based in the task array. For status updates use `.confirmMove("Update issue?").onCardMove(async ({task, fromColumn, toColumn}) => { if (fromColumn !== toColumn) await updateIssue(task.id, toColumn) })` with your own granted write helper. Extra fields survive moves. Escape or dropping outside cancels. `onChange` runs once after a successful changed drop. Try Manage columns in `./adria --page examples/projects.js`.
 
 <iframe title="Interactive kanban playground" src="../../assets/live/preview.html?kanban" loading="lazy" style="display:block;width:100%;height:788px;border:0;border-radius:12px"></iframe>
 
@@ -26,16 +26,18 @@ Type a dot after `ui.kanban(…)` in the editor for suggestions.
 | `.equals(value)` | Change the value that makes show pass. |
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
 | `.label(text)` | Visible label. Use {field} to include a state value. |
-| `.bind(field)` | Name the state field used by this component. |
-| `.onCardClick(callback)` | Receive (task, index) on a click without dragging. Return ui.dialog(…) for details or update state and navigate. |
-| `.onCardMove(callback)` | Receive {task, fromColumn, toColumn, fromIndex, toIndex} on a changed drop. Column IDs are strings; positions are zero-based within each column. The local move commits when the callback succeeds. |
-| `.confirmMove(message)` | Ask before running onCardMove. Required for tool writes. Cancel leaves the board unchanged. |
+| `.bind(fieldOrColumns)` | Pair a task field with a column field, or pair query-derived tasks with an array of columns. |
+| `.onCardClick(callback)` | Receive (task, index) on a click without dragging. Return ui.dialog(…) or ui.drawer(…) for details or update state and navigate. |
+| `.onCardMove(callback)` | Receive {task, fromColumn, toColumn, fromIndex, toIndex} on a changed drop. Column IDs are strings; positions are zero-based within each column. Bound moves commit on success. With array inputs save your own changes. |
+| `.confirmMove(message)` | Ask before running onCardMove, onMove or onDrop. Required for tool writes. Cancel leaves the board unchanged. |
+| `.onColumnMove(callback)` | Drag headers. Reorder your columns using {id, from, to}, zero-based after removal. |
+| `.fillHeight(reserved = 180)` | Use the window height minus reserved points for surrounding controls. Overrides height. |
 | `.onChange(action)` | Run after the binding changes. |
 | `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 
 ## Snapshot schema
 
-**kanban** · State array of tasks with `id`, `name`, optional `description` and `column` matching a column ID exactly. `bind` names an array of one or more columns with `id` and `name`. Use unique nonblank string IDs within each array. External IDs can include spaces, punctuation and Unicode. Scroll to see additional cards and columns.
+**kanban** · For query results or filtered data use `ui.kanban(tasks).bind(columns)` with arrays directly. Supply `.onCardMove` to save local overrides by task ID; array inputs are read-only. For automatic local moves use `ui.kanban("tasks").bind("columns")` with state field names. Tasks have `id`, `name`, optional `description` and `column` matching a column ID exactly. Supply one or more columns with `id` and `name`. Use unique nonblank string IDs within each array. External IDs can include spaces, punctuation and Unicode. Scroll to see additional cards and columns.
 
 Accepts one `onChange` action.
 

@@ -36,8 +36,10 @@ adding another native name. These are the boundaries for each family:
 | Tables and lists | Row virtualization, cell sizing, resizing, drag capture and hit testing | Resource tables, row actions, card layouts, filtering and move policies |
 | Charts and drawing | Paths, scales, clipping, pointer interaction and animation | Legends, metric selectors, chart panels and report layouts |
 
-For example, Planner builds a board with `ui.scroll`, `ui.sortable` and
-clickable cards. Roadmap uses `ui.kanban`, the compact bound-list recipe.
+For example, Planner nests virtual `ui.sortable` lists inside a horizontal
+sortable. It sends one display template per populated lane and string rows.
+Kit fills visible cards and the drag preview. Clicks resolve against the
+original JavaScript records. Roadmap uses `ui.kanban`, the compact bound-list recipe.
 Both use `scroll_lists` for layout and `drag_card` for clicks and drops.
 The compact format avoids creating one component per task. For custom lists,
 JavaScript resolves the four positions sent on drop against the rendered
@@ -144,6 +146,21 @@ Set `ADRIA_CHROMIUM` to use an installed browser instead. Review diffs in
 `test-results/` before updating baselines with `npm run test:visual -- --update-snapshots`.
 Linux screenshot tests use Liberation Sans via `web/visual/fonts.conf`.
 Playwright installs `fonts-liberation` with `--with-deps` on Ubuntu.
+
+To compare generated boards, create an empty output directory and run:
+
+```sh
+ADRIA_MODEL=provider/model ADRIA_BENCH_OUT=./results node scripts/benchmark-agents.mjs kanban custom
+ADRIA_BENCH_REPLAY=./results node scripts/benchmark-agents.mjs kanban custom
+```
+
+The first command sends two paid-model prompts through ACP and Adria's
+authoring MCP in disposable workspaces. It saves generated sources and
+compiled snapshots. The second replays snapshots without an agent. Both
+use a local read-only fixture of 180 issues and check initial coverage,
+search, details, card moves and column order. These checks expect the
+fixture titles in the rendered cards and the first input to search them.
+Use the tool trace and saved sources to investigate failures.
 
 GitHub Actions builds Linux, macOS and Windows. To enable publishing on pushes
 to `main`, configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID`

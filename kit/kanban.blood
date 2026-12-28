@@ -17,6 +17,8 @@ pub struct CardDrag {
     pub x: f32 = 0.0
     pub y: f32 = 0.0
     pub moving: bool = false
+    pub column:bool = false
+    pub can_drag:bool = true
     pub view:Vec<Node> = []
     pub target: Option<u64> = .None
     pub slot: u64 = 0
@@ -53,6 +55,7 @@ pub fn board_window(w:Widget,n:Node,width:f32) -> BoardWindow {
         rows=(body/stride).to_u64()+1
         head=0.0
         for header in n.headers { if !header.kind.is_empty() { head=LANE_HEAD; break } }
+        if n.column_move.is_some() { head=LANE_HEAD }
     }
     let max_x=std.num.max(0.0,n.columns.to_f32()*pitch-gap-width)
     let x=std.num.clamp(w.card_offsets.lookup(n.text) ?? 0.0,0.0,max_x)
@@ -115,7 +118,12 @@ pub fn task_card<Msg>(key: str,title: str,description: str,width: f32,height: f3
     }
 }
 
-priv fn list_header(w:Widget,n:Node,i:u64,col:u64,shown:u64,width:f32,live:bool,mut v:ui.View<Msg>) {
+priv fn list_header(w:Widget,n:Node,i:u64,col:u64,shown:u64,available:f32,live:bool,mut v:ui.View<Msg>) {
+    let width=available
+    if n.column_move.is_some() {
+        v.text("handle","⠿",font(mut v,15.0,w.theme.muted,false))
+        width=std.num.max(1.0,width-22.0)
+    }
     if n.item_height>0.0 {
         if !n.headers[col].kind.is_empty() { render(w,n.headers[col],i,"header",width,1.0,live,mut v) }
         return
@@ -128,20 +136,51 @@ priv fn list_header(w:Widget,n:Node,i:u64,col:u64,shown:u64,width:f32,live:bool,
     v.text("count","$shown",font(mut v,12.0,t.muted,false))
 }
 
-priv fn list_item(w:Widget,n:Node,i:u64,id:u64,cw:f32,ch:f32,live:bool,clip:ui.StyleId,mut v:ui.View<Msg>) {
+// Substitute only display text. A record cannot change an action, key or binding.
+priv fn fill_row(mut view:Node,values:Vec<str>) {
+    if one_of(view.kind,["text","badge","avatar"]) && view.text.starts_with("@row:") {
+        let index=std.num.parse_u64(view.text[5..view.text.len()]) ?? values.len()
+        if index<values.len() { view.text=values[index].clone() }
+    }
+    for child in mut view.kids { fill_row(mut child,values) }
+}
+
+pub fn list_view(n:Node,col:u64,id:u64) -> Node {
+    if n.templates[col] is .Some(template) {
+        let view=n.kids[template].clone()
+        fill_row(mut view,n.rows[id])
+        return move view
+    }
+    n.kids[id].clone()
+}
+
+priv fn list_item(w:Widget,n:Node,i:u64,col:u64,id:u64,available:f32,ch:f32,live:bool,clip:ui.StyleId,mut v:ui.View<Msg>) {
+    let cw=available
     if n.item_height==0.0 {
         task_card("task$id",n.options[id],n.descriptions[id],cw,ch,w.theme,false,mut v)
         return
     }
-    v.col("task$id",ui.Box { w:.Fixed(cw),h:.Fixed(ch),style:clip }) { mut v =>
+    v.row("task$id",ui.Box { w:.Fixed(cw),h:.Fixed(ch),style:clip }) { mut v =>
+        if n.handles[col] {
+            v.text_box("grip","⠿",.Fixed(22.0),.Fixed(ch),centered(mut v,15.0,w.theme.muted))
+            cw=std.num.max(1.0,cw-22.0)
+        }
         // The drag handler resolves root clicks only after a stationary release.
-        if n.change.is_none() { render(w,n.kids[id],i,"view",cw,1.0,live,mut v) }
+        if n.templates[col].is_some() {
+            let view=list_view(n,col,id)
+            render_content(w,view,i,"view",cw,1.0,false,mut v)
+        }
+        else if n.change.is_none() && n.action.kind.is_empty() { render(w,n.kids[id],i,"view",cw,1.0,live,mut v) }
         else { render_content(w,n.kids[id],i,"view",cw,1.0,live,mut v) }
     }
 }
 
 priv fn scroll_lists(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.View<Msg>) {
     let b=board_window(w,n,width)
+    if n.reserve>=0.0 {
+        b.body=std.num.max(48.0,v.height()-n.reserve-b.head-14.0)
+        b.rows=(b.body/b.stride).to_u64()+1
+    }
     let first=std.num.min(n.columns-1,(b.x/b.pitch).to_u64())
     let shift=std.num.max(0.0,b.x-first.to_f32()*b.pitch)
     let cw = b.pitch-b.gap-2.0*CARD_GAP
@@ -160,11 +199,12 @@ priv fn scroll_lists(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.Vi
     // The end-aligned strip and card stacks extend past their clips by the
     // fractional scroll distance. Only intersecting rows/columns are mounted.
     v.col("lanes",ui.Box { w:.Fixed(width),h:.Fixed(height),align:.End,style:clip }) { mut v =>
-        if live && (n.item_height==0.0 || n.change.is_some()) { v.on_drag { ev => .Some(.Cards(i,n.clone(),ev)) } }
+        if live && (n.item_height==0.0 || n.change.is_some() || n.column_move.is_some() || !n.action.kind.is_empty()) { v.on_drag { ev => .Some(.Cards(i,n.clone(),ev)) } }
         v.row("strip",ui.Box { w:.Fixed(width+shift),h:.Fixed(height),gap:b.gap }) { mut v =>
         for col in first..end {
-            let target = active && w.card_drag is .Some(drag) && drag.target == .Some(col)
-            let source=active && w.card_drag is .Some(drag) && drag.target.is_some() && drag.source==col
+            let highlight = active && w.card_drag is .Some(drag) && drag.target == .Some(col)
+            let target = highlight && w.card_drag is .Some(drag) && !drag.column
+            let source=active && w.card_drag is .Some(drag) && !drag.column && drag.target.is_some() && drag.source==col
             let length=n.lanes[col].len()
             let scroll=visible[col-first]
             let start=(scroll.y/b.stride).to_u64()
@@ -172,9 +212,9 @@ priv fn scroll_lists(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.Vi
             let shown=length
             if source { shown-=1 }
             if target { shown+=1 }
-            let style = v.style(ui.Style { radius:10.0,bg:.Some(ui.Color.from_rgb(if target { t.accent } else { t.text },
-                if target { 0.09 } else if t.light { 0.06 } else { 0.008 })),
-                border_w:1.0,border:.Some(ui.Color.from_rgb(t.accent,if target { 0.6 } else { 0.0 })) })
+            let style = v.style(ui.Style { radius:10.0,bg:.Some(ui.Color.from_rgb(if highlight { t.accent } else { t.text },
+                if highlight { 0.09 } else if t.light { 0.06 } else { 0.008 })),
+                border_w:1.0,border:.Some(ui.Color.from_rgb(t.accent,if highlight { 0.6 } else { 0.0 })) })
             v.col("lane$col",ui.Box { w:.Fixed(cw + 2.0 * CARD_GAP),h:.Fixed(height),style }) { mut v =>
                 if b.head>0.0 {
                     v.row("head",ui.Box { h:.Fixed(b.head),align:.Center,gap:6.0,pad:ui.Insets.xy(CARD_GAP,0.0),style:clip }) { mut v =>
@@ -193,7 +233,7 @@ priv fn scroll_lists(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.Vi
                             let j=row
                             if target && w.card_drag is .Some(drag) && j>drag.slot { j-=1 }
                             if source && w.card_drag is .Some(drag) && j>=drag.row { j+=1 }
-                            list_item(w,n,i,n.lanes[col][j],cw,ch,live,clip,mut v)
+                            list_item(w,n,i,col,n.lanes[col][j],cw,ch,live,clip,mut v)
                         }
                     }
                     if shown==0 && (n.item_height==0.0 || n.sortable[col]) { v.text_box("empty","Drop here",.Fill,.Hug,centered(mut v,12.0,t.muted)) }
@@ -278,7 +318,8 @@ priv fn horizontal_scroll(w:Widget,n:Node,i:u64,key:str,width:f32,scale:f32,live
     let offset=std.num.clamp(w.card_offsets.lookup(field) ?? 0.0,0.0,limit)
     let clip=v.style(ui.Style { clip_children:true })
     v.col(key,ui.Box { w:.Fixed(width) }) { mut v =>
-        v.col("viewport",ui.Box { w:.Fixed(width),h:.Fixed(n.height),align:.End,style:clip }) { mut v =>
+        let h=if n.reserve>=0.0 { std.num.max(48.0,v.height()-n.reserve-14.0) } else { n.height }
+        v.col("viewport",ui.Box { w:.Fixed(width),h:.Fixed(h),align:.End,style:clip }) { mut v =>
             v.row("strip",ui.Box { w:.Fixed(width+offset),gap }) { mut v =>
                 for j in 0..n.kids.len() {
                     render(w,n.kids[j],i,"n$j",widths[j],scale,live,mut v)

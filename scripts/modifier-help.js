@@ -1,6 +1,11 @@
 // Shared by the component reference and the editor's completion popup.
 const help = {
   itemHeight: ['points','Fixed height for each virtual row (24–1000).'],
+  virtual: ['fields','Build one template per list. Use row fields directly in text, badge or avatar. Use onItemClick for the actual record.'],
+  dragHandle: ['','Only start row drags from the grip on the left.'],
+  onItemClick: ['callback','Receive (item, index) on a stationary click. Return a dialog or drawer for local details.'],
+  onColumnMove: ['callback','Drag headers. Reorder your columns using {id, from, to}, zero-based after removal.'],
+  fillHeight: ['reserved = 180','Use the window height minus reserved points for surrounding controls. Overrides height.'],
   header: ['component','Keep this component above the scrolling rows.'],
   id: ['string','Identify a list across moves and column reorders.'],
   group: ['string','Allow drops between lists sharing this group in one horizontal scroll.'],
@@ -70,9 +75,9 @@ const help = {
   prefix: ['text','Fixed text before the value, such as https://. Up to 48 bytes.'],
   suffix: ['text','Fixed text after the value, such as kg. Up to 48 bytes.'],
   onChange: ['action','Run after the binding changes.'],
-  onCardClick: ['callback','Receive (task, index) on a click without dragging. Return ui.dialog(…) for details or update state and navigate.'],
-  onCardMove: ['callback','Receive {task, fromColumn, toColumn, fromIndex, toIndex} on a changed drop. Column IDs are strings; positions are zero-based within each column. The local move commits when the callback succeeds.'],
-  confirmMove: ['message','Ask before running onCardMove. Required for tool writes. Cancel leaves the board unchanged.'],
+  onCardClick: ['callback','Receive (task, index) on a click without dragging. Return ui.dialog(…) or ui.drawer(…) for details or update state and navigate.'],
+  onCardMove: ['callback','Receive {task, fromColumn, toColumn, fromIndex, toIndex} on a changed drop. Column IDs are strings; positions are zero-based within each column. Bound moves commit on success. With array inputs save your own changes.'],
+  confirmMove: ['message','Ask before running onCardMove, onMove or onDrop. Required for tool writes. Cancel leaves the board unchanged.'],
   onSubmit: ['action','Run on Return with the current field value in state.'],
   min: ['value','Lower bound of the control.'],
   max: ['value','Upper bound of the control.'],
@@ -97,6 +102,8 @@ const help = {
 }
 
 export function modifierHelp(kind, name) {
+  if(kind==='kanban' && name==='bind') return ['fieldOrColumns','Pair a task field with a column field, or pair query-derived tasks with an array of columns.']
+  if(kind==='sortable' && name==='horizontal') return ['','Render a list per column. Header drags call the outer onMove with {item, id, from, to}.']
   if(kind==='records') return {
     get:['id','Find a record by ID.'],where:['field, value','Find rows with a matching field.'],
     add:['row','Append a record with a unique ID.'],edit:['id, values','Update fields other than the ID.'],

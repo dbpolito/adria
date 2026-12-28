@@ -152,8 +152,9 @@ levels. Narrow headers show a Back button when the parent title won't fit.
 
 ## Project planner
 
-Drag a task between columns or use **Task list** to change its status with
-the keyboard. Both views edit the same records. Scroll each column independently and scroll sideways to see more columns.
+Drag headers to reorder columns. Search tasks, filter by assignee or priority,
+and drag cards between columns. Click a card to edit it or use **Task list**
+to change its status with the keyboard. Both views edit the same records.
 
 <!-- planner -->
 

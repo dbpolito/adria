@@ -1,6 +1,6 @@
 // Opt-in: each case sends a prompt to a real ACP model. No user workspace.
 import {spawn,execFile} from "node:child_process"
-import {mkdtemp,writeFile,rm} from "node:fs/promises"
+import {mkdtemp,writeFile,rm,readFile,glob} from "node:fs/promises"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
 import {createInterface} from "node:readline"
@@ -10,13 +10,17 @@ import {DatabaseSync} from "node:sqlite"
 import {app} from "./native.mjs"
 
 const run=promisify(execFile)
-const model=process.env.ADRIA_MODEL
+const replay=process.env.ADRIA_BENCH_REPLAY
+const model=replay?"replay":process.env.ADRIA_MODEL
 const command=JSON.parse(process.env.ADRIA_ACP??'["opencode","acp"]')
 const seed=`export default function Counter({ui,state}) {
   return ui.column(ui.text("Items: "+state.count),ui.button("Add").onClick(()=>state.count++))
 }
 export const defaults = {"count":0}`
+const board="Build a Linear issue board (id board) using the granted linear.issues read tool. Its response is {issues:[{id,title,status,assignee,priority}]}. Show all issues on opening, searchable, grouped by status, with details on click, continuous scrolling, draggable cards and draggable column headers. Keep moves local. "
 const tasks={
+  kanban:board+"Use ui.kanban.",
+  custom:board+"Compose custom cards and columns without ui.kanban or its compact bound alias.",
   crm:"Build CRM (id crm), with SQLite companies and contacts linked by a foreign key. Seed a company named Northwind and one contact, show the company on the first screen and add an interactive contact form.",
   issues:"Create Issues (id issues) listing Linear issue titles in a searchable table. Discover the granted linear.issues read tool, use query and provide a refresh button. Its response is an object with an issues array of {id,title}.",
   finance:"Build Budget (id budget), a personal finance tracker backed by a SQLite expenses table. Seed three months of data. Include a monthly bar chart and an interactive form to add an expense.",
@@ -24,7 +28,7 @@ const tasks={
   repair:"Diagnose the existing Counter. It fails to render. Fix the invalid modifier in place while keeping the count, Items label and Add action."
 }
 const selected=process.argv.slice(2)
-if(!model || !selected.length || selected.some(k=>!Object.hasOwn(tasks,k))) {
+if(!model || !selected.length || selected.some(k=>!Object.hasOwn(tasks,k) || replay && !["kanban","custom"].includes(k))) {
   console.error("ADRIA_MODEL=provider/model node scripts/benchmark-agents.mjs "+Object.keys(tasks).join(" "))
   process.exit(2)
 }
@@ -51,7 +55,10 @@ async function turn(cwd,root,config,prompt,stats) {
           ?{result:{outcome:{outcome:"cancelled"}}}:{error:{code:-32601,message:"Unsupported"}})})
       } else if(msg.method==="session/update") {
         const u=msg.params.update
-        if(u.sessionUpdate==="tool_call") stats.calls++
+        if(u.sessionUpdate==="tool_call") {
+          stats.calls++
+          stats.trace.push(u.title?.split(/[\s(]/)[0])
+        }
         if(u.sessionUpdate==="tool_call_update" && u.status==="failed") stats.failures++
       } else if(msg.id===seq) {
         if(msg.error) throw Error(`${method}: ${msg.error.message.slice(0,200)}`)
@@ -81,19 +88,89 @@ async function turn(cwd,root,config,prompt,stats) {
   }
 }
 
+// Exercise generated callbacks with a real query cache, always starting with
+// the saved state. Only the local fixture is granted to this worker.
+async function checkBoard(w,config,issues,stats) {
+  const child=spawn(app,["--worker",config],{stdio:["pipe","pipe","inherit"]})
+  const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
+  const timer=setTimeout(()=>child.kill(),30000)
+  async function act(action,state=w.state){
+    child.stdin.write(JSON.stringify({id:w.id,action,widgets:[{...w,state}],wait:action==="mount"})+"\n")
+    const {value}=await lines.next()
+    if(!value || value.startsWith("!")) throw Error(value||"Worker exited")
+    const result=JSON.parse(value.slice(value.indexOf("{")))
+    const [patch]=result.patches
+    return {detail:patch.detail??w.detail,state:{...state,...patch.state},cardDialog:result.cardDialog}
+  }
+  function inspect(page) {
+    let board,input,maxRows=-1
+    function visit(node){
+      if(!node || typeof node!=="object") return
+      if(node.input) input??=node
+      if(stats.name==="kanban" && node.kanban) board??=node
+      if(stats.name==="custom" && node.lists) {
+        const count=node.lists.reduce((sum,l)=>sum+l.items.length,0)
+        if(count>maxRows) {board=node;maxRows=count}
+      }
+      if(!node.lists && !node.kanban) Object.values(node).forEach(visit)
+    }
+    visit(page.detail)
+    const data=board?.kanban
+    const columns=data?(data.columns??page.state[board.bind]):board?.lists
+    const tasks=data?(data.tasks??page.state[data]):null
+    const lanes=columns?.map(c=>tasks?tasks.filter(t=>t.column===c.id):c.items)??[]
+    return {board,input,lanes,ids:columns?.map(c=>c.id)}
+  }
+  try {
+    const {board,input,lanes,ids}=inspect(await act("mount"))
+    const titles=new Set(JSON.stringify(lanes).match(/Sync issue \d+/g))
+    const checks=stats.checks={id:w.id==="board",shape:!!board,all:lanes.flat().length===issues.length && issues.every(i=>titles.has(i.title))}
+    if(!board || !checks.all) return
+    stats.virtual=!!board.lists?.some(l=>l.template)
+    const search=input?.onChange??input?.onSubmit
+    if(search) {
+      const filtered=inspect(await act(search.script,{...w.state,[input.input]:"Sync issue 180"})).lanes.flat()
+      checks.search=filtered.length===1 && JSON.stringify(filtered).includes("Sync issue 180")
+    } else checks.search=false
+    const click=board.onItemClick??board.onCardClick??lanes[0][0]?.onClick
+    const opened=click && await act(click.script+(board.onItemClick?":0:0":board.onCardClick?":0":""))
+    checks.details=!!opened?.cardDialog || !!opened && JSON.stringify(opened.state)!==JSON.stringify(w.state)
+    const move=board.onMove??board.onCardMove
+    if(move){
+      const moved=inspect(await act(move.script+":0:0:1:0"))
+      const title=JSON.stringify(lanes[0][0]).match(/Sync issue \d+/)?.[0]
+      checks.cards=!!title && moved.lanes[0]?.length===lanes[0].length-1 &&
+        JSON.stringify(moved.lanes[1]?.[0]??null).includes(title)
+    } else checks.cards=false
+    checks.columns=!!board.onColumnMove && inspect(await act(board.onColumnMove.script+":0:1")).ids?.[1]===ids[0]
+  } finally {
+    clearTimeout(timer)
+    child.stdin.end()
+    child.kill()
+  }
+}
+
 async function benchmark(name) {
   const cwd=await mkdtemp(join(tmpdir(),"adria-bench-"))
   const root=join(cwd,"team"), config=join(cwd,"tools.json"), counter=join(cwd,"counter.js")
-  const stats={name,model,calls:0,failures:0,passed:false}
+  const stats={name,model,calls:0,failures:0,passed:false,trace:[]}
+  const isBoard=name==="kanban" || name==="custom"
+  const issues=Array.from({length:180},(_,i)=>({id:`LIN-${i+1}`,title:`Sync issue ${i+1}`,status:["Inbox","Doing","Done"][i%3],assignee:"Ana",priority:"High"}))
   const start=Date.now()
   const server=createServer((req,res)=>{
     res.writeHead(200,{"Content-Type":"application/json"})
-    res.end(JSON.stringify({issues:[{id:"LIN-12",title:"Test inbox sync"}]}))
+    res.end(JSON.stringify({issues:isBoard?issues:[{id:"LIN-12",title:"Test inbox sync"}]}))
   })
   try {
     await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve))
     const api={linear:{issues:{url:`http://127.0.0.1:${server.address().port}/issues`,inputSchema:{type:"object",properties:{}}}}}
-    await writeFile(config,JSON.stringify(name==="issues"?{api,apps:{"*":{read:["linear.issues"]},issues:{read:["linear.issues"]}}}:{apps:{}}))
+    await writeFile(config,JSON.stringify(name==="issues"||isBoard?{api,apps:{"*":{read:["linear.issues"]},[isBoard?"board":"issues"]:{read:["linear.issues"]}}}:{apps:{}}))
+    if(replay) {
+      const [widget]=JSON.parse(await readFile(join(replay,name+".json"),"utf8")).widgets
+      await checkBoard(widget,config,issues,stats)
+      stats.passed=Object.values(stats.checks).every(Boolean)
+      return stats
+    }
     const existing=name==="edit" || name==="repair"
     await writeFile(counter,seed)
     await run(app,["--init-workspace",root,...(existing?[counter]:[])],{cwd})
@@ -104,6 +181,11 @@ async function benchmark(name) {
       if(name==="repair") await writeFile(join(root,"apps/counter/index.js"),seed.replace("state.count),","state.count).missingModifier(true),"))
     }
     await turn(cwd,root,config,tasks[name],stats)
+    if(isBoard && process.env.ADRIA_BENCH_OUT) {
+      const files={}
+      for await(const path of glob("apps/**/*.js",{cwd:root})) files[path]=await readFile(join(root,path),"utf8")
+      await writeFile(join(process.env.ADRIA_BENCH_OUT,name+".sources.json"),JSON.stringify(files,null,2))
+    }
     const {stdout}=await run(app,["--tools",config,"--compile-workspace",root],{cwd,timeout:30000})
     const w=JSON.parse(stdout).widgets[0]
     if(!w) throw Error("No app saved")
@@ -118,14 +200,18 @@ async function benchmark(name) {
         edit:()=>[w.id==="counter",w.state.count===37,/Reset/.test(detail),/Add/.test(detail)],
         repair:()=>[w.id==="counter",w.state.count===37,/Items/.test(detail),/Add/.test(detail)]
       }
-      stats.checks=checks[name]()
-      stats.passed=stats.checks.every(Boolean)
       if(process.env.ADRIA_BENCH_OUT) await writeFile(join(process.env.ADRIA_BENCH_OUT,name+".json"),stdout)
+      if(isBoard) await checkBoard(w,config,issues,stats)
+      else stats.checks=checks[name]()
+      stats.passed=Object.values(stats.checks).every(Boolean)
     } finally {db.close()}
   } catch(e) {stats.error=e.message.slice(0,240)}
   finally {server.close();await rm(cwd,{recursive:true,force:true,maxRetries:4})}
   stats.seconds=(Date.now()-start)/1000
+  return stats
+}
+for(const name of selected) {
+  const stats=await benchmark(name)
   console.log(JSON.stringify(stats))
   if(!stats.passed) process.exitCode=1
 }
-for(const name of selected) await benchmark(name)

@@ -9,33 +9,52 @@ function Board({ db, ui, state, route, go, literal }) {
     state.editing = task ? task.id : ""
     state.name = task ? task.name : ""
     state.notes = task ? task.description : ""
+    const details = task && state.details[task.id]
+    state.owner = details?.[0] ?? 0
+    state.priority = details?.[1] ?? 0
     state.lane = task ? lanes.get().findIndex(l => l.id === task.column) : 0
     go(route.board.task)
   }
   function board() {
-    // Keep large boards within the page's component budget.
-    if (count + state.lanes.length > 140) {
-      return ui.kanban("tasks").bind("lanes").key("board").onCardClick(edit)
-    }
     // Bound arrays sync back to SQLite after a successful action.
     const columns = state.lanes.map(lane => ({
       ...lane, items: state.tasks.filter(task => task.column === lane.id)
     }))
-    function move({ item, source, from, target, to }) {
-      columns.find(c => c.id === source).items.splice(from, 1)
-      item.column = target
-      columns.find(c => c.id === target).items.splice(to, 0, item)
+    function move({ source, from, target, to }) {
+      const items = id => columns.find(c => c.id === id).items
+      ui.moveItem(items(source), from, items(target), to).column = target
       state.tasks = columns.flatMap(c => c.items)
     }
-    return ui.scroll(columns.map(lane =>
-      ui.sortable(lane.items, task =>
+    const query = state.search.trim().toLowerCase()
+    function matches(task) {
+      const [owner, priority] = state.details[task.id] ?? [0, 0]
+      return (!state.ownerFilter || owner === state.ownerFilter - 1) &&
+        (!state.priorityFilter || priority === state.priorityFilter - 1) &&
+        (task.name + " " + task.description).toLowerCase().includes(query)
+    }
+    return ui.sortable(columns, lane => {
+      const visible = lane.items.filter(matches).map(task => {
+        const [owner, priority] = state.details[task.id] ?? [0, 0]
+        return { ...task, owner: state.owners[owner], priority: state.priorities[priority] }
+      })
+      const list = ui.sortable(visible, task =>
         ui.card(
-          ui.text(literal(task.name)).weight("medium"),
-          ui.text(literal(task.description || "No notes")).size("small").color("muted")
-        ).pad(12).gap(5).key("task-" + task.id).onClick(() => edit(task))
-      ).id(lane.id).group("tasks").itemHeight(90).onMove(move)
-        .header(ui.row(ui.text(literal(lane.name)), ui.badge(String(lane.items.length))))
-    )).horizontal().width(248).height(294).key("board")
+          ui.text(task.name).weight("medium"),
+          ui.text(task.description).size("small").color("muted"),
+          ui.row(ui.badge(task.priority).color("blue"), ui.text(task.owner).size("small").align("end")).minWidth(72).gap(6)
+        ).pad(10).gap(6)
+      ).virtual(["name", "description", "priority", "owner"]).onItemClick(edit)
+        .id(lane.id).group("tasks").itemHeight(108)
+        .header(ui.row(ui.text(literal(lane.name)).weight("medium"), ui.text(String(visible.length)).color("muted").align("end")).minWidth(72).gap(4))
+      // Filtered indices refer to visible tasks; map the insertion back to the full list.
+      return list.onMove(event => {
+        const destination = columns.find(c => c.id === event.target).items
+        const rest = destination.filter(t => t.id !== event.item.id)
+        const next = rest.filter(matches)[event.to]
+        move({ ...event, from: lane.items.findIndex(t => t.id === event.item.id), to: next ? rest.indexOf(next) : rest.length })
+      })
+    }).horizontal().width(220).fillHeight(270).key("board")
+      .onMove(({ from, to }) => ui.moveItem(state.lanes, from, state.lanes, to))
   }
   return ui.column(
     ui.row(ui.text("Product launch").size("title"), ui.space(true),
@@ -51,7 +70,11 @@ function Board({ db, ui, state, route, go, literal }) {
       ], {
         bind: "row", sort: "sort", page: "page", limit: 5,
         rowActions: task => ui.button("Edit").size("sm").key("edit-" + task.id).onClick(() => edit(task))
-      }) : board()
+      }) : ui.column(ui.responsive(140,
+        ui.input("search").hint("Search tasks").icon("search").clearable().onChange(() => state.page = 0),
+        ui.select("ownerFilter").options(["All assignees", ...state.owners]),
+        ui.select("priorityFilter").options(["All priorities", ...state.priorities])
+      ), board())
   ).gap(14)
 }
 // @adria-page Task
@@ -63,18 +86,23 @@ function Task({ db, ui, state, back }) {
     ui.input("name").label("Task").required().maxLength(40),
     ui.input("notes").label("Details").maxLength(120),
     ui.select("lane").options(lanes.map(l => l.name)).label("Status").reactive(false),
+    ui.row(ui.select("owner").options(state.owners).label("Assignee").reactive(false),
+      ui.select("priority").options(state.priorities).label("Priority").reactive(false)),
     ui.buttonGroup(
       ui.button("Cancel").onClick(back),
       ...(selected ? [ui.button("Delete").variant("danger").confirm("Delete task?").onClick(() => {
         tasks.where("id", selected.id).delete()
+        delete state.details[selected.id]
         back()
       })] : []),
       ui.button("Save task").submit().key("save").variant("primary")
     )
   ).onSubmit(() => {
     const fields = { name: state.name.trim(), description: state.notes.trim(), column: lanes[state.lane].id }
-    if (selected) tasks.where("id", selected.id).update(fields)
-    else tasks.insert({ id: "task" + state.sequence.next++, ...fields })
+    const id = selected ? selected.id : "task" + state.sequence.next++
+    if (selected) tasks.where("id", id).update(fields)
+    else tasks.insert({ id, ...fields })
+    state.details[id] = [state.owner, state.priority]
     back()
   })
 }
@@ -124,6 +152,40 @@ function CreatePlanner({ schema, db }) {
 export const defaults = {
   "route": "board",
   "view": 0,
+  "search": "",
+  "owner": 0,
+  "priority": 0,
+  "ownerFilter": 0,
+  "priorityFilter": 0,
+  "owners": [
+    "Unassigned",
+    "Ana",
+    "Sam",
+    "Lee"
+  ],
+  "priorities": [
+    "Normal",
+    "High",
+    "Urgent"
+  ],
+  "details": {
+    "task1": [
+      1,
+      1
+    ],
+    "task2": [
+      2,
+      0
+    ],
+    "task3": [
+      3,
+      2
+    ],
+    "task4": [
+      1,
+      0
+    ]
+  },
   "lane": 0,
   "row": 0,
   "sort": 0,

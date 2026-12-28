@@ -112,6 +112,28 @@ export const defaults = {"log":""}`
   await assert.rejects(call('simulate_action',{id,action:'onMove:jobs:0:8:1:0'}),/Invalid list move/)
 })
 
+test('derived Kanban arrays support moves and drawers without copying query data to state',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const source=`export default function Tickets({ui,state}) {
+    const tasks=[{id:"issue:1",name:"Fix",column:state.status,owner:"Ana"}]
+    return ui.kanban(tasks).bind(state.order.map(id=>({id,name:id}))).key("board")
+      .onColumnMove(({from,to})=>ui.moveItem(state.order,from,state.order,to))
+      .onCardClick(task=>ui.drawer(ui.text(task.owner)).secondary("Close"))
+      .onCardMove(({task,toColumn})=>{
+        if(tasks[0].column!==state.status || task.column!==toColumn) throw Error("Modified query result")
+        state.status=toColumn
+      })
+  }
+export const defaults = {"order":["open","done"],"status":"open"}`
+  const {id}=await call('create_app',{revision:1,source})
+  const move=await call('simulate_action',{id,action:'onCardMove:board:0:0:1:0'})
+  assert.equal(move.widget.detail.kanban.tasks[0].column,'done')
+  const columns=await call('simulate_action',{id,action:'onColumnMove:board:0:1'})
+  assert.equal(columns.widget.detail.kanban.columns[0].id,'done')
+  const click=await call('simulate_action',{id,action:'onCardClick:board:0'})
+  assert.equal(click.cardDialog.drawer[0].text,'Ana')
+})
+
 test('simulate a Kanban click with a transient details dialog',async t=>{
   const {call}=await client(t,await workspace(t))
   const source=`export default function Tickets({ui,literal}) {
@@ -241,6 +263,10 @@ test('the sortable MCP example moves a card into the empty column',async t=>{
   const {id}=await call('create_app',{source,revision:1})
   const {widget}=await call('simulate_action',{id,action:'onMove:jobs:0:0:1:0'})
   assert.deepEqual(widget.state.lists.map(list=>list.items),[['Plan launch'],['Read brief']])
+  const reordered=await call('simulate_action',{id,action:'onColumnMove:jobs:0:1'})
+  assert.deepEqual(reordered.widget.state.lists.map(list=>list.id),['Done','Inbox'])
+  const opened=await call('simulate_action',{id,action:'onItemClick:jobs:0:1'})
+  assert.equal(opened.cardDialog.drawer[0].text,'Plan launch')
 })
 
 test('MCP finds JavaScript helpers and validates every helper example',{timeout:60000},async t=>{

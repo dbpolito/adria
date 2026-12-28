@@ -1,4 +1,5 @@
 import {readFileSync} from "node:fs"
+import {transformSync} from "esbuild"
 import {containers, modifiers, pageModifiers} from "./modifiers.js"
 
 export {containers, modifiers, pageModifiers}
@@ -20,11 +21,12 @@ export const change = [...keys("explicit_change_keys"), ...reactiveChange]
 export const submit = [...keys("explicit_submit_keys"), ...reactiveSubmit]
 
 export function embedSdk(js) {
-  return js.replace("ADRIA_RECIPES", () => readFileSync(new URL("./recipes.js",import.meta.url),"utf8").replaceAll("\r\n","\n"))
+  const source=js.replace("ADRIA_RECIPES", () => readFileSync(new URL("./recipes.js",import.meta.url),"utf8").replaceAll("\r\n","\n"))
     .replace("ADRIA_DATABASE", () => readFileSync(new URL("./database.js",import.meta.url),"utf8").replaceAll("\r\n","\n"))
     .replaceAll("ADRIA_CONTAINERS", JSON.stringify(containers))
     .replaceAll("ADRIA_PAGE_MODIFIERS", JSON.stringify(pageModifiers))
     .replaceAll("ADRIA_MODIFIERS", JSON.stringify(modifiers))
     .replaceAll("ADRIA_REACTIVE_CHANGE", JSON.stringify(reactiveChange))
     .replaceAll("ADRIA_REACTIVE_SUBMIT", JSON.stringify(reactiveSubmit))
+  return transformSync(source,{minifyWhitespace:true}).code
 }

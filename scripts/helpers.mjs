@@ -1,13 +1,15 @@
 // Standalone examples for the JavaScript helpers. Shared by MCP, the CLI
 // and the website; each example is validated by the real authoring worker.
 const board=`ui.scroll(state.lists.map(list =>
-    ui.sortable(list.items, item => ui.card(ui.text(literal(item))).pad(10))
+    ui.sortable(list.items.map(title => ({title})), row => ui.card(ui.text(row.title)).pad(10))
+      .virtual(["title"]).onItemClick(item => ui.drawer(ui.text(literal(item.title))).title("Details").secondary("Close"))
       .id(list.id).group("jobs").header(ui.text(literal(list.id)))
-      .itemHeight(64).onMove(({item, source, from, target, to}) => {
-        state.lists.find(l => l.id === source).items.splice(from, 1)
-        state.lists.find(l => l.id === target).items.splice(to, 0, item)
+      .itemHeight(64).onMove(({source, from, target, to}) => {
+        const items = id => state.lists.find(l => l.id === id).items
+        ui.moveItem(items(source), from, items(target), to)
       })
-  )).horizontal().width(260).height(320).key("jobs")`
+  )).horizontal().width(260).fillHeight().key("jobs")
+    .onColumnMove(({from, to}) => ui.moveItem(state.lists, from, state.lists, to))`
 const zones=`ui.scroll(["inbox", "done"].map(id =>
     ui.dropZone(id, state[id].map(job =>
       ui.draggable(job, ui.card(ui.text(literal(job))).pad(10))
@@ -26,11 +28,12 @@ const table=`ui.resourceTable(state.rows, [
     ui.tableColumn("status").label("State").badge("mint")
   ])`
 const rows={rows:[{id:1,name:"Lee",status:"Active"}]}
-const movement="Within one horizontal scroll, lists with the same nonempty group accept cross-column drops. The destination onDrop takes precedence over the source onMove. Update your data in the callback: source and target are list IDs, from and to are zero-based positions, with to measured after removal. These callbacks do not authorize external writes."
+const movement="Within one horizontal scroll, lists with the same nonempty group accept cross-column drops. The destination onDrop takes precedence over the source onMove. Update your data in the callback: source and target are list IDs, from and to are zero-based positions, with to measured after removal. For external writes require a granted tool and confirmMove on the board."
 
 // Arguments, behavior, example expression, initial bindings.
 export const helpers={
-  sortable:["items, render","Render fixed-height rows with render(item, index). "+movement+" For the compact bound form ui.sortable(\"tasks\").bind(\"columns\"), see ui.kanban.",board,
+  moveItem:["source, from, target, to","Move one item between arrays in an action and return it. For reordering pass the same array twice. Indices are zero-based after removal.",`ui.button("Move first to end").onClick(() => ui.moveItem(state.jobs, 0, state.jobs, state.jobs.length - 1))`,{jobs:["Plan","Build"]}],
+  sortable:["items, render","Render fixed-height rows with render(item, index). For large lists use .virtual([\"title\"]) with a single template per column. Pass fields directly to ui.text, ui.badge or ui.avatar; compute derived strings before building the list. Use .onItemClick((item,index)=>...) for actual records. Drag headers with .onColumnMove on the horizontal scroll. "+movement+" For the compact bound form ui.sortable(\"tasks\").bind(\"columns\"), see ui.kanban.",board,
     {lists:[{id:"Inbox",items:["Read brief","Plan launch"]},{id:"Done",items:[]}]}],
   draggable:["item, component","Wrap a record and its view for use inside ui.dropZone. "+movement,zones,{inbox:["Review"],done:[]}],
   dropZone:["id, ...children","Accept ui.draggable children or an array. An empty zone can receive drops. "+movement,zones,{inbox:["Review"],done:[]}],

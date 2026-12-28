@@ -5,13 +5,20 @@ const listOf = items => items.length===1 && Array.isArray(items[0]) ? items[0] :
 // positions cross the worker boundary. A horizontal scroll owns one drag scope.
 const componentList=(items,render,sortable)=>{
   if(!Array.isArray(items) || typeof render!=="function") throw Error("Expected an array and a row renderer")
-  const views=items.map((item,index)=>render(item,index))
-  if(!views.every(isComponent)) throw Error("Return a component for every list item")
   const builder=ui.scroll()
-  builder.list={items,views,sortable}
-  for(const prop of ["id","group","header","itemHeight","onMove","onDrop"])
+  builder.list={items,render,sortable}
+  builder.dragHandle=()=>{builder.list.handle=true;return builder}
+  builder.virtual=fields=>{builder.list.fields=fields ?? Object.keys(items[0] ?? {});return builder}
+  for(const prop of ["id","group","header","itemHeight","onMove","onDrop","onItemClick"])
     builder[prop]=value=>{builder.list[prop]=value;return builder}
   return builder
+}
+ui.moveItem=(source,from,target,to)=>{
+  if(!Array.isArray(source) || !Array.isArray(target) || !Number.isInteger(from) || !Number.isInteger(to) ||
+    from<0 || from>=source.length || to<0 || to>target.length-(source===target?1:0)) throw Error("Invalid move indices")
+  const [item]=source.splice(from,1)
+  target.splice(to,0,item)
+  return item
 }
 const stringsList=ui.virtualList
 ui.virtualList=(items,...args)=>typeof args[0]==="function" ?
@@ -26,19 +33,22 @@ ui.kanban=(field,...extra)=>{
 // this snapshot, so no client needs to undo an optimistic database write.
 function cardMove(options,handler,after) {
   return (source,fromIndex,target,toIndex)=>{
-    const tasks=state[options.kanban],columns=state[options.bind]
+    const data=options.kanban
+    const tasks=data.tasks ?? state[data],columns=data.columns ?? state[options.bind]
     const lanes=columns.map(()=>[])
     const index=new Map(columns.map((column,i)=>[column.id,i]))
     for(const task of tasks) lanes[index.get(task.column)].push(task)
-    const task=lanes[source]?.[fromIndex]
+    let task=lanes[source]?.[fromIndex]
     if(!task || !lanes[target] || toIndex>lanes[target].length-(source===target?1:0) ||
        (source===target && fromIndex===toIndex)) throw Error("Invalid Kanban move")
     const fromColumn=task.column,toColumn=columns[target].id
-    lanes[source].splice(fromIndex,1)
-    task.column=toColumn
-    lanes[target].splice(toIndex,0,task)
-    tasks.length=0
-    for(const lane of lanes) for(const row of lane) tasks.push(row)
+    if(data.tasks) task={...task,column:toColumn}
+    else {
+      ui.moveItem(lanes[source],fromIndex,lanes[target],toIndex)
+      task.column=toColumn
+      tasks.length=0
+      for(const lane of lanes) for(const row of lane) tasks.push(row)
+    }
     const result=handler({task,fromColumn,toColumn,fromIndex,toIndex})
     if(typeof after==="function") return result?.then ? result.then(()=>after()) : after()
     return result
@@ -63,7 +73,7 @@ function compileLists(node,children) {
     ids.add(id)
     if(l.header!==undefined && !isComponent(l.header)) throw Error("Expected a list header component")
     if(l.group!==undefined && (typeof l.group!=="string" || !l.group.trim())) throw Error("Expected a nonempty group")
-    for(const fn of [l.onMove,l.onDrop]) if(fn!==undefined && typeof fn!=="function") throw Error("Expected a move callback")
+    for(const fn of [l.onMove,l.onDrop,l.onItemClick]) if(fn!==undefined && typeof fn!=="function") throw Error("Expected a list callback")
     return {...l,id}
   })
   for(const [prop,fallback] of [["itemHeight",88],["height",360],["width",260]]) {
@@ -72,10 +82,38 @@ function compileLists(node,children) {
     if(prop!=="width" || children.length>1 || node.horizontal) node[prop] ??= values[0] ?? fallback
   }
   node.scroll=[]
-  node.lists=lists.map(l=>({id:l.id,header:l.header,items:l.views,group:l.group??"",sortable:l.sortable}))
+  for(const prop of ["confirmMove","fillHeight"]) for(const child of children) {
+    const value=child.node[prop]
+    if(value===undefined) continue
+    if((node[prop]??value)!==value) throw Error("Use the same "+prop+" for grouped lists")
+    node[prop]=value
+  }
+  node.lists=lists.map(({items,render,id,header,group="",sortable,fields,handle})=>{
+    const list={id,header,group,sortable,handle}
+    if(fields!==undefined) {
+      if(!Array.isArray(fields) || fields.some(k=>typeof k!=="string")) throw Error("Use an array of virtual field names")
+      const row=Object.create(null)
+      fields.forEach((key,i)=>row[key]="@row:"+i)
+      if(items.length) {
+        const start=pending.length
+        list.template=render(row)
+        if(!isComponent(list.template) || pending.slice(start).some(b=>b.node.onClick)) throw Error("Use a virtual template with onItemClick on the list")
+      }
+      list.items=items.map(item=>fields.map(k=>safe(item[k]??"")))
+    } else {
+      list.items=items.map((item,index)=>render(item,index))
+      if(!list.items.every(isComponent)) throw Error("Return a component for every list item")
+    }
+    return list
+  })
+  if(lists.some(l=>l.onItemClick)) node.onItemClick=(col,row)=>{
+    const list=lists[col]
+    if(!list || !Object.hasOwn(list.items,row)) throw Error("Invalid list row")
+    return list.onItemClick?.(list.items[row],row)
+  }
   if(lists.some(l=>l.onMove || l.onDrop)) node.onMove=(source,from,target,to)=>{
     const a=lists[source],b=lists[target]
-    if(!a?.sortable || !b?.sortable || (a!==b && (!a.group || a.group!==b.group)) ||
+    if(!a?.sortable || !b?.sortable || (a===b && from===to) || (a!==b && (!a.group || a.group!==b.group)) ||
        !Object.hasOwn(a.items,from) || to>b.items.length-(a===b?1:0)) throw Error("Invalid list move")
     const move=b.onDrop ?? a.onMove
     if(!move) throw Error("Register onMove on the source or onDrop on the destination")

@@ -3,7 +3,7 @@ title: scroll
 ---
 # scroll
 
-Constrain children with `.height(130)`. Use `.horizontal().width(260)` for side-by-side panels. Group `ui.sortable(items, render).id(id).group("jobs").onMove(move)` children to drag between independently scrolling lists. See the layouts guide and Planner.
+Constrain children with `.height(130)` or `.fillHeight(180)`. Use `.horizontal().width(260)` for side-by-side panels. Group `ui.sortable(items, render).id(id).group("jobs").onMove(move)` children to drag between independently scrolling lists. For large boards use `.virtual(fields)` on each list and `.onColumnMove(({from,to})=>ui.moveItem(columns,from,columns,to))` on the scroll. See the layouts guide and Planner.
 
 <iframe title="Interactive scroll playground" src="../../assets/live/preview.html?scroll" loading="lazy" style="display:block;width:100%;height:678px;border:0;border-radius:12px"></iframe>
 
@@ -29,6 +29,9 @@ Type a dot after `ui.scroll(…)` in the editor for suggestions.
 | `.height(points)` | Set the height in points (48–1000). |
 | `.horizontal()` | Scroll children sideways, keeping their widths. Use .width(points) for the default child width. |
 | `.width(points)` | Preferred column width, or the default child width in a horizontal scroll (40–1800). |
+| `.fillHeight(reserved = 180)` | Use the window height minus reserved points for surrounding controls. Overrides height. |
+| `.onColumnMove(callback)` | Drag headers. Reorder your columns using {id, from, to}, zero-based after removal. |
+| `.confirmMove(message)` | Ask before running onCardMove, onMove or onDrop. Required for tool writes. Cancel leaves the board unchanged. |
 
 ## Snapshot schema
 

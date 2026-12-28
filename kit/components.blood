@@ -220,7 +220,8 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
                 for j in 0..count { render(w, n.kids[j], i, "n$j", width, scale, interactive, mut v) }
             }
         } else if (k == "scroll" || n.fixed_height) && interactive {
-            v.scroll(key, ui.Box { h: .Fixed(n.height), ..box }) { mut v =>
+            let h=if n.reserve>=0.0 { std.num.max(48.0,v.height()-n.reserve) } else { n.height }
+            v.scroll(key, ui.Box { h: .Fixed(h), ..box }) { mut v =>
                 for j in 0..count { render(w, n.kids[j], i, "n$j", available, scale, interactive, mut v) }
             }
         } else {

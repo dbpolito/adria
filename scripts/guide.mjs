@@ -45,7 +45,7 @@ function bodies(markdown) {
 function constructor(key,schema) {
   if(containers.includes(key)) return `ui.${key}(...children) or ui.${key}(childrenArray)`
   const argument=key==="page" ? "" :
-    schema.startsWith("Name of ") || key==="kanban" ? "field" :
+    key==="kanban" ? "fieldOrTasks" : schema.startsWith("Name of ") ? "field" :
     schema.startsWith("Literal `true`") ? "true" :
     schema.startsWith("Array of ") ? "items" :
     schema.startsWith("Rectangular matrix") ? "matrix" :

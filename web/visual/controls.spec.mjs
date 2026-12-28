@@ -26,6 +26,15 @@ for (const [name,width,light] of [['controls',640,false],['billing',360,true],['
   })
 }
 
+test('narrow planner keeps filters and the first virtual column usable',async ({page})=>{
+  await page.setViewportSize({width:420,height:900})
+  await page.goto('/assets/live/preview.html?recipe=planner')
+  const surface=page.locator('#surface')
+  await expect(surface.locator('#access button').first()).toBeAttached()
+  await expect(page.locator('#error')).toBeHidden()
+  await expect(surface).toHaveScreenshot('planner-narrow.png',{maxDiffPixelRatio:process.env.CI ? 0.015 : 0})
+})
+
 test('account row actions and nested breadcrumbs preserve the parent draft',async ({page})=>{
   await page.goto('/assets/live/preview.html?recipe=crm')
   await activate(page,'Open',0)

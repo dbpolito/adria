@@ -64,6 +64,12 @@ headings such as `Application tables` still work.
 
 Append `--json` to a CLI lookup to get the same structured result as MCP.
 `get_guide({topic:"ui.button"})` also returns the component reference.
+
+For a custom board, look up `ui.sortable` and `layouts`. The example
+uses virtual rows and draggable headers. In `simulate_action`, append
+`:column:row` to `onItemClick:key`, `:from:to` to `onColumnMove:key`,
+or `:source:from:target:to` to `onMove:key` and `onCardMove:key`.
+All positions are zero-based. Simulation cannot authorize external writes.
 Modifier signatures use argument names; read the description for accepted
 values. The example `source` includes required defaults. The link demo also
 needs a destination widget. Use `adria guide ui.page` for the page builder.

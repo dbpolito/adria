@@ -21,6 +21,40 @@ export default function Planner({ db, ui, state }) {
 export const defaults = {
   "route": "board",
   "view": 0,
+  "search": "",
+  "owner": 0,
+  "priority": 0,
+  "ownerFilter": 0,
+  "priorityFilter": 0,
+  "owners": [
+    "Unassigned",
+    "Ana",
+    "Sam",
+    "Lee"
+  ],
+  "priorities": [
+    "Normal",
+    "High",
+    "Urgent"
+  ],
+  "details": {
+    "task1": [
+      1,
+      1
+    ],
+    "task2": [
+      2,
+      0
+    ],
+    "task3": [
+      3,
+      2
+    ],
+    "task4": [
+      1,
+      0
+    ]
+  },
   "lane": 0,
   "row": 0,
   "sort": 0,

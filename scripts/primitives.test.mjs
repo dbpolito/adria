@@ -75,7 +75,7 @@ test("every kind chains, preserves payload shape and rejects legacy props", () =
   const data = [[1,2],[3,4]]
   const nodes = render(({ui})=>components.map(kind=>{
     const container = containers.includes(kind)
-    const value = container ? [ui.text("a"),ui.text("b")] : ["text","kpi"].includes(kind) ? "abc" : data
+    const value = container ? [ui.text("a"),ui.text("b")] : ["text","kpi","kanban"].includes(kind) ? "abc" : data
     assert.throws(()=>ui[kind](value,{}),/fluent modifiers/)
     const node = ui[kind](value)
     for(const field of modifiers[kind]) assert.equal(typeof node[field],"function",kind+"."+field)
@@ -87,7 +87,7 @@ test("every kind chains, preserves payload shape and rejects legacy props", () =
   }))
   for(const [i,kind] of components.entries()) {
     assert.deepEqual(nodes[i][kind],containers.includes(kind) ? [{text:"a"},{text:"b"}] :
-      ["text","kpi"].includes(kind) ? "abc" : data,kind)
+      ["text","kpi","kanban"].includes(kind) ? "abc" : data,kind)
     assert.equal(nodes[i].key,kind)
     assert.equal(nodes[i].show,"flag")
     assert.equal(nodes[i].equals,2)
@@ -218,6 +218,27 @@ test("emptyState composes existing controls and retains callback keys",()=>{
   const empty=run(Page).detail
   assert.equal(empty.card[2].buttonGroup[0].onClick.script,"onClick:create")
   assert.equal(run(Page,"onClick:create").detail.text,"Created")
+})
+
+test("virtual templates render once per populated lane and retain original records",()=>{
+  let renders=0
+  const Page=({ui,state})=>ui.sortable(state.lanes,lane=>
+    ui.sortable(lane.rows,row=>{renders++;return ui.card(ui.text(row.title))})
+      .virtual(["title"]).onItemClick((item,index)=>state.selected=[item.id,index])
+      .id(lane.id).dragHandle().header(ui.text(lane.id))
+  ).horizontal().onMove(({from,to})=>ui.moveItem(state.lanes,from,state.lanes,to)).key("board")
+  const rows=Array.from({length:1000},(_,i)=>({title:"Job "+i,id:"external:"+i}))
+  const state={lanes:[{id:"team α",rows},{id:"Empty",rows:[]}]}
+  const {detail}=run(Page,"mount",state)
+  assert.equal(renders,1)
+  assert.equal(detail.lists[0].template.card[0].text,"@row:0")
+  assert.deepEqual(detail.lists[0].items[999],["Job 999"])
+  run(Page,"onItemClick:board:0:999",state)
+  assert.deepEqual(state.selected,["external:999",999])
+  run(Page,"onColumnMove:board:0:1",state)
+  assert.equal(state.lanes[1].rows,rows)
+  assert.throws(()=>run(Page,"onColumnMove:board:0:2",state),/Invalid column/)
+  assert.throws(()=>run(Page,"onItemClick:board:0:0",state),/Invalid list/)
 })
 
 test("sortable lists resolve records and zones in the worker, including empty destinations",()=>{

@@ -182,7 +182,8 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
             "bind","options","filter","sort","page","limit","totalRows","show","equals","hint","description","error","prefix","suffix","min","max","step","confirm","year","month","required",
             "icon","trailingIcon","readOnly","clearable","copyable","panelWidth","descriptions","confirmDiscard","disabledDates","sundayFirst","shortcut","icons","badges","presence",
             "selection","visible","widths","editable","expanded","rowActions","columnDefs","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","onCardClick","trail",
-            "width","maxWidth","horizontal","lists","itemHeight","onMove","onCardMove","confirmMove"]) { continue }
+            "width","maxWidth","horizontal","lists","itemHeight","onMove","onCardMove","confirmMove",
+            "onColumnMove","onItemClick","fillHeight"]) { continue }
         if !kind.is_empty() { fail kit.InvalidBoard {} }
         kind = move name
     }
@@ -413,6 +414,18 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         for line in n.descriptions { validate_text(line,state)? }
     }
     let clickable = kind == "button" || kind == "iconButton"
+    if seen.contains("fillHeight") {
+        n.reserve=c.field("fillHeight")?.as_f64()?.to_f32()
+        if !(n.reserve>=0.0 && n.reserve<=4096.0) || (kind!="kanban" && kind!="scroll") { fail kit.InvalidBoard {} }
+    }
+    if seen.contains("onItemClick") && !seen.contains("lists") { fail kit.InvalidBoard {} }
+    if c.get_field("onColumnMove")? is .Some(column_action) {
+        let a=read_action(column_action,state)?
+        if (kind!="kanban" && !seen.contains("lists")) || a.kind!="script" || !a.name.starts_with("onColumnMove:") {
+            fail kit.InvalidBoard { message:"Use onColumnMove with a board or grouped lists." }
+        }
+        n.column_move=.Some(move a)
+    }
     if c.get_field("onCardMove")? is .Some(move_action) {
         let a=read_action(move_action,state)?
         if kind!="kanban" || a.kind!="script" || !a.name.starts_with("onCardMove:") {
@@ -424,7 +437,7 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
             validate_text(a.confirm,state)?
         }
         n.card_move=.Some(move a)
-    } else if seen.contains("confirmMove") { fail kit.InvalidBoard { message:"confirmMove requires onCardMove." } }
+    } else if seen.contains("confirmMove") && !seen.contains("onMove") { fail kit.InvalidBoard { message:"confirmMove requires onCardMove or onMove." } }
     if c.get_field("onCardClick")? is .Some(action) {
         if kind!="kanban" { fail kit.InvalidBoard { message:"onCardClick requires a Kanban board." } }
         n.action=read_action(action,state)?
@@ -504,10 +517,17 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         if !kit.numeric(state,n.bind) { fail kit.InvalidBoard {} }
     } else if kind == "kanban" {
         if !n.options.is_empty() || c.get_field("columns")?.is_some() || !n.hint.is_empty() { fail kit.InvalidBoard {} }
-        n.text = payload.as_str()?
-        read_kanban(mut n,state) catch {
+        if payload.raw()?[0]==123 {
+            if !n.bind.is_empty() || n.key.is_empty() { fail kit.InvalidBoard {} }
+            keys(payload,["tasks","columns"])?
+            n.text="board-${n.key}"
+            read_card_rows(mut n,payload.field("columns")?,payload.field("tasks")?)?
+        } else {
+          n.text = payload.as_str()?
+          read_kanban(mut n,state) catch {
             kit.InvalidBoard { message } => { fail kit.InvalidBoard { message:move message } }
             std.json.Bad { .. } => { fail kit.InvalidBoard { message:"Kanban: check the columns and tasks arrays. IDs, names, descriptions and column references must be strings." } }
+          }
         }
     } else if kit.one_of(kind,["combo","multiSelect","colorPicker","timePicker","datePicker","dateTimePicker","command","transfer","reorder","sheet","drawing","workflow","console",
         "textarea","codeEditor","image","gallery","compare","attachment","pdf","audio","video","map","dateRange","monthPicker","richText"]) {

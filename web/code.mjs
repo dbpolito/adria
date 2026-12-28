@@ -45,7 +45,7 @@ export function completeModifier(context) {
     call=member.firstChild
     if(call.name==='VariableName' && state.sliceDoc(call.from,call.to)==='ui'){
       if(!Object.hasOwn(methods,name)) return null
-      const fields=name==='virtualList' && renderer ? ['key','header','height','itemHeight'] :
+      const fields=name==='virtualList' && renderer ? ['key','header','height','itemHeight','virtual','onItemClick','fillHeight'] :
         name==='sortable' && !renderer ? modifiers.kanban : methods[name]
       const options=fields.filter(key=>!used.has(key) || name==='route' && key==='child').map(label=>({
         label,type:'method',detail:`ui.${name}`,info:modifierHelp(name,label)?.[1],apply:snippet(label+'(${})')

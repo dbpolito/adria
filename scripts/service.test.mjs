@@ -78,6 +78,24 @@ test('connected canvas saves grouped positions in one revision or rejects the wh
   assert.deepEqual(compiled.widgets.map(({id,group,position})=>({id,group,position})),widgets)
 })
 
+test('Planner saves reordered headers and moves the filtered SQLite task',async t=>{
+  const {request,link,root,env}=await launch(t,async()=>({page:'examples/planner.js'}))
+  const {token}=await (await request('pair',link.hash.slice(1),{})).json()
+  const client=adria(link.origin,token)
+  const {revision,connected}=await client.workspace()
+  const {id}=connected.widgets[0]
+  const reordered=await client.action({revision,id,action:'onColumnMove:board:0:2'})
+  const filtered=await client.action({revision:reordered.revision,id,action:'mount',state:{search:'Help center'}})
+  const widget=filtered.connected.widgets[0]
+  const board=widget.detail.column.at(-1).column.at(-1)
+  assert.deepEqual(board.lists.map(l=>l.items.length),[0,0,1])
+  await client.action({revision:filtered.revision,id,action:'onMove:board:2:0:0:0'})
+  const [saved]=JSON.parse(execFileSync(app,['--compile-workspace',root],{env})).widgets
+  assert.deepEqual(saved.state.lanes.map(l=>l.id),['doing','done','todo'])
+  assert.equal(saved.state.tasks.find(t=>t.id==='task2').column,'doing')
+  assert.equal(saved.state.tasks.find(t=>t.id==='task1').column,'todo')
+})
+
 test('a rejected Kanban move keeps the original revision, column and task order',async t=>{
   const {request,link}=await launch(t,async dir=>{
     const page=join(dir,'tickets.js')

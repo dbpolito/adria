@@ -126,6 +126,17 @@ To copy a linked component from another app, supply
 `{"path":"pages/Heading.js","fromApp":"directory"}`. Import it and call
 `ui.component(Heading)({name:"Teams"})`. Each copy is independently editable.
 For wrapping layouts use `ui.responsive(180, first, second)`.
+
+For boards read `ui.kanban` or `ui.sortable` and `layouts`. Drag headers
+with `.onColumnMove(({from,to})=>ui.moveItem(state.columns,from,state.columns,to))`
+on the Kanban or horizontal scroll. For custom cards use grouped lists and
+`.virtual(["title","meta"])` to avoid pagination and the 512-node limit.
+Precompute display fields, pass them directly to `ui.text(row.title)` etc.
+and use `.onItemClick(item=>ui.drawer(...))` on the list. For remote reads
+use `query` on opening, preserve opaque IDs, and keep local overrides by ID.
+Use `ui.kanban(tasks).bind(columns)` with arrays directly for query data;
+`.onCardMove` must persist the override. String bindings are for editable
+state arrays. Use `.onChange(() => {})` on search inputs to rerender filters.
 Destructure `notify` alongside `ui` in pages, routes or custom components.
 Call `notify("Saved")` or `notify("Inbox", "New message")` in a handler or
 query loader, never during render. Use one line up to 180 characters and
@@ -162,7 +173,8 @@ to grant a specific app read access. In Report, use
    `{cron:"0 9 * * 1-5",notify:true}` for weekday mornings at 09:00 UTC.
    Cron includes background reads by default. Schedules load once initially,
    run only while the workspace is open and cannot authorize writes.
-4. Put remote writes behind `.confirm("…")` on a click or submit action.
+4. Put remote writes behind `.confirm("…")` on a click or submit action,
+   or `.confirmMove("…")` for `onCardMove`, `onMove` or `onDrop`.
    Check the remote outcome before retrying a failed interaction. The
    authoring server discovers schemas; the desktop executes connected calls.
 

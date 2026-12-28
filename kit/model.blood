@@ -65,6 +65,10 @@ pub struct Node {
     max_width:f32 = 1800.0
     fixed_height:bool = false
     item_height:f32 = 0.0
+    reserve:f32 = -1.0
+    column_move:Option<Action> = .None
+    templates:Vec<Option<u64>> = []
+    handles:Vec<bool> = []
     headers:Vec<Node> = []
     drag_groups:Vec<str> = []
     sortable:Vec<bool> = []

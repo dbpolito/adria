@@ -7,33 +7,52 @@ export default function Board({ db, ui, state, route, go, literal }) {
     state.editing = task ? task.id : ""
     state.name = task ? task.name : ""
     state.notes = task ? task.description : ""
+    const details = task && state.details[task.id]
+    state.owner = details?.[0] ?? 0
+    state.priority = details?.[1] ?? 0
     state.lane = task ? lanes.get().findIndex(l => l.id === task.column) : 0
     go(route.board.task)
   }
   function board() {
-    // Keep large boards within the page's component budget.
-    if (count + state.lanes.length > 140) {
-      return ui.kanban("tasks").bind("lanes").key("board").onCardClick(edit)
-    }
     // Bound arrays sync back to SQLite after a successful action.
     const columns = state.lanes.map(lane => ({
       ...lane, items: state.tasks.filter(task => task.column === lane.id)
     }))
-    function move({ item, source, from, target, to }) {
-      columns.find(c => c.id === source).items.splice(from, 1)
-      item.column = target
-      columns.find(c => c.id === target).items.splice(to, 0, item)
+    function move({ source, from, target, to }) {
+      const items = id => columns.find(c => c.id === id).items
+      ui.moveItem(items(source), from, items(target), to).column = target
       state.tasks = columns.flatMap(c => c.items)
     }
-    return ui.scroll(columns.map(lane =>
-      ui.sortable(lane.items, task =>
+    const query = state.search.trim().toLowerCase()
+    function matches(task) {
+      const [owner, priority] = state.details[task.id] ?? [0, 0]
+      return (!state.ownerFilter || owner === state.ownerFilter - 1) &&
+        (!state.priorityFilter || priority === state.priorityFilter - 1) &&
+        (task.name + " " + task.description).toLowerCase().includes(query)
+    }
+    return ui.sortable(columns, lane => {
+      const visible = lane.items.filter(matches).map(task => {
+        const [owner, priority] = state.details[task.id] ?? [0, 0]
+        return { ...task, owner: state.owners[owner], priority: state.priorities[priority] }
+      })
+      const list = ui.sortable(visible, task =>
         ui.card(
-          ui.text(literal(task.name)).weight("medium"),
-          ui.text(literal(task.description || "No notes")).size("small").color("muted")
-        ).pad(12).gap(5).key("task-" + task.id).onClick(() => edit(task))
-      ).id(lane.id).group("tasks").itemHeight(90).onMove(move)
-        .header(ui.row(ui.text(literal(lane.name)), ui.badge(String(lane.items.length))))
-    )).horizontal().width(248).height(294).key("board")
+          ui.text(task.name).weight("medium"),
+          ui.text(task.description).size("small").color("muted"),
+          ui.row(ui.badge(task.priority).color("blue"), ui.text(task.owner).size("small").align("end")).minWidth(72).gap(6)
+        ).pad(10).gap(6)
+      ).virtual(["name", "description", "priority", "owner"]).onItemClick(edit)
+        .id(lane.id).group("tasks").itemHeight(108)
+        .header(ui.row(ui.text(literal(lane.name)).weight("medium"), ui.text(String(visible.length)).color("muted").align("end")).minWidth(72).gap(4))
+      // Filtered indices refer to visible tasks; map the insertion back to the full list.
+      return list.onMove(event => {
+        const destination = columns.find(c => c.id === event.target).items
+        const rest = destination.filter(t => t.id !== event.item.id)
+        const next = rest.filter(matches)[event.to]
+        move({ ...event, from: lane.items.findIndex(t => t.id === event.item.id), to: next ? rest.indexOf(next) : rest.length })
+      })
+    }).horizontal().width(220).fillHeight(270).key("board")
+      .onMove(({ from, to }) => ui.moveItem(state.lanes, from, state.lanes, to))
   }
   return ui.column(
     ui.row(ui.text("Product launch").size("title"), ui.space(true),
@@ -49,6 +68,10 @@ export default function Board({ db, ui, state, route, go, literal }) {
       ], {
         bind: "row", sort: "sort", page: "page", limit: 5,
         rowActions: task => ui.button("Edit").size("sm").key("edit-" + task.id).onClick(() => edit(task))
-      }) : board()
+      }) : ui.column(ui.responsive(140,
+        ui.input("search").hint("Search tasks").icon("search").clearable().onChange(() => state.page = 0),
+        ui.select("ownerFilter").options(["All assignees", ...state.owners]),
+        ui.select("priorityFilter").options(["All priorities", ...state.priorities])
+      ), board())
   ).gap(14)
 }

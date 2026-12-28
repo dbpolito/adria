@@ -475,6 +475,9 @@ Use `ui.text(value).size("title")` for headings, `"small"` for captions
 and `"display"` for large values. Group controls in a `ui.row` or a `ui.card`.
 The [component reference](docs/components/index.md) includes common patterns
 and the [application guide](APPLICATIONS.md) covers reusable layouts.
+For draggable boards, compare `./adria guide ui.kanban` and
+`./adria guide ui.sortable`. Planner uses virtual card templates, search,
+cross-column moves and draggable headers backed by SQLite.
 
 | Snapshot keys | Payload and behavior |
 | --- | --- |

@@ -47,6 +47,25 @@ async function page(t,program,tools){
   return options=>run({id:'sample',action:'mount',widgets:[{id:'sample',program,state:{}}],...options})
 }
 
+test('custom list updates require confirmation and keep original record IDs',async t=>{
+  const calls=[]
+  const program=`export default function Sample({ui,tools,state}) {
+    return ui.scroll(["open","done"].map(id=>ui.sortable(state[id],row=>ui.text(row.title))
+      .virtual(["title"]).group("work").id(id).onMove(async ({item,source,target,from,to})=>{
+        ui.moveItem(state[source],from,state[target],to)
+        if(source!==target) await tools.demo.update({id:item.id,stateId:target})
+      }))).horizontal().confirmMove("Update issue?").key("issues")
+  }`
+  const run=await page(t,program,[{path:'demo.update',kind:'write',call:body=>{calls.push(body);return {ok:true}}}])
+  const state={open:[{id:'opaque:α',title:'Fix login'}],done:[]}
+  const request={widgets:[{id:'sample',program,state}],action:'onMove:issues:0:0:1:0'}
+  await assert.rejects(run(request),/confirmed/)
+  assert.deepEqual(calls,[])
+  const moved=JSON.parse(await run({...request,confirmed:true})).patches[0].state
+  assert.deepEqual(calls,[{id:'opaque:α',stateId:'done'}])
+  assert.deepEqual(moved.done,state.open)
+})
+
 test('a Kanban status write needs confirmation and skips same-column reorders',async t=>{
   const calls=[]
   const program=`export default function Sample({ui,tools,state}) {

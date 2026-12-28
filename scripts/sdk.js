@@ -61,6 +61,7 @@ function renderPage(Page, context) {
             throw Error("rowActions needs one button, icon button, button group or dropdown per record")
           this.node.rowActions=value
         } else if(field==="confirmDiscard") this.node[field]=value ?? "Discard changes?"
+        else if(field==="fillHeight") this.node[field]=value ?? 180
         else if(["clearable","copyable","readOnly","horizontal"].includes(field)) this.node[field]=value ?? true
         else this.node[field] = value
         return this
@@ -130,13 +131,27 @@ function renderPage(Page, context) {
   // preview and compact nodes, without walking unrelated data in the tree.
   const register = () => {
     let serial = 0
-    for(const {node} of pending) {
+    for(const builder of pending) {
+      const node=builder.node
+      if(builder.list && node.horizontal) {
+        const {items,render,onMove}=builder.list
+        node.scroll=items.map((item,index)=>render(item,index))
+        if(!onMove || !node.scroll.every(child=>child?.list)) throw Error("Horizontal sorting needs lists and onMove")
+        node.onColumnMove=event=>onMove({...event,item:items[event.from]})
+        delete builder.list
+      }
       if(node.horizontal && node.scroll.some(child=>child.list)) compileLists(node,node.scroll)
     }
     for(const builder of pending) {
       const options = builder.node
       if(builder.parentList) continue
       if(builder.list) compileLists(options,[builder])
+      if(Array.isArray(options.kanban)) {
+        if(!Array.isArray(options.bind)) throw Error("Use ui.kanban(tasks).bind(columns) with two arrays")
+        options.kanban={tasks:options.kanban,columns:options.bind}
+        delete options.bind
+        options.key ??= "board-"+serial++
+      }
       if(options.horizontal || options.lists) options.key ??= "scroll-"+serial++
       if(page.density && builder.size && options.text===undefined && options.code===undefined)
         options.size ??= page.density
@@ -164,14 +179,18 @@ function renderPage(Page, context) {
       if(options.onCardMove!==undefined && (typeof options.onCardMove!=="function" ||
         (afterMove && typeof afterMove!=="function" && afterMove.script!=="mount")))
         throw Error("Use callbacks for onCardMove and onChange")
-      for(const hook of ["onClick","onCardClick","onCardMove","onChange","onSubmit","onHover","onMove"]) {
+      for(const hook of ["onClick","onCardClick","onCardMove","onChange","onSubmit","onHover","onMove","onColumnMove","onItemClick"]) {
         if(typeof options[hook]!=="function") continue
         const key = options.key ??= "auto-" + serial++
         const name = hook+":"+key
         if(handlers[name]) throw Error("Duplicate handler "+name)
         const handler=options[hook]
-        handlers[name] = hook==="onCardMove" ? cardMove(options,handler,afterMove) : hook==="onCardClick" ? index=>{
-          const tasks=state[options.kanban]
+        handlers[name] = hook==="onColumnMove" ? (from,to)=>{
+          const columns=options.lists ?? options.kanban?.columns ?? state[options.bind]
+          if(!columns[from] || !columns[to] || from===to) throw Error("Invalid column move")
+          return handler({id:columns[from].id,from,to})
+        } : hook==="onCardMove" ? cardMove(options,handler,afterMove) : hook==="onCardClick" ? index=>{
+          const tasks=options.kanban?.tasks ?? state[options.kanban]
           if(!Array.isArray(tasks) || !Number.isInteger(index) || index<0 || index>=tasks.length)
             throw Error("Unknown Kanban card")
           return handler(tasks[index],index)
@@ -228,10 +247,11 @@ function renderPage(Page, context) {
   }
   const finish = detail => batch(update({...page,detail,state}),...writes)
   const cardEvent=event.startsWith("onCardClick:")
-  const moveEvent=event.startsWith("onMove:") || event.startsWith("onCardMove:")
+  const pair=/^(onColumnMove|onItemClick):/.test(event)
+  const moveEvent=pair || event.startsWith("onMove:") || event.startsWith("onCardMove:")
   const rerender = value => {
     handling=false
-    const panel=(cardEvent || event.startsWith("onClick:")) && isComponent(value) && value.node.dialog ? value : undefined
+    const panel=(cardEvent || /^(onClick|onItemClick):/.test(event)) && isComponent(value) && (value.node.dialog || value.node.drawer) ? value : undefined
     for(const name of Object.keys(handlers)) delete handlers[name]
     const result=finish(render())
     if(panel) result.cardDialog=panel
@@ -243,7 +263,7 @@ function renderPage(Page, context) {
     const parts=cardEvent || moveEvent ? event.split(":") : []
     const action=parts.length ? parts.slice(0,2).join(":") : event
     if(cardEvent && (parts.length!==3 || !/^\d+$/.test(parts[2]))) throw Error("Missing Kanban card index")
-    if(moveEvent && (parts.length!==6 || parts.slice(2).some(x=>!/^\d+$/.test(x)))) throw Error("Invalid move indices")
+    if(moveEvent && (parts.length!==(pair?4:6) || parts.slice(2).some(x=>!/^\d+$/.test(x)))) throw Error("Invalid move indices")
     if(!Object.hasOwn(handlers,action)) throw Error("Unknown component action")
     context.beforeAction?.()
     handling=true

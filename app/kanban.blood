@@ -17,11 +17,21 @@ priv fn read_lists(mut n:kit.Node,c:std.json.Cursor,state:Vec<kit.Binding>,depth
     if c.get_field("onMove")? is .Some(action) {
         let a=read_action(action,state)?
         if a.kind!="script" || !a.name.starts_with("onMove:") { fail kit.InvalidBoard {} }
+        if c.get_field("confirmMove")? is .Some(prompt) {
+            a.confirm=prompt.as_str()?
+            if a.confirm.trim().is_empty() { fail kit.InvalidBoard { message:"Provide a move confirmation message." } }
+            validate_text(a.confirm,state)?
+        }
         n.change=.Some(move a)
+    }
+    if c.get_field("onItemClick")? is .Some(click) {
+        n.action=read_action(click,state)?
+        if n.action.kind!="script" || !n.action.name.starts_with("onItemClick:") { fail kit.InvalidBoard {} }
     }
     let lists=c.field("lists")?
     while lists.next_elem()? is .Some(list) {
-        keys(list,["id","header","group","items","sortable"])?
+        keys(list,["id","header","group","items","sortable","template","handle"])?
+        n.handles.push(list.bool_or("handle",false)?)
         let id=list.field("id")?.as_str()?
         if id.trim().is_empty() || n.lane_ids.contains(id) { fail kit.InvalidBoard {} }
         n.lane_ids.push(move id)
@@ -32,9 +42,23 @@ priv fn read_lists(mut n:kit.Node,c:std.json.Cursor,state:Vec<kit.Binding>,depth
         } else { n.headers.push(kit.Node { kind:"" }) }
         let rows=list.field("items")?
         let lane:Vec<u64>=[]
-        while rows.next_elem()? is .Some(row) {
-            lane.push(n.kids.len())
-            n.kids.push(read_node(row,state,depth+1,false,mut count)?)
+        if list.get_field("template")? is .Some(template) {
+            n.templates.push(.Some(n.kids.len()))
+            n.kids.push(read_node(template,state,depth+1,false,mut count)?)
+            while rows.next_elem()? is .Some(row) {
+                let values=row.decode<Vec<str>>()?
+                for value in values {
+                    if value.contains("{") || value.contains("}") { fail kit.InvalidBoard {} }
+                }
+                lane.push(n.rows.len())
+                n.rows.push(move values)
+            }
+        } else {
+            n.templates.push(.None)
+            while rows.next_elem()? is .Some(row) {
+                lane.push(n.kids.len())
+                n.kids.push(read_node(row,state,depth+1,false,mut count)?)
+            }
         }
         n.lane_rows=std.num.max(n.lane_rows,lane.len())
         n.lanes.push(move lane)
@@ -47,8 +71,8 @@ priv fn read_card_dialog(board:Board,index:u64,data:std.json.Cursor) -> kit.Node
     if index>=board.widgets.len() { fail kit.InvalidBoard {} }
     let count=0u64
     let node=read_node(data,board.widgets[index].state,0,false,mut count)?
-    if node.kind!="dialog" || (!node.dismissible && node.footer.is_empty()) {
-        fail kit.InvalidBoard { message:"Return a dismissible ui.dialog for Kanban card details." }
+    if !kit.one_of(node.kind,["dialog","drawer"]) || (!node.dismissible && node.footer.is_empty()) {
+        fail kit.InvalidBoard { message:"Return a dismissible ui.dialog or ui.drawer for card details." }
     }
     move node
 }
@@ -62,7 +86,12 @@ priv fn read_kanban(mut n: kit.Node,state: Vec<kit.Binding>) fails { kit.Invalid
     let .Some(t) = kit.state_index(state,n.text) else { fail kit.InvalidBoard { message:"Kanban: missing tasks binding." } }
     if c == t { fail kit.InvalidBoard { message:"Kanban: columns and tasks need separate state arrays." } }
     let cols = std.bytes.of_str(state[c].json)
-    let columns = std.json.Cursor.new(cols.view_of())
+    let bytes = std.bytes.of_str(state[t].json)
+    read_card_rows(mut n,std.json.Cursor.new(cols.view_of()),std.json.Cursor.new(bytes.view_of()))?
+}
+
+priv fn read_card_rows(mut n:kit.Node,cols:std.json.Cursor,records:std.json.Cursor) fails { kit.InvalidBoard,std.json.Bad } {
+    let columns=cols
     let index:Map<str,u64> = Map.new()
     while columns.next_elem()? is .Some(item) {
         let id = item.field("id")?.as_str()?
@@ -80,8 +109,7 @@ priv fn read_kanban(mut n: kit.Node,state: Vec<kit.Binding>) fails { kit.Invalid
     }
     n.columns = n.lanes.len()
     if n.columns == 0 { fail kit.InvalidBoard { message:"Kanban: provide at least one column." } }
-    let bytes = std.bytes.of_str(state[t].json)
-    let tasks = std.json.Cursor.new(bytes.view_of())
+    let tasks=records
     let ids:Map<str,bool> = Map.new()
     while tasks.next_elem()? is .Some(task) {
         let id = task.field("id")?.as_str()?
@@ -141,6 +169,7 @@ priv fn drag_card(mut s: State,i: u64,n: kit.Node,ev: ui.DragEvent,mut cmds: ui.
     let w = s.board.widgets[i]
     let lanes = n.lanes
     let b=kit.board_window(w,n,ev.rect.w)
+    if n.reserve>=0.0 { b.body=std.num.max(48.0,ev.rect.h-b.head) }
     let cw=b.pitch-b.gap-2.0*kit.CARD_GAP
     let ch=b.stride-kit.CARD_GAP
     let custom=n.item_height>0.0
@@ -151,25 +180,39 @@ priv fn drag_card(mut s: State,i: u64,n: kit.Node,ev: ui.DragEvent,mut cmds: ui.
     let scroll=kit.lane_scroll(w,n,b,col)
     if ev.kind is .Start {
         let left = col.to_f32()*b.pitch-b.x+kit.CARD_GAP
-        if !inside || x < left || x >= left + cw || y < b.head { return }
+        if !inside || x < left || x >= left + cw { return }
+        if y<b.head {
+            if n.column_move.is_none() { return }
+            let title=if custom { n.lane_ids[col].clone() } else { n.lane_names[col].clone() }
+            let drag=kit.CardDrag { field:n.text.clone(),title:move title,description:"",item:col,
+                column:true,source:col,width:cw,height:b.head,start:kit.Point { x:ev.rect.x+left,y:ev.rect.y } }
+            if custom && !n.headers[col].kind.is_empty() { drag.view.push(n.headers[col].clone()) }
+            s.board.widgets[i].card_drag=.Some(move drag)
+            return
+        }
         let row = ((y-b.head+scroll.y)/b.stride).to_u64()
         let top = b.head + row.to_f32()*b.stride-scroll.y
         if row >= lanes[col].len() || y >= top + ch { return }
         let item = lanes[col][row]
         let drag=kit.CardDrag { field:n.text.clone(),title:"",description:"",item,
             source:col,row,width:cw,height:ch,start:kit.Point { x:ev.rect.x + left,y:ev.rect.y + top } }
-        if custom { drag.view.push(n.kids[item].clone()) }
+        if custom {
+            drag.can_drag=!n.handles[col] || x<left+22.0
+            drag.view.push(kit.list_view(n,col,item))
+        }
         else { drag.title=n.options[item].clone(); drag.description=n.descriptions[item].clone() }
         s.board.widgets[i].card_drag = .Some(move drag)
         return
     }
     let .Some(d) = move prior else { return }
-    if d.field!=n.text || d.source>=n.columns || d.item>=(if custom { n.kids.len() } else { n.options.len() }) { return }
+    if d.field!=n.text || d.source>=n.columns { return }
+    if !d.column && (d.row>=lanes[d.source].len() || lanes[d.source][d.row]!=d.item) { return }
     if !d.moving && ev.dx * ev.dx + ev.dy * ev.dy < 16.0 {
         if ev.kind is .Move { s.board.widgets[i].card_drag = .Some(move d) }
-        else if inside && y>=b.head && ev.x>=d.start.x && ev.x<d.start.x+d.width &&
+        else if !d.column && inside && y>=b.head && ev.x>=d.start.x && ev.x<d.start.x+d.width &&
             ev.y>=d.start.y && ev.y<d.start.y+d.height {
-            let action=if custom { n.kids[d.item].action.clone() } else { n.action.clone() }
+            let action=if custom && !d.view[0].action.kind.is_empty() { d.view[0].action.clone() } else { n.action.clone() }
+            if action.name.starts_with("onItemClick:") { action.name="${action.name}:${d.source}:${d.row}" }
             if action.kind.is_empty() { return }
             if action.kind=="script" && action.name.starts_with("onCardClick:") {
                 action.name="${action.name}:${d.item}"
@@ -182,6 +225,23 @@ priv fn drag_card(mut s: State,i: u64,n: kit.Node,ev: ui.DragEvent,mut cmds: ui.
     d.x = d.start.x + ev.dx
     d.y = d.start.y + ev.dy
     d.moving = true
+    if d.column {
+        if ev.kind is .Move {
+            d.target=if inside { .Some(col) } else { .None }
+            if inside && (x<12.0 || x>ev.rect.w-12.0) {
+                let dx=if x<12.0 { -12.0f32 } else { 12.0f32 }
+                s.board.widgets[i].card_offsets.insert(n.text.clone(),std.num.clamp(b.x+dx,0.0,b.max_x))
+            }
+            s.board.widgets[i].card_drag=.Some(move d)
+        } else if inside && col!=d.source {
+            let action=n.column_move.clone() ?? return
+            action.name="${action.name}:${d.source}:$col"
+            component_action(mut s,i,action,mut cmds)
+        }
+        return
+    }
+    if !d.can_drag { return }
+    if !custom && n.bind.is_empty() && n.card_move.is_none() { return }
     if custom && (!n.sortable[d.source] || n.change.is_none()) { return }
     let allowed=!custom || (n.sortable[col] && (col==d.source ||
         (!n.drag_groups[col].is_empty() && n.drag_groups[col]==n.drag_groups[d.source])))

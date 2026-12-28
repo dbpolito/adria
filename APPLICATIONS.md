@@ -353,7 +353,7 @@ memory per app and source until refresh, eviction or worker restart. Keep
 SQLite operations outside loaders. Desktop opens with a deferred render;
 `--compile-page` and `--compile-workspace` wait for the initial queries.
 
-Writes require a confirmed click, submit or Kanban card move. Confirmation authorizes the
+Writes require a confirmed click, submit or card/list move. Confirmation authorizes the
 handler, which may call several granted tools. SQLite replay reuses tool
 results for that interaction. A remote write cannot roll back if a later
 render fails or the connection drops; check the remote service before retrying.
@@ -666,10 +666,44 @@ created by `ui.draggable(record, component)`. A destination `.onDrop(fn)`
 receives the same event and takes precedence over the source `.onMove(fn)`.
 An empty zone accepts drops too. See `examples/pages/Board.js` for SQLite.
 
+Use `ui.moveItem(sourceArray, from, targetArray, to)` inside actions to move
+and return a record. Pass the same array twice to reorder. Invalid indices
+throw before removal. Add `.onColumnMove(({id,from,to}) => ui.moveItem(state.lists,from,state.lists,to))`
+to the horizontal scroll or Kanban for draggable headers. The callback owns
+the reorder. Alternatively `ui.sortable(columns, lane => ui.sortable(...).header(...))`
+with `.horizontal().onMove(({item,id,from,to}) => ...)` sorts the outer columns.
+Only row moves can authorize writes. Put `.confirmMove("Update issue?")`
+on the scroll or list for a granted write in `onMove` or `onDrop`. Same-column
+reorders also prompt; skip remote status updates for `source === target`.
+Cancel, Escape, outside drops and unchanged drops skip the callback. Throw
+on failure to discard local edits. Check remote state before retrying.
+
+`.dragHandle()` on a list restricts dragging to the left grip; omit it
+to drag anywhere on a card. `.fillHeight(240)` on a scroll or Kanban uses
+the viewport height less 240 points for surrounding controls (default 180),
+with at least 48 points for the scrolling body.
+
 For read-only component rows use `ui.virtualList(items, render).itemHeight(80).height(320)`.
 List renderers receive `(item, index)`. Rows have a fixed height (24–1000
 points) and grouped lists share dimensions. Only visible rows are mounted;
-the serialized components still count toward the 512-node page budget.
+ordinary serialized components still count toward the 512-node page budget.
+For large custom boards, compile one display template per nonempty list:
+
+```js
+ui.sortable(issues, row => ui.card(
+  ui.text(row.title).weight("medium"),
+  ui.row(ui.badge(row.priority), ui.text(row.assignee))
+)).virtual(["title", "priority", "assignee"]).itemHeight(96)
+  .onItemClick((issue, index) => ui.drawer(ui.text(literal(issue.title))).secondary("Close"))
+```
+
+`.virtual()` infers fields from the first object. Prefer explicit fields to
+limit the snapshot size. The template receives field placeholders. Pass them
+directly to `text`, `badge` or `avatar`; precompute fallback values, formatting
+and derived strings before rendering. Use static styling and no nested actions.
+The list's `onItemClick` gets the original record and zero-based row index.
+The same template API works with `ui.virtualList(items, render)`. Only visible
+rows are instantiated. Data still counts toward the 512 KiB snapshot limit.
 For large datasets `ui.sortable("tasks").bind("columns")` uses the compact
 record format and has the same API as `ui.kanban("tasks").bind("columns")`.
 
@@ -808,10 +842,20 @@ Navigating away clears the stack.
   column and array position, preserving extra fields. Escape or dropping
   outside cancels. `onChange` runs once on a changed drop.
 
+  For query results or filtered boards pass two arrays directly:
+  `ui.kanban(tasks).bind(columns)`. Show an empty state until there is at
+  least one column. This form leaves inputs untouched and requires
+  `onCardMove` to enable dragging. Persist an override by task ID in the
+  callback and apply it when computing the next view. For example,
+  `state.moves = [...new Map(state.moves).set(task.id, toColumn)]` saves
+  status locally. Track order separately for same-column reorders.
+  Use `.onColumnMove(({from,to}) => ui.moveItem(state.columns,from,state.columns,to))`
+  for a bound column array, or save the reordered IDs for derived columns.
+
   `onCardMove` receives `{task, fromColumn, toColumn, fromIndex, toIndex}`.
   The task includes its extra fields and new column. Column values are IDs;
   indices are zero-based within each column, after removal for `toIndex`.
-  The worker stages the move before calling the handler. A successful handler
+  With string bindings the worker stages the move before calling the handler. A successful handler
   runs any explicit `onChange` callback next. Throw or reject to discard local
   changes. Unchanged drops and canceled confirmations run neither callback.
 

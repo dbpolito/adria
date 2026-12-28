@@ -72,7 +72,7 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "scroll",
-          hint: "Constrain children with .height(130).",
+          hint: "Constrain children with .height(130) or .fillHeight(180).",
           view: () =>
             ui
               .scroll(
@@ -692,7 +692,7 @@ export default function Showcase({ ui, initialState, state }) {
         },
         {
           name: "kanban",
-          hint: 'Click a card with .onCardClick((task, index) => ui.dialog(ui.text(literal(task.description || "No description"))).title(literal(task.name)).secondary("Close")) or navigate to a linked page.',
+          hint: "Drag headers with .onColumnMove(({from,to}) => ui.moveItem(state.columns,from,state.columns,to)).",
           view: () => ui.kanban("tasks").bind("columns"),
         },
         {
