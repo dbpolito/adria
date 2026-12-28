@@ -11,7 +11,9 @@ priv fn read_kanban(mut n: kit.Node,state: Vec<kit.Binding>) fails { kit.Invalid
         let id = item.field("id")?.as_str()?
         let name = item.field("name")?.as_str()?
         let row=n.lanes.len()+1
-        if !identifier(id) { fail kit.InvalidBoard { message:"Kanban: column $row needs a 1–40 character ID using letters, digits, _ or -." } }
+        // External record IDs are opaque data. Only the state binding names
+        // need to be Adria identifiers; preserve IDs exactly for moves.
+        if id.trim().is_empty() { fail kit.InvalidBoard { message:"Kanban: column $row needs a nonblank string ID." } }
         if index.lookup(id).is_some() { fail kit.InvalidBoard { message:"Kanban: column $row has a duplicate ID." } }
         index.insert(id.clone(),n.lanes.len())
         if name.trim().is_empty() || name.len()>80 { fail kit.InvalidBoard { message:"Kanban: column $row needs a nonblank name up to 80 bytes." } }
@@ -30,7 +32,7 @@ priv fn read_kanban(mut n: kit.Node,state: Vec<kit.Binding>) fails { kit.Invalid
         let description = task.str_or("description","")?
         let column = task.field("column")?.as_str()?
         let row=ids.len()+1
-        if !identifier(id) { fail kit.InvalidBoard { message:"Kanban: task $row needs a 1–40 character ID using letters, digits, _ or -." } }
+        if id.trim().is_empty() { fail kit.InvalidBoard { message:"Kanban: task $row needs a nonblank string ID." } }
         if ids.lookup(id).is_some() { fail kit.InvalidBoard { message:"Kanban: task $row has a duplicate ID." } }
         if name.trim().is_empty() || name.len()>160 { fail kit.InvalidBoard { message:"Kanban: task $row needs a nonblank name up to 160 bytes." } }
         if description.len()>480 { fail kit.InvalidBoard { message:"Kanban: task $row description exceeds 480 bytes." } }

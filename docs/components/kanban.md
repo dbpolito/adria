@@ -32,7 +32,7 @@ Type a dot after `ui.kanban(…)` in the editor for suggestions.
 
 ## Snapshot schema
 
-**kanban** · State array of tasks with unique string `id`, `name`, optional `description` and `column` ID. `bind` names an array of one or more columns with unique string `id` and `name`. Scroll to see additional cards and columns.
+**kanban** · State array of tasks with `id`, `name`, optional `description` and `column` matching a column ID exactly. `bind` names an array of one or more columns with `id` and `name`. Use unique nonblank string IDs within each array. External IDs can include spaces, punctuation and Unicode. Scroll to see additional cards and columns.
 
 Accepts one `onChange` action.
 

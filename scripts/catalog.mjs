@@ -216,7 +216,7 @@ for (const [key,rows,description] of [
 add('virtualList',Array.from({length:12},(_,i)=>`Record ${i+1}`),'1–1,000 strings and `page` naming a string offset','Scroll through a window of `limit` rows. All records are local.',{page:'offset',limit:4},{offset:'0'})
 add('sheet','cells',`${str}. Required \`options\`: 1–6 column headings. \`columns\`: 2–6.`,
   'Edit cells stored in row order separated by pipes. `limit` sets initial rows. Up to 96 cells share 1,024 bytes. Use actions for calculations.',{options:['Item','Units','Cost'],columns:3,limit:2},{cells:'Paper|2|15|Ink|1|34'})
-add('kanban','tasks','State array of tasks with unique string `id`, `name`, optional `description` and `column` ID. `bind` names an array of one or more columns with unique string `id` and `name`. Scroll to see additional cards and columns.',
+add('kanban','tasks','State array of tasks with `id`, `name`, optional `description` and `column` matching a column ID exactly. `bind` names an array of one or more columns with `id` and `name`. Use unique nonblank string IDs within each array. External IDs can include spaces, punctuation and Unicode. Scroll to see additional cards and columns.',
   'Drag a card to change its column and position in the task array. Extra fields survive moves. Rename or reorder columns by changing the columns array. Move tasks before removing their column. Escape or dropping outside cancels. `onChange` runs once per changed drop. Try Manage columns in `./adria --page examples/projects.js`.',
   {bind:'columns'},{columns:[{id:'todo',name:'Backlog'},{id:'doing',name:'Active'},{id:'done',name:'Done'}],tasks:[
     {id:'keys',name:'Keyboard navigation',description:'Add shortcuts',column:'todo'},

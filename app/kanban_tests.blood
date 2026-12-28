@@ -32,13 +32,31 @@ test "large kanban windows navigate and drag using absolute task indices" {
     assert s.board.widgets[0].card_offsets.lookup("tasks").is_some()
 }
 
-test "kanban accepts an empty board and rejects dangling columns and duplicate IDs" {
+test "kanban preserves external IDs when importing and moving issues" {
+    let board=updated(toolkit_board(),"""
+        {"update":"orders","state":{
+          "columns":[{"id":"status:12345678-1234-1234-1234-123456789abc","name":"Open"},{"id":"Team A / Révision","name":"Review"}],
+          "tasks":[{"id":"issue-87654321-4321-4321-4321-987654321abc","name":"Verify","column":"status:12345678-1234-1234-1234-123456789abc"}]},
+          "detail":{"kanban":"tasks","bind":"columns"}}
+        """)?
+    let w=board.widgets[0]
+    assert w.detail.lanes[0]==[0u64]
+    let moved=updated(board,moved_tasks(w,w.detail,[[],[0u64]])?)?
+    assert moved.widgets[0].detail.lanes[1]==[0u64]
+    let json=kit.state_json(moved.widgets[0].state)
+    assert json.contains("issue-87654321-4321-4321-4321-987654321abc")
+    assert json.contains("\"column\":\"Team A / Révision\"")
+}
+
+test "kanban accepts an empty board and rejects blank IDs, dangling columns and duplicate IDs" {
     let board = updated(toolkit_board(),"""
         {"update":"orders","state":{"tasks":[],"columns":[{"id":"a","name":"First"},{"id":"b","name":"Second"}]},
          "detail":{"kanban":"tasks","bind":"columns"}}
         """)?
     assert board.widgets[0].detail.lanes.len() == 2
     for field in [
+        r#" "columns":[{"id":"  ","name":"Blank"}] "#,
+        r#" "tasks":[{"id":"","name":"Blank","column":"a"}] "#,
         r#" "tasks":[{"id":"t","name":"Broken","column":"unknown"}] "#,
         r#" "tasks":[{"id":"t","name":"One","column":"a"},{"id":"t","name":"Two","column":"b"}] "#,
         r#" "columns":[{"id":"a","name":"First"},{"id":"a","name":"Second"}] "#

@@ -756,7 +756,8 @@ Navigating away clears the stack.
   and one or more columns. The board renders a window of cards and columns.
   Scroll or use the arrows to navigate. There is no Kanban-specific count
   limit; the full data still has to fit in the 512 KiB update budget.
-  Both arrays use unique string IDs and names. Tasks reference
+  Each record needs a name and a nonblank string ID unique within its array.
+  External IDs can include spaces, punctuation and Unicode. Tasks reference
   a column by ID and can include a description. Dropping a card updates its
   column and array position, preserving extra fields. Escape or dropping
   outside cancels. `onChange` runs once on a changed drop.
