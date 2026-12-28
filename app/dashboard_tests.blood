@@ -1,5 +1,17 @@
 namespace adria
 
+test "toolbar uses a transparent Retina mark with antialiased edges" {
+    let data=brand_png()
+    let icon=image.png_decode(data.view_of(),image.Caps.default(),.Libpng)?
+    assert icon.w==48 && icon.h==48 && icon.pixels[3]==0
+    let edges=0u64
+    for i in 0..icon.pixels.len()/4 {
+        let alpha=icon.pixels[4*i+3]
+        if alpha>0 && alpha<255 { edges+=1 }
+    }
+    assert edges>48
+}
+
 test "linked pages inspect, copy and edit one source file at a time" {
     let s = State { board:toolkit_board(),save_path:"Test.workspace" }
     let entry = "import List from \"./pages/List.js\"\n\nexport default function App({ui}) {\n  return List({ui})\n}"

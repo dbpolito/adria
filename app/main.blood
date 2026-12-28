@@ -54,6 +54,7 @@ priv fn chat(mut ai:Assistant,role:str,text:str) {
 priv struct State {
     preview: bool = false
     titlebar_left: f32 = 0.0
+    brand:ui.ImageId = ui.ImageId.none()
     header_height: f32 = 52.0
     light: bool = false
     accent: str = ""
@@ -757,6 +758,11 @@ pub fn main() -> u8 {
         if !window.is_open() { return 2 }
         defer window.close()
         Trackpad.set_icon()
+        let mark=brand_png()
+        if (try image.png_decode(mark.view_of(),image.Caps.default(),.Libpng)) is .Ok(icon) {
+            state.brand=window.upload_image(icon.pixels.view_of(),icon.w.to_u64(),icon.h.to_u64())
+        }
+        defer window.release_image(state.brand)
         let incoming=std.sync.Channel.new<str>(2)
         let outgoing=std.sync.Channel.new<str>(2)
         let send=incoming.sink()

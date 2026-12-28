@@ -210,7 +210,8 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
         let inset = std.num.max(0.0,s.titlebar_left - 22.0)
         v.row("head", ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left:inset },align: .Center, gap: 12.0 }) { mut v =>
             v.row("identity",ui.Box { w:.Hug,gap:6.0,align:.Center }) { mut v =>
-                brand_mark(mut v)
+                if s.brand.is_none() { brand_mark(mut v) }
+                else { v.image("brand",ui.Size { w:24.0,h:24.0 },s.brand) }
                 v.text("name","Adria",kit.font(mut v,17.0,kit.INK,true))
             }
             if width - inset > 540.0 {

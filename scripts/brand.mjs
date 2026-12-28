@@ -14,7 +14,12 @@ for(const size of [256,1024]){
   writeFileSync(`deploy/adria-${size}.png`,execFileSync('rsvg-convert',['-w',String(size)],{input:tile}))
 }
 
-// Blood's canvas accepts filled triangles on all four renderers.
+// Use the original transparent mark at 2x for the native 24-point toolbar.
+const png=execFileSync('rsvg-convert',['-w','48'],{input:svg})
+const bytes=[]
+for(let i=0;i<png.length;i+=32) bytes.push(png.subarray(i,i+32).join(','))
+
+// Canvas fallback for hosts without uploaded textures.
 const triangles=[]
 for(const [,d] of svg.matchAll(/<path [^>]*\bd="([^"]+)"/g)){
   const points=[]
@@ -37,6 +42,12 @@ for(let i=0;i<triangles.length;i+=18) lines.push(triangles.slice(i,i+18).map(n=>
 writeFileSync('app/brand.blood',`namespace adria
 
 // Generated from Adria-Mark.svg by node scripts/brand.mjs.
+priv fn brand_png() -> Vec<u8> {
+    [
+${bytes.map(line=>'        '+line).join(',\n')}
+    ]
+}
+
 priv fn brand_mark(mut v:ui.View<Msg>) {
     v.canvas_static("brand",ui.Size { w:24.0,h:24.0 }) { mut c =>
         let points:Vec<f32>=[
