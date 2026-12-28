@@ -220,6 +220,8 @@ stay deferred. Additional checks run with external tools disabled:
 - `test_workflow({id,steps,fixtures})` runs 1–16 `simulate_action` callbacks
   against one temporary snapshot. Each step takes `action`, optional `state`
   and an optional literal `expectText` substring of the resulting detail JSON.
+  A step with a `state` patch renders the patched bindings before checking
+  whether its action is available, including conditionally rendered buttons.
   SQLite writes are visible to later steps. Failure aborts the run. Success
   returns `completed` and the final `widget`. Neither path persists changes.
   No confirmation bypass or external calls are available.

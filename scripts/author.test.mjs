@@ -75,6 +75,21 @@ test('repeated find batches small tables, respects filters and invalidates on wr
   assert.equal(await read(),"AB false 0 64")
 })
 
+test('workflow checks conditional callbacks after each temporary state patch',async t=>{
+  const {call}=await client(t,await workspace(t))
+  const source=`export default function Flags({ui,state}){
+    const undo=ui.button("Undo").key("undo").onClick(()=>state.marked.pop())
+    return ui.column(ui.text("Flags "+state.marked.length),state.marked.length?undo:null)
+  }
+export const defaults = {"marked":[]}`
+  const {id}=await call("create_app",{source,revision:1})
+  const undo={action:"onClick:undo",state:{marked:["a","b"]},expectText:"Flags 1"}
+  const result=await call("test_workflow",{id,steps:[undo,{action:"onClick:undo",expectText:"Flags 0"}]})
+  assert.deepEqual(result.widget.state.marked,[])
+  await assert.rejects(call("test_workflow",{id,steps:[undo,{action:"onClick:undo",state:{marked:[]}}]}),/script callback/)
+  assert.deepEqual((await call("get_state",{id})).state.marked,[])
+})
+
 test('workflow carries SQLite and bindings across actions without saving; audits and diffs stay private',async t=>{
   const root=await workspace(t)
   const {call}=await client(t,root)

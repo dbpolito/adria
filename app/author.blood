@@ -398,6 +398,14 @@ priv fn author_call(host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) -> str
                     keys(step,["action","state","expectText"])?
                     if step.get_field("state")? is .Some(patch) {
                         s.board=updated(s.board,"{\"update\":${std.json.encode(id)},\"state\":${raw(patch)?}}")?
+                        // Conditional actions must be checked against the tree
+                        // produced by these bindings, just like simulate_action.
+                        if raw(patch)?!="{}" && named_page_program(s.board.widgets[i].program) {
+                            let draft=s.board.clone()
+                            stage_mount(mut s,move draft,i)
+                            s.protect_draft_state=true
+                            author_render(mut s)?
+                        }
                     }
                     completed+=1
                     simulate_script(mut s,i,step.field("action")?.as_str()?)?
