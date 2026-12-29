@@ -364,6 +364,7 @@ and `kit/design.blood` when adding a component so it inherits each appearance.
 | Row or menu item | Use `row_finish` and `row_glass`. Hover reflects the two theme colors along the edge at 39% strength. Selection uses `.LitField` at 64% with a 5.5% key-color tint. Neither adds a shadow. In overlays, Kit draws the reflection locally. |
 | Genesis and Notifications | `frosted_card` clips the shared card layer to the panel bounds. `CardFrost` controls radius, live blur, reflection opacity and tint for each rendering path. Place fixed or scrolling content above that layer so only the background blurs. |
 | Menus and tooltips | Pass `PanelGlass` to Kit's anchored panels for the same `frosted_card` material. Transient hints leave the underlying controls clickable. Select and dropdown rows share the ghost button rim and keep their hit targets fixed on hover. |
+| Filled button groups | Each row shares the filled button's `Neutral` pane and `Inset` hover. Above frost, native `map_wallpaper` and browser `glassLayer` sample the pane at its final screen coordinates so the reflection stays sharp. |
 
 Metal blurs the base scene and adds a translucent wallpaper reflection.
 Linux blurs the glass panes below the panel before text is drawn. The browser

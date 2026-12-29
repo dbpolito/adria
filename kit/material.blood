@@ -12,7 +12,7 @@ pub fn backdrop<Msg>(mut v:ui.View<Msg>,image:ui.ImageId,width:f32,height:f32,th
     v.decorative()
 }
 
-pub fn has_glass<Msg>(v:ui.View<Msg>) -> bool {
+priv fn has_backdrop<Msg>(v:ui.View<Msg>) -> bool {
     if std.os.target() is .Wasm {
         if v.decl.surfaces.is_empty() || v.decl.surfaces[0].slot_id/8!=0x10000000u32 { return false }
     } else {
@@ -20,6 +20,11 @@ pub fn has_glass<Msg>(v:ui.View<Msg>) -> bool {
         let first=v.decl.images[0]
         if v.decl.id[first.node.to_u64()]!=ui.key("root").child("aurora") { return false }
     }
+    true
+}
+
+pub fn has_glass<Msg>(v:ui.View<Msg>) -> bool {
+    if !has_backdrop(v) { return false }
     // The wallpaper sits below the base layer. A modal or popover must
     // retain its own background so controls stay readable over other apps.
     for node in v.open {
@@ -27,6 +32,16 @@ pub fn has_glass<Msg>(v:ui.View<Msg>) -> bool {
         if style.overlay || (style.bg is .Some(bg) && bg.a>=1.0) { return false }
     }
     true
+}
+
+// Reuse the filled control's optical pane above frost. Its final texture
+// coordinates are known only after layout, when the frame is presented.
+priv fn filled_pane<Msg>(mut v:ui.View<Msg>) {
+    control_glass(mut v,.Neutral)
+    if !has_glass(v) && !(std.os.target() is .Wasm) {
+        let image=v.decl.images[0].image
+        v.decl.images.push(ui.engine.ImageAt { node:(v.node_count()-1).to_u32(),image })
+    }
 }
 
 @derive(Copy)

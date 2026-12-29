@@ -36,6 +36,34 @@ test "the same glass topbar remains above canvas tiles after panning and opening
     }
 }
 
+test "filled zoom samples its own neutral pane above the toolbar and reflects hover" {
+    let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
+    for width in [390.0f32,1080.0] {
+        let s=State { board:demo_board(),quad_frost:true,wallpaper:ui.ImageId.external(slot) }
+        let scene=ui.Scene.new<Msg>(width,790.0)
+        let shell=ui.Window.headless(.Dark)
+        let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
+        let head=ui.key("root").child("hud").child("head")
+        let row=head.child("center").child("zoom").child("buttons").index(0)
+        let .Some(rect)=scene.rect_of(row) else { assert false; return }
+        map_wallpaper(mut shell.core.fb,s.wallpaper,width,790.0)
+        let sampled=for image in shell.core.fb.images {
+            let uv=std.simd.f32x4.to_array(image.uv)
+            if image.image==s.wallpaper.raw && uv[0]==rect.x/width && uv[1]==rect.y/790.0 &&
+                uv[2]==(rect.x+rect.w)/width && uv[3]==(rect.y+rect.h)/790.0 { break true }
+        } else { false }
+        assert sampled
+        scene.input_with(mut s,.Move { x:rect.x+12.0,y:rect.y+12.0 },draw,on)
+        let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
+        for kind in [2u32,6u32] {
+            let pane=for p in scene.surfaces() {
+                if p.visible && p.overlay && p.rect==rect && p.slot_id%8==kind { break true }
+            } else { false }
+            assert pane
+        }
+    }
+}
+
 test "live topbar frosts moving tiles and shields them from pointer presses" {
     let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
     let s=State { board:demo_board(),quad_frost:true,wallpaper:ui.ImageId.external(slot) }

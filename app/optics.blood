@@ -20,6 +20,16 @@ priv fn optics_close(mut o:Optics) needs { glass.Optics } {
     o=Optics {}
 }
 
+priv fn map_wallpaper(mut fb:ui.engine.FrameBuffers,image:ui.ImageId,w:f32,h:f32) {
+    if image.is_none() || w<=0.0 || h<=0.0 { return }
+    for i in 0..fb.images.len() {
+        if fb.images[i].image!=image.raw { continue }
+        let r=std.simd.f32x4.to_array(fb.images[i].rect)
+        if r[2]>=w && r[3]>=h { continue }
+        fb.images[i].uv=std.simd.f32x4.from_array([r[0]/w,r[1]/h,(r[0]+r[2])/w,(r[1]+r[3])/h])
+    }
+}
+
 priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut window:ui.Window) -> ui.engine.FrameKind
     needs { ui.WindowHost,ui.MacUnsafeHost,glass.Optics } {
     let .Some(slot)=ui.ExternalSlot.new(1) else { return scene.step_host_with(s,mut window,draw) }

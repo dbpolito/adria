@@ -117,6 +117,10 @@ pub fn button_style(t: Theme,n: Node,b: ButtonState,live: bool,placement: Placem
 
 priv fn button_surface(t:Theme,n:Node,b:ButtonState,live:bool,grouped:bool,glass:bool,hovered:bool=false) -> (ui.Style,Option<Finish>) {
     let paint = button_style(t,n,b,live,if grouped { .Grouped } else { .Standalone })
+    if grouped && n.variant=="filled" && live && !b.disabled {
+        paint.hover_bg=.Some(ui.Color.from_rgb(t.accent,0.045))
+        paint.pressed_bg=.Some(ui.Color.from_rgb(t.accent,0.12))
+    }
     if n.variant=="ghost" && !b.on && !b.disabled {
         let active=live && hovered
         let rim=row_finish(t,active,false,glass)
@@ -183,13 +187,16 @@ priv fn button_label<Msg>(mut v:ui.View<Msg>,id:str,text:str,color:Option<ui.Col
     else { v.text_box(id,text,.Fill,.Hug,label) }
 }
 
-priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f32,scale: f32,live: bool,grouped: bool,mut v: ui.View<Msg>) {
+priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f32,scale: f32,live: bool,grouped: bool,mut v: ui.View<Msg>,filled_pane:bool=false) {
     let enabled = live && !b.disabled
     let popover = n.kind == "dropdown" || n.kind == "popover"
     let panel = n.kind == "dialog" || n.kind == "drawer"
     let small = ((n.kind == "button" || popover || panel) && n.size == "small") || n.kind == "iconButton"
     let hovered=live && n.variant=="ghost" && v.hover_within(v.scope_id().child(key))
     let (paint,finish)=button_surface(w.theme,n,b,live,grouped,live && has_glass(v),hovered)
+    if filled_pane && n.color=="ink" && !b.on {
+        paint.bg=.Some(ui.Color.clear())
+    }
     let optical=finish.is_some()
     let color = paint.color
     let style = v.style(paint)
@@ -299,22 +306,26 @@ priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,liv
                 end += 1
             }
             let style=if boxed { outlined } else { plain }
-            if live && filled && !has_glass(v) {
+            let optical=live && filled && has_backdrop(v)
+            if optical {
+                style=v.style(ui.Style { radius:CONTROL_RADIUS*scale,clip_children:true })
+            } else if live && filled {
                 // One filled button rim around the run; each segment supplies its own fill.
                 let (paint,_)=action_surface(w.theme,"button","filled",false)
                 style=v.style(ui.Style { radius:CONTROL_RADIUS*scale,clip_children:true,
                     glass:paint.glass,glass_rim:paint.glass_rim,border:paint.border,border_w:paint.border_w })
             }
             v.row_ix(row,ui.Box { w:.Fixed(used),style,align:.Start }) { mut v =>
-                if live && has_glass(v) { glaze(mut v,.Neutral) }
+                if optical { filled_pane(mut v) }
+                else if live && has_glass(v) { glaze(mut v,.Neutral) }
                 for slot in start..end {
                     let j = buttons[slot].index
                     let child = n.kids[j]
                     if slot > start {
-                        v.rect("divider-$j",ui.Box { w:.Fixed(1.0),h:.Fixed(32.0 * scale),style:if boxed { divider } else { plain } })
+                        v.rect("divider-$j",ui.Box { w:.Fixed(1.0),h:.Fixed(32.0 * scale),style:if boxed || optical { divider } else { plain } })
                     }
                     let id = if child.key.is_empty() { "n$j" } else { "key-${child.key}" }
-                    render_button(w,child,buttons[slot].state,i,id,buttons[slot].width,scale,live,true,mut v)
+                    render_button(w,child,buttons[slot].state,i,id,buttons[slot].width,scale,live,true,mut v,optical)
                     if live && !buttons[slot].state.disabled && has_hover(child) {
                         hover_input(child,i,v.scope_id().child(id),mut v)
                     }

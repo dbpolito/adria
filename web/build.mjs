@@ -159,7 +159,7 @@ for (const name of hostModules) {
     splice('  function paint(frame) {', `  function paint(frame) {
     glass.draw(frame, width, height)`)
     splice('    tornDown = true', '    tornDown = true\n    glass.close()')
-    splice("surface.querySelectorAll('canvas')", "surface.querySelectorAll('canvas:not(#aurora)')")
+    splice("surface.querySelectorAll('canvas')", "surface.querySelectorAll('canvas:not(#aurora,.reflection)')")
     splice('  let modalOpen = false', '  let findingApps = false, modalOpen = false')
     splice('  let announcer = createAnnouncer(null, null)', `  let lastNotice = ''
   let announcer = createAnnouncer(null, null)`)

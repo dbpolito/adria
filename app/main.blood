@@ -1009,6 +1009,8 @@ pub fn main() -> u8 {
             if reveal_command(mut state,mut scene,now) { scene.invalidate() }
             sync_chat(mut state.ai,mut scene,mut chat_bottom,now)
             if !(frame is .Idle) || window.has_pending_submit() {
+                let area=scene.vp()
+                map_wallpaper(mut window.core.fb,state.wallpaper,area.w,area.h)
                 let _ = window.present(mut scene, frame, scene.wants_frame())
                 let notice = latest_notice(state)
                 if !notice.is_empty() && notice != announced { let _ = window.a11y_announce(notice,true) }

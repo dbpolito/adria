@@ -3,6 +3,7 @@
 function glassLayer(surface) {
   let canvas, optics
   const frosts = []
+  const reflections = []
   return {
     draw(frame, width, height) {
       const paper = frame.surfaces?.find(s => s.slotId >= 0x80000000 && s.slotId < 0x80000008)
@@ -23,6 +24,7 @@ function glassLayer(surface) {
         frost.hidden = false
       })
       for (let i=panels.length;i<frosts.length;i++) frosts[i].hidden = true
+      for (const layer of reflections) layer.hidden = true
       if (!paper) {
         if (canvas) canvas.hidden = true
         return
@@ -54,8 +56,38 @@ function glassLayer(surface) {
       if (ptr) {
         const rgba = new Uint8ClampedArray(optics.memory.buffer, ptr, w*h*4)
         canvas.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0)
+        // Sample the same optical texture above the blur and below the
+        // control labels. A later popover must still frost this reflection.
+        let index = 0, panel = 0, behind = null
+        for (const p of frame.surfaces) {
+          if (!p.visible || p.slotId < 0x80000008) continue
+          if ((p.slotId & 7) === 0) { behind = frosts[panel++]; continue }
+          if (!p.overlay || (p.slotId & 7) !== 2) continue
+          const [x,y,rw,rh] = p.rect
+          let layer = reflections[index++]
+          if (!layer) {
+            layer = document.createElement('canvas')
+            layer.className = 'reflection'
+            layer.setAttribute('aria-hidden','true')
+            layer.style.cssText = 'position:absolute;pointer-events:none'
+            reflections.push(layer)
+          }
+          if (behind && layer.previousSibling !== behind) behind.after(layer)
+          else if (!behind && !layer.parentNode) surface.querySelector('#overlay').before(layer)
+          behind = layer
+          layer.hidden = false
+          Object.assign(layer.style,{left:`${x}px`,top:`${y}px`,width:`${rw}px`,height:`${rh}px`,
+            borderRadius:`${p.radii[0]}px`,opacity:p.opacity})
+          if (layer.width !== Math.ceil(rw)) layer.width = Math.ceil(rw)
+          if (layer.height !== Math.ceil(rh)) layer.height = Math.ceil(rh)
+          layer.getContext('2d').drawImage(canvas,x*w/width,y*h/height,rw*w/width,rh*h/height,0,0,layer.width,layer.height)
+        }
       }
     },
-    close() { canvas?.remove(); frosts.forEach(el=>el.remove()); frosts.length=0; canvas = optics = null },
+    close() {
+      canvas?.remove()
+      for (const list of [frosts,reflections]) { list.forEach(el=>el.remove()); list.length=0 }
+      canvas = optics = null
+    },
   }
 }
