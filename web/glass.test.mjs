@@ -5,6 +5,24 @@ import test from 'node:test'
 const module = new WebAssembly.Module(readFileSync(new URL('build/glass.wasm', import.meta.url)))
 const open = () => new WebAssembly.Instance(module, {env:{sinf:Math.sin}}).exports
 
+test('a theme change refreshes the background and blurred panes without a resize', () => {
+  const g=open()
+  const paint=theme=>{
+    g.start(240,160,theme)
+    g.place(40,20,160,120,18,1,0,0,240,160,1)
+    const ptr=g.paint(240,160)
+    return ptr ? new Uint8Array(g.memory.buffer,ptr,240*160*4).slice() : null
+  }
+  const galaxy=paint(3)
+  assert.equal(paint(3),null)
+  const bloody=paint(4)
+  const center=(80*240+120)*4
+  assert.ok(bloody[center]>bloody[center+2])
+  assert.ok(galaxy[center]<galaxy[center+2])
+  assert.notDeepEqual(paint(0),galaxy)
+  assert.deepEqual(paint(3),galaxy)
+})
+
 test('glass reuses static frames and restores clipped overlaps after motion and removal', () => {
   const compositor = open()
   const frame = (g, panes) => {

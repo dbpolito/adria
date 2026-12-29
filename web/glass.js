@@ -4,7 +4,8 @@ function glassLayer(surface) {
   let canvas, optics
   return {
     draw(frame, width, height) {
-      if (!frame.surfaces?.some(s => s.slotId === 0x80000000)) {
+      const paper = frame.surfaces?.find(s => s.slotId >= 0x80000000 && s.slotId < 0x80000008)
+      if (!paper) {
         if (canvas) canvas.hidden = true
         return
       }
@@ -24,9 +25,9 @@ function glassLayer(surface) {
         canvas.width = w
         canvas.height = h
       }
-      optics.start(width, height)
+      optics.start(width, height, paper.slotId & 7)
       for (const p of frame.surfaces) {
-        if (p.visible && p.slotId > 0x80000000)
+        if (p.visible && p.slotId >= 0x80000008)
           optics.place(...p.rect, p.radii[0], p.slotId & 7, ...p.clip, p.opacity)
       }
       const ptr = optics.paint(w, h)

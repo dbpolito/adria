@@ -106,7 +106,7 @@ pub fn task_card<Msg>(key: str,title: str,description: str,width: f32,height: f3
     let style = v.style(ui.Style {
         bg:.Some(if optical { ui.Color.from_rgb(t.surface,0.16) } else { ink(if lifted { t.elevated } else { t.surface }) }),
         hover_bg:.Some(if optical { glass_hover() } else { ink(t.elevated) }),
-        radius:10.0,border_w:1.0,border:.Some(if lifted { ink(t.accent) } else if optical { ui.Color.clear() } else { field_line(t) }),
+        radius:12.0,border_w:if lifted { 2.0 } else { 1.0 },border:.Some(if lifted { ink(t.accent) } else { ui.Color.from_rgb(t.text,0.18) }),
         hover_border:.Some(ink(t.accent)),
         shadow_blur:if lifted { 18.0 } else { 0.0 },shadow_dy:6.0,shadow_alpha:if lifted { 0.28 } else { 0.0 },
         clip_children:true
@@ -118,7 +118,7 @@ pub fn task_card<Msg>(key: str,title: str,description: str,width: f32,height: f3
             v.text_box("title",title,.Fill,.Hug,font(mut v,if width < 150.0 { 13.0 } else { 14.0 },t.text,true))
             if !description.is_empty() { v.text_box("description",description,.Fill,.Hug,font(mut v,12.0,t.muted,false)) }
         }
-        if width >= 150.0 { v.text("grip","⠿",font(mut v,14.0,t.muted,false)) }
+        if width >= 150.0 { draw_icon("grip",lucide("grip-vertical"),15.0,ink(t.muted),mut v) }
     }
 }
 
@@ -135,7 +135,8 @@ priv fn list_header(w:Widget,n:Node,i:u64,col:u64,shown:u64,available:f32,live:b
     let t=w.theme
     let color=if col==0 { t.muted } else if col+1==n.columns { tone(t,"mint") } else { t.accent }
     let title=if col<n.lane_names.len() && !n.lane_names[col].is_empty() { n.lane_names[col].clone() } else { "Stage ${col+1}" }
-    v.rect("dot",ui.Box { w:.Fixed(7.0),h:.Fixed(7.0),style:v.style(ui.Style { bg:.Some(ink(color)),radius:4.0 }) })
+    let icon=if col==0 { "inbox" } else if col+1==n.columns { "circle-check" } else { "circle-dashed" }
+    draw_icon("stage",lucide(icon),16.0,ink(color),mut v)
     v.text_box("name",title,.Fill,.Hug,font(mut v,13.0,t.text,true))
     v.text("count","$shown",v.style(ui.Style { bg:.Some(ink(t.elevated)),radius:6.0,
         pad:ui.Insets.xy(6.0,2.0),font:ui.Font.sized(12.0,ui.FACE_SEMIBOLD),color:.Some(ink(t.text)) }))
@@ -217,9 +218,9 @@ priv fn scroll_lists(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.Vi
             let shown=length
             if source { shown-=1 }
             if target { shown+=1 }
-            let style = v.style(ui.Style { radius:10.0,bg:.Some(ui.Color.from_rgb(if highlight { t.accent } else { t.text },
-                if highlight { 0.10 } else if t.light { 0.035 } else { 0.022 })),
-                border_w:1.0,border:.Some(if highlight { ink(t.accent) } else { hairline(t) }) })
+            let style = v.style(ui.Style { radius:13.0,bg:.Some(ui.Color.from_rgb(if highlight { t.accent } else { t.surface },
+                if highlight { 0.14 } else if t.light { 0.52 } else { 0.44 })),
+                border_w:1.0,border:.Some(if highlight { ink(t.accent) } else { ui.Color.from_rgb(t.text,0.14) }) })
             v.col("lane$col",ui.Box { w:.Fixed(cw + 2.0 * CARD_GAP),h:.Fixed(height),style }) { mut v =>
                 if b.head>0.0 {
                     v.row("head",ui.Box { h:.Fixed(b.head),align:.Center,gap:6.0,pad:ui.Insets.xy(CARD_GAP,0.0),style:clip }) { mut v =>

@@ -32,7 +32,10 @@ priv fn switch_gallery(mut s:State,mut other:Option<State>) -> bool {
     let .Some(next) = std.mem.replace(mut other,.None) else { return false }
     s.open_gallery = false
     next.light = s.light
+    next.bloody=s.bloody
+    next.sidebar=s.sidebar
     next.accent = s.accent.clone()
+    apply_theme(mut next)
     next.header_height = s.header_height
     next.titlebar_left = s.titlebar_left
     next.camera.width = s.camera.width

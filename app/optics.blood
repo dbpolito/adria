@@ -23,7 +23,8 @@ priv fn optics_close(mut o:Optics) needs { glass.Optics } {
 priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut window:ui.Window) -> ui.engine.FrameKind
     needs { ui.WindowHost,ui.MacUnsafeHost,glass.Optics } {
     let .Some(slot)=ui.ExternalSlot.new(1) else { return scene.step_host_with(s,mut window,draw) }
-    let enabled=o.handle!=0 && (s.progress<0.5 || !s.light)
+    let enabled=o.handle!=0 && !s.light
+    let settings=glass.Settings { theme:glass_theme(s) }
     if enabled && std.os.linux() && o.image.is_none() {
         let dark:Vec<u8>=[9,7,23,255]
         o.image=window.upload_image(dark.view_of(),1,1)
@@ -42,7 +43,7 @@ priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut windo
         let backing=if window.window_display() is .Some(display) { display.scale } else { 1.0 }
         let area=scene.vp()
         let (w,h)=glass_size(area.w,area.h,backing*window.ui_scale())
-        glass.prepare(o.handle,scene,glass.Settings {},0.0)
+        glass.prepare(o.handle,scene,settings,0.0)
         if glass.Optics.render(o.handle,w,h,0)==0 { return frame }
         let data=std.buf.filled<u8>(w*h*4,0)
         let bytes=std.buf.slice_u8_mut(mut data,0,w*h*4)
@@ -56,7 +57,7 @@ priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut windo
     }
     let size=window.pixel_size()
     if size.w==0 || size.h==0 { return frame }
-    let next=glass.texture(o.handle,window,scene,glass.Settings {},0.0,false)
+    let next=glass.texture(o.handle,window,scene,settings,0.0,false)
     if next!=0 && next==o.bound { return frame }
     if next!=0 && window.bind_external(slot,.MetalTexture,next,false) {
         o.bound=next

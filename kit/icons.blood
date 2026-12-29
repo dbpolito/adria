@@ -25,7 +25,17 @@ priv fn icon_point(data:str,index:u64,scale:f32) -> ui.canvas.Pt {
     pt((data.byte(index).to_f32()-41.0)*scale,(data.byte(index+1).to_f32()-41.0)*scale)
 }
 
-priv fn draw_icon(key:str,data:str,side:f32,color:ui.Color,mut v:ui.View<Msg>) {
+pub fn icon_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,name:str,label:str,active:bool,move action:Msg) {
+    let style=v.style(ui.Style { radius:10.0,bg:.Some(ui.Color.from_rgb(t.accent,if active { 0.18 } else { 0.0 })),
+        hover_bg:.Some(ui.Color.from_rgb(t.accent,0.23)),pressed_bg:.Some(ui.Color.from_rgb(t.accent,0.34)) })
+    v.row(key,ui.Box { w:.Fixed(34.0),h:.Fixed(34.0),style,align:.Center,justify:.Center }) { mut v =>
+        draw_icon("glyph",lucide("lucide:$name"),18.0,ink(if active { t.accent } else { t.text }),mut v)
+    }
+    v.on_click(move action)
+    v.describe_click_label(label)
+}
+
+priv fn draw_icon<Msg>(key:str,data:str,side:f32,color:ui.Color,mut v:ui.View<Msg>) {
     if data.is_empty() { return }
     v.canvas_static(key,ui.Size { w:side,h:side }) { mut c =>
         let pen = ui.canvas.StrokeStyle { ink:color,width:side/12.0,caps:ui.CAP_ROUND }

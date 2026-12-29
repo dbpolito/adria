@@ -1,5 +1,24 @@
 namespace adria
 
+priv fn workspace_theme(s:State) -> kit.Theme {
+    if s.bloody {
+        return kit.Theme { paper:0x100308,surface:0x2a0b14,elevated:0x461122,accent:0xff7088,muted:0xd0a6b0 }
+    }
+    kit.appearance(s.light,s.accent)
+}
+
+priv fn apply_theme(mut s:State) {
+    let theme=workspace_theme(s)
+    for w in mut s.board.widgets { w.theme=theme }
+}
+
+// Pages retain the wave material. The canvas uses the same palette with
+// the light concentrated in the corners, leaving room for the star field.
+priv fn glass_theme(s:State) -> u64 {
+    if s.progress<0.5 { if s.bloody { 4 } else { 3 } }
+    else if s.bloody { 2 } else { 0 }
+}
+
 priv fn halo(mut c: ui.canvas.Ctx, x: f32, y: f32, rx: f32, ry: f32, rgb: u32, alpha: f32) {
     let rim = ui.Color.from_rgb(rgb, 0.0)
     let center = ui.Color.from_rgb(rgb, alpha)
@@ -58,7 +77,7 @@ priv fn spokes(s:State,cam:Camera,x:f32,y:f32,mut c:ui.canvas.Ctx) {
             let bend=u*u*(3.0-2.0*u)
             let px=x+ex*(if horizontal { u } else { bend })
             let py=y+ey*(if horizontal { bend } else { u })
-            c.line(kit.pt(px,py),kit.pt(px+0.6,py),kit.stroke(0xd7adff,0.54,1.25))
+            c.line(kit.pt(px,py),kit.pt(px+0.6,py),kit.stroke(if s.bloody { 0xff536c } else if s.light { 0x7935b4 } else { 0xd7adff },0.54,1.25))
         }
         c.line(kit.pt(x+ex,y+ey),kit.pt(x+ex+0.2,y+ey),kit.stroke(0xf0deff,1.0,4.0))
     }
@@ -70,22 +89,49 @@ priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
     let x = width * 0.5 + cam.pan.x
     let y = height * 0.5 + cam.pan.y
     let z = cam.zoom
-    halo(mut c, width, 0.0, width * 0.23, height * 0.28, 0x00b58c, 0.24)
-    halo(mut c, 0.0, height*0.82, width*0.24, height*0.32, 0x7420dc, 0.18)
-    for i in 0..62u64 {
+    let key=if s.bloody { 0xf11342u32 } else { 0x846affu32 }
+    if !s.light {
+        halo(mut c, width, 0.0, width * 0.23, height * 0.28, if s.bloody { key } else { 0x00b58c }, 0.24)
+        halo(mut c, 0.0, height*0.82, width*0.24, height*0.32,key, 0.18)
+    }
+    // Glass is already baked into the wallpaper. Keep the sharp foreground
+    // stars off card labels and controls, including while panning.
+    let cards:Vec<ui.Rect>=[]
+    for w in s.board.widgets {
+        let center=project(cam,w)
+        let size=window_size(w,s.camera.zoom)
+        let left=center.x-size.width*0.5
+        let top=center.y-size.height*0.5
+        if left<width && top<height && left+size.width>0.0 && top+size.height>0.0 {
+            cards.push(ui.Rect.new(left,top,size.width,size.height))
+        }
+    }
+    for i in 0..124u64 {
         let layer = 0.08 + (i % 5).to_f32() * 0.07
         let px = wrap((i * 1177 % 1877).to_f32() * 0.63 + cam.pan.x * layer, width)
         let py = wrap((i * i * 83 + 13 * i).to_f32() * 0.034 + cam.pan.y * layer, height)
-        c.line(kit.pt(px, py), kit.pt(px + 0.3, py), kit.stroke(0xe0dcff, layer * 1.65, 0.6 + layer * 2.0))
+        if py<s.header_height || (py>height-98.0 && std.f32.abs(px-width*0.5)<256.0) { continue }
+        let covered=for card in cards {
+            if px>=card.x && px<=card.x+card.w && py>=card.y && py<=card.y+card.h { break true }
+        } else { false }
+        if covered { continue }
+        c.line(kit.pt(px, py), kit.pt(px + 0.3, py), kit.stroke(if s.bloody { 0xff93a2 } else if s.light { 0x8756c8 } else { 0xe0dcff }, layer * 1.85, 0.6 + layer * 2.0))
     }
     if s.progress >= 0.38 { return }
     c.set_alpha(1.0 - ease(s.progress / 0.38))
+    for card in cards {
+        if x>=card.x && x<=card.x+card.w && y>=card.y && y<=card.y+card.h { return }
+    }
     spokes(s,cam,x,y,mut c)
     if s.board.widgets.len()>8 && !s.busy { return }
     let r = std.num.clamp(z, 0.25, 1.6)
-    halo(mut c, x, y, 108.0 * r, 108.0 * r, 0x846aff, 0.39)
-    halo(mut c, x, y, 38.0 * r, 38.0 * r, 0xc270ff, 0.8)
-    halo(mut c,x,y,105.0*r,3.0*r,0xe6b3ff,0.64)
+    for j in 0..6u64 {
+        let reach=145.0*r*std.f32.pow(0.61,j.to_f32())
+        halo(mut c,x,y,reach,reach,key,0.06+0.075*j.to_f32())
+    }
+    let flare=if s.bloody { 0xff4855u32 } else { 0xe6b3ffu32 }
+    halo(mut c,x,y,105.0*r,2.5*r,flare,0.52)
+    halo(mut c,x,y,3.0*r,40.0*r,flare,0.38)
     let t = s.phase * (if s.busy { 3.0 } else { 1.0 })
     let rings=if s.busy { 4u64 } else { 0u64 }
     for i in 0..rings {
@@ -101,7 +147,7 @@ priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
             last = next
         }
     }
-    c.line(kit.pt(x,y),kit.pt(x+0.25,y),kit.stroke(0xb96aff,0.15,40.0*r))
-    c.line(kit.pt(x,y),kit.pt(x+0.25,y),kit.stroke(0xda92ff,0.36,21.0*r))
-    c.line(kit.pt(x, y), kit.pt(x + 0.25, y), kit.stroke(0xdceeff, 0.98, 12.0 * r))
+    c.line(kit.pt(x,y),kit.pt(x+0.25,y),kit.stroke(key,0.12,27.0*r))
+    c.line(kit.pt(x,y),kit.pt(x+0.25,y),kit.stroke(flare,0.32,16.0*r))
+    c.line(kit.pt(x, y), kit.pt(x + 0.25, y), kit.stroke(0xfff8ff, 0.98, 9.0 * r))
 }

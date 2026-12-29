@@ -91,6 +91,7 @@ priv fn install(mut s: State, move board: Board, source: str) {
         if find_widget(s.board, w.id).is_none() { refit = true }
     }
     s.board = move board
+    apply_theme(mut s)
     s.front = front
     if refit && !s.camera.manual { fit(mut s) }
     s.palette = false

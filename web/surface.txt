@@ -149,6 +149,7 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
         } else {
             p.connected=true
             p.app=State { board:move board,light:light!=0,scripts:true,external:true,connected:true,source:"Connected" }
+            apply_theme(mut p.app)
             fit(mut p.app)
         }
         p.surface.win.invalidate()
@@ -199,6 +200,7 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
     }
     app.camera = p.app.camera
     p.app = move app
+    apply_theme(mut p.app)
     if p.app.preview {
         focus(mut p.app,0)
         if !p.app.data_notice.is_empty() {
@@ -312,7 +314,7 @@ pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]
         }
     }
     if ui.ExternalSlot.new(1) is .Some(slot) {
-        p.app.wallpaper=if !p.app.light || (!p.app.preview && p.app.progress<0.5) { ui.ImageId.external(slot) } else { ui.ImageId.none() }
+        p.app.wallpaper=if !p.app.light { ui.ImageId.external(slot) } else { ui.ImageId.none() }
     }
     let h = p.surface.step_with(mut p.app,ns,kind,mods,a,b,preview_draw,preview_on)
     let switched = !p.app.preview && switch_gallery(mut p.app,mut p.other)

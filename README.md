@@ -308,9 +308,12 @@ Open [Customers](examples/previews/customers.png), add a company and follow
 [Revenue overview](examples/previews/light-analytics.png), drag tasks in
 [Product roadmap](examples/previews/projects.png) or edit [Settings](examples/previews/settings.png).
 The canvas and dark pages use Adria Glass on macOS with Metal, Linux and
-the web. Widgets, cards and controls refract a shared violet and mint wallpaper.
-Light pages, Windows and Macs without Metal use the standard Kit styles.
-Press **⌘L** on a page to change appearance,
+the web. The canvas uses a star field and pages use a wave background.
+Use the sun or moon for Light and Dark, or the droplet for Bloody.
+On wide pages, the sidebar button toggles shortcuts for the canvas, app
+search, inspection, gallery and Ask AI where available. Appearance and
+sidebar choices last for the current session.
+Press **⌘L** (Ctrl+L on Linux) to switch between Light and Dark,
 or launch with `./adria --light --accent '#6149bc' --showcase`.
 
 Run `./adria --apps` for the six application examples, `./adria --kit` for

@@ -248,7 +248,7 @@ priv fn focus(mut s: State, i: u64) {
     s.hover_action = ui.Id.none()
     s.popovers.clear()
     if s.selected.is_some() && s.selected != .Some(i) && s.progress == 1.0 { s.progress = 0.68 }
-    s.board.widgets[i].theme = kit.appearance(s.light,s.accent)
+    s.board.widgets[i].theme = workspace_theme(s)
     s.overlay = .None
     s.parents.clear()
     s.drafts.clear()
@@ -268,7 +268,7 @@ priv fn advance(mut s: State, dt: f32) -> bool {
         let speed = if s.selected.is_some() { 1.95 } else { -2.35 }
         s.progress = std.num.clamp(s.progress + dt * speed, 0.0, 1.0)
         if s.progress == 0.0 {
-            for w in mut s.board.widgets { w.theme = kit.Theme {} }
+            apply_theme(mut s)
             s.flight = .None
         }
     }

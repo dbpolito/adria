@@ -59,7 +59,7 @@ priv fn brand_png() -> Vec<u8> {
     ]
 }
 
-priv fn brand_mark(mut v:ui.View<Msg>) {
+priv fn brand_mark(mut v:ui.View<Msg>,bloody:bool=false) {
     v.canvas_static("brand",ui.Size { w:24.0,h:24.0 }) { mut c =>
         let points:Vec<f32>=[
             270.8,388.9,273.5,449.0,235.5,416.8,270.8,388.9,235.5,416.8,213.3,376.4,270.8,388.9,213.3,376.4,205.4,330.2,
@@ -95,7 +95,7 @@ priv fn brand_mark(mut v:ui.View<Msg>) {
             290.0,616.0,31.1,662.0,23.7,646.0,290.0,616.0,23.7,646.0,20.8,628.6,290.0,616.0,20.8,628.6,22.7,610.7,
             416.5,505.1,458.0,481.8,310.6,594.7,310.6,594.7,290.0,616.0,22.7,610.7,310.6,594.7,22.7,610.7,416.5,505.1
         ]
-        let ink=kit.ink(0x7D4DFB)
+        let ink=kit.ink(if bloody { 0xef1848 } else { 0x7D4DFB })
         for i in 0..points.len()/6 {
             let j=i*6
             c.tri_solid(kit.pt(points[j]/32.0,points[j+1]/32.0),

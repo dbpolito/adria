@@ -19,7 +19,7 @@ typedef struct {
     int kind;
 } Pane;
 typedef struct {
-    int w, h, count, previous, dirty;
+    int w, h, count, previous, dirty, theme;
     float width, height;
     float left, top, right, bottom;
     Pane panes[MAX_PANES];
@@ -50,8 +50,10 @@ static float fall(float x) {
     a *= a;
     return a * a;
 }
-static const float base[] = {.035, .029, .091}, violet[] = {.535, .18, .995},
-                   mint[] = {.088, .962, .794};
+typedef struct { float base[3], key[3], accent[3]; } Colors;
+static const Colors dark = {{.035, .029, .091}, {.535, .18, .995}, {.088, .962, .794}},
+                    blood = {{.055, .006, .021}, {.65, .018, .15}, {.90, .09, .135}};
+static const Colors *colors(Glass *g) { return g->theme == 2 || g->theme == 4 ? &blood : &dark; }
 static uint8_t byte(float x) { return (uint8_t)(255 * sat(x) + .5f); }
 
 // Only the two wave centers need trigonometry, once per column.
@@ -62,6 +64,7 @@ extern float sinf(float);
 #endif
 static void wallpaper(Glass *g) {
     int w = g->w, h = g->h;
+    const Colors *c = colors(g);
     for (int i = 0; i < w; i++) {
         float x = (i + .5f) / w, p = .42f + .275f * sinf(x * 5.85f + .92f);
         float m = .61f + .225f * sinf(x * 6.4f + 1.82079633f);
@@ -78,8 +81,14 @@ static void wallpaper(Glass *g) {
                       .10f * fall(4 * length2(x - .88f, y - .88f));
             float fade = 1 - .55f * smooth(.31f, .52f, absf(y - .5f));
             Pixel *dst = &g->paper[j * w + i];
+            if (g->theme >= 3) {
+                a = .46f * fall(5 * length2(x, y - .84f)) + .14f * fall(5 * length2(x - .43f, y - .22f)) + .06f * a;
+                b = .62f * fall(7 * length2(x - .96f, y)) + .15f * fall(5 * length2(x - .9f, y - 1)) + .05f * b;
+                if (g->theme == 4) b *= .45f;
+                fade = .85f;
+            }
             for (int k = 0; k < 3; k++)
-                dst->c[k] = byte((base[k] + violet[k] * a + mint[k] * b) * fade);
+                dst->c[k] = byte((c->base[k] + c->key[k] * a + c->accent[k] * b) * fade);
             dst->c[3] = 255;
         }
     }
@@ -103,7 +112,11 @@ static void blur(Pixel *src, Pixel *dst, int width, int height, int stride, int 
         }
     }
 }
-static void begin(Glass *g, float width, float height) {
+static void begin(Glass *g, float width, float height, int theme) {
+    if (theme != g->theme) {
+        g->theme = theme;
+        g->w = 0; // Rebuild both wallpaper textures even at the same resolution.
+    }
     g->left = width;
     g->top = height;
     g->right = g->bottom = 0;
@@ -161,6 +174,7 @@ static void sample_rim(float qx, float qy, float radius, float sx, float sy,
 #endif
 
 static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bottomPx) {
+    const Colors *c = colors(g);
     float sx = g->width / g->w, sy = g->height / g->h;
     int panel = l.kind == 1, primary = l.kind == 3, on = l.kind == 5, lit = l.kind == 7;
     float hw = l.w * .5f, hh = l.h * .5f, r = maxf(.1f, minf(l.r, minf(hw, hh)));
@@ -180,9 +194,9 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
         return;
     float tint[3];
     for (int k = 0; k < 3; k++)
-        tint[k] = on        ? mint[k]
-                  : primary ? violet[k]
-                            : mix(base[k], violet[k], lit || l.kind == 4 ? .075f : .12f);
+        tint[k] = on        ? c->accent[k]
+                  : primary ? c->key[k]
+                            : mix(c->base[k], c->key[k], lit || l.kind == 4 ? .075f : .12f);
     for (int j = y0; j < y1; j++) {
         float y = (j + .5f) * sy - l.y - hh, v = y / hh, qy = absf(y) - hh + r;
         for (int i = x0; i < x1; i++) {
@@ -238,7 +252,7 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
                     b = minf(g->h - 1, maxf(0, j + .5f - dy * shift));
                 int index = b * g->w + a;
                 float under = mix(g->paper[index].c[k], g->soft[index].c[k], glaze) / 255;
-                float rim = panel ? mix(violet[k], mint[k], side) : mix(tint[k], 1, .55f);
+                float rim = panel ? mix(c->key[k], c->accent[k], side) : mix(tint[k], 1, .55f);
                 float body = mix(under, tint[k],
                                  on                   ? .82f
                                  : primary            ? .70f
@@ -290,7 +304,7 @@ static Pixel *render(Glass *g, int w, int h) {
 
 #ifdef __wasm__
 static Glass context;
-void start(float w, float h) { begin(&context, w, h); }
+void start(float w, float h, int theme) { begin(&context, w, h, theme); }
 void place(float x, float y, float w, float h, float r, int kind, float cx, float cy, float cw, float ch,
            float opacity) {
     pane(&context, x, y, w, h, r, kind, cx, cy, cw, ch, opacity);
@@ -304,7 +318,7 @@ uint64_t adria_optics_render(uint64_t handle, uint64_t w, uint64_t h, uint64_t m
 }
 void adria_optics_begin(uint64_t h, float w, float height, float phase, uint64_t theme, uint64_t blur,
                         uint64_t flat, uint64_t lines) {
-    begin((Glass *)(uintptr_t)h, w, height);
+    begin((Glass *)(uintptr_t)h, w, height, (int)theme);
 }
 void adria_optics_pane(uint64_t handle, float x, float y, float w, float h, float r, uint64_t kind,
                        float cx, float cy, float cw, float ch, float opacity) {

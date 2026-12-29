@@ -5,7 +5,7 @@ struct Scene { float4 view,options; };
 struct Colors { float3 base, key, accent; };
 inline Colors colors(int i) {
     if(i==1) return {float3(.085,.075,.112),float3(.59,.46,.72),float3(.61,.55,.72)};
-    if(i==2) return {float3(.055,.006,.021),float3(.65,.018,.15),float3(.90,.09,.135)};
+    if(i==2 || i==4) return {float3(.055,.006,.021),float3(.65,.018,.15),float3(.90,.09,.135)};
     return {float3(.035,.029,.091),float3(.535,.18,.995),float3(.088,.962,.794)};
 }
 kernel void backdrop(texture2d<float,access::write> out [[texture(0)]],
@@ -24,6 +24,12 @@ kernel void backdrop(texture2d<float,access::write> out [[texture(0)]],
     col+=c.accent*(.24*exp(-abs(green-.015)*370.)+.095*exp(-abs(green-.025)*420.));
     col+=c.accent*.10*exp(-4.*length(uv-float2(.88,.88)));
     col*=1.-.55*smoothstep(.31,.52,abs(y-.5));
+    if(s.view.w>=3.) {
+        float a=.46*exp(-5.*length(uv-float2(0.,.84)))+.14*exp(-5.*length(uv-float2(.43,.22)));
+        float b=.62*exp(-7.*length(uv-float2(.96,0.)))+.15*exp(-5.*length(uv-float2(.9,1.)));
+        float strength=s.view.w==4.0 ? 0.45 : 1.0;
+        col=.85*(c.base+c.key*a+c.accent*b*strength+.055*(col-c.base));
+    }
     if (s.options.w > .5) {
         float line=abs(fract(dot(uv,s.view.xy)/36.)-.5)*36.;
         col+=.27*(1.-smoothstep(.45,1.45,line));

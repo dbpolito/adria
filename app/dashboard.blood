@@ -41,13 +41,17 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             if !(std.os.target() is .Wasm) { v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette) }
             if s.flight.is_none() { v.key(.Char { ch:'g' },ui.Mods { cmd:true },.Grid) }
             if s.flight.is_none() && !s.grouping.open { v.key(.Char { ch:'f' },ui.Mods { cmd:true },.FindApps) }
+            if s.flight.is_none() { v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance) }
             v.key(.Escape, ui.Mods {}, .Back)
         }
         if !s.wallpaper.is_none() {
-            kit.backdrop(mut v,s.wallpaper,width,height)
-            if s.progress<0.38 && s.busy {
+            kit.backdrop(mut v,s.wallpaper,width,height,glass_theme(s))
+            if s.progress<0.38 {
                 v.canvas_static("activity",ui.Size { w:width,h:height }) { mut c => sky(s,cam,mut c) }
             }
+        } else if s.light && s.progress<0.5 {
+            page_light(workspace_theme(s),mut v)
+            v.canvas_static("stars",ui.Size { w:width,h:height }) { mut c => sky(s,cam,mut c) }
         } else if s.progress < 0.8 {
             wash("dusk",kit.ink(0x0d0621),kit.ink(0x040f1a),false,mut v)
             wash("night",ui.Color.from_rgb(0x060515,0.42),kit.ink(0x050413),true,mut v)
@@ -81,6 +85,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                 }
             }
             detail(s, i, width, mut v)
+            if rail_visible(s,width) { page_rail(s,i,mut v) }
         }
         show_layer(s,width,height,mut v)
         if s.selected is .Some(i) && s.board.widgets[i].card_drag is .Some(drag) && drag.moving {
@@ -162,7 +167,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
     if right < 0.0 || bottom < 0.0 || right - cw > cam.width || bottom - ch > cam.height { return }
     let picked=s.grouping.open && s.grouping.members.contains(w.id)
     let grouped=!w.group.is_empty()
-    let tone = if picked { kit.MINT } else if grouped { group_tint(w.group) } else { kit.tint(w.color) }
+    let tone = if picked { kit.tone(w.theme,"mint") } else if s.bloody || s.light { w.theme.accent } else if grouped { group_tint(w.group) } else { kit.tint(w.color) }
     let fade = if s.flight == .Some(i) { (s.progress - 0.31) / 0.19 } else { s.progress / 0.38 }
     if fade >= 1.0 { return }
     let id = ui.key("root").child("slot-$i").child("widget")
@@ -190,6 +195,10 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
     }
     let st = if dot {
         v.style(ui.Style { opacity, radius: 9.0, bg: .Some(kit.ink(tone)), hover_bg: .Some(kit.ink(kit.INK)) })
+    } else if s.light {
+        v.style(ui.Style { opacity,clip_children:true,radius,bg:.Some(ui.Color.from_rgb(0xffffff,0.76)),
+            border_w:if picked { 2.0 } else { 1.0 },border:.Some(kit.ink(if picked || active { tone } else { 0xffffff })),
+            shadow_blur:20.0,shadow_dy:6.0,shadow_alpha:0.1 })
     } else if optical {
         // Tint the pane lightly so the violet and mint reflections remain
         // visible at opposite corners, even on compact constellation cards.
@@ -226,7 +235,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
             if !s.grouping.open { v.on_drag { ev => .Some(.Drag(.Some(i), ev)) } }
             if !dot {
                 let power=if compact { 0.33 } else { 0.48 }
-                if !optical {
+                if !optical && !s.light {
                     kit.edge_light(0.0,0.0,cw,ch,radius,1.0,-1.5,0xbc94ff,power*(1.0-across*0.5)+0.35*light,mut v)
                     kit.edge_light(cw,ch,cw,ch,radius,-1.0,-1.25,0x47e3d0,power*(0.28+across*0.65)+0.35*light,mut v)
                 }
@@ -241,7 +250,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
     let show_group=grouped && (s.grouping.open || group_label(s.board,i))
     let label_gap=if picked { 4.0 } else { GROUP_GAP }
     if !dot && s.flight.is_none() && (picked || show_group) && bottom-ch>label_gap+16.0 {
-        let label=if picked { "✓  Selected" } else { "✦  ${w.group}" }
+        let label=if picked { "✓  Selected" } else { w.group.clone() }
         v.col("group-tag-$i",ui.Box { w:.Fixed(right),h:.Fixed(bottom-ch-label_gap),align:.End,justify:.End }) { mut v =>
             // `right` anchors the heading; it is not the available text width.
             // Keep room for all 48 bytes of the name even at the viewport edge.
@@ -276,36 +285,40 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
 
 priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
     let optical=kit.has_glass(v)
-    let bar = v.style(if optical { ui.Style { radius:24.0,pad:ui.Insets.xy(7.0,6.0),bg:.Some(ui.Color.from_rgb(0x101025,0.32)) } }
+    let t=workspace_theme(s)
+    let bar = v.style(if t.light { ui.Style { pad:ui.Insets.xy(7.0,6.0),shadow_blur:18.0,shadow_alpha:0.12,..kit.surface(t,24.0) } }
+        else if optical { ui.Style { radius:24.0,pad:ui.Insets.xy(7.0,6.0),bg:.Some(ui.Color.from_rgb(t.paper,0.32)) } }
         else { ui.Style { radius: 24.0, pad: ui.Insets.xy(7.0, 6.0), ..glass(kit.LILAC, 0.95) } })
     v.col("hud", ui.Box { h: .Fill, pad: ui.Insets { left:22.0,right:22.0,bottom:22.0 } }) { mut v =>
         let inset = std.num.max(0.0,s.titlebar_left - 22.0)
-        let shade=v.style(ui.Style { radius:14.0,bg:.Some(ui.Color.from_rgb(0x09091b,0.94)) })
-        v.row("head", ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left:inset },align: .Center, gap: 12.0,style:if s.camera.manual { shade } else { ui.StyleId.none() } }) { mut v =>
+        let shade=v.style(ui.Style { radius:14.0,bg:.Some(ui.Color.from_rgb(t.surface,if s.camera.manual { 0.96 } else { 0.48 })),
+            border_w:1.0,border:.Some(ui.Color.from_rgb(t.text,0.12)) })
+        v.row("head", ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left:std.num.max(12.0,inset),right:10.0 },align: .Center, gap:if width-inset<540.0 { 4.0 } else { 10.0 },style:shade }) { mut v =>
             v.row("identity",ui.Box { w:.Hug,gap:6.0,align:.Center }) { mut v =>
-                if s.brand.is_none() { brand_mark(mut v) }
+                if s.brand.is_none() || s.bloody { brand_mark(mut v,s.bloody) }
                 else { v.image("brand",ui.Size { w:24.0,h:24.0 },s.brand) }
-                v.text("name","Adria",kit.font(mut v,17.0,kit.INK,true))
+                v.text("name","Adria",kit.font(mut v,17.0,t.text,true))
             }
             if width - inset > 540.0 {
-                v.text("slash", "/", kit.font(mut v, 16.0, kit.MUTED, false))
-                v.text_box("title", s.board.title, .Fill, .Hug, kit.font(mut v, 15.0, kit.MUTED, false))
+                v.rect("divider",ui.Box { w:.Fixed(1.0),h:.Fixed(22.0),style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
+                v.text_box("title", s.board.title, .Fill, .Hug, kit.font(mut v, 15.0,t.text, false))
             } else { v.space() }
-            if width > 780.0 {
+            if width - inset > 840.0 {
                 let temporary=s.showcase && kit.one_of(s.source,["Workspace","Saved","Updated by MCP","Undone"])
-                v.text("source",if temporary { "Temporary showcase" } else { s.source.clone() },kit.font(mut v,12.0,kit.MINT,true))
+                v.text("source",if temporary { "Temporary showcase" } else { s.source.clone() },kit.font(mut v,12.0,kit.tone(t,"mint"),true))
             }
             if !s.busy && !s.grouping.open {
                 let compact = width - inset < 540.0
                 let kit_label = if s.toolkit { if s.external || compact { "←  Canvas" } else { "←  Playground" } }
                     else if compact { "Kit" } else { "Component kit  →" }
                 if !s.connected {
-                    kit.toolbar_button(mut v,"toolkit",kit_label,false,.Toolkit)
-                    kit.toolbar_button(mut v,"gallery","Gallery",false,.Gallery)
+                    kit.nav_action(mut v,t,"toolkit",kit_label,.Toolkit)
+                    kit.nav_action(mut v,t,"gallery","Gallery",.Gallery)
                 }
-                if !s.toolkit && !s.mcp.scope.is_empty() { kit.toolbar_button(mut v,"mcp","MCP",false,.Mcp("open","")) }
+                if !s.toolkit && !s.mcp.scope.is_empty() { kit.nav_action(mut v,t,"mcp","MCP",.Mcp("open","")) }
             }
-            kit.toolbar_button(mut v, "fit", "Fit", false, .Fit)
+            kit.nav_action(mut v,t,"fit","Fit",.Fit)
+            if width-inset>470.0 { theme_actions(t,s.bloody,mut v) }
         }
         v.space()
         v.row("dock-row", ui.Box { align: .Center }) { mut v =>
@@ -319,17 +332,17 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 v.row("dock", ui.Box { w: .Hug, style: bar, gap: 8.0, align: .Center }) { mut v =>
                     if optical { kit.glaze(mut v,.Panel) }
                     if s.grouping.open { group_dock(s,width,mut v); return }
-                    if width>630.0 && !s.busy { kit.toolbar_button(mut v,"find","Find app",false,.FindApps) }
-                    kit.toolbar_button(mut v, "minus", "−", false, .Zoom(0.8))
-                    v.text("zoom", "${std.f32.round(s.camera.zoom * 100.0).to_u64()}%", kit.font(mut v, 12.0, kit.INK, true))
-                    kit.toolbar_button(mut v, "plus", "+", false, .Zoom(1.25))
-                    if !s.toolkit && !s.busy && s.board.widgets.len()>1 { kit.toolbar_button(mut v,"group","Group",false,.Group("start")) }
+                    if width>630.0 && !s.busy { kit.nav_action(mut v,t,"find","Find app",.FindApps) }
+                    kit.nav_action(mut v,t,"minus","−",.Zoom(0.8))
+                    v.text("zoom", "${std.f32.round(s.camera.zoom * 100.0).to_u64()}%", kit.font(mut v, 12.0,t.text, true))
+                    kit.nav_action(mut v,t,"plus","+",.Zoom(1.25))
+                    if !s.toolkit && !s.busy && s.board.widgets.len()>1 { kit.nav_action(mut v,t,"group","Group",.Group("start")) }
                     if std.os.target() is .Wasm {
                         kit.toolbar_button(mut v,"grid",if s.snap_grid { "Snap on" } else { "Snap to grid" },s.snap_grid,.Grid)
                     } else if s.busy && s.stage is .GenerateBoard {
                         kit.toolbar_button(mut v,"stop","Stop   Esc",false,.Back)
                     } else {
-                        kit.toolbar_button(mut v, "ask", if std.os.macos() { "✦   Ask AI    ⌘K" } else { "Ask AI    Ctrl+K" }, true, .Palette)
+                        kit.nav_action(mut v,t,"ask",if std.os.macos() { "✦   Ask AI    ⌘K" } else { "Ask AI    Ctrl+K" },.Palette)
                     }
                 }
                 let key = if std.os.macos() { "⌘G" } else { "Ctrl+G" }
@@ -338,7 +351,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                     else if std.os.target() is .Wasm { "Click to open   ·   Drag to move   ·   Drag corner to resize" }
                     else if s.snap_grid { "Grid snap on   ·   $key to turn off" } else { "Drag to move   ·   Drag corner to resize   ·   $key to snap" }
                 if !s.camera.manual || s.grouping.open || !s.grouping.error.is_empty() {
-                    v.text("hint",hint,kit.font(mut v,11.0,if s.grouping.error.is_empty() { kit.MUTED } else { kit.AMBER },false))
+                    v.text("hint",hint,kit.font(mut v,11.0,if s.grouping.error.is_empty() { t.muted } else { kit.AMBER },false))
                 }
             }
             v.space()
@@ -377,13 +390,43 @@ priv fn detail_width(width:f32,maximum:f32) -> f32 {
     std.num.min(maximum,width - if width<700.0 { 36.0 } else { 80.0 })
 }
 
+priv fn theme_actions(t:kit.Theme,bloody:bool,mut v:ui.View<Msg>) {
+    kit.icon_action(mut v,t,"appearance",if t.light { "moon" } else { "sun" },
+        if t.light { "Dark theme" } else { "Light theme" },false,.Appearance)
+    kit.icon_action(mut v,t,"blood","droplet",if bloody { "Dark theme" } else { "Bloody theme" },bloody,.BloodTheme)
+}
+
+priv fn rail_visible(s:State,width:f32) -> bool {
+    s.sidebar && width>=900.0 && s.gallery.is_empty() && !s.inspect && !s.preview
+}
+
+priv fn page_rail(s:State,i:u64,mut v:ui.View<Msg>) {
+    let t=s.board.widgets[i].theme
+    let optical=kit.has_glass(v)
+    let style=v.style(ui.Style { radius:18.0,border_w:1.0,border:.Some(ui.Color.from_rgb(0xffffff,if t.light { 0.9 } else { 0.14 })),
+        bg:.Some(ui.Color.from_rgb(t.surface,if optical { 0.25 } else { 0.68 })) })
+    v.col("sidebar",ui.Box { w:.Fixed(68.0),h:.Fill,pad:ui.Insets { left:12.0,top:s.header_height+16.0,bottom:16.0 } }) { mut v =>
+        kit.card_frame(mut v,"rail",ui.Box { h:.Fill,align:.Center,gap:10.0,pad:ui.Insets.xy(6.0,12.0),style },optical) { mut v =>
+            kit.icon_action(mut v,t,"home","house","Canvas",false,.Canvas)
+            if !s.busy {
+                kit.icon_action(mut v,t,"find","search","Find app",false,.FindApps)
+                if !s.board.widgets[i].program.is_empty() { kit.icon_action(mut v,t,"inspect","code","Inspect app",false,.Inspect) }
+                if !s.connected { kit.icon_action(mut v,t,"gallery","layers","Component gallery",false,.Gallery) }
+            }
+            v.space()
+            if !(std.os.target() is .Wasm) { kit.icon_action(mut v,t,"ask","sparkles","Ask AI",true,.Palette) }
+        }
+    }
+}
+
 priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     let w = s.board.widgets[i]
     let t = w.theme
     let opacity = ease(std.num.clamp((s.progress - 0.5) / 0.3, 0.0, 1.0))
     let gallery: Option<str> = if s.inspect { .None } else { gallery_component(s,w) }
     let max_width = if gallery.is_some() { 880.0 } else { 1120.0 }
-    let margin = (width-detail_width(width,max_width))*0.5
+    let rail=if rail_visible(s,width) { 68.0f32 } else { 0.0f32 }
+    let margin = (width-rail-detail_width(width-rail,max_width))*0.5
     v.col("detail", ui.Box { h: .Fill, style: v.style(ui.Style { opacity }) }) { mut v =>
         if !chat_visible(s) && s.overlay.is_none() && s.pending_action.is_none() {
             if !w.program.is_empty() { v.key(.Char { ch:'i' },ui.Mods { cmd:true },.Inspect) }
@@ -392,23 +435,28 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
         }
         let left = std.num.max(16.0,s.titlebar_left)
         let compact = width - left < 450.0
-        let chrome=v.style(ui.Style { bg:.Some(ui.Color.from_rgb(t.surface,0.52)) })
+        let chrome=v.style(ui.Style { bg:.Some(ui.Color.from_rgb(t.surface,0.62)) })
         v.row("nav", ui.Box { style:chrome,h:.Fixed(s.header_height),pad:ui.Insets { left,right:16.0 },align: .Center, gap: 10.0 }) { mut v =>
+            if width>=900.0 && !s.inspect && s.gallery.is_empty() {
+                kit.icon_action(mut v,t,"sidebar","panel-left",if s.sidebar { "Hide sidebar" } else { "Show sidebar" },s.sidebar,.Sidebar)
+                brand_mark(mut v,s.bloody)
+                v.text("name","Adria",kit.font(mut v,17.0,t.text,true))
+            }
             if !s.inspect && !w.detail.trail.is_empty() {
                 if width - left > 580.0 {
                     kit.nav_action(mut v,t,"canvas","←  Canvas",.Canvas)
                     v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
                 }
-                page_trail(w,i,width - left - (if width - left > 580.0 { 382.0 } else { 240.0 }),mut v)
+                page_trail(w,i,width - left - (if width>=900.0 { 540.0 } else if width - left > 580.0 { 382.0 } else { 240.0 }),mut v)
             } else {
                 kit.nav_action(mut v,t,"back",if s.inspect { "←  Preview" } else if !s.history.is_empty() { "←  Back" } else { "←  Canvas" },.Back)
-                if width - left > 660.0 {
+                if width - left > 660.0 && !s.inspect {
                     v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
-                    v.text("group",s.board.title,kit.font(mut v,13.0,t.muted,false))
-                }
-                v.space()
+                    v.text_box("group",w.title,.Fill,.Fixed(18.0),kit.font(mut v,14.0,t.text,true))
+                } else { v.space() }
             }
-            kit.nav_action(mut v,t,"appearance",if t.light { "Dark" } else { "Light" },.Appearance)
+            if !s.inspect && !compact { theme_actions(t,s.bloody,mut v) }
+            else { kit.nav_action(mut v,t,"appearance",if t.light { "Dark" } else { "Light" },.Appearance) }
             if !s.inspect && !w.program.is_empty() { kit.nav_action(mut v,t,"code","‹ ›",.Inspect) }
             if !s.busy && s.inspect && !kit.one_of(s.code.part,["Database","Tools"]) && !(std.os.target() is .Wasm) {
                 if s.scripts && !s.connected {
@@ -425,8 +473,8 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             }
         }
         v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
-        v.col("page", ui.Box { h: .Fill, pad: ui.Insets.xy(margin,24.0) }) { mut v =>
-            let content_width = width - margin * 2.0
+        v.col("page", ui.Box { h: .Fill, pad: ui.Insets { left:margin+rail,right:margin,top:24.0,bottom:24.0 } }) { mut v =>
+            let content_width = width - rail - margin * 2.0
             if s.inspect {
                 inspector(s,w,content_width,mut v)
                 return
@@ -535,7 +583,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
             ..material })
         kit.card_frame(mut v,"palette", ui.Box { w: .Fixed(panel_width), h:.Fill,gap:12.0, style: panel },false) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
-                if width>=440.0 { brand_mark(mut v) }
+                if width>=440.0 { brand_mark(mut v,s.bloody) }
                 v.text("title",if s.ai.picker=="apps" { "Find app" } else { "Ask AI" },kit.font(mut v,19.0,kit.INK,true))
                 if s.ai.picker.is_empty() {
                     if s.busy { v.text("agent",s.ai.names[s.ai.index],kit.font(mut v,13.0,kit.MUTED,false)) }
