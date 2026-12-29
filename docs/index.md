@@ -87,8 +87,9 @@ Press ⌘L to switch appearance. To set the accent at launch:
 
 Choose **⋯ → Group apps** in the top bar, click two or more widgets, then
 choose **Group (2)** or the count shown. Give the constellation a name or
-leave it blank for an automatic name. Drag any member to move the whole
-group. You can still click a widget to open it or drag its corner to resize it.
+leave it blank for an automatic name. Drag the constellation title or its
+grip to move the whole group. Drag a widget to move it independently,
+click it to open it or drag its lower-right corner to resize it.
 
 To edit a group, choose **⋯ → Group apps** and click one of its members first.
 Click widgets to add or remove them, rename the group, or choose **Ungroup**.

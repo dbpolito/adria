@@ -17,8 +17,11 @@ priv fn glass_theme(s:State) -> u64 {
 }
 
 priv fn halo(mut c: ui.canvas.Ctx, x: f32, y: f32, rx: f32, ry: f32, rgb: u32, alpha: f32) {
-    let rim = ui.Color.from_rgb(rgb, 0.0)
-    let center = ui.Color.from_rgb(rgb, alpha)
+    tinted_halo(mut c,x,y,rx,ry,ui.Color.from_rgb(rgb,alpha))
+}
+
+priv fn tinted_halo(mut c:ui.canvas.Ctx,x:f32,y:f32,rx:f32,ry:f32,center:ui.Color) {
+    let rim = center.with_alpha(0.0)
     let last = kit.pt(x + rx, y)
     for i in 1..25u64 {
         let a = i.to_f32() * std.f32.TAU / 24.0
@@ -64,7 +67,29 @@ priv fn galaxy(s:State,cam:Camera,mut v:ui.View<Msg>) {
     } else {
         if s.bloody { wash("dusk",kit.ink(0x21040c),kit.ink(0x120207),false,mut v) }
         else { wash("dusk",kit.ink(0x0d0621),kit.ink(0x040f1a),false,mut v) }
-        if s.progress<0.5 && !s.preview { liquid(s,cam,mut v) }
+    }
+    if s.progress<0.5 && !s.preview {
+        if s.wallpaper.is_none() && !s.light { liquid(s,cam,mut v) }
+        else if s.progress<0.38 {
+            // Paint above the composited wallpaper. Batch the lobes to stay
+            // within the per-canvas triangle budget on large workspaces.
+            let fog=pools(s,cam,true)
+            let start=0u64
+            while start<fog.len() {
+                let end=std.num.min(start+4,fog.len())
+                v.canvas_static("mist-$start",ui.Size { w:cam.width,h:cam.height }) { mut c =>
+                    for i in start..end {
+                        let d=fog[i]
+                        let rx=1.0/d.inv_x
+                        let ry=1.0/d.inv_y
+                        let p=d.center
+                        if p.x+rx<0.0 || p.y+ry<0.0 || p.x-rx>cam.width || p.y-ry>cam.height { continue }
+                        tinted_halo(mut c,p.x,p.y,rx,ry,d.tint.with_alpha(0.028*d.strength))
+                    }
+                }
+                start=end
+            }
+        }
     }
     v.canvas_static("stars",ui.Size { w:cam.width,h:cam.height }) { mut c => sky(s,cam,mut c) }
 }

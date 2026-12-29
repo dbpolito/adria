@@ -496,7 +496,7 @@ test "constellation heading slides off the left edge without wrapping" {
     s.camera.zoom=0.41
     let scene=ui.Scene.open<Msg>(256,1080.0,790.0)
     let shell=ui.FakeShell {}
-    let tag=ui.key("root").child("group-tag-0").child("label")
+    let tag=ui.key("root").child("group-tag-0").child("handle").child("label")
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let .Some(before)=scene.rect_of(tag) else { assert false; return }
     s.camera.pan.x = -580.0
@@ -518,6 +518,9 @@ test "constellation fog fills the gap and fades outside the group" {
     let field=pools(s,s.camera)
     assert sample(field,540.0,395.0).fog>0.0
     assert sample(field,540.0,50.0).fog==0.0
+    let mist=pools(s,s.camera,true)
+    assert mist.len()==3 && mist[0].fog && mist[1].fog && mist[2].fog
+    assert mist[1].center.y<395.0-window_size(s.board.widgets[0],1.0).height*0.5
     s.progress=0.5
     assert sample(pools(s,s.camera),540.0,395.0).fog==0.0
 }
@@ -686,6 +689,32 @@ test "zoom stays anchored and fit brings the workspace back" {
     fit(mut state)
     assert state.camera.pan.x == 0.0
     assert state.camera.zoom == 1.0
+}
+
+test "dragging the title moves both members while a widget moves alone" {
+    let s=State { board:demo_board() }
+    for i in 0..2u64 {
+        s.board.widgets[i].group="Sales"
+        s.board.widgets[i].x=i.to_f32()*400.0-200.0
+        s.board.widgets[i].y=0.0
+    }
+    s.front=.Some(0)
+    let scene=ui.Scene.open<Msg>(256,1080.0,790.0)
+    let shell=ui.FakeShell {}
+    let root=ui.key("root")
+    for id in [root.child("group-tag-0").child("handle"),root.child("slot-0").child("widget")] {
+        scene.invalidate()
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let .Some(rect)=scene.rect_of(id) else { assert false; return }
+        let x=rect.x+rect.w*0.5
+        let y=rect.y+rect.h*0.5
+        scene.input_with(mut s,.Down { x,y },draw,on)
+        assert !s.resizing && s.held==.Some(0)
+        scene.input_with(mut s,.Move { x:x+20.0,y },draw,on)
+        scene.input_with(mut s,.Up { x:x+20.0,y },draw,on)
+        assert s.board.widgets[1].x==220.0 && s.flight.is_none()
+    }
+    assert s.board.widgets[0].x == -160.0 && s.board.widgets[0].group=="Sales"
 }
 
 test "group movement preserves offsets at snap and canvas limits" {

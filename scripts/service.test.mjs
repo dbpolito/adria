@@ -244,7 +244,7 @@ test('embedded web client opens a paired workspace', {skip:!process.env.ADRIA_CH
   const after=await (await moved).json()
   assert.equal(after.revision,result.revision+1)
   assert.deepEqual(after.connected.widgets.map(w=>w.position),
-    result.connected.widgets.map(({position:[x,y,z]})=>[x+30,y+20,z]))
+    result.connected.widgets.map(({position:[x,y,z]},i)=>i===0?[x+30,y+20,z]:[x,y,z]))
   const synced=other.waitForResponse(r=>r.url().endsWith('/workspace'),{timeout:8000})
   await page.mouse.click(460,248)
   const increment=page.getByRole('button',{name:'Increment'}).first()

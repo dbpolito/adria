@@ -17,12 +17,13 @@ priv fn drop(p: kit.Point, rx: f32, ry: f32, tint: u32, strength: f32, tilt: f32
     Drop { center: p, inv_x: 1.0 / rx, inv_y: 1.0 / ry, tint: kit.ink(tint), strength, tilt }
 }
 
-priv fn pools(s: State, cam: Camera) -> Vec<Drop> {
+priv fn pools(s: State, cam: Camera,fog_only:bool=false) -> Vec<Drop> {
     let drops: Vec<Drop> = []
     let t = s.phase
     let z = cam.zoom
     for i in 0..s.board.widgets.len() {
         let w = s.board.widgets[i]
+        if fog_only && w.group.is_empty() { continue }
         let p = project(cam, w)
         let phase = t + i.to_f32() * 2.25
         let a = std.f32.sin(phase)
@@ -32,7 +33,7 @@ priv fn pools(s: State, cam: Camera) -> Vec<Drop> {
             // Overlap soft lobes beyond the glass edges. Summing them in
             // the existing field gives neighboring cards a continuous wash.
             if s.progress>=0.38 { continue }
-            let spread=std.num.clamp(113.0*s.camera.zoom,18.0,220.0)
+            let spread=std.num.clamp(174.0*s.camera.zoom,22.0,240.0)
             let tint=group_tint(w.group)
             let fade=1.0-ease(s.progress/0.38)
             let mist=drop(p,size.width*0.64+spread,size.height*0.65+spread,
@@ -41,9 +42,9 @@ priv fn pools(s: State, cam: Camera) -> Vec<Drop> {
             drops.push(mist)
             if s.camera.zoom>=0.28 && s.flight.is_none() && !s.grouping.open && group_label(s.board,i) {
                 // Headings stay at a fixed text size as the canvas zooms.
-                let half=std.num.min(160.0,9.0+w.group.len().to_f32()*3.2)
+                let half=std.num.min(180.0,12.0+w.group.len().to_f32()*3.2)
                 let center=kit.Point { x:p.x+size.width*0.5-half,y:p.y-size.height*0.5-GROUP_GAP-7.0 }
-                let glow=drop(center,half+40.0,33.0,tint,0.8,0.0)
+                let glow=drop(center,half+48.0,39.0,tint,1.2,0.0)
                 glow.fog=true
                 drops.push(glow)
             }
@@ -100,7 +101,7 @@ priv fn sample(drops: Vec<Drop>, x: f32, y: f32) -> Sample {
 
 priv fn surface_color(p: Sample) -> ui.Color {
     let d = p.density
-    let strength = 0.027 * d / (0.38 + d) + 0.026*p.fog/(0.55+p.fog)
+    let strength = 0.027 * d / (0.38 + d) + 0.085*p.fog/(0.55+p.fog)
     p.color.with_alpha(strength)
 }
 

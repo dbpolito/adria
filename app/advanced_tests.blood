@@ -120,15 +120,15 @@ test "widget resize, hex accent and drop bindings persist" {
     assert widget.dimensions[1] == 190.0
 }
 
-test "widget resize wash appears only during hover and drag" {
+test "widget resize rim appears only during hover and drag" {
     let s = State { board:demo_board() }
     s.board.widgets[0].dimensions = [300.0,190.0]
     let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
     let shell = ui.FakeShell {}
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let .Some(rect) = scene.rect_of(ui.key("root").child("slot-0").child("widget")) else { assert false; return }
-    let wash = ui.key("root").child("corner-0").child("wash")
-    assert scene.rect_of(wash).is_none()
+    let rim = ui.key("root").child("corner-0").child("rim")
+    assert scene.rect_of(rim).is_none()
     let x = rect.x + rect.w - 14.0
     let y = rect.y + rect.h - 14.0
     s.camera.pointer = kit.Point { x,y }
@@ -137,12 +137,12 @@ test "widget resize wash appears only during hover and drag" {
     s.resize_hover = .Some(0)
     scene.invalidate()
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
-    assert scene.rect_of(wash).is_some()
+    assert scene.rect_of(rim).is_some()
     scene.input_with(mut s,.Down { x,y },draw,on)
     assert s.resizing
     s.resize_hover = .None
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
-    assert scene.rect_of(wash).is_some()
+    assert scene.rect_of(rim).is_some()
     s.camera.pointer = kit.Point { x:x + 40.0,y:y + 12.0 }
     scene.input_with(mut s,.Move { x:x + 40.0,y:y + 12.0 },draw,on)
     assert resize_target(s,scene) == .Some(0)
@@ -151,7 +151,7 @@ test "widget resize wash appears only during hover and drag" {
     assert resize_target(s,scene).is_none()
     assert s.board.widgets[0].dimensions[0] > 330.0
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
-    assert scene.rect_of(wash).is_none()
+    assert scene.rect_of(rim).is_none()
 }
 
 test "change and submit read the current typed value" {

@@ -108,7 +108,7 @@ priv fn resize_target(s: State, scene: ui.Scene<Msg>) -> Option<u64> {
     .None
 }
 
-priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent) {
+priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent,group:bool=false) {
     if s.flight.is_some() { return }
     if event.kind is .Start {
         s.held = index
@@ -118,7 +118,7 @@ priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent) {
         s.origin = s.camera.pan
         if index is .Some(i) {
             s.origin = kit.Point { x: s.board.widgets[i].x, y: s.board.widgets[i].y }
-            s.resizing = s.camera.zoom >= 0.66 && resize_corner(event.rect,event.x,event.y)
+            s.resizing = !group && s.camera.zoom >= 0.66 && resize_corner(event.rect,event.x,event.y)
             s.front = .Some(i)
         }
         return
@@ -131,7 +131,7 @@ priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent) {
     if event.kind is .Cancel { return }
     if event.dx * event.dx + event.dy * event.dy > 16.0 { s.dragged = true }
     if !s.dragged {
-        if !resizing && event.kind is .End && index is .Some(i) { focus(mut s, i) }
+        if !group && !resizing && event.kind is .End && index is .Some(i) { focus(mut s, i) }
         return
     }
     if index is .Some(i) {
@@ -145,7 +145,7 @@ priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent) {
             s.board.widgets[i].y = std.num.clamp(s.origin.y + (height * scale - event.rect.h) * 0.5 / s.camera.zoom,-50000.0,50000.0)
             return
         }
-        if !s.board.widgets[i].group.is_empty() {
+        if group && !s.board.widgets[i].group.is_empty() {
             move_group(mut s,i,event.dx/s.camera.zoom,event.dy/s.camera.zoom)
             return
         }

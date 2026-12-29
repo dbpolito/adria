@@ -161,7 +161,8 @@ Learn** without an API key. Node is used at build time only.
 ### Group widgets
 
 Choose **⋯ → Group apps** in the top bar, select widgets, optionally enter a
-name, then click **Group (N)**. Drag any member to move the constellation.
+name, then click **Group (N)**. Drag the constellation title to move the
+whole group, or drag one widget to reposition it within the group.
 Clicking and resizing still work per widget. To change membership or ungroup,
 choose **Group apps** and click a member first. Escape cancels.
 

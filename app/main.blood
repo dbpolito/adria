@@ -179,6 +179,7 @@ priv enum Msg {
     Toolkit
     Gallery
     Drag(Option<u64>, ui.DragEvent)
+    DragGroup(u64,ui.DragEvent)
     Cards(u64,kit.Node,ui.DragEvent)
     PanCards(u64,str,f32)
     Zoom(f32)
@@ -485,6 +486,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             } else { fit(mut s) }
         }
         .Drag(i, event) => drag(mut s, i, event)
+        .DragGroup(i,event) => drag(mut s,.Some(i),event,true)
         .Cards(i,n,event) => drag_card(mut s,i,n,event,mut cmds)
         .PanCards(i,field,offset) => s.board.widgets[i].card_offsets.insert(move field,offset)
         .Zoom(factor) => {
