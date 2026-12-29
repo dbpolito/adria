@@ -136,6 +136,11 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
             paint.hover_border=.None
             paint.hover_bg=if outline { .None } else { .Some(glass_hover()) }
             paint.pressed_bg=.Some(ui.Color.from_rgb(0xc4baff,0.12))
+        } else if n.variant=="danger" && w.theme.light {
+            paint.color=.Some(ink(0xa61231))
+            paint.bg=.Some(ui.Color.from_rgb(0xffbed0,0.42))
+            paint.hover_bg=.Some(ui.Color.from_rgb(0xffa4b9,0.52))
+            paint.pressed_bg=.Some(ui.Color.from_rgb(0xff95a8,0.62))
         } else if n.variant=="danger" {
             paint.border=.Some(ui.Color.from_rgb(0xff879e,0.32))
             paint.hover_border=.Some(ui.Color.from_rgb(0xff879e,0.46))

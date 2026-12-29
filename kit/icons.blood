@@ -26,7 +26,11 @@ priv fn icon_point(data:str,index:u64,scale:f32) -> ui.canvas.Pt {
 }
 
 pub fn icon_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,name:str,label:str,active:bool,move action:Msg,hover:bool=false,badge:u64=0,primary:bool=false) {
-    let style=v.style(if primary { ui.Style {
+    let style=v.style(if primary && t.light { ui.Style {
+        radius:10.0,border_w:1.0,border:.Some(ui.Color.from_rgb(0xffffff,0.86)),
+        bg:.Some(ui.Color.from_rgb(t.accent,if hover || active { 0.14 } else { 0.035 })),
+        pressed_bg:.Some(ui.Color.from_rgb(t.accent,0.20))
+    } } else if primary { ui.Style {
         radius:10.0,glass:.Surface,glass_rim:.Some(ui.GlassRim { width:1.0,glow:0.12,sheen:0.96,corner:0.9,wash:0.04 }),
         bg:.Some(ui.Color.from_rgb(if hover { 0x8239dc } else { 0x6222b8 },0.86)),
         border_w:1.0,border:.Some(ui.Color.from_rgb(0xe1a4ff,if active { 1.0 } else { 0.72 })),
@@ -34,11 +38,11 @@ pub fn icon_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,name:str,label:str,ac
     } } else { ui.Style { radius:10.0,bg:.Some(ui.Color.from_rgb(t.accent,if active { 0.24 } else if hover { 0.13 } else { 0.0 })),
         pressed_bg:.Some(ui.Color.from_rgb(t.accent,0.30)) } })
     v.row(key,ui.Box { w:.Fixed(34.0),h:.Fixed(34.0),style,align:.Center,justify:.Center }) { mut v =>
-        if primary && has_glass(v) { glaze(mut v,.Primary) }
+        if primary && has_glass(v) { glaze(mut v,if t.light { .Neutral } else { .Primary }) }
         v.on_click(move action)
         v.describe_click_label(label)
         let data=lucide("lucide:$name")
-        let color=ink(if primary { 0xffffff } else if active { t.accent } else { t.text })
+        let color=ink(if primary && !t.light { 0xffffff } else if primary || active { t.accent } else { t.text })
         if badge==0 { action_glyph(label,data,18.0,color,mut v) }
         else {
             v.stack("badged",ui.Box { w:.Fixed(34.0),h:.Fixed(34.0) }) { mut v =>

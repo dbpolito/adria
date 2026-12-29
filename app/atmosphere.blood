@@ -84,7 +84,7 @@ priv fn galaxy(s:State,cam:Camera,mut v:ui.View<Msg>) {
                         let ry=1.0/d.inv_y
                         let p=d.center
                         if p.x+rx<0.0 || p.y+ry<0.0 || p.x-rx>cam.width || p.y-ry>cam.height { continue }
-                        tinted_halo(mut c,p.x,p.y,rx,ry,d.tint.with_alpha(0.028*d.strength))
+                        tinted_halo(mut c,p.x,p.y,rx,ry,d.tint.with_alpha((if s.light { 0.095 } else { 0.028 })*d.strength))
                     }
                 }
                 start=end
@@ -99,7 +99,10 @@ priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
     let height = cam.height
     let page=s.preview || s.progress>=0.5
     let key=if s.bloody { 0xf11342u32 } else { 0x846affu32 }
-    if !s.light {
+    if s.light {
+        halo(mut c,width,0.0,width*0.34,height*0.38,0x93e5f5,0.14)
+        halo(mut c,0.0,height*0.82,width*0.34,height*0.42,0xb097ff,0.16)
+    } else {
         halo(mut c, width, 0.0, width * 0.23, height * 0.28, if s.bloody { key } else { 0x00b58c }, 0.24)
         halo(mut c, 0.0, height*0.82, width*0.24, height*0.32,key, 0.18)
     }
@@ -126,6 +129,17 @@ priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
         } else { false }
         if covered { continue }
         let alpha=layer*(if page { 0.65 } else { 1.85 })
-        c.line(kit.pt(px, py), kit.pt(px + 0.3, py), kit.stroke(if s.bloody { 0xff93a2 } else if s.light { 0x8756c8 } else { 0xe0dcff },alpha,0.6 + layer * 2.0))
+        if s.light {
+            let bright=i%3!=0
+            let star=if bright { 0xffffffu32 } else { 0x8b72c9u32 }
+            c.line(kit.pt(px,py),kit.pt(px+0.3,py),kit.stroke(star,alpha*(if bright { 1.45 } else { 0.58 }),0.8+layer*2.6))
+            if !page && i%11==1 {
+                halo(mut c,px,py,7.0,7.0,0xffffff,0.48)
+                c.line(kit.pt(px-2.3,py),kit.pt(px+2.3,py),kit.stroke(0xffffff,0.78,0.8))
+                c.line(kit.pt(px,py-3.0),kit.pt(px,py+3.0),kit.stroke(0xffffff,0.78,0.8))
+            }
+        } else {
+            c.line(kit.pt(px,py),kit.pt(px+0.3,py),kit.stroke(if s.bloody { 0xff93a2 } else { 0xe0dcff },alpha,0.6+layer*2.0))
+        }
     }
 }

@@ -45,6 +45,13 @@ priv fn choice_indicator(theme:Theme,color:u32,scale:f32,radio:bool,selected:boo
     }
 }
 
+priv fn control_thumb(mut c:ui.canvas.Ctx,p:ui.canvas.Pt,size:f32,t:Theme) {
+    if t.light {
+        c.line(pt(p.x,p.y+1.0),pt(p.x+0.1,p.y+1.0),stroke(0x64548a,0.22,size+2.0))
+    }
+    c.line(p,pt(p.x+0.1,p.y),stroke(if t.light { 0xffffff } else { t.text },1.0,size))
+}
+
 priv fn draw_shapes(n: Node, w: Widget, width: f32, height: f32, mut c: ui.canvas.Ctx) {
     let side = std.num.min(width, height)
     let center = pt(width * 0.5, height * 0.5)
@@ -399,9 +406,10 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
         v.canvas_static(key, ui.Size { w: width, h }) { mut c =>
             let start = pt(pad, h * 0.5)
             let end = pt(pad + (width - 2.0 * pad) * value * 0.01, h * 0.5)
-            c.line(start, pt(width - pad, h * 0.5), stroke(color, 0.18, 5.0))
-            if value > 0.0 { c.line(start, end, stroke(color, 1.0, 5.0)) }
-            if k == "slider" { c.line(end, pt(end.x + 0.1, end.y), stroke(w.theme.text, 1.0, 16.0)) }
+            let tint=if w.theme.light { surface_tint(w.theme,color) } else { color }
+            c.line(start, pt(width - pad, h * 0.5), stroke(tint, 0.18, 5.0))
+            if value > 0.0 { c.line(start, end, stroke(tint, 1.0, 5.0)) }
+            if k == "slider" { control_thumb(mut c,end,16.0,w.theme) }
         }
         if interactive && k == "slider" {
             v.on_drag { ev =>

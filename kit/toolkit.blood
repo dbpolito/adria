@@ -156,11 +156,11 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
             if live { v.on_click(toggle_control(i,n,value > 0)) }
             v.text_box("name",label,.Fill,.Hug,font(mut v,15.0 * scale,INK,false))
             let optical=live && has_glass(v)
-            let track=if optical { v.style(ui.Style { radius:14.0 }) } else { ui.StyleId.none() }
+            let track=if optical { v.style(ui.Style { radius:14.0,bg:if w.theme.light && value<=0 { .Some(ui.Color.from_rgb(0x8583b5,0.19)) } else { .None } }) } else { ui.StyleId.none() }
             v.canvas_static_styled("switch",ui.Size { w:48.0,h:28.0 },track) { mut c =>
                 if !optical { c.line(pt(13.0,14.0),pt(35.0,14.0),stroke(color,if value > 0 { 0.68 } else { 0.15 },24.0)) }
                 let x: f32 = if value > 0 { 35.0 } else { 13.0 }
-                c.line(pt(x,14.0),pt(x + 0.1,14.0),stroke(INK,1.0,18.0))
+                control_thumb(mut c,pt(x,14.0),18.0,w.theme)
             }
             if optical { glaze(mut v,if value>0 { .Active } else { .Neutral }) }
         }

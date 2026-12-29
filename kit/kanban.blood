@@ -106,7 +106,7 @@ pub fn task_card<Msg>(key: str,title: str,description: str,width: f32,height: f3
     let style = v.style(ui.Style {
         bg:.Some(if optical { ui.Color.from_rgb(t.surface,0.16) } else { ink(if lifted { t.elevated } else { t.surface }) }),
         hover_bg:.Some(if optical { glass_hover() } else { ink(t.elevated) }),
-        radius:12.0,border_w:if lifted { 2.0 } else { 1.0 },border:.Some(if lifted { ink(t.accent) } else { ui.Color.from_rgb(t.text,0.18) }),
+        radius:12.0,border_w:if lifted { 2.0 } else { 1.0 },border:.Some(if lifted { ink(t.accent) } else if t.light { ui.Color.from_rgb(0xffffff,0.76) } else { ui.Color.from_rgb(t.text,0.18) }),
         hover_border:.Some(ink(t.accent)),
         shadow_blur:if lifted { 18.0 } else { 0.0 },shadow_dy:6.0,shadow_alpha:if lifted { 0.28 } else { 0.0 },
         clip_children:true
@@ -125,7 +125,7 @@ pub fn task_card<Msg>(key: str,title: str,description: str,width: f32,height: f3
 priv fn list_header(w:Widget,n:Node,i:u64,col:u64,shown:u64,available:f32,live:bool,mut v:ui.View<Msg>) {
     let width=available
     if n.column_move.is_some() {
-        v.text("handle","⠿",font(mut v,15.0,w.theme.muted,false))
+        draw_icon("handle",lucide("grip-vertical"),15.0,ink(w.theme.muted),mut v)
         width=std.num.max(1.0,width-22.0)
     }
     if n.item_height>0.0 {
@@ -168,7 +168,9 @@ priv fn list_item(w:Widget,n:Node,i:u64,col:u64,id:u64,available:f32,ch:f32,live
     }
     v.row("task$id",ui.Box { w:.Fixed(cw),h:.Fixed(ch),style:clip }) { mut v =>
         if n.handles[col] {
-            v.text_box("grip","⠿",.Fixed(22.0),.Fixed(ch),centered(mut v,15.0,w.theme.muted))
+            v.col("grip",ui.Box { w:.Fixed(22.0),h:.Fixed(ch),align:.Center,justify:.Center }) { mut v =>
+                draw_icon("handle",lucide("grip-vertical"),15.0,ink(w.theme.muted),mut v)
+            }
             cw=std.num.max(1.0,cw-22.0)
         }
         // The drag handler resolves root clicks only after a stationary release.
@@ -219,8 +221,8 @@ priv fn scroll_lists(w: Widget,n: Node,i: u64,width: f32,live: bool,mut v: ui.Vi
             if source { shown-=1 }
             if target { shown+=1 }
             let style = v.style(ui.Style { radius:13.0,bg:.Some(ui.Color.from_rgb(if highlight { t.accent } else { t.surface },
-                if highlight { 0.14 } else if t.light { 0.52 } else { 0.44 })),
-                border_w:1.0,border:.Some(if highlight { ink(t.accent) } else { ui.Color.from_rgb(t.text,0.14) }) })
+                if highlight { 0.14 } else if t.light { 0.24 } else { 0.44 })),
+                border_w:1.0,border:.Some(if highlight { ink(t.accent) } else if t.light { ui.Color.from_rgb(0xffffff,0.72) } else { ui.Color.from_rgb(t.text,0.14) }) })
             v.col("lane$col",ui.Box { w:.Fixed(cw + 2.0 * CARD_GAP),h:.Fixed(height),style }) { mut v =>
                 if b.head>0.0 {
                     v.row("head",ui.Box { h:.Fixed(b.head),align:.Center,gap:6.0,pad:ui.Insets.xy(CARD_GAP,0.0),style:clip }) { mut v =>

@@ -51,7 +51,7 @@ static float fall(float x) {
     return a * a;
 }
 typedef struct { float base[3], key[3], accent[3]; } Colors;
-static const Colors daylight = {{.97, .97, 1}, {.44, .22, .80}, {.10, .76, .68}},
+static const Colors daylight = {{.918, .914, .985}, {.49, .19, .92}, {.10, .81, .67}},
                     dark = {{.035, .029, .091}, {.535, .18, .995}, {.088, .962, .794}},
                     blood = {{.055, .006, .021}, {.65, .018, .15}, {.90, .09, .135}};
 static const Colors *colors(Glass *g) {
@@ -73,6 +73,25 @@ static void wallpaper(Glass *g) {
         float x = (i + .5f) / w, p = .42f + .275f * sinf(x * 5.85f + .92f);
         float m = .61f + .225f * sinf(x * 6.4f + 1.82079633f);
         float light = .25f + .75f * smooth(0, .95f, x);
+        if (g->theme == 5) {
+            // Broad folds in the paper carry the color. Keep the glass itself neutral.
+            float upper = .32f + .14f * sinf(5.6f * x + 1.2f);
+            float lower = .84f + .09f * sinf(8 * x - .8f);
+            for (int j = 0; j < h; j++) {
+                float y = (j + .5f) / h, u = y - upper, v = y - lower;
+                float rose = fall(3 * length2(x - .14f, y)) + .56f * fall(4 * length2(x - 1, y - .95f));
+                float blue = fall(3 * length2(x - .85f, y - .27f));
+                float lilac = fall(absf(u) * 11) * smooth(-.008f, .012f, u);
+                float cyan = fall(absf(v) * 14) * smooth(-.008f, .012f, v);
+                float glint = .048f * (fall(absf(u) * 90) + fall(absf(v) * 110));
+                Pixel *dst = &g->paper[j * w + i];
+                dst->c[0] = byte(c->base[0] + .066f * rose - .074f * blue - .037f * lilac - .072f * cyan + glint);
+                dst->c[1] = byte(c->base[1] - .036f * rose - .017f * blue - .055f * lilac + .015f * cyan + glint);
+                dst->c[2] = byte(c->base[2] - .023f * rose + .019f * blue + glint);
+                dst->c[3] = 255;
+            }
+            continue;
+        }
         for (int j = 0; j < h; j++) {
             float y = (j + .5f) / h, u = y - p, v = y - m;
             float a = .28f * fall(3.5f * length2(x - .22f, y - .16f)) +
@@ -85,14 +104,6 @@ static void wallpaper(Glass *g) {
                       .10f * fall(4 * length2(x - .88f, y - .88f));
             float fade = 1 - .55f * smooth(.31f, .52f, absf(y - .5f));
             Pixel *dst = &g->paper[j * w + i];
-            if (g->theme == 5) {
-                float violet = .52f * fall(3 * length2(x, y - .16f)) + .25f * fall(4 * length2(x - .62f, y - 1));
-                float mint = .46f * fall(3.6f * length2(x - 1, y - .22f));
-                for (int k = 0; k < 3; k++)
-                    dst->c[k] = byte(mix(mix(c->base[k], c->key[k], violet), c->accent[k], mint));
-                dst->c[3] = 255;
-                continue;
-            }
             if (g->theme >= 3) {
                 a = .46f * fall(5 * length2(x, y - .84f)) + .14f * fall(5 * length2(x - .43f, y - .22f));
                 b = .62f * fall(7 * length2(x - .96f, y)) + .15f * fall(5 * length2(x - .9f, y - 1));
@@ -192,6 +203,7 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
     int pale = g->theme == 5;
     float hw = l.w * .5f, hh = l.h * .5f, r = maxf(.1f, minf(l.r, minf(hw, hh)));
     float span = minf(20, r * .91f), offset = panel ? 9 : 4;
+    if (pale) offset = panel ? 5 : 2;
     float left = l.x - 30, top = l.y - 30, right = l.x + l.w + 30, bottom = l.y + l.h + 30;
     if (l.right > l.left) {
         left = maxf(left, l.left);
@@ -220,9 +232,9 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
             if (d > -.6f * sx || l.alpha < 1 || l.kind == 6) {
                 float q = absf(y - offset) - hh + r;
                 float shadow = length2(ax, maxf(q, 0)) + minf(maxf(qx, q), 0) - r;
-                float f = 1 - (pale ? .066f : .34f) * l.alpha * fall(maxf(shadow, 0) / (panel ? 9 : 5));
+                float shade = l.alpha * fall(maxf(shadow, 0) / (panel ? 9 : 5));
                 for (int k = 0; k < 3; k++)
-                    out->c[k] *= f;
+                    out->c[k] *= 1 - (pale ? (k == 2 ? .021f : .056f) : .34f) * shade;
                 if (d > .6f * sx)
                     continue;
             }
@@ -267,13 +279,13 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
                 int index = b * g->w + a;
                 float under = mix(g->paper[index].c[k], g->soft[index].c[k], glaze) / 255;
                 if (pale) {
-                    // White highlights need a colored inner bevel against bright paper.
-                    float hue = mix(c->key[k], c->accent[k], side);
-                    float body = primary || on ? mix(under, tint[k], primary ? .96f : .84f)
-                                               : mix(under, 1, panel ? .45f : .58f);
-                    if (lit) body = mix(body, c->key[k], .18f);
-                    body = mix(body, hue, pearl * (.23f + .11f * v) + .09f * shoulder * fall(depth / 18));
-                    body = mix(body, 1, sat(edge * .8f + (.68f + .32f * key) * line));
+                    float body = mix(under, 1, panel ? .28f : .44f);
+                    if (primary || on) body = mix(under, tint[k], .92f + .06f * v);
+                    else {
+                        if (lit) body = mix(body, c->key[k], .085f);
+                        body = mix(body, mix(c->key[k], c->accent[k], side), .055f * shoulder * pearl);
+                    }
+                    body = mix(body, 1, sat(.48f * edge + (.55f + .32f * key) * line));
                     out->c[k] = byte(mix(out->c[k] / 255.f, body, alpha * (l.kind == 6 ? .58f : 1)));
                     continue;
                 }
