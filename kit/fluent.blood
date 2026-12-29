@@ -16,7 +16,7 @@ pub fn column(move kids: Vec<Node>) -> Node { layout_node("column",move kids) }
 pub fn row(move kids: Vec<Node>) -> Node { layout_node("row",move kids) }
 pub fn stack(move kids: Vec<Node>) -> Node { layout_node("stack",move kids) }
 pub fn scroll(move kids: Vec<Node>) -> Node { layout_node("scroll",move kids) }
-pub fn card(move kids: Vec<Node>) -> Node { layout_node("card",move kids) }
+pub fn card(move kids: Vec<Node>) -> Node { layout_node("card",move kids).variant("surface") }
 pub fn section(title: str,move kids: Vec<Node>) -> Node { layout_node("section",move kids,title) }
 pub fn grid(columns: u64,move kids: Vec<Node>) -> Node {
     let n = layout_node("grid",move kids)

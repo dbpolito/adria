@@ -345,8 +345,8 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         n.wrap=c.field("wrap")?.as_bool()?
         if n.wrap && seen.contains("tracks") { fail kit.InvalidBoard { message:"Choose either .wrap() or .tracks() on a row." } }
     }
-    if kind=="card" && seen.contains("variant") {
-        n.variant=c.field("variant")?.as_str()?
+    if kind=="card" {
+        n.variant=c.str_or("variant","surface")?
         if !kit.card_variant(n.variant) { fail kit.InvalidBoard { message:"Choose surface, outline, plain or tinted for a card." } }
     } else if seen.contains("variant") {
         n.variant = c.field("variant")?.as_str()?

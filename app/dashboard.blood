@@ -4,9 +4,9 @@ priv fn glass(tone: u32, alpha: f32) -> ui.Style {
     ui.Style {
         radius: 23.0, corners: .Squircle, glass: .Surface
         glass_rim: .Some(ui.GlassRim { glow: 0.045, sheen: 0.38, corner: 0.5, wash: 0.012 })
-        bg: .Some(ui.Color.from_rgb(0x192039, alpha))
+        bg: .Some(ui.Color.from_rgb(0x191932, alpha))
         hover_bg: .Some(ui.Color.from_rgb(0x293150, 0.82))
-        border_w: 1.0, border: .Some(ui.Color.from_rgb(tone, 0.24)), hover_border: .Some(kit.ink(tone))
+        border_w: 1.0, border: .Some(ui.Color.from_rgb(tone, 0.54)), hover_border: .Some(kit.ink(tone))
         shadow_blur: 22.0, shadow_dy: 9.0, shadow_alpha: 0.32
     }
 }
@@ -34,7 +34,7 @@ priv fn toast_rows(s:State,t:kit.Theme,box:ui.Box,mut v:ui.View<Msg>) {
 priv fn draw(s: State, mut v: ui.View<Msg>) {
     let width = std.num.max(1.0, v.width())
     let height = std.num.max(1.0, v.height())
-    let root = v.style(ui.Style { bg: .Some(kit.ink(0x060911)), clip_children: true })
+    let root = v.style(ui.Style { bg: .Some(kit.ink(0x060516)), clip_children: true })
     let cam = flight_camera(s, width, height)
     v.stack("root", ui.Box { h: .Fill, style: root }) { mut v =>
         if !s.mcp.open && !chat_visible(s) && s.pending_action.is_none() {
@@ -44,6 +44,8 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             v.key(.Escape, ui.Mods {}, .Back)
         }
         if s.progress < 0.8 {
+            wash("dusk",kit.ink(0x21103e),kit.ink(0x042732),false,mut v)
+            wash("night",ui.Color.from_rgb(0x060515,0.28),kit.ink(0x060515),true,mut v)
             v.canvas_static("sky", ui.Size { w: width, h: height }) { mut c => sky(s, cam, mut c) }
             liquid(s, cam, mut v)
         }
@@ -58,6 +60,10 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             if s.front is .Some(i) { floating(s, i, cam, mut v) }
             if s.flight.is_none() { hud(s, width, mut v) }
         } else if s.flight is .Some(i) {
+            let fade=ease(std.num.clamp((s.progress-0.5)/0.3,0.0,1.0))
+            v.stack("backdrop",ui.Box { h:.Fill,style:v.style(ui.Style { opacity:fade,bg:.Some(kit.ink(s.board.widgets[i].theme.paper)) }) }) { mut v =>
+                page_light(s.board.widgets[i].theme,mut v)
+            }
             detail(s, i, width, mut v)
         }
         show_layer(s,width,height,mut v)
@@ -143,14 +149,18 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
         v.style(ui.Style {
             opacity, clip_children: true, corners: .Squircle
             radius: if compact { 22.0 } else { 29.0 * scale }
-            bg: .Some(ui.Color.from_rgb(tone, 0.003 + 0.029 * light))
-            border_w: if picked { 2.0 } else { 1.0 }, border: .Some(ui.Color.from_rgb(tone, if picked { 0.95 } else if grouped { 0.18+0.22*light } else { 0.016 + 0.13 * light }))
+            bg: .Some(ui.Color.mix_srgb(kit.ink(0x13132e),kit.ink(tone),0.065+0.055*light).with_alpha(0.79))
+            gradient:if std.os.target() is .Wasm && !picked { .Some(ui.Gradient {
+                from:ui.Color.mix_srgb(kit.ink(0x281948),kit.ink(tone),0.14+0.12*light),
+                to:ui.Color.mix_srgb(kit.ink(0x101429),kit.ink(tone),0.05+0.06*light),
+                vertical:true,rim_alpha:0.36+0.4*light }) } else { .None }
+            border_w: if picked { 2.0 } else { 1.0 }, border: .Some(ui.Color.from_rgb(tone, if picked { 0.95 } else if grouped { 0.68+0.22*light } else { 0.46 + 0.38 * light }))
             glass: .Surface
             glass_rim: .Some(ui.GlassRim {
-                glow: 0.001 + 0.014 * light, sheen: 0.018 + 0.16 * light
-                corner: 0.04 + 0.22 * light, wash: 0.0005
+                width:1.0,glow_spread:7.0,glow: 0.04 + 0.06 * light, sheen: 0.40 + 0.23 * light
+                corner: 0.50 + 0.30 * light, wash: 0.016
             })
-            shadow_blur: 24.0, shadow_dy: 5.0 + 4.0 * light, shadow_alpha: 0.02 + 0.13 * light
+            shadow_blur: 24.0, shadow_dy: 5.0 + 4.0 * light, shadow_alpha: 0.25 + 0.13 * light
         })
     }
     // End alignment permits negative origins while a window straddles the viewport.
@@ -309,7 +319,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     let gallery: Option<str> = if s.inspect { .None } else { gallery_component(s,w) }
     let max_width = if gallery.is_some() { 880.0 } else { 1120.0 }
     let margin = (width-detail_width(width,max_width))*0.5
-    v.col("detail", ui.Box { h: .Fill, style: v.style(ui.Style { opacity,bg:.Some(kit.ink(t.paper)) }) }) { mut v =>
+    v.col("detail", ui.Box { h: .Fill, style: v.style(ui.Style { opacity }) }) { mut v =>
         if !chat_visible(s) && s.overlay.is_none() && s.pending_action.is_none() {
             if !w.program.is_empty() { v.key(.Char { ch:'i' },ui.Mods { cmd:true },.Inspect) }
             if s.scripts && !s.connected && !(std.os.target() is .Wasm) { v.key(.Char { ch:'e' },ui.Mods { cmd:true },.EditPage) }
@@ -317,7 +327,8 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
         }
         let left = std.num.max(16.0,s.titlebar_left)
         let compact = width - left < 450.0
-        v.row("nav", ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left,right:16.0 },align: .Center, gap: 10.0 }) { mut v =>
+        let chrome=v.style(ui.Style { bg:.Some(ui.Color.from_rgb(t.surface,0.52)) })
+        v.row("nav", ui.Box { style:chrome,h:.Fixed(s.header_height),pad:ui.Insets { left,right:16.0 },align: .Center, gap: 10.0 }) { mut v =>
             if !s.inspect && !w.detail.trail.is_empty() {
                 if width - left > 580.0 {
                     kit.nav_action(mut v,t,"canvas","←  Canvas",.Canvas)
@@ -439,9 +450,10 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     v.col("shade", ui.Box { style: shade, h: .Fill, align: .End }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
-        let panel = v.style(ui.Style { fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0), ..kit.surface(kit.Theme {},12.0) })
+        let panel = v.style(ui.Style { fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0), ..glass(kit.LILAC,0.98) })
         v.col("palette", ui.Box { w: .Fixed(std.num.min(460.0,width)), h:.Fill,gap:12.0, style: panel }) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
+                if width>=440.0 { brand_mark(mut v) }
                 v.text("title",if s.ai.picker=="apps" { "Find app" } else { "Ask AI" },kit.font(mut v,19.0,kit.INK,true))
                 if s.ai.picker.is_empty() {
                     if s.busy { v.text("agent",s.ai.names[s.ai.index],kit.font(mut v,13.0,kit.MUTED,false)) }
@@ -546,7 +558,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                     } else if line.role=="You" {
                         v.row("user-$j",ui.Box { w:.Fill }) { mut v =>
                             v.rect("inset",ui.Box { w:.Fixed(36.0) })
-                            let bubble=v.style(ui.Style { radius:12.0,bg:.Some(kit.ink(0x353051)),pad:ui.Insets.xy(13.0,10.0) })
+                            let bubble=v.style(ui.Style { radius:12.0,bg:.Some(kit.ink(0x362e56)),border_w:1.0,border:.Some(kit.ink(0x64538a)),pad:ui.Insets.xy(13.0,10.0) })
                             v.col("bubble",ui.Box { w:.Fill,style:bubble }) { mut v =>
                                 v.text_box("body",line.text,.Fill,.Hug,kit.font(mut v,14.0,kit.INK,false))
                             }
@@ -574,7 +586,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 }
             }
             if s.busy { return }
-            let field = v.style(ui.Style { bg: .Some(kit.ink(0x1b1d21)), radius: 8.0, color: .Some(kit.field_ink(kit.Theme {},s.prompt)), pad: ui.Insets.xy(14.0, 8.0) })
+            let field = v.style(ui.Style { bg: .Some(kit.ink(0x24233f)), radius: 13.0,border_w:1.0,border:.Some(kit.ink(0x776399)),pressed_border:.Some(kit.ink(kit.LILAC)), color: .Some(kit.field_ink(kit.Theme {},s.prompt)), pad: ui.Insets.xy(14.0, 8.0) })
             v.field("prompt", if s.selected.is_some() { "Change this page…" } else { "Build a new page…" }, s.prompt, ui.FieldSpec { style: field, h: .Fixed(46.0) },
                 { move text => .Edit(move text) })
             if !s.busy && s.selected is .Some(index) {

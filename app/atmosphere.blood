@@ -16,28 +16,124 @@ priv fn wrap(value: f32, limit: f32) -> f32 {
     value - std.f32.floor(value / limit) * limit
 }
 
+// The web renderer paints gradient quads and strokes but omits vertex-colored triangles.
+priv fn wash(key:str,from:ui.Color,to:ui.Color,vertical:bool,mut v:ui.View<Msg>) {
+    v.rect(key,ui.Box { h:.Fill,style:v.style(ui.Style { gradient:.Some(ui.Gradient { from,to,vertical }) }) })
+}
+
+priv fn page_light(t:kit.Theme,mut v:ui.View<Msg>) {
+    wash("tint",kit.ink(if t.light { 0xf4edff } else { 0x110e20 }),
+        kit.ink(if t.light { 0xe9efff } else { 0x0a1120 }),false,mut v)
+    wash("fade",ui.Color.from_rgb(t.paper,0.08),kit.ink(t.paper),true,mut v)
+    if std.os.target() is .Wasm { return }
+    let w=v.width()
+    let h=v.height()
+    v.canvas_static("page-light",ui.Size { w,h }) { mut c =>
+        if t.light {
+            halo(mut c,0.12*w,0.0,0.72*w,0.62*h,0xdda8ff,0.32)
+            halo(mut c,w,0.26*h,0.72*w,0.8*h,0x93c4ff,0.32)
+            halo(mut c,0.35*w,h,0.74*w,0.44*h,0xffc2d9,0.24)
+        } else {
+            halo(mut c,0.34*w,0.0,0.62*w,0.38*h,0x8044e8,0.19)
+            halo(mut c,w,h,0.48*w,0.68*h,0x188591,0.09)
+        }
+    }
+}
+
+// Fade outward from the two opposing corners. The fourth-power curve
+// matches the squircle used for the draggable preview and its resize grip.
+priv fn corner_light(x:f32,y:f32,r:f32,sign:f32,span:f32,rgb:u32,alpha:f32,mut c:ui.canvas.Ctx) {
+    let clear=ui.Color.from_rgb(rgb,0.0)
+    let center=kit.pt(x+sign*r,y+sign*r)
+    let prev=kit.pt(x,y+sign*(r+span*0.36))
+    let outer=kit.pt(prev.x-sign*16.0,prev.y)
+    let tint=clear
+    for j in 0..15u64 {
+        let angle=std.num.min(12u64,j).to_f32()*std.f32.TAU/48.0
+        let dx=sign*std.f32.sqrt(std.num.max(0.0,std.f32.cos(angle)))
+        let dy=sign*std.f32.sqrt(std.num.max(0.0,std.f32.sin(angle)))
+        let along=if j==13 { span*0.32 } else if j==14 { span } else { 0.0 }
+        let p=kit.pt(center.x-dx*r+sign*along,center.y-dy*r)
+        let q=kit.pt(p.x-dx*20.0,p.y-dy*20.0)
+        let next=ui.Color.from_rgb(rgb,if j==14 { 0.0 } else if j==13 { alpha*0.55 } else { alpha })
+        c.tri(prev,p,outer,tint,next,clear,0)
+        c.tri(outer,p,q,clear,next,clear,0)
+        prev=p
+        outer=q
+        tint=next
+    }
+}
+
+priv fn preview_lights(s:State,cam:Camera,mut c:ui.canvas.Ctx) {
+    if cam.zoom<0.66 || std.os.target() is .Wasm { return }
+    for i in 0..s.board.widgets.len() {
+        let w=s.board.widgets[i]
+        let p=project(cam,w)
+        let size=window_size(w,s.camera.zoom)
+        let left=p.x-size.width*0.5
+        let top=p.y-size.height*0.5
+        if left>cam.width || top>cam.height || left+size.width<0.0 || top+size.height<0.0 { continue }
+        let r=std.num.min(29.0*size.scale,std.num.min(size.width,size.height)*0.5)
+        let strength=if s.held==.Some(i) { 0.76 } else { 0.40 }
+        let span=std.num.min(size.width*0.56,size.height)
+        corner_light(left,top,r,1.0,span,0xb756ff,strength,mut c)
+        corner_light(left+size.width,top+size.height,r,-1.0,span,0x2bffcf,strength,mut c)
+    }
+}
+
+// Only draw spokes on small canvases, and stop at the near edge of each preview.
+priv fn spokes(s:State,cam:Camera,x:f32,y:f32,mut c:ui.canvas.Ctx) {
+    if s.board.widgets.len()>8 || cam.zoom<0.66 { return }
+    for w in s.board.widgets {
+        let p=project(cam,w)
+        let size=window_size(w,cam.zoom)
+        let dx=p.x-x
+        let dy=p.y-y
+        let horizontal=std.f32.abs(dx)>size.width*0.5+24.0
+        if !horizontal && std.f32.abs(dy)<size.height*0.5+24.0 { continue }
+        let ex=if horizontal { dx + (if dx<0.0 { 0.5 } else { -0.5 })*size.width } else { dx }
+        let ey=if horizontal { dy } else { dy + (if dy<0.0 { 0.5 } else { -0.5 })*size.height }
+        let steps=std.num.clamp(std.f32.sqrt(ex*ex+ey*ey)/7.0,4.0,128.0).to_u64()
+        for j in 1..steps {
+            let u=j.to_f32()/steps.to_f32()
+            let bend=u*u*(3.0-2.0*u)
+            let px=x+ex*(if horizontal { u } else { bend })
+            let py=y+ey*(if horizontal { bend } else { u })
+            c.line(kit.pt(px,py),kit.pt(px+0.6,py),kit.stroke(0xd7adff,0.54,1.25))
+        }
+        halo(mut c,x+ex,y+ey,14.0,14.0,0xaf6aff,0.68)
+        c.line(kit.pt(x+ex,y+ey),kit.pt(x+ex+0.2,y+ey),kit.stroke(0xf0deff,1.0,4.0))
+    }
+}
+
 priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
     let width = cam.width
     let height = cam.height
     let x = width * 0.5 + cam.pan.x
     let y = height * 0.5 + cam.pan.y
     let z = cam.zoom
-    halo(mut c, width * 0.18, height * 0.16, width * 0.76, height * 0.76, 0x463098, 0.18)
-    halo(mut c, width * 0.84, height * 0.82, width * 0.7, height * 0.85, 0x105783, 0.18)
+    halo(mut c, width * 0.18, height * 0.16, width * 0.76, height * 0.76, 0x45218a, 0.28)
+    halo(mut c, width * 0.94, height, width * 0.56, height * 0.68, 0x105783, 0.31)
+    halo(mut c, width, 0.0, width * 0.34, height * 0.43, 0x0cd9ac, 0.34)
+    halo(mut c, 0.0, height*0.82, width*0.40, height*0.45, 0x8025ed, 0.36)
     halo(mut c, x, y, 340.0 * z, 300.0 * z, 0x7354ec, 0.13)
     for i in 0..62u64 {
         let layer = 0.08 + (i % 5).to_f32() * 0.07
         let px = wrap((i * 1177 % 1877).to_f32() * 0.63 + cam.pan.x * layer, width)
         let py = wrap((i * i * 83 + 13 * i).to_f32() * 0.034 + cam.pan.y * layer, height)
-        c.line(kit.pt(px, py), kit.pt(px + 0.3, py), kit.stroke(0xc2d4ff, layer * 0.55, 0.6 + layer * 2.0))
+        c.line(kit.pt(px, py), kit.pt(px + 0.3, py), kit.stroke(0xe0dcff, layer * 1.65, 0.6 + layer * 2.0))
     }
     if s.progress >= 0.38 { return }
     c.set_alpha(1.0 - ease(s.progress / 0.38))
+    spokes(s,cam,x,y,mut c)
+    preview_lights(s,cam,mut c)
     let r = std.num.clamp(z, 0.25, 1.6)
     halo(mut c, x, y, 108.0 * r, 108.0 * r, 0x846aff, 0.39)
-    halo(mut c, x, y, 38.0 * r, 38.0 * r, 0x80baff, 0.7)
+    halo(mut c, x, y, 38.0 * r, 38.0 * r, 0xc270ff, 0.8)
+    halo(mut c,x,y,105.0*r,3.0*r,0xe6b3ff,0.64)
     let t = s.phase * (if s.busy { 3.0 } else { 1.0 })
-    for i in 0..4u64 {
+    let rings=if s.busy { 4u64 } else { 0u64 }
+    for i in 0..rings {
         let k = i.to_f32() * 0.55
         let last = kit.pt(x, y)
         for j in 0..45u64 {
@@ -50,5 +146,7 @@ priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
             last = next
         }
     }
+    c.line(kit.pt(x,y),kit.pt(x+0.25,y),kit.stroke(0xb96aff,0.15,40.0*r))
+    c.line(kit.pt(x,y),kit.pt(x+0.25,y),kit.stroke(0xda92ff,0.36,21.0*r))
     c.line(kit.pt(x, y), kit.pt(x + 0.25, y), kit.stroke(0xdceeff, 0.98, 12.0 * r))
 }

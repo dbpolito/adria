@@ -1,6 +1,6 @@
 namespace kit
 
-pub const CONTROL_RADIUS: f32 = 7.0
+pub const CONTROL_RADIUS: f32 = 9.0
 pub const CONTROL_GAP: f32 = 6.0
 pub const CAPTION_SIZE: f32 = 13.0
 pub const BODY_SIZE: f32 = 14.0
@@ -44,27 +44,30 @@ pub fn web_symbol(name:str) -> str {
 }
 
 pub fn nav_action<Msg>(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg: Msg) {
-    let style = v.style(ui.Style { bg:.Some(ui.Color.clear()),hover_bg:.Some(ink(t.elevated)),
-        radius:6.0,pad:ui.Insets.xy(8.0,6.0),font:ui.Font.sized(13.0,0),color:.Some(ink(t.text)) })
+    let ask=key=="ask"
+    let style = v.style(ui.Style { bg:.Some(ui.Color.from_rgb(t.accent,if ask { 0.15 } else { 0.0 })),
+        hover_bg:.Some(if ask { ui.Color.from_rgb(t.accent,0.26) } else { ink(t.elevated) }),
+        border_w:if ask { 1.0 } else { 0.0 },border:.Some(ui.Color.from_rgb(t.accent,0.5)),
+        radius:CONTROL_RADIUS,pad:ui.Insets.xy(8.0,6.0),font:ui.Font.sized(13.0,if ask { ui.FACE_SEMIBOLD } else { 0 }),color:.Some(ink(t.text)) })
     let width: ui.Sizing = if std.os.target() is .Wasm {
         .Fixed(16.0 + v.measure_text(label,ui.Font.sized(13.0,0)) * 1.2)
     } else { .Hug }
     v.button_box(key,label,width,.Hug,style,move msg)
 }
 
-pub const INK: u32 = 0xecedef
-pub const MUTED: u32 = 0x92969f
-pub const LILAC: u32 = 0xa89bff
-pub const MINT: u32 = 0x68ceaa
+pub const INK: u32 = 0xf5f4fc
+pub const MUTED: u32 = 0xabaec5
+pub const LILAC: u32 = 0xc39aff
+pub const MINT: u32 = 0x55e7c1
 pub const AMBER: u32 = 0xe8b674
 pub const BLUE: u32 = 0x89b4fa
 
 @derive(Copy)
 pub struct Theme {
     light: bool = false
-    paper: u32 = 0x111113
-    surface: u32 = 0x19191c
-    elevated: u32 = 0x27272a
+    paper: u32 = 0x0a0c16
+    surface: u32 = 0x191c2b
+    elevated: u32 = 0x292c42
     text: u32 = INK
     muted: u32 = MUTED
     accent: u32 = LILAC
@@ -72,8 +75,8 @@ pub struct Theme {
 
 pub fn appearance(light: bool,accent: str) -> Theme {
     if light {
-        let theme = Theme { light:true,paper:0xfafafa,surface:0xffffff,elevated:0xf0f0f2,text:0x202024,
-            muted:0x626672,accent:0x6150c5 }
+        let theme = Theme { light:true,paper:0xf1f1fc,surface:0xfdfdff,elevated:0xe9e8fa,text:0x15152b,
+            muted:0x565b77,accent:0x7138cc }
         if !accent.is_empty() { theme.accent = tone(theme,accent) }
         return theme
     }
@@ -95,7 +98,7 @@ pub fn tone(t: Theme,value: str) -> u32 {
 }
 
 pub fn hairline(t: Theme) -> ui.Color {
-    ink(if t.light { 0xe4e4e7 } else { 0x303034 })
+    ink(if t.light { 0xd8d9ee } else { 0x35394f })
 }
 
 pub fn luminance(color:ui.Color) -> f32 {
@@ -103,7 +106,7 @@ pub fn luminance(color:ui.Color) -> f32 {
 }
 
 pub fn field_line(t: Theme) -> ui.Color {
-    ink(if t.light { 0xd4d4d8 } else { 0x424246 })
+    ink(if t.light { 0xbfc1dc } else { 0x535772 })
 }
 
 pub fn surface(t: Theme,radius: f32) -> ui.Style {
@@ -121,7 +124,9 @@ pub fn card_style(t:Theme,n:Node) -> ui.Style {
         if n.selected { style.border_w=2.0 }
     } else if n.variant=="outline" { style.bg=.Some(ui.Color.clear()) }
     else if n.variant=="plain" { style=ui.Style { radius:n.radius } }
+    else if t.light { style.bg=.Some(ui.Color.from_rgb(t.surface,0.78)) }
     if !n.action.kind.is_empty() {
+        if n.variant!="plain" { style.hover_border=.Some(ui.Color.mix_srgb(ink(t.surface),accent,0.65)) }
         style.hover_bg=.Some(ui.Color.mix_srgb(ink(t.surface),accent,if n.selected { 0.20 } else { 0.09 }))
         style.pressed_bg=.Some(ui.Color.mix_srgb(ink(t.surface),accent,0.24))
     }
@@ -174,9 +179,13 @@ pub fn stroke(color: u32, alpha: f32, width: f32) -> ui.canvas.StrokeStyle {
 
 pub fn toolbar_button<Msg>(mut v: ui.View<Msg>, key: str, label: str, primary: bool, move msg: Msg) {
     let st = v.style(ui.Style {
-        pad: ui.Insets.xy(11.0, 7.0), radius: 7.0
-        bg: .Some(ink(if primary { 0xe8e6ff } else { 0x24252a }))
-        hover_bg: .Some(ink(if primary { 0xffffff } else { 0x34353a }))
+        pad: ui.Insets.xy(11.0, 7.0), radius: 10.0
+        glass:if primary { .Surface } else { .Flat }
+        glass_rim:.Some(ui.GlassRim { width:1.0,glow:0.05,sheen:0.6,corner:0.65,wash:0.027 })
+        border_w:1.0,border:.Some(ui.Color.from_rgb(0xe5d7ff,if primary { 0.68 } else { 0.23 }))
+        hover_border:.Some(ink(LILAC))
+        bg: .Some(ink(if primary { LILAC } else { 0x24253e }))
+        hover_bg: .Some(ink(if primary { 0xdac3ff } else { 0x393555 }))
         color: .Some(ink(if primary { 0x14152a } else { INK }))
         font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD)
     })

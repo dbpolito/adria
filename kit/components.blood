@@ -290,7 +290,7 @@ priv fn hover_input(n: Node,i: u64,trigger: ui.Id,mut v: ui.View<Msg>) {
     }
 }
 
-priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,interactive: bool,mut v: ui.View<Msg>) {
+priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,interactive: bool,mut v: ui.View<Msg>,virtual_item:bool=false) {
     let k = n.kind
     if !n.lanes.is_empty() {
         v.col(key,ui.Box { w:.Fixed(width),gap:9.0 }) { mut v =>
@@ -325,7 +325,7 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
         else { graph(w,resolved,i,key,width,scale,interactive,mut v) }
         return
     }
-    if toolkit_node(w,n,i,key,width,scale,interactive,mut v) { return }
+    if toolkit_node(w,n,i,key,width,scale,interactive,mut v,virtual_item) { return }
     if k == "buttonGroup" {
         button_group(w,n,i,key,width,scale,interactive,mut v)
     } else if k == "row" || k == "grid" {

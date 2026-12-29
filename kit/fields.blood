@@ -8,7 +8,8 @@ priv fn field_surface(t:Theme,error:str) -> ui.Style {
     let line = if error.is_empty() { field_line(t) } else { ink(tone(t,"rose")) }
     ui.Style {
         bg:.Some(ink(t.surface)),radius:CONTROL_RADIUS,border_w:1.0,border:.Some(line),
-        hover_border:.Some(ui.Color.mix_srgb(line,ink(t.text),0.18))
+        hover_border:.Some(ui.Color.mix_srgb(line,ink(t.accent),0.58)),
+        pressed_border:.Some(if error.is_empty() { ink(t.accent) } else { line })
     }
 }
 

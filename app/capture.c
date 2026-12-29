@@ -102,16 +102,40 @@ int32_t adria_paint(int32_t w,int32_t h,const Quad *quads,size_t nq,const Run *r
             clip=clips[index].box;
         }
         double a=half_value(q->fill[3]);
-        double bw=q->kind==0?half_value(q->border[0]):0;
+        int glass=q->kind==2 || q->kind==3;
+        double bw=q->kind==0 || glass?half_value(q->border[0]):0;
         double ba=bw>0?half_value(q->second[3]):0;
-        if (b.w<=0 || b.h<=0 || (a<=0 && ba<=0) || q->kind==4) continue;
+        if (b.w<=0 || b.h<=0 || (a<=0 && ba<=0 && q->kind!=5) || q->kind==4) continue;
 #ifdef __linux__
         cairo_save(ctx);
         clip_box(ctx,clip);
-        if (a>0) {
+        if (q->kind==5) {
+            int vertical=half_value(q->shadow[0])>0.5;
+            cairo_pattern_t *g=cairo_pattern_create_linear(b.x,b.y,b.x+(vertical?0:b.w),b.y+(vertical?b.h:0));
+            for (int stop=0;stop<2;stop++) {
+                const uint16_t *color=stop?q->second:q->fill;
+                double alpha=half_value(color[3]), divisor=alpha>0?alpha:1;
+                cairo_pattern_add_color_stop_rgba(g,stop,channel(color[0],divisor),channel(color[1],divisor),channel(color[2],divisor),alpha);
+            }
+            cairo_set_source(ctx,g);
+            rounded_box(ctx,b,q,0);
+            cairo_fill(ctx);
+            cairo_pattern_destroy(g);
+        } else if (a>0) {
             cairo_set_source_rgba(ctx,channel(q->fill[0],a),channel(q->fill[1],a),channel(q->fill[2],a),a);
             rounded_box(ctx,b,q,0);
             cairo_fill(ctx);
+        }
+        if (glass && a>0) {
+            // Approximate the native glass shader's short top-edge wash.
+            double wash=fmin(0.24,half_value(q->shadow[2])*5);
+            cairo_pattern_t *shine=cairo_pattern_create_linear(b.x,b.y,b.x,b.y+fmin(16,b.h));
+            cairo_pattern_add_color_stop_rgba(shine,0,1,1,1,wash);
+            cairo_pattern_add_color_stop_rgba(shine,1,1,1,1,0);
+            cairo_set_source(ctx,shine);
+            rounded_box(ctx,b,q,0);
+            cairo_fill(ctx);
+            cairo_pattern_destroy(shine);
         }
         // Blood stores the inner border in second_ink, including on
         // transparent quads such as outline buttons.
@@ -148,6 +172,7 @@ int32_t adria_paint(int32_t w,int32_t h,const Quad *quads,size_t nq,const Run *r
         if (s->clip<nc) clip_box(ctx,clips[s->clip].box);
         cairo_set_source_rgba(ctx,r,g,b,a);
         cairo_set_line_width(ctx,s->halfWidth*2);
+        if (s->caps&1) cairo_set_line_cap(ctx,CAIRO_LINE_CAP_ROUND);
         if (s->kind==2) {
             if (s->endX>=0) cairo_arc(ctx,s->x,s->y,s->endX,s->cx,s->cy);
         } else {

@@ -59,11 +59,13 @@ priv fn fit(mut s: State) {
     if grid && s.showcase {
         arrange_showcase(mut s.board,s.camera.width)
     } else if grid {
-        let cols = if s.camera.width < 520.0 { 3u64 } else if s.camera.width < 720.0 { 4u64 } else { 5u64 }
+        let count=s.board.widgets.len()
+        let cols = if count==1 { 1u64 } else if count<=4 { 2u64 }
+            else if count<=8 || s.camera.width < 520.0 { 3u64 } else if s.camera.width < 720.0 { 4u64 } else { 5u64 }
         let rows = (s.board.widgets.len() + cols - 1) / cols
         for i in 0..s.board.widgets.len() {
             s.board.widgets[i].x = ((i % cols).to_f32() - (cols - 1).to_f32() * 0.5) * 400.0
-            s.board.widgets[i].y = ((i / cols).to_f32() - (rows - 1).to_f32() * 0.5) * 212.0
+            s.board.widgets[i].y = ((i / cols).to_f32() - (rows - 1).to_f32() * 0.5) * (if count<=4 { 300.0 } else { 212.0 })
         }
     }
     let radius_x: f32 = 1.0

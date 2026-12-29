@@ -47,7 +47,7 @@ test "button variants share neutral defaults, contrast and disabled behavior" {
         let outline = kit.button_style(t,nodes[0],b,true,.Standalone)
         assert outline.border_w == 1.0 && outline.color == .Some(kit.ink(t.text))
         let primary = kit.button_style(t,nodes[1],b,true,.Grouped)
-        assert primary.bg == .Some(kit.ink(t.text))
+        assert primary.bg == .Some(kit.ink(t.accent))
         assert primary.color == .Some(kit.ink(if light { 0xffffff } else { 0 }))
         let ghost = kit.button_style(t,nodes[2],b,true,.Grouped)
         assert ghost.bg == .Some(ui.Color.clear()) && ghost.hover_bg.is_some()
@@ -65,7 +65,7 @@ test "button variants share neutral defaults, contrast and disabled behavior" {
     }
 }
 
-test "dialog primary defaults to neutral and respects explicit button variants" {
+test "dialog primary defaults to the theme and respects explicit button variants" {
     let board = updated(toolkit_board(),"""
         {"update":"orders","detail":{"column":[
           {"dialog":[{"text":"Ready"}],"primary":{"button":"OK","onClick":{"notify":"ok"}}},

@@ -17,6 +17,7 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
     let w = s.board.widgets[i]
     let t = w.theme
     v.stack("preview",ui.Box { h:.Fill,style:v.style(ui.Style { bg:.Some(kit.ink(t.paper)),clip_children:true }) }) { mut v =>
+        page_light(t,mut v)
         v.key(.Escape,ui.Mods {},.Back)
         let component = gallery_component(s,w)
         let margin = std.num.max(if width < 700.0 { 18.0 } else { 40.0 },(width - 880.0) * 0.5)
