@@ -17,10 +17,10 @@ priv fn menu_open(s:State,id:ui.Id) -> bool {
     !s.popovers.is_empty() && s.popovers[s.popovers.len()-1].trigger==id
 }
 
-priv fn workspace_icon(mut v:ui.View<Msg>,s:State,t:kit.Theme,key:str,name:str,label:str,active:bool,move action:Msg,badge:u64=0) {
+priv fn workspace_icon(mut v:ui.View<Msg>,s:State,t:kit.Theme,key:str,name:str,label:str,active:bool,move action:Msg,badge:u64=0,primary:bool=false) {
     let id=v.scope_id().child(key)
     let hover=s.hint is .Some(p) && p.trigger==id
-    kit.icon_action(mut v,t,key,name,label,active || menu_open(s,id),move action,hover,badge)
+    kit.icon_action(mut v,t,key,name,label,active || menu_open(s,id),move action,hover,badge,primary)
     icon_hint(mut v,key,if badge==0 { label.clone() } else { "$label: $badge" })
 }
 

@@ -426,7 +426,7 @@ priv fn ask_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
         kit.nav_action(mut v,t,"stop","Stop   Esc",.Back)
     } else if !s.inspect && !(std.os.target() is .Wasm) {
         let key=if std.os.macos() { "⌘K" } else { "Ctrl+K" }
-        workspace_icon(mut v,s,t,"ask","sparkles","Ask AI   $key",s.palette && s.ai.picker.is_empty(),.Palette)
+        workspace_icon(mut v,s,t,"ask","sparkles","Ask AI   $key",s.palette && s.ai.picker.is_empty(),.Palette,0,true)
     }
 }
 
