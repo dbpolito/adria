@@ -2,29 +2,41 @@ namespace kit
 
 // The wallpaper compositor cannot put a reflection above a frosted overlay.
 // Trace the same inset locally, with the light strongest at opposite corners.
-priv fn inset_rim<Msg>(mut v:ui.View<Msg>,t:Theme,w:f32,h:f32) {
+priv fn inset_rim<Msg>(mut v:ui.View<Msg>,t:Theme,w:f32,h:f32,primary:bool=false) {
     let r=std.num.min(CONTROL_RADIUS,std.num.min(w,h)*0.5)
     if r<1.0 { return }
-    let violet=ink(if t.light { LIGHT_ACCENT } else { t.accent })
-    let mint=ink(if t.accent==0xff7088 { 0xe61723 } else if t.light { 0x098871 } else { MINT })
+    let accent=ink(if t.light { LIGHT_ACCENT } else { t.accent })
+    let start_color=if primary { ui.Color.mix_srgb(accent,ink(0xffffff),0.76) } else { accent }
+    let end_color=if primary { ui.Color.mix_srgb(accent,ink(0xffffff),0.60) }
+        else { ink(if t.accent==0xff7088 { 0xe61723 } else if t.light { 0x098871 } else { MINT }) }
+    let low=if primary { 0.26f32 } else { 0.21f32 }
+    let high=if primary { 0.68f32 } else { 0.39f32 }
+    let radius=r-(if primary { 1.0 } else { 0.5 })
     v.canvas_static("rim",ui.Size { w,h }) { mut c =>
         let q=std.f32.TAU*0.25
         for i in 0..4u64 {
             let x=if i==0 || i==3 { r } else { w-r }
             let y=if i<2 { r } else { h-r }
             let a=(i.to_f32()+2.0)*q
-            let hue=if i==0 { violet } else if i==2 { mint } else { ui.Color.mix_srgb(violet,mint,0.5) }
-            let alpha=if i==0 || i==2 { 0.39f32 } else { 0.21f32 }
-            c.arc(pt(x,y),r-0.5,a,a+q,ui.canvas.StrokeStyle { ink:hue.with_alpha(alpha) })
-            let start=pt(x+std.f32.cos(a+q)*(r-0.5),y+std.f32.sin(a+q)*(r-0.5))
+            let hue=if i==0 { start_color } else if i==2 { end_color } else { ui.Color.mix_srgb(start_color,end_color,0.5) }
+            let alpha=if i==0 || i==2 { high } else { low }
+            c.arc(pt(x,y),radius,a,a+q,ui.canvas.StrokeStyle { ink:hue.with_alpha(alpha) })
+            let start=pt(x+std.f32.cos(a+q)*radius,y+std.f32.sin(a+q)*radius)
             let dx=if i==0 { w-2.0*r } else if i==2 { 2.0*r-w } else { 0.0 }
             let dy=if i==1 { h-2.0*r } else if i==3 { 2.0*r-h } else { 0.0 }
+            // Align the joins on short edges so adjacent antialiased
+            // strokes don't produce a dotted line on compact buttons.
+            let length=std.f32.abs(dx+dy)
+            if length<=0.0 { continue }
             for j in 0..12u64 {
                 let u=j.to_f32()/12.0
                 let end=(j+1).to_f32()/12.0
+                let lo=if primary { std.num.min(1.0,std.f32.round(u*length)/length) } else { u }
+                let hi=if primary && j<11 { std.num.min(1.0,std.f32.round(end*length)/length) } else { end }
+                if hi<=lo { continue }
                 let f=if i==0 { u*0.5 } else if i==1 { 0.5+u*0.5 } else if i==2 { 1.0-u*0.5 } else { 0.5-u*0.5 }
-                let color=ui.Color.mix_srgb(violet,mint,f).with_alpha(0.21+0.36*std.f32.abs(f-0.5))
-                c.line(pt(start.x+dx*u,start.y+dy*u),pt(start.x+dx*end,start.y+dy*end),ui.canvas.StrokeStyle { ink:color })
+                let color=ui.Color.mix_srgb(start_color,end_color,f).with_alpha(low+2.0*(high-low)*std.f32.abs(f-0.5))
+                c.line(pt(start.x+dx*lo,start.y+dy*lo),pt(start.x+dx*hi,start.y+dy*hi),ui.canvas.StrokeStyle { ink:color })
             }
         }
     }

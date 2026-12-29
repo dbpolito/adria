@@ -266,8 +266,11 @@ test "desktop glass follows widget and Kit bounds without changing input routes"
             assert primary
         }
         assert scene.rect_of(ask.child("reflection"))==.Some(icon)
+        assert scene.rect_of(ask.child("rim"))==.Some(icon)
+        assert scene.rect_of(button.child("rim")).is_none()
         scene.input_with(mut s,.Move { x:icon.x+12.0,y:icon.y+12.0 },draw,on)
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert scene.rect_of(ask.child("rim"))==.Some(icon)
         let inset=for p in scene.surfaces() {
             if p.visible && p.rect==icon && p.slot_id%8==6 { break true }
         } else { false }
@@ -296,5 +299,6 @@ test "desktop glass follows widget and Kit bounds without changing input routes"
         scene.invalidate()
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         assert scene.surfaces().len()==0 && scene.rect_of(button).is_some()
+        assert scene.rect_of(ask.child("rim")).is_none()
     }
 }

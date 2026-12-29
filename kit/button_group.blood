@@ -185,7 +185,12 @@ priv fn button_frame<Msg>(mut v:ui.View<Msg>,key:str,t:Theme,box:ui.Box,paint:ui
     if !label.is_empty() { v.describe_click_label(label) }
     if finish is .Some(material) {
         if material is .Inset && layer is .Some(size) { inset_rim(mut v,t,size.w,size.h) }
-        else if layer is .Some(size) { control_pane(mut v,material,size.w,size.h) }
+        else if layer is .Some(size) {
+            control_pane(mut v,material,size.w,size.h)
+            // Clipping the sampled pane trims the outer specular line.
+            // Restore it inside the rounded frame above the reflection.
+            if material is .Primary && paint.radius>0.0 { inset_rim(mut v,t,size.w,size.h,true) }
+        }
         else if material is .Inset || danger { glaze(mut v,material) }
         else { control_glass(mut v,material) }
     }
