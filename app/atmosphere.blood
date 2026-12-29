@@ -72,22 +72,21 @@ priv fn galaxy(s:State,cam:Camera,mut v:ui.View<Msg>) {
     v.canvas_static("stars",ui.Size { w:cam.width,h:cam.height }) { mut c => sky(s,cam,mut c) }
 }
 
-// Clip moving light with its tiles, leaving the topbar on the fixed galaxy.
-priv fn constellation_fog(s:State,cam:Camera,inset:f32,mut v:ui.View<Msg>) {
-    if s.preview || s.progress>=0.38 || (s.wallpaper.is_none() && !s.light) || cam.height<=inset { return }
+priv fn constellation_fog(s:State,cam:Camera,mut v:ui.View<Msg>) {
+    if s.preview || s.progress>=0.38 || (s.wallpaper.is_none() && !s.light) { return }
     let fog=pools(s,cam,true,group_target(s,v.hovered()))
     let start=0u64
     while start<fog.len() {
         // Batch the lobes to stay within the per-canvas triangle budget.
         let end=std.num.min(start+4,fog.len())
-        v.canvas_static("mist-$start",ui.Size { w:cam.width,h:cam.height-inset }) { mut c =>
+        v.canvas_static("mist-$start",ui.Size { w:cam.width,h:cam.height }) { mut c =>
             for i in start..end {
                 let d=fog[i]
                 let rx=1.0/d.inv_x
                 let ry=1.0/d.inv_y
                 let p=d.center
-                if p.x+rx<0.0 || p.y+ry<inset || p.x-rx>cam.width || p.y-ry>cam.height { continue }
-                tinted_halo(mut c,p.x,p.y-inset,rx,ry,d.tint.with_alpha((if s.light { 0.095 } else { 0.028 })*d.strength))
+                if p.x+rx<0.0 || p.y+ry<0.0 || p.x-rx>cam.width || p.y-ry>cam.height { continue }
+                tinted_halo(mut c,p.x,p.y,rx,ry,d.tint.with_alpha((if s.light { 0.095 } else { 0.028 })*d.strength))
             }
         }
         start=end

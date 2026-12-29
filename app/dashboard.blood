@@ -35,27 +35,23 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             v.key(.Escape, ui.Mods {}, .Back)
         }
         galaxy(s,cam,mut v)
-        kit.topbar_backdrop(mut v,workspace_theme(s),s.header_height)
         // Never composite two differently sized text layouts over one another.
         if s.progress < 0.5 {
             v.rect("pan", ui.Box.fill())
             v.on_drag { ev => .Some(.Drag(.None, ev)) }
-            // Keep moving labels and hit targets below the glass. Project in
-            // window coordinates and translate only the final placement.
-            let inset=s.header_height
-            v.col("canvas",ui.Box { h:.Fill,pad:ui.Insets { top:inset } }) { mut v =>
-                v.stack("tiles",ui.Box { h:.Fill,style:v.style(ui.Style { clip_children:true }) }) { mut v =>
-                    constellation_fog(s,cam,inset,mut v)
-                    let order=depth_order(s.board)
-                    let painted:Vec<ui.Rect>=[]
-                    for i in order {
-                        if s.front != .Some(i) { floating(s,i,cam,inset,mut painted,mut v) }
-                    }
-                    if s.front is .Some(i) { floating(s,i,cam,inset,mut painted,mut v) }
+            v.stack("tiles",ui.Box { h:.Fill }) { mut v =>
+                constellation_fog(s,cam,mut v)
+                let order=depth_order(s.board)
+                let painted:Vec<ui.Rect>=[]
+                for i in order {
+                    if s.front != .Some(i) { floating(s,i,cam,mut painted,mut v) }
                 }
+                if s.front is .Some(i) { floating(s,i,cam,mut painted,mut v) }
             }
-            hud(s, width, mut v)
-        } else if s.flight is .Some(i) {
+        }
+        kit.topbar_backdrop(mut v,workspace_theme(s),s.header_height,s.wallpaper,s.quad_frost)
+        if s.progress<0.5 { hud(s,width,mut v) }
+        else if s.flight is .Some(i) {
             detail(s, i, width, mut v)
         }
         show_layer(s,width,height,mut v)
@@ -131,9 +127,9 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-priv fn tiles_id() -> ui.Id { ui.key("root").child("canvas").child("tiles") }
+priv fn tiles_id() -> ui.Id { ui.key("root").child("tiles") }
 
-priv fn floating(s: State, i: u64, cam: Camera,inset:f32,mut painted:Vec<ui.Rect>, mut v: ui.View<Msg>) {
+priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: ui.View<Msg>) {
     let w = s.board.widgets[i]
     let p = project(cam, w)
     // The flight camera moves the window centers and liquid field. Keep the
@@ -146,8 +142,8 @@ priv fn floating(s: State, i: u64, cam: Camera,inset:f32,mut painted:Vec<ui.Rect
     let cw = size.width
     let ch = size.height
     let right = p.x + cw * 0.5
-    let bottom = p.y + ch * 0.5 - inset
-    if right < 0.0 || bottom < 0.0 || right - cw > cam.width || bottom - ch > cam.height-inset { return }
+    let bottom = p.y + ch * 0.5
+    if right < 0.0 || bottom < 0.0 || right - cw > cam.width || bottom - ch > cam.height { return }
     let picked=s.grouping.open && s.grouping.members.contains(w.id)
     let grouped=!w.group.is_empty()
     let tone = if picked { kit.tone(w.theme,"mint") } else if s.bloody || s.light { w.theme.accent } else if grouped { group_tint(w.group) } else { kit.tint(w.color) }

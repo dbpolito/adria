@@ -204,20 +204,6 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
     int y0 = maxf(topPx, top / sy + .5f), y1 = minf(bottomPx, bottom / sy + .5f);
     if (x0 >= x1 || y0 >= y1)
         return;
-    // Flush glass has no raised rim or cast shadow at the window edges.
-    if (l.kind == 1 && l.r == 0 && l.x == 0 && l.w >= g->width) {
-        int start = maxf(y0, l.y / sy + .5f), end = minf(y1, (l.y + l.h) / sy + .5f);
-        for (int j = start; j < end; j++)
-            for (int i = x0; i < x1; i++) {
-                int n = j * g->w + i;
-                for (int k = 0; k < 3; k++) {
-                    float tint = pale ? 1 : mix(c->base[k], c->key[k], .06f);
-                    float body = mix(g->soft[n].c[k] / 255.f, tint, pale ? .44f : .54f);
-                    g->out[n].c[k] = byte(mix(g->out[n].c[k] / 255.f, body, l.alpha));
-                }
-            }
-        return;
-    }
 #ifndef __wasm__
     // Native overlays have no foreground text in this pass. Blur the panes
     // already drawn beneath the panel, before its own shadow or rim.
@@ -235,6 +221,27 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
         }
     }
 #endif
+    // Flush glass has no raised rim or cast shadow at the window edges.
+    if (panel && l.r == 0 && l.x == 0 && l.w >= g->width) {
+        int start = maxf(y0, l.y / sy + .5f), end = minf(y1, (l.y + l.h) / sy + .5f);
+        for (int j = start; j < end; j++)
+            for (int i = x0; i < x1; i++) {
+                int n = j * g->w + i;
+                Pixel base = g->soft[n];
+#ifndef __wasm__
+                if (frost) base = frost[(j-y0)/4 * cols + (i-x0)/4];
+#endif
+                for (int k = 0; k < 3; k++) {
+                    float tint = pale ? 1 : mix(c->base[k], c->key[k], .06f);
+                    float body = mix(base.c[k] / 255.f, tint, l.kind == 0 ? .28f : (pale ? .44f : .54f));
+                    g->out[n].c[k] = byte(mix(g->out[n].c[k] / 255.f, body, l.alpha));
+                }
+            }
+#ifndef __wasm__
+        free(frost);
+#endif
+        return;
+    }
     float tint[3];
     for (int k = 0; k < 3; k++)
         tint[k] = on        ? c->accent[k]

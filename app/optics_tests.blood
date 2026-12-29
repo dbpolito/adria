@@ -26,14 +26,37 @@ test "the same glass topbar remains above canvas tiles after panning and opening
             let .Some(rect)=scene.rect_of(bar) else { assert false; return }
             assert rect==ui.Rect.new(0.0,0.0,width,s.header_height)
             assert scene.rect_of(root.child("topbar").child("glass"))==.Some(rect)
-            let glass=for p in scene.surfaces() { if p.visible && p.rect==rect && p.slot_id%8==1 { break true } } else { false }
+            let glass=for p in scene.surfaces() { if p.visible && p.rect==rect && p.slot_id%8==0 { break true } } else { false }
             assert glass
             if s.progress<0.5 {
                 let .Some(tiles)=scene.rect_of(tiles_id()) else { assert false; return }
-                assert tiles.y==s.header_height && tiles.y+tiles.h==790.0
+                assert tiles.y==0.0 && tiles.h==790.0
             }
         }
     }
+}
+
+test "live topbar frosts moving tiles and shields them from pointer presses" {
+    let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
+    let s=State { board:demo_board(),quad_frost:true,wallpaper:ui.ImageId.external(slot) }
+    s.board.widgets[0].x=0.0
+    s.board.widgets[0].y=0.0
+    s.camera.pan.y=26.0-395.0
+    s.front=.Some(0)
+    let scene=ui.Scene.new<Msg>(1080.0,790.0)
+    let shell=ui.Window.headless(.Dark)
+    let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
+    let blurred=for q in shell.core.fb.quads {
+        let box=std.simd.f32x4.to_array(q.rect)
+        if box[2]==1080.0 && box[3]==s.header_height && (q.flags & ui.engine.QUAD_FROST)!=0 { break true }
+    } else { false }
+    assert blurred
+    let .Some(tile)=scene.rect_of(tiles_id().child("slot-0").child("widget")) else { assert false; return }
+    assert tile.y<26.0 && tile.y+tile.h>26.0
+    scene.input_with(mut s,.Down { x:540.0,y:26.0 },draw,on)
+    assert s.held.is_none()
+    scene.input_with(mut s,.Up { x:540.0,y:26.0 },draw,on)
+    assert s.selected.is_none()
 }
 
 test "Genesis and Notifications blur the scene beneath their optical reflection" {
@@ -168,13 +191,13 @@ test "desktop glass follows widget and Kit bounds without changing input routes"
         let ask=root.child("detail").child("nav").child("ask")
         let .Some(icon)=scene.rect_of(ask) else { assert false; return }
         assert icon.w==kit.control_height("md") && icon.h==icon.w
-        for id in [button,ask] {
-            let .Some(box)=scene.rect_of(id) else { assert false; return }
-            let primary=for p in scene.surfaces() {
-                if p.visible && p.rect==box && p.slot_id%8==3 && p.radii.tl==kit.CONTROL_RADIUS { break true }
-            } else { false }
-            assert primary
-        }
+        let .Some(box)=scene.rect_of(button) else { assert false; return }
+        let primary=for p in scene.surfaces() {
+            if p.visible && p.rect==box && p.slot_id%8==3 && p.radii.tl==kit.CONTROL_RADIUS { break true }
+        } else { false }
+        assert primary
+        // Toolbar actions paint above the frost, outside the wallpaper pass.
+        for p in scene.surfaces() { assert p.rect!=icon }
         for id in [field,body.child("key-panel"),button] {
             let rect=scene.rect_of(id) ?? ui.Rect.zero()
             assert rect.w>0.0
