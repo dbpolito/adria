@@ -584,11 +584,21 @@ priv fn author_screenshot(mut host:AuthorHost,args:std.json.Cursor,app:bool) -> 
         if window.pixel_size().byte_len()!=total || window.read_pixels(mut bytes)!=total { fail kit.InvalidBoard { message:"Could not read rendered pixels." } }
     } else {
         let shell=ui.Window.headless(.Dark)
+        let optics=optics_open(shell)
+        defer optics_close(mut optics)
+        if std.os.linux() && optics.handle!=0 && (!app || !s.light) {
+            if ui.ExternalSlot.new(1) is .Some(slot) { s.wallpaper=ui.ImageId.external(slot) }
+        }
         if offset>0 {
             let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
             preview_scroll(mut scene,offset.to_f32(),s)
         }
         let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
+        if !s.wallpaper.is_none() {
+            glass.prepare(optics.handle,scene,glass.Settings {},0.0)
+            let _=glass.Optics.render(optics.handle,width.to_u64(),height.to_u64(),0)
+            let _=glass.Optics.pixels(optics.handle,width.to_u64(),height.to_u64(),1,mut bytes)
+        }
         let fb=shell.core.fb
         let text=if fb.text.is_empty() { scene.slab.v.decl.bytes.view_of() } else { fb.text.view_of() }
         if Capture.paint(width.to_i32(),height.to_i32(),fb.quads.view_of(),fb.runs.view_of(),text,fb.clips.view_of(),fb.strokes.view_of(),fb.tris.view_of(),mut bytes)!=1 {

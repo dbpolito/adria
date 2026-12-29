@@ -1,0 +1,40 @@
+// A separate canvas under Blood's transparent shape and text layers keeps
+// the same compositor for WebGPU and Canvas 2D. It never receives input.
+function glassLayer(surface) {
+  let canvas, optics
+  return {
+    draw(frame, width, height) {
+      if (!frame.surfaces?.some(s => s.slotId === 0x80000000)) {
+        if (canvas) canvas.hidden = true
+        return
+      }
+      if (!canvas) {
+        canvas = document.createElement('canvas')
+        canvas.setAttribute('aria-hidden', 'true')
+        canvas.id = 'aurora'
+        surface.prepend(canvas)
+        const bytes = Uint8Array.from(atob('GLASS_BINARY'), c => c.charCodeAt(0))
+        optics = new WebAssembly.Instance(new WebAssembly.Module(bytes), {env:{sinf:Math.sin}}).exports
+      }
+      canvas.hidden = false
+      const ratio = Math.min(1, 1600 / width, 1200 / height)
+      const w = Math.max(1, Math.floor(width * ratio)), h = Math.max(1, Math.floor(height * ratio))
+      const resized = canvas.width !== w || canvas.height !== h
+      if (resized) {
+        canvas.width = w
+        canvas.height = h
+      }
+      optics.start(width, height)
+      for (const p of frame.surfaces) {
+        if (p.visible && p.slotId > 0x80000000)
+          optics.place(...p.rect, p.radii[0], p.slotId & 7, ...p.clip, p.opacity)
+      }
+      const ptr = optics.paint(w, h)
+      if (ptr) {
+        const rgba = new Uint8ClampedArray(optics.memory.buffer, ptr, w*h*4)
+        canvas.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0)
+      }
+    },
+    close() { canvas?.remove(); canvas = optics = null },
+  }
+}

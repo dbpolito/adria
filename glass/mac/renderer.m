@@ -138,6 +138,8 @@ typedef struct { simd_float4 view, options; } Scene;
 }
 @end
 
+// Portable hosts copy pixels; Metal binds the texture directly.
+uint64_t adria_optics_pixels(uint64_t handle,uint64_t w,uint64_t h,uint64_t bgra,uint8_t *dst,uint64_t cap) { return 0; }
 uint64_t adria_optics_open(void) {
     AdriaOptics *o=[AdriaOptics new];
     return [o setup] ? (uintptr_t)(__bridge_retained void *)o : 0;

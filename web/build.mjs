@@ -19,6 +19,7 @@ const read = path => readFileSync(path, 'utf8').replace(/\r\n?/g, '\n')
 
 if (process.argv.includes('--if-needed')) {
   const inputs = [
+    join(root,'glass/portable.c'), join(web,'glass.js'),
     ...sources.map(name => join(root, name)),
     ...globSync('*.txt', {cwd: web}).map(name => join(web, name)),
     import.meta.filename, join(root,'package.lock'), join(root,'scripts/workspace.mjs'), worker, join(root, 'scripts/worker.blood.in'),
@@ -47,6 +48,7 @@ for (const [name, type] of Object.entries(readers)) {
 pub fn read_${name}(id:u64,mut out:[${element}]) -> u32 {
     let p = std.hot.box_take<Preview>(id)
     let n = p.surface.copy_${name}(mut out)
+    ${name==='surfaces'?'pane_opacity(p.surface.win,mut out,n)':''}
     std.hot.box_put(id,move p)
     n
 }
@@ -124,6 +126,8 @@ for (const name of hostModules) {
     code = code.replace(needle, replacement)
   }
   if (name === 'window') {
+    splice('        slotId: d.getUint32(SURFACE.slotId, true),', `        slotId: d.getUint32(SURFACE.slotId, true),
+        opacity: d.getUint32(SURFACE.pad0, true) / 255,`)
     splice('get dead() { return dead },', `get dead() { return dead },
     scene(text, light) {
       const data = encoder.encode(text)
@@ -141,6 +145,19 @@ for (const name of hostModules) {
     splice('          abi,', '          abi, snapshot,')
   }
   if (name === 'host') {
+    // Link the same portable compositor used by the Linux desktop. Keep it
+    // inside the host so static embeds need no additional URL or fetch.
+    const object = join(src,'glass.o'), binary = join(src,'glass.wasm')
+    execFileSync(env.BLOOD_CC || 'clang', ['--target=wasm32','-ffreestanding','-mbulk-memory','-O3',
+      '-c',join(root,'glass/portable.c'),'-o',object])
+    execFileSync(env.BLOOD_WASM_LD || 'wasm-ld', ['--no-entry','--allow-undefined',
+      '--export=start','--export=place','--export=paint',object,'-o',binary])
+    splice('  const fixedHeight = surface.dataset.height', `  const glass = glassLayer(surface)
+  const fixedHeight = surface.dataset.height`)
+    splice('  function paint(frame) {', `  function paint(frame) {
+    glass.draw(frame, width, height)`)
+    splice('    tornDown = true', '    tornDown = true\n    glass.close()')
+    splice("surface.querySelectorAll('canvas')", "surface.querySelectorAll('canvas:not(#aurora)')")
     splice('  let announcer = createAnnouncer(null, null)', `  let lastNotice = ''
   let announcer = createAnnouncer(null, null)`)
     splice('    const wasPointer = !!(getPointerMode && getPointerMode())', `    if (modalOpen && e.key === 'Tab') {
@@ -196,6 +213,7 @@ for (const name of hostModules) {
       lastNotice = notice
       opts.update?.(frame.snapshot)`)
     code = code.split("if (typeof document !== 'undefined' && document.getElementById('surface'))")[0]
+    code += '\n' + read(join(web,'glass.js')).replace('GLASS_BINARY',readFileSync(binary).toString('base64'))
   }
   writeFileSync(join(out, `${name}.js`), code)
 }

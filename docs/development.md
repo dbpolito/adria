@@ -352,6 +352,8 @@ and the matching pages under `examples/`.
 
 Install the Blood toolchain described in [Run Adria](index.md), Clang with WebAssembly support and a compatible `wasm-ld` (tested with LLVM 22 and LLD 23). Set `BLOOD_CC` and `BLOOD_WASM_LD` to explicit executable paths if needed. The first build fetches the pinned packages and PsychoScript source.
 
+`glass/portable.c` implements the default Adria Glass wallpaper and pane materials for Linux and the web. Linux uploads an RGBA image to Blood and uses the same renderer for software screenshots. `web/build.mjs` compiles the compositor to WebAssembly and embeds it in `host.js`. A decorative canvas sits behind the WebGPU or Canvas 2D layers. Both hosts cap the glass raster at 1600 × 1200 while text and interactive elements retain their normal resolution. The Metal implementation lives in `glass/mac/`. Keep material numbers in sync with `kit/material.blood` and the surface wire format in `web/surface.txt` when updating Blood.
+
 ```sh
 npm run docs
 ```

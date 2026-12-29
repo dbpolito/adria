@@ -5,10 +5,11 @@ namespace adria
 priv struct Optics {
     handle:u64 = 0
     bound:u64 = 0
+    image:ui.ImageId = ui.ImageId.none()
 }
 
 priv fn optics_open(window:ui.Window) -> Optics needs { glass.Optics } {
-    if std.os.macos() && window.has_cap(ui.CAP_EXTERNAL_TEX) {
+    if std.os.linux() || (std.os.macos() && window.has_cap(ui.CAP_EXTERNAL_TEX)) {
         return Optics { handle:glass.Optics.open() }
     }
     Optics {}
@@ -23,13 +24,35 @@ priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut windo
     needs { ui.WindowHost,ui.MacUnsafeHost,glass.Optics } {
     let .Some(slot)=ui.ExternalSlot.new(1) else { return scene.step_host_with(s,mut window,draw) }
     let enabled=o.handle!=0 && (s.progress<0.5 || !s.light)
-    let image=if enabled { ui.ImageId.external(slot) } else { ui.ImageId.none() }
+    if enabled && std.os.linux() && o.image.is_none() {
+        let dark:Vec<u8>=[9,7,23,255]
+        o.image=window.upload_image(dark.view_of(),1,1)
+        if o.image.is_none() { optics_close(mut o) }
+    }
+    let image=if !enabled { ui.ImageId.none() } else if std.os.linux() { o.image } else { ui.ImageId.external(slot) }
     if s.wallpaper!=image {
         s.wallpaper=image
         scene.invalidate()
     }
     let frame=scene.step_host_with(s,mut window,draw)
-    if !enabled || frame is .Idle { return frame }
+    if image.is_none() || frame is .Idle { return frame }
+    if std.os.linux() {
+        let area=scene.vp()
+        let scale=std.num.min(1.0,std.num.min(1600.0/std.num.max(area.w,1.0),1200.0/std.num.max(area.h,1.0)))
+        let w=std.num.max(1u64,(area.w*scale).to_u64())
+        let h=std.num.max(1u64,(area.h*scale).to_u64())
+        glass.prepare(o.handle,scene,glass.Settings {},0.0)
+        if glass.Optics.render(o.handle,w,h,0)==0 { return frame }
+        let data=std.buf.filled<u8>(w*h*4,0)
+        let bytes=std.buf.slice_u8_mut(mut data,0,w*h*4)
+        if glass.Optics.pixels(o.handle,w,h,0,mut bytes)==0 { return frame }
+        if !window.replace_image(image,bytes,w,h).is_none() { return frame }
+        window.release_image(image)
+        optics_close(mut o)
+        s.wallpaper=ui.ImageId.none()
+        scene.invalidate()
+        return scene.step_host_with(s,mut window,draw)
+    }
     let size=window.pixel_size()
     if size.w==0 || size.h==0 { return frame }
     let next=glass.texture(o.handle,window,scene,glass.Settings {},0.0,false)

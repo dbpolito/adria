@@ -1,5 +1,17 @@
 namespace adria
 
+// Carry presentation opacity in the first reserved word of the pinned
+// SurfaceWire ABI. The Metal and Linux hosts read the same node alpha.
+priv fn pane_opacity(scene:ui.Scene<Msg>,mut out:[ui.web.SurfaceWire],count:u32) {
+    for i in 0..std.num.min(out.len,count.to_u64()) {
+        let slot=out[i].slot_id
+        if slot<=0x80000000u32 { continue }
+        let node=(slot-0x80000000u32).to_u64()/8
+        let alpha=if node<scene.slab.shown.alpha.len() { scene.slab.shown.alpha[node] } else { 1.0 }
+        out[i].pad0=std.f32.round(std.num.clamp(alpha,0.0,1.0)*255.0).to_u32()
+    }
+}
+
 priv struct Preview {
     surface: ui.web.Surface<Msg>
     app: State
@@ -16,8 +28,9 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
     let i = s.selected ?? 0
     let w = s.board.widgets[i]
     let t = w.theme
-    v.stack("preview",ui.Box { h:.Fill,style:v.style(ui.Style { bg:.Some(kit.ink(t.paper)),clip_children:true }) }) { mut v =>
-        page_light(t,mut v)
+    v.stack("preview",ui.Box { h:.Fill,style:v.style(ui.Style { bg:if t.light { .Some(kit.ink(t.paper)) } else { .None },clip_children:true }) }) { mut v =>
+        if t.light { page_light(t,mut v) }
+        else { kit.backdrop(mut v,s.wallpaper,width,v.height()) }
         v.key(.Escape,ui.Mods {},.Back)
         let component = gallery_component(s,w)
         let margin = std.num.max(if width < 700.0 { 18.0 } else { 40.0 },(width - 880.0) * 0.5)
@@ -297,6 +310,9 @@ pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]
             if advance(mut p.app,dt) { p.surface.win.invalidate() }
             p.last = ns
         }
+    }
+    if ui.ExternalSlot.new(1) is .Some(slot) {
+        p.app.wallpaper=if !p.app.light || (!p.app.preview && p.app.progress<0.5) { ui.ImageId.external(slot) } else { ui.ImageId.none() }
     }
     let h = p.surface.step_with(mut p.app,ns,kind,mods,a,b,preview_draw,preview_on)
     let switched = !p.app.preview && switch_gallery(mut p.app,mut p.other)

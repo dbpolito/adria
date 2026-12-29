@@ -14,6 +14,9 @@ test('the shared canvas opens every example and retains edits across gallery nav
   assert.equal(widgets.length,30)
   w.scene(scene,false)
   let time=1,frame=w.step(time)
+  assert.ok(frame.surfaces.some(s=>s.slotId===0x80000000),'glass backdrop')
+  assert.ok(frame.surfaces.filter(s=>s.visible && s.slotId>0x80000000 && (s.slotId&7)===1 && s.opacity>0).length>=widgets.length,
+    'visible glass panels include the last canvas row')
   const find=text=>frame.runs.find(run=>run.text===text)
   function click(text){
     const run=find(text)

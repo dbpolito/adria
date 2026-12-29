@@ -1,0 +1,298 @@
+// CPU version of mac/glass.metal.inc, shared by Linux and the browser.
+// All positions and radii are in layout points. Only the final raster scales.
+#include <stdint.h>
+#ifndef __wasm__
+#include <stdlib.h>
+#endif
+
+enum { MAX_PIXELS = 1920000, MAX_PANES = 1024 };
+typedef struct {
+    uint8_t c[4];
+} Pixel;
+typedef struct {
+    float x, y, w, h, r, alpha, left, top, right, bottom;
+    int kind;
+} Pane;
+typedef struct {
+    int w, h, count, previous, dirty;
+    float width, height;
+    float left, top, right, bottom;
+    Pane panes[MAX_PANES];
+    Pixel paper[MAX_PIXELS], soft[MAX_PIXELS], out[MAX_PIXELS];
+} Glass;
+
+static float minf(float a, float b) { return a < b ? a : b; }
+static float maxf(float a, float b) { return a > b ? a : b; }
+static float sat(float a) { return minf(1, maxf(0, a)); }
+static float mix(float a, float b, float f) { return a + (b - a) * f; }
+static float smooth(float a, float b, float x) {
+    float t = sat((x - a) / (b - a));
+    return t * t * (3 - 2 * t);
+}
+static float length2(float x, float y) { return __builtin_sqrtf(x * x + y * y); }
+static float absf(float a) { return __builtin_fabsf(a); }
+// exp(-x), x >= 0. Range reduction keeps the inner loop independent of libm.
+static float fall(float x) {
+    if (x >= 12)
+        return 0;
+    float a = 1 - x * (1.f / 256);
+    a *= a;
+    a *= a;
+    a *= a;
+    a *= a;
+    a *= a;
+    a *= a;
+    a *= a;
+    return a * a;
+}
+static const float base[] = {.035, .029, .091}, violet[] = {.535, .18, .995},
+                   mint[] = {.088, .962, .794};
+static uint8_t byte(float x) { return (uint8_t)(255 * sat(x) + .5f); }
+
+// Only the two wave centers need trigonometry, once per column.
+#ifdef __wasm__
+extern float sinf(float);
+#else
+#include <math.h>
+#endif
+static void wallpaper(Glass *g) {
+    int w = g->w, h = g->h;
+    for (int i = 0; i < w; i++) {
+        float x = (i + .5f) / w, p = .42f + .275f * sinf(x * 5.85f + .92f);
+        float m = .61f + .225f * sinf(x * 6.4f + 1.82079633f);
+        float light = .25f + .75f * smooth(0, .95f, x);
+        for (int j = 0; j < h; j++) {
+            float y = (j + .5f) / h, u = y - p, v = y - m;
+            float a = .28f * fall(3.5f * length2(x - .22f, y - .16f)) +
+                      (.42f * fall(absf(u) * 6.5f) + .25f * fall(absf(u) * 65)) *
+                          (1 - .87f * smooth(-.004f, .008f, u)) +
+                      .11f * fall(absf(u + .04f) * 48);
+            float b = (.21f * fall(absf(v) * 6) + .35f * fall(absf(v) * 65)) * light *
+                          (.18f + .82f * smooth(-.004f, .005f, v)) +
+                      .24f * fall(absf(v - .015f) * 370) + .095f * fall(absf(v - .025f) * 420) +
+                      .10f * fall(4 * length2(x - .88f, y - .88f));
+            float fade = 1 - .55f * smooth(.31f, .52f, absf(y - .5f));
+            Pixel *dst = &g->paper[j * w + i];
+            for (int k = 0; k < 3; k++)
+                dst->c[k] = byte((base[k] + violet[k] * a + mint[k] * b) * fade);
+            dst->c[3] = 255;
+        }
+    }
+}
+
+// Separable running box filter. Two passes approximate the Metal blur.
+static void blur(Pixel *src, Pixel *dst, int width, int height, int stride, int step, int r) {
+    for (int j = 0; j < height; j++) {
+        Pixel *s = src + j * step, *d = dst + j * step;
+        int sum[3] = {0};
+        for (int i = -r; i < width; i++) {
+            int add = (i + r < width ? i + r : width - 1) * stride;
+            int sub = (i > r ? i - r - 1 : 0) * stride;
+            for (int k = 0; k < 3; k++) {
+                sum[k] += s[add].c[k];
+                if (i > r)
+                    sum[k] -= s[sub].c[k];
+                if (i >= 0)
+                    d[i * stride].c[k] = sum[k] / (i < r ? i + r + 1 : 2 * r + 1);
+            }
+        }
+    }
+}
+static void begin(Glass *g, float width, float height) {
+    g->left = width;
+    g->top = height;
+    g->right = g->bottom = 0;
+    if (width != g->width || height != g->height)
+        g->dirty = 2;
+    g->width = width;
+    g->height = height;
+    g->count = 0;
+}
+// Repaint both footprints of a moving pane, including its shadow. Replaying
+// intersecting panes in layout order keeps overlaps and removals correct.
+static void damage(Glass *g, Pane p) {
+    if (g->dirty == 2 || p.w <= 0)
+        return;
+    g->dirty = 1;
+    g->left = minf(g->left, p.x - 31);
+    g->right = maxf(g->right, p.x + p.w + 31);
+    g->top = minf(g->top, p.y - 31);
+    g->bottom = maxf(g->bottom, p.y + p.h + 31);
+}
+static void pane(Glass *g, float x, float y, float w, float h, float r, int kind, float cx, float cy,
+                 float cw, float ch, float alpha) {
+    if (g->count >= MAX_PANES || !(w > 0 && h > 0 && alpha > 0))
+        return;
+    Pane next = {x, y, w, h, r, alpha, cx, cy, cx + cw, cy + ch, kind};
+    Pane *old = &g->panes[g->count++];
+    if (g->count > g->previous || old->x != x || old->y != y || old->w != w || old->h != h ||
+        old->r != r || old->kind != kind || old->alpha != alpha || old->left != cx || old->top != cy ||
+        old->right != next.right || old->bottom != next.bottom) {
+        if (g->count <= g->previous)
+            damage(g, *old);
+        damage(g, next);
+    }
+    *old = next;
+}
+static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bottomPx) {
+    float sx = g->width / g->w, sy = g->height / g->h;
+    int panel = l.kind == 1, primary = l.kind == 3, on = l.kind == 5, lit = l.kind == 7;
+    float hw = l.w * .5f, hh = l.h * .5f, r = maxf(.1f, minf(l.r, minf(hw, hh)));
+    float span = minf(20, r * .91f), offset = panel ? 9 : 4;
+    float left = l.x - 30, top = l.y - 30, right = l.x + l.w + 30, bottom = l.y + l.h + 30;
+    if (l.right > l.left) {
+        left = maxf(left, l.left);
+        top = maxf(top, l.top);
+        right = minf(right, l.right);
+        bottom = minf(bottom, l.bottom);
+    }
+    if (!(left < g->width && top < g->height && right > 0 && bottom > 0))
+        return;
+    int x0 = maxf(leftPx, left / sx + .5f), x1 = minf(rightPx, right / sx + .5f);
+    int y0 = maxf(topPx, top / sy + .5f), y1 = minf(bottomPx, bottom / sy + .5f);
+    if (x0 >= x1 || y0 >= y1)
+        return;
+    float tint[3];
+    for (int k = 0; k < 3; k++)
+        tint[k] = on        ? mint[k]
+                  : primary ? violet[k]
+                            : mix(base[k], violet[k], lit || l.kind == 4 ? .075f : .12f);
+    for (int j = y0; j < y1; j++) {
+        float y = (j + .5f) * sy - l.y - hh, v = y / hh, qy = absf(y) - hh + r;
+        for (int i = x0; i < x1; i++) {
+            float x = (i + .5f) * sx - l.x - hw, u = x / hw, qx = absf(x) - hw + r;
+            float ax = maxf(qx, 0), ay = maxf(qy, 0);
+            float d = length2(ax, ay) + minf(maxf(qx, qy), 0) - r;
+            Pixel *out = &g->out[j * g->w + i];
+            if (d > -.6f * sx || l.alpha < 1 || l.kind == 6) {
+                float q = absf(y - offset) - hh + r;
+                float shadow = length2(ax, maxf(q, 0)) + minf(maxf(qx, q), 0) - r;
+                float f = 1 - .34f * l.alpha * fall(maxf(shadow, 0) / (panel ? 9 : 5));
+                for (int k = 0; k < 3; k++)
+                    out->c[k] *= f;
+                if (d > .6f * sx)
+                    continue;
+            }
+            float depth = maxf(0, -d), z = sat(depth / span), spec = 0, dx = 0, dy = 0;
+            if (z < 1) {
+                ax += .0001f;
+                ay += .0001f;
+                float norm = length2(ax, ay), nx = (x < 0 ? -ax : ax) / norm,
+                      ny = (y < 0 ? -ay : ay) / norm;
+                float slope = (1 - z) * .996f, cosI = __builtin_sqrtf(1 - slope * slope),
+                      sinT = slope / 1.49f;
+                float bend =
+                    span * (2.45f + cosI) * (slope * __builtin_sqrtf(1 - sinT * sinT) - cosI * sinT);
+                dx = nx * bend / sx;
+                dy = ny * bend / sy;
+                float s = nx * .60f + ny * .80f;
+                s *= s;
+                float s2 = s;
+                s *= s;
+                s *= s;
+                s *= s;
+                spec = s * s2;
+            }
+            float side = smooth(-.45f, .82f, .48f * u + .52f * v);
+            float shoulder = .53f * u + .47f * v;
+            shoulder *= shoulder;
+            float key = sat(.08f + .72f * shoulder + .68f * spec), line = 1 - smooth(.48f, 1.32f, depth);
+            float edge = (.08f + .18f * key) * fall(depth / 3.1f) +
+                         (panel ? .17f : .08f) * shoulder * fall(depth / (panel ? 36 : 9));
+            float glaze = .94f * smooth(.09f, .88f, z),
+                  alpha = l.alpha * (1 - smooth(-.58f * sx, .58f * sx, d));
+            float inset = 1 - .13f * fall(absf(depth - 1.7f) * 2);
+            for (int k = 0; k < 3; k++) {
+                float shift = 1 + (1 - k) * .035f;
+                int a = minf(g->w - 1, maxf(0, i + .5f - dx * shift)),
+                    b = minf(g->h - 1, maxf(0, j + .5f - dy * shift));
+                int index = b * g->w + a;
+                float under = mix(g->paper[index].c[k], g->soft[index].c[k], glaze) / 255;
+                float rim = panel ? mix(violet[k], mint[k], side) : mix(tint[k], 1, .55f);
+                float body = mix(under, tint[k],
+                                 on                   ? .82f
+                                 : primary            ? .70f
+                                 : lit || l.kind == 4 ? .49f
+                                                      : .42f);
+                body = (body + rim * edge + (k == 2 ? .024f : .021f) * (1 - v)) * inset;
+                body = mix(body, mix(rim, 1, .38f + .45f * spec), (.28f + .65f * key) * line);
+                if (lit)
+                    body = mix(body * 1.32f, 1,
+                               sat(fall(depth / 4) * (.28f - .18f * v + .22f * shoulder) + .35f * line));
+                out->c[k] = byte(mix(out->c[k] / 255.f, body, alpha * (l.kind == 6 ? .58f : 1)));
+            }
+        }
+    }
+}
+static Pixel *render(Glass *g, int w, int h) {
+    if (w < 1 || h < 1 || w > MAX_PIXELS / h || !(g->width > 0 && g->height > 0))
+        return 0;
+    if (g->w != w || g->h != h) {
+        g->w = w;
+        g->h = h;
+        g->dirty = 2;
+        wallpaper(g);
+        int r = maxf(1, 12 * w / g->width);
+        blur(g->paper, g->out, w, h, 1, w, r);
+        blur(g->out, g->soft, h, w, w, 1, r);
+        blur(g->soft, g->out, w, h, 1, w, r);
+        blur(g->out, g->soft, h, w, w, 1, r);
+    }
+    for (int i = g->count; i < g->previous; i++)
+        damage(g, g->panes[i]);
+    g->previous = g->count;
+    if (!g->dirty)
+        return 0;
+    int x0 = 0, y0 = 0, x1 = w, y1 = h;
+    if (g->dirty == 1) {
+        x0 = maxf(0, g->left * w / g->width);
+        x1 = minf(w, g->right * w / g->width + 1);
+        y0 = maxf(0, g->top * h / g->height);
+        y1 = minf(h, g->bottom * h / g->height + 1);
+    }
+    g->dirty = 0;
+    for (int j = y0; j < y1; j++)
+        __builtin_memcpy(g->out + j * w + x0, g->paper + j * w + x0, (x1 - x0) * sizeof(Pixel));
+    for (int i = 0; i < g->count; i++)
+        shade(g, g->panes[i], x0, y0, x1, y1);
+    return g->out;
+}
+
+#ifdef __wasm__
+static Glass context;
+void start(float w, float h) { begin(&context, w, h); }
+void place(float x, float y, float w, float h, float r, int kind, float cx, float cy, float cw, float ch,
+           float opacity) {
+    pane(&context, x, y, w, h, r, kind, cx, cy, cw, ch, opacity);
+}
+Pixel *paint(int w, int h) { return render(&context, w, h); }
+#else
+uint64_t adria_optics_open(void) { return (uintptr_t)calloc(1, sizeof(Glass)); }
+void adria_optics_close(uint64_t h) { free((void *)(uintptr_t)h); }
+uint64_t adria_optics_render(uint64_t handle, uint64_t w, uint64_t h, uint64_t moving) {
+    return render((Glass *)(uintptr_t)handle, w, h) != 0;
+}
+void adria_optics_begin(uint64_t h, float w, float height, float phase, uint64_t theme, uint64_t blur,
+                        uint64_t flat, uint64_t lines) {
+    begin((Glass *)(uintptr_t)h, w, height);
+}
+void adria_optics_pane(uint64_t handle, float x, float y, float w, float h, float r, uint64_t kind,
+                       float cx, float cy, float cw, float ch, float opacity) {
+    pane((Glass *)(uintptr_t)handle, x, y, w, h, r, kind, cx, cy, cw, ch, opacity);
+}
+uint64_t adria_optics_pixels(uint64_t handle, uint64_t w, uint64_t h, uint64_t bgra, uint8_t *dst,
+                             uint64_t cap) {
+    if (!handle || !w || !h || w > MAX_PIXELS / h || cap < w * h * 4)
+        return 0;
+    Glass *g = (Glass *)(uintptr_t)handle;
+    Pixel *src = g->out;
+    if (g->w != (int)w || g->h != (int)h)
+        return 0;
+    if (!bgra)
+        __builtin_memcpy(dst, src, w * h * 4);
+    else
+        for (uint64_t i = 0; i < w * h; i++)
+            ((Pixel *)dst)[i] = (Pixel){{src[i].c[2], src[i].c[1], src[i].c[0], 255}};
+    return 1;
+}
+#endif

@@ -6,6 +6,7 @@ pub extern service Optics {
     fn begin(handle:u64,w:f32,h:f32,phase:f32,theme:u64,blur:u64,flat:u64,lines:u64) = "adria_optics_begin"
     fn pane(handle:u64,x:f32,y:f32,w:f32,h:f32,r:f32,kind:u64,cx:f32,cy:f32,cw:f32,ch:f32,opacity:f32) = "adria_optics_pane"
     fn render(handle:u64,w:u64,h:u64,moving:u64) -> u64 = "adria_optics_render"
+    fn pixels(handle:u64,w:u64,h:u64,bgra:u64,mut dst:[u8]) -> u64 = "adria_optics_pixels"
     fn close(handle:u64) = "adria_optics_close"
 }
 
@@ -41,9 +42,8 @@ pub fn pane<Msg>(mut v:ui.View<Msg>,material:Material,radius:f32) {
     v.decorative()
 }
 
-pub fn texture<Msg>(handle:u64,sh:ui.Window,scene:ui.Scene<Msg>,s:Settings,phase:f32,moving:bool) -> u64 needs { ui.WindowHost,Optics } {
+pub fn prepare<Msg>(handle:u64,scene:ui.Scene<Msg>,s:Settings,phase:f32) needs { Optics } {
     let area = scene.vp()
-    let size = sh.pixel_size()
     Optics.begin(handle,area.w,area.h,phase,s.theme,if s.blur { 1 } else { 0 },if s.flat { 1 } else { 0 },if s.lines { 1 } else { 0 })
     for p in scene.surfaces() {
         if !p.visible || p.slot_id<PANE_BASE { continue }
@@ -53,6 +53,11 @@ pub fn texture<Msg>(handle:u64,sh:ui.Window,scene:ui.Scene<Msg>,s:Settings,phase
         let opacity=if node<scene.slab.shown.alpha.len() { scene.slab.shown.alpha[node] } else { 1.0 }
         Optics.pane(handle,r.x,r.y,r.w,r.h,p.radii.tl,p.slot_id.to_u64()%8,c.x,c.y,c.w,c.h,opacity)
     }
+}
+
+pub fn texture<Msg>(handle:u64,sh:ui.Window,scene:ui.Scene<Msg>,s:Settings,phase:f32,moving:bool) -> u64 needs { ui.WindowHost,Optics } {
+    prepare(handle,scene,s,phase)
+    let size = sh.pixel_size()
     Optics.render(handle,size.w.to_u64(),size.h.to_u64(),if moving { 1 } else { 0 })
 }
 

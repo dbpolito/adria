@@ -6,7 +6,7 @@ Package {
     ]
     ffi: .Some { value: Ffi {
         symbols: ["adria_optics_*"]
-        linux: Link { c_sources:["fallback.c"] }
+        linux: Link { c_sources:["fallback.c","portable.c"], libs:["m"] }
         windows: Link { c_sources:["fallback.c"] }
         macos: Link {
             c_sources:["mac/renderer.m"], include_dirs:["mac"]
