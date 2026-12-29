@@ -4,6 +4,10 @@ namespace adria
 priv enum RequestStage { GenerateBoard, Script }
 
 priv struct Assistant {
+    draft:Draft = Draft {}
+    reading:Option<u64> = .None
+    dragging_text:bool = false
+    highlight:ui.doc.Selection = ui.doc.Selection {}
     status:str = ""
     hint:str = ""
     names:Vec<str> = ["OpenCode","Codex","Claude Code","Gemini"]
@@ -218,12 +222,16 @@ priv enum Msg {
     Open(u64)
     Back
     Canvas
-    Edit(str)
+    DraftInput(DraftInput)
+    Highlight(u64,ui.doc.Selection,bool)
+    CopyChat(str)
     Generate
     Reset
 }
 
 priv fn reset_chat(mut s:State) {
+    s.ai.reading=.None
+    s.ai.draft=Draft {}
     s.ai.reset=true
     s.ai.preparing=false
     s.ai.setup_error=""
@@ -243,6 +251,13 @@ priv fn reset_chat(mut s:State) {
 }
 
 priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    if msg is .Highlight(serial,selection,dragging) {
+        s.ai.reading=.Some(serial)
+        s.ai.highlight=selection
+        s.ai.dragging_text=dragging
+        return move cmds
+    }
+    if msg is .CopyChat(text) { s.copy_source=.Some(text.clone()); return move cmds }
     if !(msg is .Hint) { s.hint=.None }
     if msg is .Disclosure(key) {
         if s.ai.disclosures.remove(key).is_none() {
@@ -690,7 +705,9 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 s.selected = .None
             }
         }
-        .Edit(text) => { s.prompt = move text; s.ai.hint="" }
+        .Highlight(_,_,_) => {}
+        .CopyChat(_) => {}
+        .DraftInput(input) => draft_input(mut s,move input)
         .Generate => {
             if s.busy { return move cmds }
             let request = s.prompt.trim()
@@ -705,6 +722,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 return move cmds
             }
             s.request = move request
+            s.ai.draft=Draft {}
             s.ai.follow_chat=true
             s.ai.minimized=false
             s.ai.expanded=false
@@ -727,6 +745,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.selected = .None
             clear_motion(mut s)
             s.prompt = ""
+            s.ai.draft=Draft {}
             s.source = "Demo"
             s.notice = ""
         }
@@ -917,7 +936,7 @@ pub fn main() -> u8 {
         let chat_bottom:Option<f32>=.None
         let page = ""
         let announced = ""
-        let over_group=false
+        let cursor=ui.PointerCursor.Default
         let running = true
         let last = std.perf.now_ns()
         let opened=last
@@ -992,10 +1011,11 @@ pub fn main() -> u8 {
                 state.resize_hover = corner
                 scene.invalidate()
             }
-            let heading=group_target(state,scene.hovered()).is_some()
-            if heading!=over_group {
-                let _=window.set_cursor(if heading { .Pointer } else { .Default })
-                over_group=heading
+            let next_cursor=if chat_visible(state) && chat_text_target(state.ai,scene.hovered()) { ui.PointerCursor.Text }
+                else if group_target(state,scene.hovered()).is_some() { ui.PointerCursor.Pointer } else { ui.PointerCursor.Default }
+            if next_cursor!=cursor {
+                let _=window.set_cursor(next_cursor)
+                cursor=next_cursor
             }
             Trackpad.resize_cursor(if corner.is_some() { 1 } else { 0 })
             // The worker pipe cannot wake the platform event queue.
@@ -1005,6 +1025,20 @@ pub fn main() -> u8 {
                 if !window.route_event_with(events[i], mut scene, mut state, draw, on) {
                     running = false
                     break
+                }
+                if state.ai.draft.clipboard is .Some(op) {
+                    state.ai.draft.clipboard=.None
+                    if op is .Paste {
+                        if window.clipboard_read() is .Some(text) && !text.is_empty() {
+                            draft_input(mut state,.Insert(text.replace("\r\n","\n").replace("\r","\n")))
+                        }
+                    } else {
+                        let sel=state.ai.draft.selection
+                        if !sel.is_empty() && sel.end()<=state.prompt.len() && window.clipboard_write(state.prompt[sel.start()..sel.end()]) && op is .Cut {
+                            draft_input(mut state,.Insert(""))
+                        }
+                    }
+                    scene.invalidate()
                 }
             }
             if std.mem.replace(mut state.copy_source,.None) is .Some(text) {

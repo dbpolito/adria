@@ -696,11 +696,11 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                             v.rect("inset",ui.Box { w:.Fixed(36.0) })
                             let bubble=v.style(ui.Style { radius:12.0,bg:.Some(ui.Color.mix_srgb(kit.ink(t.surface),kit.ink(t.accent),0.18)),border_w:1.0,border:.Some(kit.field_line(t)),pad:ui.Insets.xy(13.0,10.0) })
                             v.col("bubble",ui.Box { w:.Fill,style:bubble }) { mut v =>
-                                v.text_box("body",line.text,.Fill,.Hug,kit.font(mut v,14.0,t.text,false))
+                                chat_text(s.ai,line,"body",panel_width-102.0,t,mut v)
                             }
                         }
                     } else if line.role=="Assistant" {
-                        v.text_box("body-$j",line.text,.Fill,.Hug,kit.font(mut v,14.0,t.text,false))
+                        chat_text(s.ai,line,"body-$j",panel_width-48.0,t,mut v)
                     } else { v.text_box("meta-$j",line.text,.Fill,.Hug,kit.font(mut v,12.0,t.muted,false)) }
                 }
                 if s.ai.expanded && !s.ai.changes.is_empty() {
@@ -722,9 +722,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 }
             }
             if s.busy { return }
-            kit.text_entry(mut v,t,"prompt",if s.selected.is_some() { "Change this page…" } else { "Build a new page…" },
-                s.prompt,ui.FieldSpec { h:.Fixed(kit.control_height("lg")) },
-                { move text => .Edit(move text) })
+            prompt_box(s,t,panel_width-40.0,mut v)
             if !s.busy && s.selected is .Some(index) {
                 v.row("context",ui.Box { gap:8.0 }) { mut v =>
                     kit.toolbar_button(mut v,"element","Select element",false,.AgentPicker("element"),t)
@@ -752,7 +750,6 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 }
             }
             v.key(.Enter, ui.Mods {}, .Generate)
-            v.key(.Enter, ui.Mods { cmd: true }, .Generate)
         }
     }
 }

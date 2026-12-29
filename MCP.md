@@ -140,7 +140,10 @@ switching agents and closing the window end the local session. Adria does
 not reload a previous chat on startup.
 
 Use **Select element** to add a component path from the current page to
-the prompt. Consecutive tool calls appear under a summary between replies.
+the prompt. Press Enter to send or ⌘Enter (Ctrl+Enter on Linux and Windows)
+to insert a line break. The prompt grows to six lines and then scrolls.
+Drag across a draft or a chat message to select text and copy it with
+⌘C or Ctrl+C. Consecutive tool calls appear under a summary between replies.
 Expand the summary, then a call to see its status and details. Failed calls
 are counted even while collapsed. Click the dimmed area outside Ask AI to
 close the panel and keep your draft. During a run, this works like **Hide**

@@ -768,6 +768,65 @@ test "manual camera survives resize notifications until Fit" {
     assert s.camera.pan.x == 10.0 && s.camera.pan.y == 20.0
 }
 
+test "Ask AI edits multiline drafts, selects across lines, scrolls and sends with Return" {
+    for width in [390.0f32,1080.0] {
+        let s=State { board:demo_board(),save_path:"Test.workspace" }
+        let scene=ui.Scene.new<Msg>(width,790.0)
+        let shell=ui.FakeShell {}
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        ui.dispatch_with(mut scene,mut s,.Palette,draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let id=ui.key("root").child("shade").child("palette").child("prompt")
+        let .Some(first)=scene.rect_of(id) else { assert false; return }
+        let cmd=ui.Mods { cmd:true }
+        scene.input_with(mut s,.Commit { text:"First" },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        scene.input_with(mut s,.Key { key:.Enter,mods:cmd },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        scene.input_with(mut s,.Commit { text:"Second" },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert !s.busy && s.prompt=="First\nSecond"
+        let .Some(box)=scene.rect_of(id) else { assert false; return }
+        assert box.h==first.h+20.0
+        scene.input_with(mut s,.Down { x:box.x+10.0,y:box.y+18.0 },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        scene.input_with(mut s,.Move { x:box.x+160.0,y:box.y+40.0 },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        scene.input_with(mut s,.Up { x:box.x+160.0,y:box.y+40.0 },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert s.ai.draft.selection.start()==0 && s.ai.draft.selection.end()==s.prompt.len()
+        let lines="One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight"
+        scene.input_with(mut s,.Commit { text:lines.clone() },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert s.prompt==lines
+        let .Some(full)=scene.rect_of(id) else { assert false; return }
+        assert full.h==first.h+100.0
+        scene.input_with(mut s,.Wheel { x:full.x+40.0,y:full.y+40.0,dy:-20.0 },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert s.ai.draft.scroll==.Some(1)
+        scene.input_with(mut s,.Key { key:.Enter },draw,on)
+        assert s.busy && s.request==lines
+    }
+}
+
+test "Ask AI replies support mouse selection and copy while streaming" {
+    let s=State { board:demo_board(),busy:true,stage:.GenerateBoard }
+    chat(mut s.ai,"Assistant","Hello\nworld")
+    let scene=ui.Scene.new<Msg>(1080.0,790.0)
+    let shell=ui.FakeShell {}
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let id=ui.key("root").child("shade").child("palette").child("thread").child("body-0")
+    let .Some(box)=scene.rect_of(id) else { assert false; return }
+    scene.input_with(mut s,.Down { x:box.x+1.0,y:box.y+5.0 },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Move { x:box.x+100.0,y:box.y+25.0 },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Up { x:box.x+100.0,y:box.y+25.0 },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Key { key:.Char { ch:'c' },mods:ui.Mods { cmd:true } },draw,on)
+    assert s.copy_source==.Some("Hello\nworld") && s.busy && !s.cancel_agent
+}
+
 test "palette requires a workspace before Return starts generation" {
     let state = State { board: demo_board(),scripts:true }
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)

@@ -1,0 +1,291 @@
+namespace adria
+
+// The host's simple fields flatten newlines. Keep the draft in a Blood
+// document so a paste or replacement is one undoable multiline edit.
+priv struct Draft {
+    doc:ui.doc.Document = ui.doc.Document.new("",ui.doc.HistoryLimit {})
+    selection:ui.doc.Selection = ui.doc.Selection {}
+    scroll:Option<u64> = .None
+    clipboard:Option<ui.FieldAction> = .None
+    focused:bool = false
+    dragging:bool = false
+    marked:str = ""
+}
+
+priv enum DraftInput {
+    Insert(str)
+    History(bool)
+    Select(ui.doc.Selection)
+    Drag(ui.doc.Selection,bool,u64)
+    Remove(ui.doc.Selection)
+    Clipboard(ui.FieldAction)
+    Scroll(u64)
+    Focus(bool)
+    Mark(str)
+}
+
+priv fn draft_input(mut s:State,move input:DraftInput) {
+    let d=move s.ai.draft
+    if d.doc.text()!=s.prompt {
+        d=Draft { doc:ui.doc.Document.new(s.prompt.clone(),ui.doc.HistoryLimit {}),
+            selection:ui.doc.Selection { anchor:s.prompt.len(),caret:s.prompt.len() },focused:d.focused }
+    }
+    let edit:Option<ui.doc.Edit>=.None
+    match move input {
+        .Focus(yes) => { d.focused=yes; d.marked=""; if !yes { d.dragging=false } }
+        .Drag(sel,dragging,top) => { d.selection=sel; d.dragging=dragging; d.scroll=.Some(top); d.focused=true; d.marked="" }
+        .Mark(text) => { d.marked=move text }
+        .Scroll(top) => { d.scroll=.Some(top) }
+        .Clipboard(op) => { d.clipboard=.Some(op) }
+        .Select(sel) => { d.selection=sel; d.scroll=.None; d.focused=true; d.marked="" }
+        .History(redo) => { edit=.Some(if redo { .Redo } else { .Undo }) }
+        .Insert(text) => { edit=.Some(.Replace { selection:d.selection,text:move text }) }
+        .Remove(sel) => { edit=.Some(.Replace { selection:sel,text:"" }) }
+    }
+    if move edit is .Some(op) {
+        let rev=d.doc.rev()
+        if d.doc.apply(rev,op) is .Some(change) {
+            s.prompt=d.doc.to_str()
+            let caret=ui.doc.boundary(s.prompt,change.at+change.inserted_len,.After)
+            d.selection=ui.doc.Selection { anchor:caret,caret }
+            d.scroll=.None
+            d.marked=""
+            s.ai.hint=""
+        } else if op is .Replace { selection,text } && !selection.is_empty() && text==s.prompt[selection.start()..selection.end()] {
+            d.selection=ui.doc.Selection { anchor:selection.end(),caret:selection.end() }
+        }
+    }
+    s.ai.draft=move d
+}
+
+priv const LINE_HEIGHT:f32=20.0
+
+@derive(Copy)
+priv struct TextRow { start:u64, end:u64 }
+
+priv struct TextMap {
+    rows:Vec<TextRow> = []
+    advance:Vec<f32> = []
+}
+
+// The same visual breaks drive painting, vertical movement and drag hits.
+priv fn text_rows(text:str,width:f32,mut v:ui.View<Msg>) -> TextMap {
+    let rows:Vec<TextRow>=[]
+    let advance=Vec.filled<f32>(text.len(),0.0)
+    let start=0u64
+    let at=0u64
+    let space=0u64
+    let x=0.0f32
+    let font=ui.Font.sized(14.0,0)
+    while at<text.len() {
+        let next=text.next_grapheme(at)
+        if text.byte(at)==10 || text.byte(at)==13 {
+            rows.push(TextRow { start,end:at })
+            start=next
+            at=next
+            x=0.0
+            continue
+        }
+        advance[at]=v.measure_text(text[at..next],font)
+        x+=advance[at]
+        if x>width && at>start {
+            let end=if space>start { space } else { at }
+            rows.push(TextRow { start,end })
+            start=end
+            at=end
+            x=0.0
+            continue
+        }
+        if text.byte(at)==32 { space=next }
+        at=next
+    }
+    rows.push(TextRow { start,end:at })
+    TextMap { rows:move rows,advance:move advance }
+}
+
+priv fn text_hit(text:str,row:TextRow,x:f32,map:TextMap) -> u64 {
+    let at=row.start
+    let left=0.0f32
+    while at<row.end {
+        let next=text.next_grapheme(at)
+        let right=left+map.advance[at]
+        if x<(left+right)*0.5 { break }
+        left=right
+        at=next
+    }
+    at
+}
+
+priv fn text_pick(text:str,sel:ui.doc.Selection,at:u64,extend:bool,clicks:u32) -> ui.doc.Selection {
+    if clicks>=3 { return ui.doc.Selection { caret:text.len() } }
+    if clicks==2 {
+        let (anchor,caret)=ui.edit_run(std.bytes.of_str(text),0,text.len(),at)
+        return ui.doc.Selection { anchor,caret }
+    }
+    ui.doc.Selection { anchor:if extend { sel.anchor } else { at },caret:at }
+}
+
+priv fn paint_rows(text:str,rows:Vec<TextRow>,top:u64,count:u64,sel:ui.doc.Selection,caret:Option<u64>,t:kit.Theme,mut v:ui.View<Msg>) {
+    let font=ui.Font.sized(14.0,0)
+    let style=kit.font(mut v,14.0,t.text,false)
+    for i in top..top+count {
+        let row=rows[i]
+        v.stack_ix(i,ui.Box { w:.Fill,h:.Fixed(LINE_HEIGHT) }) { mut v =>
+            let lo=std.num.clamp(sel.start(),row.start,row.end)
+            let hi=std.num.clamp(sel.end(),row.start,row.end)
+            let cursor=caret==.Some(i)
+            if lo<hi || cursor {
+                let a=v.measure_text(text[row.start..lo],font)
+                let b=v.measure_text(text[row.start..hi],font)
+                let x=if cursor && sel.caret==hi { b } else { a }
+                v.row("selection",ui.Box { h:.Fill,pad:ui.Insets { left:x } }) { mut v =>
+                    let color=ui.Color.from_rgb(t.accent,if cursor { 1.0 } else { 0.34 })
+                    v.rect("ink",ui.Box { w:.Fixed(if cursor { 1.5 } else { b-a }),h:.Fill,style:v.style(ui.Style { bg:.Some(color) }) })
+                }
+            }
+            v.text_box("line",text[row.start..row.end],.Fill,.Fixed(LINE_HEIGHT),style)
+        }
+    }
+}
+
+priv fn draft_key(key:ui.KeyIn,mods:ui.Mods,text:str,sel:ui.doc.Selection,map:TextMap,line:u64) -> ui.Reply<Msg> {
+    let rows=map.rows
+    if key is .Enter {
+        if mods.cmd || mods.shift { return .Send(.DraftInput(.Insert("\n"))) }
+        return .Send(.Generate)
+    }
+    if key is .Space && !mods.cmd { return .Send(.DraftInput(.Insert(" "))) }
+    if key is .Char { ch } && !mods.cmd && !mods.ctrl && ch>=32 {
+        return .Send(.DraftInput(.Insert(std.text.from_scalar(ch))))
+    }
+    let caret=sel.caret
+    if key is .Up || key is .Down {
+        let up=key is .Up
+        if mods.cmd || (up && line==0) || (!up && line+1==rows.len()) {
+            caret=if up { 0 } else { text.len() }
+        } else {
+            let x=0.0f32
+            for i in rows[line].start..sel.caret { x+=map.advance[i] }
+            caret=text_hit(text,rows[if up { line-1 } else { line+1 }],x,map)
+        }
+    } else {
+        match ui.edit_key(key,mods) {
+            .Copy => return .Send(.DraftInput(.Clipboard(.Copy)))
+            .Cut => return .Send(.DraftInput(.Clipboard(.Cut)))
+            .Paste => return .Send(.DraftInput(.Clipboard(.Paste)))
+            .Undo => return .Send(.DraftInput(.History(false)))
+            .Redo => return .Send(.DraftInput(.History(true)))
+            .SelectAll => return .Send(.DraftInput(.Select(ui.doc.Selection { caret:text.len() })))
+            .Move { unit,right, .. } => {
+                caret=if !mods.shift && !sel.is_empty() && unit is .Grapheme { if right { sel.end() } else { sel.start() } }
+                    else if unit is .Line { if right { rows[line].end } else { rows[line].start } }
+                    else { ui.edit_step(std.bytes.of_str(text),0,text.len(),caret,right,unit) }
+            }
+            .Delete { unit,right } => {
+                let to=if unit is .Line { if right { rows[line].end } else { rows[line].start } }
+                    else { ui.edit_step(std.bytes.of_str(text),0,text.len(),caret,right,unit) }
+                return .Send(.DraftInput(.Remove(if sel.is_empty() { ui.doc.Selection { anchor:caret,caret:to } } else { sel })))
+            }
+            .Pass => return .Pass
+        }
+    }
+    .Send(.DraftInput(.Select(ui.doc.Selection { anchor:if mods.shift { sel.anchor } else { caret },caret })))
+}
+
+priv fn prompt_box(s:State,t:kit.Theme,width:f32,mut v:ui.View<Msg>) {
+    let d=s.ai.draft
+    let sel=if d.doc.text()==s.prompt { d.selection } else { ui.doc.Selection { anchor:s.prompt.len(),caret:s.prompt.len() } }
+    let marked=d.doc.text()==s.prompt && !d.marked.is_empty()
+    let text=if marked { "${s.prompt[0..sel.start()]}${d.marked}${s.prompt[sel.end()..s.prompt.len()]}" } else { s.prompt.clone() }
+    let visible=if marked { ui.doc.Selection { anchor:sel.start(),caret:sel.start()+d.marked.len() } } else { sel }
+    let map=text_rows(text,width-24.0,mut v)
+    let rows=map.rows
+    let line=0u64
+    while line+1<rows.len() && rows[line+1].start<=visible.caret { line+=1 }
+    let count=std.num.min(rows.len(),std.num.clamp((v.height()/110.0).to_u64(),2u64,6u64))
+    let top=std.num.min(d.scroll ?? (if line>=count { line+1-count } else { 0 }),rows.len()-count)
+    let height=22.0+LINE_HEIGHT*count.to_f32()
+    let style=v.style(ui.Style { radius:kit.CONTROL_RADIUS,border_w:1.0,clip_children:true,
+        bg:.Some(ui.Color.from_rgb(t.paper,0.68)),border:.Some(kit.ink(if d.focused { t.accent } else { t.muted })) })
+    let hint=if s.selected.is_some() { "Change this page…" } else { "Build a new page…" }
+    v.stack("prompt",ui.Box { w:.Fill,h:.Fixed(height),style }) { mut v =>
+        v.col("lines",ui.Box { w:.Fill,h:.Fill,pad:ui.Insets.xy(10.0,11.0) }) { mut v =>
+            paint_rows(text,rows,top,count,visible,if d.focused && visible.is_empty() { .Some(line) } else { .None },t,mut v)
+        }
+        if text.is_empty() {
+            v.row("placeholder",ui.Box { h:.Fill,align:.Center,pad:ui.Insets.xy(11.0,0.0) }) { mut v =>
+                v.text("hint",hint,kit.font(mut v,14.0,t.muted,false))
+            }
+        }
+        if rows.len()>count {
+            let h=std.num.max(10.0,(height-12.0)*count.to_f32()/rows.len().to_f32())
+            let y=6.0+(height-12.0-h)*top.to_f32()/(rows.len()-count).to_f32()
+            v.col("rail",ui.Box { w:.Fill,h:.Fill,align:.End,pad:ui.Insets { top:y,right:3.0 } }) { mut v =>
+                v.rect("thumb",ui.Box { w:.Fixed(3.0),h:.Fixed(h),style:v.style(ui.Style { radius:1.5,bg:.Some(ui.Color.from_rgb(t.muted,0.55)) }) })
+            }
+        }
+    }
+    v.describe_label(hint)
+    v.on_input { move ev =>
+        let i=std.num.clamp(top.to_f32()+std.f32.floor((ev.y-11.0)/LINE_HEIGHT),0.0,rows.len().to_f32()-1.0).to_u64()
+        match ev.kind {
+            .Down { .. } if marked => .Send(.DraftInput(.Mark("")))
+            .Down { button:.Left,clicks } => {
+                let hit=text_hit(text,rows[i],ev.x-10.0,map)
+                .Send(.DraftInput(.Drag(text_pick(text,sel,hit,ev.mods.shift,clicks),true,top)))
+            }
+            .Move if d.dragging && !marked => {
+                let next=if i<top { i } else if i>=top+count { i+1-count } else { top }
+                let hit=text_hit(text,rows[i],ev.x-10.0,map)
+                .Send(.DraftInput(.Drag(text_pick(text,sel,hit,true,1),true,next)))
+            }
+            .Up { .. } => .Send(.DraftInput(.Drag(sel,false,top)))
+            .Cancel => .Send(.DraftInput(.Drag(sel,false,top)))
+            .Wheel { dy, .. } if rows.len()>count && dy!=0.0 => {
+                let step=if dy>0.0 { std.num.max(1.0,dy/LINE_HEIGHT) } else { std.num.min(-1.0,dy/LINE_HEIGHT) }
+                .Send(.DraftInput(.Scroll(std.num.clamp(top.to_f32()+std.f32.round(step),0.0,(rows.len()-count).to_f32()).to_u64())))
+            }
+            .Key { .. } if marked => .Take
+            .Key { key, .. } => draft_key(key,ev.mods,s.prompt,sel,map,line)
+            .Text { text } => .Send(.DraftInput(.Insert(text.clone())))
+            .Composing { text, .. } => .Send(.DraftInput(.Mark(text.clone())))
+            .Focus => .Send(.DraftInput(.Focus(true)))
+            .Blur => .Send(.DraftInput(.Focus(false)))
+            _ => .Pass
+        }
+    }
+}
+
+priv fn chat_text_target(ai:Assistant,id:ui.Id) -> bool {
+    let panel=ui.key("root").child("shade").child("palette")
+    if id==panel.child("prompt") { return true }
+    let thread=panel.child("thread")
+    for i in 0..ai.messages.len() {
+        if ai.messages[i].role=="Assistant" && id==thread.child("body-$i") { return true }
+        if ai.messages[i].role=="You" && id==thread.child("user-$i").child("bubble").child("body") { return true }
+    }
+    false
+}
+
+priv fn chat_text(ai:Assistant,line:ChatLine,key:str,width:f32,t:kit.Theme,mut v:ui.View<Msg>) {
+    let map=text_rows(line.text,width,mut v)
+    let rows=map.rows
+    let active=ai.reading==.Some(line.serial) && ai.highlight.end()<=line.text.len()
+    let sel=if active { ai.highlight } else { ui.doc.Selection {} }
+    v.col(key,ui.Box { w:.Fill,h:.Fixed(rows.len().to_f32()*LINE_HEIGHT) }) { mut v =>
+        paint_rows(line.text,rows,0,rows.len(),sel,.None,t,mut v)
+    }
+    v.on_input { move ev =>
+        let i=std.num.clamp(ev.y/LINE_HEIGHT,0.0,rows.len().to_f32()-1.0).to_u64()
+        match ev.kind {
+            .Down { button:.Left,clicks } => .Send(.Highlight(line.serial,text_pick(line.text,sel,text_hit(line.text,rows[i],ev.x,map),ev.mods.shift,clicks),true))
+            .Move if active && ai.dragging_text => .Send(.Highlight(line.serial,text_pick(line.text,sel,text_hit(line.text,rows[i],ev.x,map),true,1),true))
+            .Up { .. } => .Send(.Highlight(line.serial,sel,false))
+            .Cancel => .Send(.Highlight(line.serial,sel,false))
+            .Blur => .Send(.Highlight(line.serial,ui.doc.Selection {},false))
+            .Key { key, .. } if ev.mods.cmd && key==.Char { ch:'c' } && !sel.is_empty() => .Send(.CopyChat(line.text[sel.start()..sel.end()].clone()))
+            .Key { key, .. } if ev.mods.cmd && key==.Char { ch:'a' } => .Send(.Highlight(line.serial,ui.doc.Selection { caret:line.text.len() },false))
+            _ => .Pass
+        }
+    }
+}

@@ -57,7 +57,9 @@ pub fn read_${name}(id:u64,mut out:[${element}]) -> u32 {
 writeFileSync(join(src, 'app/surface.blood'), surface)
 const lock = join(src, 'package.lock')
 const uiRef = read(join(root,'package.lock')).match(/name: "ui"[^}]*?ref: "([^"]+)"/)[1]
-if (!existsSync(lock) || !read(lock).includes('name: "bsqlite"') || !read(lock).includes(`ref: "${uiRef}"`))
+const locked = existsSync(lock) ? read(lock) : ''
+if (!locked.includes('name: "bsqlite"') || locked.match(/name: "ui"[^}]*?ref: "([^"]+)"/)?.[1] !== uiRef ||
+    locked.match(/name: "ui\.doc"[^}]*?ref: "([^"]+)"/)?.[1] !== uiRef)
   execFileSync('blood', ['pkg', existsSync(lock) ? 'update' : 'lock'], {cwd: src, stdio: 'inherit'})
 
 function onPath(command) {

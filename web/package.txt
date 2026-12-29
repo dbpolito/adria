@@ -5,6 +5,7 @@ Package {
         common: Link { ld_flags:["--export-memory"] }
     } }
     deps: [
+        Dep { name:"ui.doc", source:.Blood },
         Dep { name:"motion", source:.Blood },
         Dep { name:"bsqlite", source:.Blood, caps:[.Clock,.Fs,.Stdio] },
         Dep { name:"kit" },
