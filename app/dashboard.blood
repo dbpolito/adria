@@ -357,7 +357,7 @@ priv fn page_trail(w:kit.Widget,i:u64,width:f32,mut v:ui.View<Msg>) {
     let remaining = width
     let first = last
     while first > 0 {
-        remaining -= 42.0 + v.measure_text(path[first-1],ui.Font.sized(13.0,0)) * 1.2
+        remaining -= 42.0 + v.measure_text(path[first-1],ui.Font.sized(kit.BREADCRUMB_SIZE,0)) * 1.2
         if remaining < 44.0 { break }
         first -= 1
     }
@@ -367,9 +367,9 @@ priv fn page_trail(w:kit.Widget,i:u64,width:f32,mut v:ui.View<Msg>) {
     }
     for j in first..last {
         kit.nav_action(mut v,t,"crumb$j",path[j],parent_page(i,j),true)
-        v.text("sep$j","/",kit.font(mut v,13.0,t.muted,false))
+        v.text("sep$j","/",kit.breadcrumb_font(mut v,t))
     }
-    v.text_box("current",path[last],.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
+    v.text_box("current",path[last],.Fill,.Fixed(18.0),kit.breadcrumb_font(mut v,t))
 }
 
 priv fn detail_width(width:f32,maximum:f32) -> f32 {
@@ -442,14 +442,14 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                     if !s.inspect && !w.detail.trail.is_empty() {
                         if room>580.0 {
                             kit.nav_action(mut v,t,"canvas","Canvas",.Canvas,true)
-                            v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
+                            v.text("slash","/",kit.breadcrumb_font(mut v,t))
                         }
                         page_trail(w,i,room-(if room>670.0 { 460.0 } else if room>580.0 { 360.0 } else { 240.0 }),mut v)
                     } else {
                         kit.nav_action(mut v,t,"back",if s.inspect { "Preview" } else if !s.history.is_empty() { "Back" } else { "Canvas" },.Back,true)
                         if room>480.0 && !s.inspect {
-                            v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
-                            v.text_box("group",w.title,.Fill,.Fixed(18.0),kit.font(mut v,14.0,t.text,true))
+                            v.text("slash","/",kit.breadcrumb_font(mut v,t))
+                            v.text_box("group",w.title,.Fill,.Fixed(18.0),kit.breadcrumb_font(mut v,t))
                         }
                     }
                 }
