@@ -117,8 +117,7 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
             }
         }
         let st=v.style(paint)
-        v.col(key,ui.Box { w: .Fixed(width),pad:ui.Insets.all(pad),gap:n.gap * scale,style:st }) { mut v =>
-            if optical { glaze(mut v,.Panel) }
+        card_frame(mut v,key,ui.Box { w: .Fixed(width),pad:ui.Insets.all(pad),gap:n.gap * scale,style:st },optical) { mut v =>
             if !label.is_empty() { v.text_box("label",label,.Fill,.Hug,font(mut v,17.0 * scale,color,true)) }
             for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",width - pad * 2.0,scale,live,mut v) }
         }

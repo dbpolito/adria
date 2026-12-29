@@ -31,6 +31,27 @@ pub fn has_glass<Msg>(v:ui.View<Msg>) -> bool {
 @derive(Copy)
 pub enum Finish { Panel, Neutral, Primary, Field, Active, Inset, LitField }
 
+// Attach the material to the layout node itself, keeping child keys and
+// pointer routes identical for flat, wallpaper and overlay cards.
+pub fn card_frame<Msg>(mut v:ui.View<Msg>,key:str,box:ui.Box,optical:bool,body:|mut ui.View<Msg>| -> ()) {
+    v.col(key,box) { mut v =>
+        if optical { glaze(mut v,.Panel) }
+        body(mut v)
+    }
+}
+
+pub fn overlay_card(t:Theme,radius:f32,frost:bool,blur:f32=0.75,tint:f32=0.72) -> ui.Style {
+    let panel=surface(t,radius)
+    panel.glass=.Surface
+    panel.glass_rim=.Some(ui.GlassRim { width:1.0,glow_spread:7.0,glow:0.08,sheen:0.85,corner:0.7,wash:0.035 })
+    panel.border=.Some(ui.Color.from_rgb(t.accent,0.46))
+    if frost {
+        panel.frost=blur
+        panel.bg=.Some(ui.Color.from_rgb(t.surface,if t.light { 0.84 } else { tint }))
+    }
+    move panel
+}
+
 priv fn glass_hover() -> ui.Color { ui.Color.from_rgb(0xc4baff,0.065) }
 
 // Attach a placement to the control itself. This preserves the existing

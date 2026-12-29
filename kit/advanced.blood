@@ -47,17 +47,10 @@ pub fn show_panel(w: Widget,i: u64,overlay: Option<Node>,width: f32,height: f32,
     let panel_h = if drawer { height } else { std.num.min(n.height + chrome,height - 44.0) }
     v.col("layer",ui.Box { h:.Fill,pad:ui.Insets { left:inset },align:if drawer { .Start } else { .Center },justify:.Center,style:shade }) { mut v =>
         v.key(.Escape,ui.Mods {},.Back)
-        let panel=surface(w.theme,if drawer { 0.0 } else { 18.0 })
-        panel.glass=.Surface
-        panel.glass_rim=.Some(ui.GlassRim { width:1.0,glow_spread:7.0,glow:0.08,sheen:0.85,corner:0.7,wash:0.035 })
-        panel.border=.Some(ui.Color.from_rgb(w.theme.accent,0.46))
-        if frost {
-            panel.bg=.Some(ui.Color.from_rgb(w.theme.surface,if w.theme.light { 0.84 } else { 0.72 }))
-            panel.frost=0.75
-        }
-        v.col("panel",ui.Box { w:.Fixed(size),min_w:size,h:.Fixed(panel_h),
+        let panel=overlay_card(w.theme,if drawer { 0.0 } else { 18.0 },frost)
+        card_frame(mut v,"panel",ui.Box { w:.Fixed(size),min_w:size,h:.Fixed(panel_h),
             style:v.style(panel),
-            pad:ui.Insets.all(20.0),gap:16.0 }) { mut v =>
+            pad:ui.Insets.all(20.0),gap:16.0 },false) { mut v =>
             v.row("head",ui.Box { align:.Center }) { mut v =>
                 let title = if drawer || n.kind == "dialog" { n.dialog_title.clone() } else { n.label.clone() }
                 v.text_box("title",bound(title,w.state),.Fill,.Hug,font(mut v,18.0,w.theme.text,true))

@@ -210,8 +210,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
             kit.edge_light(right-cw,bottom-ch,cw,ch,radius,1.0,5.0,0xa935ff,opacity*light*0.25,mut v)
             kit.edge_light(right,bottom,cw,ch,radius,-1.0,5.0,0x00e6bd,opacity*light*0.17,mut v)
         }
-        v.col("widget", ui.Box { w: .Fixed(cw), h: .Fixed(ch), style: st, pad: ui.Insets.all(pad), gap: 9.0 * scale, justify: .Center }) { mut v =>
-            if optical { kit.glaze(mut v,.Panel) }
+        kit.card_frame(mut v,"widget", ui.Box { w: .Fixed(cw), h: .Fixed(ch), style: st, pad: ui.Insets.all(pad), gap: 9.0 * scale, justify: .Center },optical) { mut v =>
             v.on_click(.Open(i))
             if !s.grouping.open { v.on_drag { ev => .Some(.Drag(.Some(i), ev)) } }
             if !dot {
@@ -501,28 +500,38 @@ priv fn change_summary(text:str,mut v:ui.View<Msg>) {
 }
 
 priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
-    let shade = v.style(ui.Style { overlay:true, bg:.Some(ui.Color.from_rgb(0x030413,0.54)) })
+    let shade = v.style(ui.Style { overlay:true })
     let panel_width=std.num.min(460.0,width)
+    let radius=23.0f32
+    let paper=!s.quad_frost && !s.wallpaper.is_none() && std.os.linux()
+    // Linux has no scene frost. Reuse the compositor's blurred card above
+    // the canvas labels, clipped to the same window coordinates.
+    if paper {
+        let size=ui.Size { w:width,h:v.height() }
+        let layer=v.style(ui.Style { overlay:true,blocks_input:false })
+        v.col("chat-material",ui.Box { h:.Fill,align:.End,style:layer }) { mut v =>
+            let clip=v.style(ui.Style { radius,clip_children:true,blocks_input:false })
+            kit.card_frame(mut v,"card",ui.Box { w:.Fixed(panel_width),h:.Fill,align:.End,style:clip },true) { mut v =>
+                v.image("paper",size,s.wallpaper)
+                v.decorative()
+            }
+        }
+    }
     v.row("shade", ui.Box { style: shade, h: .Fill }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
         // Keep the dismiss target beside the panel so clicks on its empty
         // space cannot close it. Back would cancel a running agent.
         if width>panel_width {
-            v.rect("backdrop",ui.Box.fill())
+            v.rect("backdrop",ui.Box { h:.Fill,style:v.style(ui.Style { bg:.Some(ui.Color.from_rgb(0x030413,0.54)) }) })
             v.on_click(.ToggleChat)
             v.describe_click_label(if s.busy { "Hide Ask AI" } else if s.ai.picker=="apps" { "Close Find app" } else { "Close Ask AI" })
         }
-        // Frost is the fraction of the sharp scene replaced by the blur.
-        // Keep the tint independent of pointer position and the chat state.
-        let tint=if s.quad_frost { 0.94f32 } else { 1.0f32 }
+        let material=if paper { ui.Style { radius } } else { kit.overlay_card(kit.Theme {},radius,s.quad_frost,1.0,0.42) }
         let panel = v.style(ui.Style { overlay:true, blocks_input:false,
             fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0),
-            frost:if s.quad_frost { 1.0 } else { 0.0 },
-            radius:23.0,corners:.Squircle,border_w:1.0,
-            gradient:.Some(ui.Gradient { vertical:true,rim_alpha:0.32,
-                from:ui.Color.from_rgb(0x292043,tint),to:ui.Color.from_rgb(0x102632,tint) }) })
-        v.col("palette", ui.Box { w: .Fixed(panel_width), h:.Fill,gap:12.0, style: panel }) { mut v =>
+            ..material })
+        kit.card_frame(mut v,"palette", ui.Box { w: .Fixed(panel_width), h:.Fill,gap:12.0, style: panel },false) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 if width>=440.0 { brand_mark(mut v) }
                 v.text("title",if s.ai.picker=="apps" { "Find app" } else { "Ask AI" },kit.font(mut v,19.0,kit.INK,true))
