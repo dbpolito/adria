@@ -36,6 +36,17 @@ test('Wasm / onHover floats above siblings and leaves button clicks intact',asyn
   assert.ok(!find('Preview'))
 })
 
+test('Wasm / dialog footer previews survive icon decoration',async t=>{
+  for(const icon of ['','lucide:check']){
+    const {find,point}=await hoverScene(t,{dialog:[{text:'Draft'}],label:'Edit',height:100,
+      primary:{button:'Save',icon,onClick:{increment:'count'},onHover:{popover:[{text:'Save this draft'}],height:54}}})
+    point(70,30,EV.down)
+    const frame=point(70,30,EV.up)
+    const [x,y,width,height]=frame.controls.find(c=>c.name==='Save').rect
+    point(x+width/2,y+height/2)
+    assert.ok(find('Save this draft'))
+  }
+})
 test('Wasm / onHover actions run once per pointer entry',async t=>{
   const {point}=await hoverScene(t,{text:'Visits: {count}',onHover:{increment:'count'}})
   assert.equal(point(20,22).snapshot.state.count,1)

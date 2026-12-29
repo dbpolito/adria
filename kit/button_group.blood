@@ -127,7 +127,7 @@ priv fn button_surface(t:Theme,n:Node,b:ButtonState,live:bool,grouped:bool,glass
         return (ui.Style { pad:paint.pad,color:paint.color,clip_children:grouped,..rim },
             if active && glass { .Some(.Inset) } else { .None })
     }
-    let optical=live && !grouped && !b.disabled && glass &&
+    let optical=live && (!grouped || n.variant=="primary") && !b.disabled && glass &&
         (b.on || one_of(n.variant,["primary","danger","outline","filled"]))
     let violet=n.variant=="primary" && n.color=="ink" && t.accent==if t.light { LIGHT_ACCENT } else { LILAC }
     let outline=!b.on && n.variant=="outline"
@@ -176,7 +176,7 @@ priv fn ghost_action(t:Theme,kind:str,live:bool,hovered:bool,selected:bool=false
 @inline
 priv fn button_frame<Msg>(mut v:ui.View<Msg>,key:str,t:Theme,box:ui.Box,paint:ui.Style,finish:Option<Finish>,
     move action:Option<Msg>,label:str,layer:Option<ui.Size>,danger:bool,body:|mut ui.View<Msg>| -> ()) {
-    let clip=paint.clip_children || (layer.is_some() && finish is .Some(.Primary))
+    let clip=paint.clip_children || (layer.is_some() && finish.is_some() && !(finish is .Some(.Inset)))
     let frame=ui.Box { style:v.style(ui.Style { clip_children:clip,..paint }),..box }
     let group=if layer.is_some() { v.open_stack(key,frame) } else { v.open_col(key,frame) }
     defer v.end(move group)
@@ -185,19 +185,67 @@ priv fn button_frame<Msg>(mut v:ui.View<Msg>,key:str,t:Theme,box:ui.Box,paint:ui
     if !label.is_empty() { v.describe_click_label(label) }
     if finish is .Some(material) {
         if material is .Inset && layer is .Some(size) { inset_rim(mut v,t,size.w,size.h) }
-        else if material is .Primary && layer is .Some(size) { control_pane(mut v,material,size.w,size.h) }
+        else if layer is .Some(size) { control_pane(mut v,material,size.w,size.h) }
         else if material is .Inset || danger { glaze(mut v,material) }
         else { control_glass(mut v,material) }
     }
     body(mut v)
 }
 
+pub fn page_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,previous:bool,width:f32,height:f32,move action:Option<Msg>) {
+    compact_action(mut v,t,key,if previous { "Previous page" } else { "Next page" },width,height,move action,
+        if previous { "chevron-left" } else { "chevron-right" })
+}
+
+pub fn status_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,action_label:str,color:u32,move action:Msg) {
+    let hover=v.hover_within(v.scope_id().child(key))
+    let paint=row_finish(t,hover,false)
+    paint.bg=.Some(ui.Color.from_rgb(color,0.08))
+    let box=ui.Box { w:.Fill,pad:ui.Insets.all(10.0) }
+    button_frame(mut v,key,t,box,paint,.None,.Some(move action),"$label $action_label",.None,false) { mut v =>
+        v.row("content",ui.Box { align:.Center,gap:8.0 }) { mut v =>
+            if !label.is_empty() { v.text_box("what",label,.Fill,.Hug,font(mut v,CAPTION_SIZE,color,true)) }
+            v.text("open",action_label,font(mut v,CAPTION_SIZE,color,true))
+            draw_icon("arrow",lucide("lucide:chevron-right"),14.0,ink(color),mut v)
+        }
+    }
+}
+
+// A compact action keeps the caller's hit rectangle, including in dense
+// tables and fields. Icons and labels use the same hover and disabled states.
+pub fn compact_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,width:f32,height:f32,
+    move action:Option<Msg>,icon:str="",selected:bool=false,primary:bool=false,tint:Option<u32>=.None,in_range:bool=false) {
+    let enabled=action.is_some()
+    let hover=enabled && v.hover_within(v.scope_id().child(key))
+    let (paint,finish)=if primary { action_surface(t,"button","primary",can_reflect(v),enabled) }
+        else { ghost_action(t,"button",enabled,hover,selected) }
+    paint.pad=ui.Insets.all(0.0)
+    if !enabled { paint.opacity=0.45 }
+    if in_range { paint.bg=.Some(ui.Color.from_rgb(t.accent,0.06)) }
+    let color=if primary { paint.color ?? ink(t.text) } else { ink(tint ?? (if selected { t.accent } else { t.text })) }
+    let box=ui.Box { w:.Fixed(width),h:.Fixed(height) }
+    button_frame(mut v,key,t,box,paint,finish,move action,label,.Some(ui.Size { w:width,h:height }),false) { mut v =>
+        v.row("content",ui.Box { h:.Fill,align:.Center,justify:.Center }) { mut v =>
+            if icon.is_empty() { button_label(mut v,"label",label,.Some(color),CAPTION_SIZE,false) }
+            else { action_glyph(label,lucide("lucide:$icon"),16.0,color,mut v) }
+        }
+    }
+}
+
 pub fn panel_button<Msg>(mut v:ui.View<Msg>,key:str,label:str,primary:bool,move action:Msg,t:Theme,optical:bool) {
-    let (paint,finish)=action_surface(t,"button",if primary { "primary" } else { "outline" },optical)
+    let (paint,finish)=action_surface(t,"button",if primary { "primary" } else { "outline" },optical || can_reflect(v))
     let color=paint.color
-    let box=ui.Box { w:.Hug,h:.Fixed(control_height("sm")),align:.Center,justify:.Center }
-    button_frame(mut v,key,t,box,paint,finish,.Some(move action),"",.None,false) { mut v =>
-        button_label(mut v,"label",label,color,CAPTION_SIZE,true)
+    let width=v.measure_text(label,ui.Font.sized(CAPTION_SIZE,ui.FACE_SEMIBOLD))+28.0
+    let height=control_height("sm")
+    let layer=finish.is_some() && !has_glass(v)
+    if layer { paint.pad=ui.Insets.all(0.0) }
+    let box=ui.Box { w:if layer { .Fixed(width) } else { .Hug },h:.Fixed(height),align:.Center,justify:.Center }
+    button_frame(mut v,key,t,box,paint,finish,.Some(move action),"",if layer { .Some(ui.Size { w:width,h:height }) } else { .None },false) { mut v =>
+        if layer {
+            v.col("face",ui.Box { h:.Fill,justify:.Center }) { mut v =>
+                button_label(mut v,"label",label,color,CAPTION_SIZE,false)
+            }
+        } else { button_label(mut v,"label",label,color,CAPTION_SIZE,true) }
     }
 }
 
@@ -207,25 +255,32 @@ priv fn button_label<Msg>(mut v:ui.View<Msg>,id:str,text:str,color:Option<ui.Col
     else { v.text_box(id,text,.Fill,.Hug,label) }
 }
 
-priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f32,scale: f32,live: bool,grouped: bool,mut v: ui.View<Msg>,filled_pane:bool=false) {
+priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f32,scale: f32,live: bool,grouped: bool,mut v: ui.View<Msg>,filled_pane:bool=false,single:bool=false) {
     let enabled = live && !b.disabled
     let popover = n.kind == "dropdown" || n.kind == "popover"
     let panel = n.kind == "dialog" || n.kind == "drawer"
-    let small = ((n.kind == "button" || popover || panel) && n.size == "small") || n.kind == "iconButton"
+    let footer=n.kind=="primary" || n.kind=="secondary"
+    let small = ((n.kind == "button" || popover || panel) && n.size == "small") || n.kind == "iconButton" || footer
     let hovered=live && n.variant=="ghost" && v.hover_within(v.scope_id().child(key))
-    let (paint,finish)=button_surface(w.theme,n,b,live,grouped,live && has_glass(v),hovered)
+    let glass=live && has_glass(v)
+    let local=live && !glass && can_reflect(v) && (footer || grouped || control_size(n.size))
+    let (paint,finish)=button_surface(w.theme,n,b,live,grouped,glass || local,hovered)
+    if single { paint.radius=CONTROL_RADIUS*scale }
     if filled_pane && n.color=="ink" && !b.on {
         paint.bg=.Some(ui.Color.clear())
     }
     let optical=finish.is_some()
     let color = paint.color
-    let height = control_height(n.size)
+    let height = control_height(if footer && !control_size(n.size) { "sm" } else { n.size })
+    if footer { paint.pad=ui.Insets.xy(12.0,0.0) }
     let box = if grouped { ui.Box { w:.Fixed(width),h:.Fixed(32.0 * scale),align:.Center,justify:.Center } }
+        else if footer { ui.Box { w:.Hug,h:.Fixed(height),align:.Center,justify:.Center } }
         else if control_size(n.size) { ui.Box { w:.Fixed(if n.kind == "iconButton" { height } else { width }),
             h:.Fixed(height),align:.Center,justify:.Center } }
         else { ui.Box { w:if small { .Hug } else { .Fixed(width) } } }
     let id=v.scope_id().child(key)
     let action:Option<Msg>=if !enabled { .None }
+        else if footer && n.action.kind.is_empty() { .Some(.CloseLayer) }
         else if popover { .Some(popover_msg(i,n,id)) }
         else if panel {
             let layer=n.clone()
@@ -235,7 +290,14 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
         else { .Some(.Act(i,n.action.clone())) }
     let action_name=if n.kind!="iconButton" || b.loading { "" }
         else if n.label.is_empty() { n.text.replace("lucide:","").replace("-"," ") } else { bound(n.label,w.state) }
-    button_frame(mut v,key,w.theme,box,paint,finish,move action,action_name,.None,n.variant=="danger") { mut v =>
+    let layer:Option<ui.Size>=.None
+    if local && optical {
+        let span=if n.kind=="iconButton" && !grouped { height } else { width }
+        box.w=.Fixed(span)
+        paint.pad=ui.Insets.all(0.0)
+        layer=.Some(ui.Size { w:span,h:if grouped { 32.0*scale } else { height } })
+    }
+    button_frame(mut v,key,w.theme,box,paint,finish,move action,action_name,layer,n.variant=="danger") { mut v =>
         if !optical && !w.theme.light && !grouped && !b.disabled && control_size(n.size) && (n.variant=="primary" || n.variant=="danger") {
             let span=if n.kind=="iconButton" { height } else { width }
             let edge=if n.variant=="danger" { 0xff446d } else if n.color=="ink" { w.theme.accent } else { tone(w.theme,n.color) }
@@ -243,36 +305,46 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
             edge_light(span,height,span,height,CONTROL_RADIUS,-1.0,9.0,edge,0.50,mut v)
         }
         if enabled && !popover && !panel && n.kind!="toggle" && !n.shortcut.is_empty() {
-            v.on_key(.Char { ch:n.shortcut.byte(0).to_u32() },ui.Mods {},.Act(i,n.action.clone()))
+            v.on_key(.Char { ch:n.shortcut.byte(0).to_u32() },ui.Mods {},
+                if footer && n.action.kind.is_empty() { .CloseLayer } else { .Act(i,n.action.clone()) })
         }
-        if n.kind == "iconButton" && !b.loading {
-            let zoom = if grouped { scale } else { 1.0 }
-            let icon = v.style(ui.Style { color,font:ui.Font.sized(16.0 * zoom,0) })
-            let data = lucide(n.text)
-            if !data.is_empty() {
-                action_glyph(action_name,data,18.0*zoom,color ?? ink(w.theme.text),mut v)
+        if layer.is_some() {
+            v.col("face",ui.Box { h:.Fill,align:.Center,justify:.Center }) { mut v =>
+                button_content(n,b,popover,grouped,scale,small,color,width,action_name,w.theme,mut v)
             }
-            else if one_of(n.text,["heart.fill","star.fill","star","checkmark"]) {
-                mark(n.text,18.0 * zoom,color ?? ink(w.theme.text),mut v)
-            } else if std.os.target() is .Wasm { v.text("icon",web_symbol(n.text),icon) }
-            else { v.system_symbol_styled("icon",n.text,20.0 * zoom,16.0 * zoom,1,.StyleInk,icon) }
-        } else if !b.loading && (popover || b.on || icon_span(b,scale) > 0.0) {
-            let size = 13.0 * scale
-            let span = v.measure_text(b.label,ui.Font.sized(size,ui.FACE_SEMIBOLD)) + 4.0 * scale
-            let room = std.num.max(1.0,width - icon_span(b,scale) - (if popover || b.on { 20.0 * scale } else { 0.0 }) - (if grouped { 0.0 } else { 24.0 }))
-            v.row("caption",ui.Box { w:if small && !grouped { .Hug } else { .Fill },align:.Center,justify:.Center,gap:6.0 * scale }) { mut v =>
-                if b.on { mark("checkmark",14.0 * scale,color ?? ink(w.theme.text),mut v) }
-                draw_icon("leading",b.leading,16.0 * scale,color ?? ink(w.theme.text),mut v)
-                v.text_box("label",b.label,.Fixed(std.num.min(room,span)),.Hug,
-                    v.style(ui.Style { color,font:ui.Font.aligned(size,ui.FACE_SEMIBOLD,.Center) }))
-                draw_icon("trailing",b.trailing,16.0 * scale,color ?? ink(w.theme.text),mut v)
-                if popover { mark("chevron.down",14.0 * scale,color ?? ink(w.theme.text),mut v) }
-            }
-        } else {
-            let id = if b.loading { "loading" } else { "label" }
-            let size = if !grouped && b.loading { 13.0 } else { 13.0 * scale }
-            button_label(mut v,id,b.label,color,size,!grouped && small)
+        } else { button_content(n,b,popover,grouped,scale,small,color,width,action_name,w.theme,mut v) }
+    }
+}
+
+priv fn button_content(n:Node,b:ButtonState,popover:bool,grouped:bool,scale:f32,small:bool,color:Option<ui.Color>,
+    width:f32,action_name:str,t:Theme,mut v:ui.View<Msg>) {
+    if n.kind == "iconButton" && !b.loading {
+        let zoom = if grouped { scale } else { 1.0 }
+        let icon = v.style(ui.Style { color,font:ui.Font.sized(16.0 * zoom,0) })
+        let data = lucide(n.text)
+        if !data.is_empty() {
+            action_glyph(action_name,data,18.0*zoom,color ?? ink(t.text),mut v)
         }
+        else if one_of(n.text,["heart.fill","star.fill","star","checkmark"]) {
+            mark(n.text,18.0 * zoom,color ?? ink(t.text),mut v)
+        } else if std.os.target() is .Wasm { v.text("icon",web_symbol(n.text),icon) }
+        else { v.system_symbol_styled("icon",n.text,20.0 * zoom,16.0 * zoom,1,.StyleInk,icon) }
+    } else if !b.loading && (popover || b.on || icon_span(b,scale) > 0.0) {
+        let size = 13.0 * scale
+        let span = v.measure_text(b.label,ui.Font.sized(size,ui.FACE_SEMIBOLD)) + 4.0 * scale
+        let room = std.num.max(1.0,width - icon_span(b,scale) - (if popover || b.on { 20.0 * scale } else { 0.0 }) - (if grouped { 0.0 } else { 24.0 }))
+        v.row("caption",ui.Box { w:if small && !grouped { .Hug } else { .Fill },align:.Center,justify:.Center,gap:6.0 * scale }) { mut v =>
+            if b.on { mark("checkmark",14.0 * scale,color ?? ink(t.text),mut v) }
+            draw_icon("leading",b.leading,16.0 * scale,color ?? ink(t.text),mut v)
+            v.text_box("label",b.label,.Fixed(std.num.min(room,span)),.Hug,
+                v.style(ui.Style { color,font:ui.Font.aligned(size,ui.FACE_SEMIBOLD,.Center) }))
+            draw_icon("trailing",b.trailing,16.0 * scale,color ?? ink(t.text),mut v)
+            if popover { mark("chevron.down",14.0 * scale,color ?? ink(t.text),mut v) }
+        }
+    } else {
+        let id = if b.loading { "loading" } else { "label" }
+        let size = if !grouped && b.loading { 13.0 } else { 13.0 * scale }
+        button_label(mut v,id,b.label,color,size,!grouped && small)
     }
 }
 
@@ -291,7 +363,7 @@ priv fn group_row(mut v:ui.View<Msg>,row:u64,width:f32,height:f32,style:ui.Style
     let box=ui.Box { w:.Fixed(width),h:.Fixed(height),style,align:.Start }
     if filled {
         v.stack_ix(row,box) { mut v =>
-            if live && has_backdrop(v) { control_pane(mut v,.Neutral,width,height) }
+            if live && can_reflect(v) { control_pane(mut v,.Neutral,width,height) }
             v.row("items",ui.Box { w:.Fill,h:.Fill,align:.Start },body)
         }
     } else {
@@ -333,8 +405,9 @@ priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,liv
                 used += 1.0 + buttons[end].width
                 end += 1
             }
+            let single=end==start+1
             let style=if boxed { outlined } else { plain }
-            let optical=live && filled && has_backdrop(v)
+            let optical=live && filled && can_reflect(v)
             if optical {
                 style=v.style(ui.Style { radius:CONTROL_RADIUS*scale,clip_children:true })
             } else if live && filled {
@@ -351,7 +424,7 @@ priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,liv
                         v.rect("divider-$j",ui.Box { w:.Fixed(1.0),h:.Fixed(32.0 * scale),style:if boxed || optical { divider } else { plain } })
                     }
                     let id = if child.key.is_empty() { "n$j" } else { "key-${child.key}" }
-                    render_button(w,child,buttons[slot].state,i,id,buttons[slot].width,scale,live,true,mut v,optical)
+                    render_button(w,child,buttons[slot].state,i,id,buttons[slot].width,scale,live,true,mut v,optical,single)
                     if live && !buttons[slot].state.disabled && has_hover(child) {
                         hover_input(child,i,v.scope_id().child(id),mut v)
                     }

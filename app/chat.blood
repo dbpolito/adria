@@ -37,14 +37,11 @@ priv fn tool_tree(ai:Assistant,start:u64,t:kit.Theme,mut v:ui.View<Msg>) {
     }
     let group="group-${ai.messages[start].serial}"
     let open=ai.disclosures.lookup(group).is_some()
-    let hover=v.style(ui.Style { radius:6.0,hover_bg:.Some(ui.Color.from_rgb(t.accent,0.07)),pad:ui.Insets.xy(4.0,6.0) })
-    v.row(group,ui.Box { w:.Fill,align:.Center,gap:8.0,style:hover }) { mut v =>
+    kit.disclosure_row(mut v,t,group,open,.Some(.Disclosure(group.clone())),.Fill,1.0,true) { mut v =>
         v.text_box("summary",tool_summary(ai,start,end),.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
         if active>0 { v.text("active","$active running",kit.font(mut v,12.0,t.accent,false)) }
         if failures>0 { v.text("failed","$failures failed",kit.font(mut v,12.0,error,true)) }
-        v.text("arrow",if open { "▾" } else { "▸" },kit.font(mut v,13.0,t.muted,false))
     }
-    v.on_click(.Disclosure(group.clone()))
     if !open { return }
     v.row("tree-$group",ui.Box { w:.Fill,gap:10.0,pad:ui.Insets { left:5.0 } }) { mut v =>
         v.rect("rule",ui.Box { w:.Fixed(2.0),h:.Fill,style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
@@ -59,17 +56,15 @@ priv fn tool_tree(ai:Assistant,start:u64,t:kit.Theme,mut v:ui.View<Msg>) {
                 let status=if failed { "Failed" } else if line.status=="completed" { "Completed" }
                     else if line.status=="interrupted" { "Interrupted" } else if line.status=="finished" { "Finished" } else { "Running" }
                 let color=if failed { error } else if status=="Running" { t.accent } else { t.muted }
-                v.row(key,ui.Box { w:.Fill,align:.Center,gap:6.0,style:hover }) { mut v =>
+                kit.disclosure_row(mut v,t,key,expanded,.Some(.Disclosure(key.clone())),.Fill,1.0,true) { mut v =>
                     v.text_box("name",short,.Fill,.Hug,kit.font(mut v,13.0,t.text,false))
                     v.text("status",status,kit.font(mut v,12.0,color,false))
-                    v.text("arrow",if expanded { "▾" } else { "▸" },kit.font(mut v,13.0,t.muted,false))
                 }
-                v.on_click(.Disclosure(key.clone()))
                 if expanded {
-                    let box=v.style(ui.Style { pad:ui.Insets.all(10.0),..kit.surface(t,8.0) })
+                    let box=v.style(kit.message_surface(t,false))
                     v.col("detail-$key",ui.Box { w:.Fill,gap:8.0,style:box }) { mut v =>
                         v.text_box("body",line.text,.Fill,.Hug,kit.font(mut v,13.0,if failed { error } else { t.text },false))
-                        if failed { kit.toolbar_button(mut v,"error","View error  ›",false,.ShowError(j),t) }
+                        if failed { kit.status_action(mut v,t,"error","","View error",error,.ShowError(j)) }
                     }
                 }
             }

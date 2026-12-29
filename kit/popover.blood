@@ -91,7 +91,7 @@ priv fn select_items(t:Theme,state:Vec<Binding>,n:Node,items:Vec<u64>,selected:u
 }
 
 @inline
-priv fn menu_row(mut v:ui.View<Msg>,t:Theme,key:str,width:f32,height:f32,selected:bool,disabled:bool,
+priv fn menu_row<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,width:f32,height:f32,selected:bool,disabled:bool,label:str,
     move action:Option<Msg>,body:|mut ui.View<Msg>| -> ()) {
     let live=action.is_some()
     let hovered=live && v.hover_within(v.scope_id().child(key))
@@ -99,16 +99,31 @@ priv fn menu_row(mut v:ui.View<Msg>,t:Theme,key:str,width:f32,height:f32,selecte
     paint.pad=ui.Insets.all(0.0)
     if disabled { paint.opacity=0.52 }
     let box=ui.Box { h:.Fixed(height) }
-    button_frame(mut v,key,t,box,paint,finish,move action,"",.Some(ui.Size { w:width,h:height }),false) { mut v =>
+    button_frame(mut v,key,t,box,paint,finish,move action,label,.Some(ui.Size { w:width,h:height }),false) { mut v =>
         v.row("content",ui.Box { h:.Fill,align:.Center,pad:ui.Insets.xy(8.0,0.0),gap:6.0,
-            style:v.style(ui.Style { clip_children:true }) },body)
+            style:v.style(ui.Style { clip_children:true }) }) { mut v => body(mut v) }
+    }
+}
+
+// Size the message to its contents. Only the toggle is an action, so the
+// whole card doesn't imply a second click target on hover.
+pub fn notice_row(mut v:ui.View<Msg>,t:Theme,key:str,message:str,read:bool,toggle:Msg) {
+    let paint=card_style(t,Node { kind:"card",variant:if read { "plain" } else { "tinted" },radius:CONTROL_RADIUS })
+    card_frame(mut v,key,ui.Box { style:v.style(paint),pad:ui.Insets.xy(10.0,6.0),gap:3.0 },false) { mut v =>
+        v.text_box("message",message,.Fill,.Hug,font(mut v,CAPTION_SIZE,if read { t.muted } else { t.text },!read))
+        v.row("actions",ui.Box { align:.Center,gap:CONTROL_GAP }) { mut v =>
+            v.rect("dot",ui.Box { w:.Fixed(6.0),h:.Fixed(6.0),style:v.style(ui.Style { radius:3.0,bg:.Some(ink(if read { t.muted } else { t.accent })) }) })
+            v.text("status",if read { "Read" } else { "Unread" },font(mut v,12.0,t.muted,false))
+            v.space()
+            compact_action(mut v,t,"toggle",if read { "Mark unread" } else { "Mark read" },104.0,28.0,.Some(toggle.clone()))
+        }
     }
 }
 
 priv fn select_option(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:bool,move action:Msg,width:f32,detail:str="",icon:str="") {
     let label=font(mut v,13.0,t.text,false)
     let height=if detail.is_empty() { 28.0f32 } else { 46.0f32 }
-    menu_row(mut v,t,key,width,height,active,false,.Some(move action)) { mut v =>
+    menu_row(mut v,t,key,width,height,active,false,"",.Some(move action)) { mut v =>
         if !icon.is_empty() { draw_icon("icon",icon,16.0,ink(if active { t.accent } else { t.text }),mut v) }
         if detail.is_empty() { v.text_box("label",option,.Fill,.Fixed(18.0),label) }
         else {
@@ -214,7 +229,7 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
             let action:Option<Msg>=if disabled || !top { .None }
                 else if btn.kind=="dropdown" { .Some(popover_msg(i,btn,v.scope_id().child(item))) }
                 else { .Some(.PickItem(j)) }
-            menu_row(mut v,w.theme,item,inner,34.0,false,disabled,move action) { mut v =>
+            menu_row(mut v,w.theme,item,inner,34.0,false,disabled,"",move action) { mut v =>
                 draw_icon("leading",b.leading,16.0,ink(color),mut v)
                 v.text_box("caption",label,.Fill,.Hug,v.style(ui.Style { font:face,color:.Some(ink(color)) }))
                 draw_icon("trailing",b.trailing,16.0,ink(color),mut v)
@@ -249,7 +264,7 @@ pub fn anchored_panel(key:str,t:Theme,anchor:ui.Rect,width:f32,height:f32,prefer
     let rect=panel_bounds(anchor,width,height,preferred,desired+if search.is_some() { 36.0 } else { 0.0 })
     let frost=CardFrost { radius:if transient { 10.0 } else { 13.0 },reflection:0.32,tint:0.44,portable_tint:0.28 }
     let material=frosted_card(mut v,t,"$key-material",rect,glass.wallpaper,glass.live,frost)
-    let panel = v.style(ui.Style { shadow_blur:16.0,shadow_dy:5.0,shadow_alpha:0.22,..material })
+    let panel = v.style(panel_shadow(material))
     positioned_panel(key,t,rect,panel,pad,gap,search,first,transient,mut v,body)
 }
 

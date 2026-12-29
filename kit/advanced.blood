@@ -8,25 +8,9 @@ priv fn dialog_footer(w: Widget,n: Node,i: u64,mut v: ui.View<Msg>) {
             if primary && n.actions_align == "split" { v.space() }
             if !btn.show.is_empty() && number(w.state,btn.show) != btn.equals { continue }
             let b = button_state(w,btn)
-            let style = v.style(ui.Style {
-                pad:ui.Insets.xy(14.0,8.0),font:ui.Font.sized(13.0,ui.FACE_SEMIBOLD),
-                ..button_style(w.theme,btn,b,true,.Standalone)
-            })
-            if icon_span(b,1.0) > 0.0 {
-                v.row(btn.kind,ui.Box { w:.Hug,style,align:.Center,gap:6.0 }) { mut v =>
-                    if !b.disabled { v.on_click(if btn.action.kind.is_empty() { Msg.CloseLayer } else { Msg.Act(i,btn.action.clone()) }) }
-                    let color = button_style(w.theme,btn,b,true,.Standalone).color ?? ink(w.theme.text)
-                    draw_icon("leading",b.leading,16.0,color,mut v)
-                    v.text("label",b.label,v.style(ui.Style { color:.Some(color),font:ui.Font.sized(13.0,ui.FACE_SEMIBOLD) }))
-                    draw_icon("trailing",b.trailing,16.0,color,mut v)
-                }
-            } else if b.disabled { v.text(btn.kind,b.label,style) }
-            else {
-                let msg = if btn.action.kind.is_empty() { Msg.CloseLayer } else { Msg.Act(i,btn.action.clone()) }
-                v.button_styled(btn.kind,b.label,style,move msg)
-                if has_hover(btn) {
-                    hover_input(btn,i,v.scope_id().child(btn.kind),mut v)
-                }
+            render_button(w,btn,b,i,btn.kind,button_width(btn,b,1.0,mut v)+6.0,1.0,true,false,mut v)
+            if !b.disabled && has_hover(btn) {
+                hover_input(btn,i,v.scope_id().child(btn.kind),mut v)
             }
         }
     }
@@ -41,7 +25,7 @@ pub fn show_panel(w: Widget,i: u64,overlay: Option<Node>,width: f32,height: f32,
     let size = std.num.min(width - 32.0,if n.panel_width > 0.0 { n.panel_width }
         else if drawer { 390.0 } else if n.kind == "dialog" { 560.0 } else { 360.0 })
     let reveal = if drawer { std.num.clamp(progress,0.0,1.0) } else { 1.0 }
-    let shade = v.style(ui.Style { overlay:true,clip_children:true,bg:.Some(ui.Color.from_rgb(0x030513,(if frost { 0.48 } else { 0.7 }) * reveal)) })
+    let shade = v.style(ui.Style { clip_children:true,..scrim(w.theme,true,reveal) })
     let inset = if drawer { width - size * reveal } else { 0.0 }
     let chrome = if n.footer.is_empty() { 100.0 } else { 150.0 }
     let panel_h = if drawer { height } else { std.num.min(n.height + chrome,height - 44.0) }
@@ -54,9 +38,7 @@ pub fn show_panel(w: Widget,i: u64,overlay: Option<Node>,width: f32,height: f32,
             v.row("head",ui.Box { align:.Center }) { mut v =>
                 let title = if drawer || n.kind == "dialog" { n.dialog_title.clone() } else { n.label.clone() }
                 v.text_box("title",bound(title,w.state),.Fill,.Hug,font(mut v,18.0,w.theme.text,true))
-                let close = v.style(ui.Style { bg:.Some(ui.Color.clear()),hover_bg:.Some(ink(w.theme.elevated)),
-                    radius:7.0,pad:ui.Insets.xy(8.0,3.0),font:ui.Font.sized(20.0,0),color:.Some(ink(w.theme.muted)) })
-                v.button_styled("close","×",close,.CloseLayer)
+                compact_action(mut v,w.theme,"close","Close",30.0,30.0,.Some(.CloseLayer),"x")
             }
             v.scroll("contents",ui.Box { h:.Fill,gap:n.gap }) { mut v =>
                 for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",size - 48.0,1.0,true,mut v) }
@@ -150,7 +132,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
             let detail=number(w.state,n.mobile_pane)>0
             v.col(key,ui.Box { w:.Fixed(width),gap:n.gap }) { mut v =>
                 if detail && live {
-                    v.button_box("back","←  Back",.Fixed(84.0),.Fixed(34.0),entry_action(w.theme,14.0,mut v),set_value(i,n.mobile_pane,0))
+                    compact_action(mut v,w.theme,"back","Back",84.0,34.0,.Some(set_value(i,n.mobile_pane,0)))
                 }
                 if detail { render(w,n.kids[1],i,"page-1",width,scale,live,mut v) }
                 else { render(w,n.kids[0],i,"left",width,scale,live,mut v) }
@@ -203,7 +185,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
         let current = string_value(w,n.text)
         let title = if n.label.is_empty() { document_label(k) } else { bound(n.label,w.state) }
         let optical=live && has_glass(v)
-        let field = v.style(if optical { field_surface(w.theme,"",true) } else { ui.Style { hover_bg:.Some(ink(w.theme.elevated)),..surface(w.theme,7.0) } })
+        let field = v.style(field_surface(w.theme,"",optical))
         v.col(key,ui.Box { w:.Fixed(width),gap:6.0 * scale,style:field,pad:ui.Insets.xy(12.0 * scale,9.0 * scale) }) { mut v =>
             if optical { control_glass(mut v,.Field) }
             if live { v.on_click(.Document(i,k.clone(),n.text.clone())) }
@@ -238,13 +220,8 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
             } else if is_date_picker(k) {
                 let label = picker_label(n,current)
                 let optical=live && has_glass(v)
-                v.row("date",ui.Box { w:.Fixed(width),h:.Fixed(36.0),align:.Center,pad:ui.Insets.xy(10.0,0.0),
-                    style:v.style(ui.Style { hover_bg:if optical { .None } else { .Some(ink(w.theme.elevated)) },..field_surface(w.theme,error,optical) }) }) { mut v =>
-                    if optical { control_glass(mut v,.Field) }
-                    if live { v.on_click(popover_msg(i,n,v.scope_id())) }
-                    v.text_box("value",label,.Fill,.Hug,font(mut v,14.0,color,false))
-                    mark("chevron.down",15.0,ink(w.theme.muted),mut v)
-                }
+                select_field(mut v,w.theme,"date",label,36.0,
+                    if live { .Some(popover_msg(i,n,v.scope_id().child("date"))) } else { .None },error,optical)
             } else if k == "timePicker" {
                 time_control(n,i,current,width,live,w.theme,mut v)
             } else if k == "colorPicker" {
@@ -410,11 +387,10 @@ priv fn time_control(n: Node,i: u64,current: str,width: f32,live: bool,t:Theme,m
             v.col("part$j",ui.Box { w:.Fixed(cell),gap:6.0 }) { mut v =>
                 for up in [true,false] {
                     if !up { v.text_box("value",values[j],.Fill,.Hug,centered(mut v,15.0,color)) }
-                    let st = v.style(ui.Style { radius:5.0,hover_bg:.Some(ui.Color.from_rgb(surface_tint(t,color),0.08)) })
-                    v.row(if up { "up" } else { "down" },ui.Box { h:.Fixed(26.0),align:.Center,justify:.Center,style:st }) { mut v =>
-                        if live { v.on_click(.Input(i,n.text.clone(),time_value(current,j,if up { 1 } else { -1 }))) }
-                        mark(if up { "chevron.up" } else { "chevron.down" },16.0,ink(color),mut v)
-                    }
+                    let part=if j==0 { "hours" } else { "minutes" }
+                    compact_action(mut v,t,if up { "up" } else { "down" },if up { "Increase $part" } else { "Decrease $part" },cell,26.0,
+                        if live { .Some(.Input(i,n.text.clone(),time_value(current,j,if up { 1 } else { -1 }))) } else { .None },
+                        if up { "chevron-up" } else { "chevron-down" })
                 }
             }
         }

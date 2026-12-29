@@ -348,17 +348,13 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                 v.row("pages",ui.Box { align:.Center,pad:ui.Insets.xy(pad,8.0),gap:8.0 }) { mut v =>
                     let start = page * n.limit
                     let range = if order.is_empty() { "0 records" } else { "${start + 1}–${start + last - first} of $total" }
-                    v.text_box("count",range,.Fill,.Hug,font(mut v,12.0,MUTED,false))
-                    v.text("page","Page ${page + 1} of $pages",font(mut v,12.0,MUTED,false))
+                    v.text_box("count",range,.Fill,.Hug,font(mut v,12.0,w.theme.muted,false))
+                    v.text("page","Page ${page + 1} of $pages",font(mut v,12.0,w.theme.muted,false))
                     for direction in ["prev","next"] {
                         let prev = direction == "prev"
                         let enabled = if prev { page > 0 } else { page + 1 < pages }
-                        v.col(direction,ui.Box { w:.Fixed(28.0),h:.Fixed(28.0),justify:.Center,style:v.style(ui.Style {
-                            radius:6.0,border_w:1.0,border:.Some(ui.Color.from_rgb(INK,if enabled { 0.2 } else { 0.07 }))
-                        }) }) { mut v =>
-                            if live && enabled { v.on_click(table_change(i,n,n.page,page.to_i64() + (if prev { -1 } else { 1 }))) }
-                            v.text_box("arrow",if prev { "‹" } else { "›" },.Fill,.Hug,centered(mut v,17.0,if enabled { INK } else { 0x596276u32 }))
-                        }
+                        page_action(mut v,w.theme,direction,prev,28.0,28.0,
+                            if live && enabled { .Some(table_change(i,n,n.page,page.to_i64() + (if prev { -1 } else { 1 }))) } else { .None })
                     }
                 }
             }

@@ -220,6 +220,31 @@ test "script execution and feedback leave the clicked control in place" {
     assert state.feedback.is_empty()
 }
 
+test "dialog footer hover works with and without an icon" {
+    for icon in ["","lucide:check"] {
+        let s=State { board:updated(toolkit_board(),"""
+            {"update":"orders","detail":{"dialog":[{"text":"Draft"}],"label":"Edit",
+             "primary":{"button":"Save","icon":"$icon","onHover":{"popover":[{"text":"Save this draft"}]},
+             "onClick":{"set":"order","to":3}}}}
+            """)? }
+        focus(mut s,0)
+        s.progress=1.0
+        let scene=ui.Scene.open<Msg>(256,520.0,580.0)
+        let shell=ui.FakeShell {}
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        scene.input_with(mut s,.Activate { id:page_id() },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let root=ui.key("root").child("kit")
+        let save=root.child("layer").child("panel").child("actions").child("primary")
+        let .Some(r)=scene.rect_of(save) else { assert false; return }
+        scene.input_with(mut s,.Move { x:r.x+r.w*0.5,y:r.y+r.h*0.5 },draw,on)
+        assert sync_popovers(mut s,scene)
+        scene.invalidate()
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert scene.rect_of(root.child("popover-0").child("items").child("n0")).is_some()
+    }
+}
+
 test "dialog footer alignment and required fields on narrow windows" {
     for align in ["left","right","split"] {
         let state = State { board:updated(toolkit_board(),"""

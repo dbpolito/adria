@@ -93,8 +93,8 @@ priv fn table_view(w:kit.Widget,d:TableView,width:f32,mut v:ui.View<Msg>) {
             v.space()
             if d.column > 0 { kit.nav_action(mut v,t,"left","← Columns",.BrowseTable(d.index,d.page,d.column-4)) }
             if d.column+4 < d.columns { kit.nav_action(mut v,t,"right","Columns →",.BrowseTable(d.index,d.page,d.column+4)) }
-            if d.page > 0 { kit.nav_action(mut v,t,"prev","Previous",.BrowseTable(d.index,d.page-1,d.column)) }
-            if (d.page+1)*12 < d.count { kit.nav_action(mut v,t,"next","Next",.BrowseTable(d.index,d.page+1,d.column)) }
+            kit.page_action(mut v,t,"prev",true,30.0,30.0,if d.page>0 { .Some(.BrowseTable(d.index,d.page-1,d.column)) } else { .None })
+            kit.page_action(mut v,t,"next",false,30.0,30.0,if (d.page+1)*12<d.count { .Some(.BrowseTable(d.index,d.page+1,d.column)) } else { .None })
         }
         let node = kit.table(d.rows.clone())
         node.options = Vec.filled(d.rows[0].len(),"text")

@@ -173,7 +173,7 @@ test('sales pagination remains reachable on narrow screens',async ({page})=>{
   await expect(page.locator('#access button').first()).toBeAttached()
   await page.locator('#surface').hover()
   await page.mouse.wheel(0,500)
-  await activate(page,'›')
+  await activate(page,'Next page')
   await expect(page.locator('#state')).toContainText('"page": 1')
 })
 

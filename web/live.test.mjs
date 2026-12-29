@@ -29,6 +29,31 @@ test('both browser modules have zero imports',()=>{
   for(const mod of [new WebAssembly.Module(ui),script])
     assert.deepEqual(WebAssembly.Module.imports(mod),[])
 })
+test('connected host uses Kit colors and metrics in both appearances',async t=>{
+  const w=await openWindow(ui,420,620,true)
+  t.after(()=>w.close())
+  const widgets=[{id:'Alpha',title:'Alpha',position:[0,0,0.5],preview:{text:'Alpha'},detail:{text:'Alpha'}}]
+  const scene=JSON.stringify({title:'Workspace',widgets})
+  w.scene(scene,false)
+  assert.equal(w.step(1).snapshot.kit,undefined)
+  const themes=[]
+  for(const light of [false,true]){
+    const host=await openWindow(ui,420,620,true)
+    t.after(()=>host.close())
+    host.scene(':'+scene,light)
+    const {kit}=host.step(1).snapshot
+    assert.ok(parseFloat(kit.height)>0)
+    assert.ok(parseFloat(kit['panel-radius'])>parseFloat(kit.radius))
+    for(const variant of ['outline','primary','filled']){
+      assert.match(kit[variant],/^rgb\(/)
+      assert.notEqual(kit[variant],kit[variant+'-hover'])
+      assert.notEqual(kit[variant],kit[variant+'-pressed'])
+    }
+    themes.push(kit)
+  }
+  for(const key of ['text','surface','accent','scrim','field','bubble','panel'])
+    assert.notEqual(themes[0][key],themes[1][key],key)
+})
 test('Lucide paths render on controls and the icon button has an accessible action',async t=>{
   const w=await openWindow(ui,480,640,true)
   t.after(()=>w.close())
@@ -981,6 +1006,11 @@ async function openControl(t,slug,configure=()=>{}){
     frame=w.step(++now,EV.up,0,x*16,y*16)
   }
   const click=text=>{
+    const target=frame.controls.find(c=>c.name===text)
+    if(target){
+      const [x,y,width,height]=target.rect
+      return point(x+width/2,y+height/2)
+    }
     const run=frame.runs.find(r=>r.text===text)
     assert.ok(run,`missing ${text}`)
     point(run.x+run.w/2,run.y+run.h/2)
@@ -1050,27 +1080,27 @@ test('Wasm / outside clicks dismiss the calendar before the parent dialog',async
   assert.ok(frame.runs.some(r=>r.text==='December 2026'))
   click(4,4)
   assert.ok(!frame.runs.some(r=>r.text==='December 2026'))
-  assert.ok(frame.controls.some(c=>c.name==='×'))
+  assert.ok(frame.controls.some(c=>c.name==='Close'))
   click(4,4)
-  assert.ok(!frame.controls.some(c=>c.name==='×'))
+  assert.ok(!frame.controls.some(c=>c.name==='Close'))
 })
 test('Wasm / month, range and context menu open beside their triggers',async t=>{
   const month=await openControl(t,'monthpicker')
   month.click('December 2026')
-  month.click('›')
+  month.click('Next year')
   month.click('Feb')
   assert.equal(month.frame.snapshot.state.value,'2027-02')
   const range=await openControl(t,'daterange')
   range.click('2026-12-01 – 2026-12-20')
   range.click('10')
   assert.equal(range.frame.snapshot.state.value,'2026-12-01/2026-12-20')
-  range.click('‹')
+  range.click('Previous month')
   range.click('30')
   assert.equal(range.frame.snapshot.state.value,'2026-11-30/2026-12-10')
   const menu=await openControl(t,'contextmenu')
   menu.click('Review draft')
   assert.ok(menu.frame.runs.some(r=>r.text==='Review the draft'))
-  assert.ok(!menu.frame.controls.some(c=>c.name==='×'))
+  assert.ok(!menu.frame.controls.some(c=>c.name==='Close'))
   menu.outside()
   assert.ok(!menu.frame.runs.some(r=>r.text==='Review the draft'))
 })
@@ -1078,14 +1108,14 @@ test('Wasm / date picker browses, cancels and commits a full date',async t=>{
   const picker=await openControl(t,'datepicker')
   const {click}=picker
   click('December 15, 2026')
-  click('›')
+  click('Next month')
   assert.ok(picker.frame.runs.some(r=>r.text==='January 2027'))
   assert.equal(picker.frame.snapshot.state.due,'2026-12-15')
   picker.outside()
   click('December 15, 2026')
-  click('»')
-  click('›')
-  click('›')
+  click('Next year')
+  click('Next month')
+  click('Next month')
   assert.ok(picker.frame.runs.some(r=>r.text==='February 2028'))
   click('29')
   const {frame}=picker
@@ -1127,7 +1157,7 @@ for(const kind of ['dialog','drawer']){
         w.step(time+=10,EV.down,0,x*16,y*16)
         return w.step(time+=10,EV.up,0,x*16,y*16)
       }
-      const close=frame=>frame.controls.find(c=>c.name==='×')
+      const close=frame=>frame.controls.find(c=>c.name==='Close')
       assert.ok(close(click(100,30)))
       const panel=click(kind==='drawer'?width-45:width/2,180)
       assert.ok(close(panel),'blank space inside the panel')
@@ -1204,7 +1234,7 @@ test('Wasm / the drawer backdrop follows the moving edge',async t=>{
   // This point is inside the final drawer but still on the backdrop.
   w.step(76,EV.down,0,420*16,180*16)
   w.step(77,EV.up,0,420*16,180*16)
-  assert.ok(!w.step(1200).controls.some(c=>c.name==='×'))
+  assert.ok(!w.step(1200).controls.some(c=>c.name==='Close'))
 })
 test('Wasm / drawer slides from the right, respects reduced motion and saves a draft',async t=>{
   for(const [width,reduced] of [[800,false],[360,true]]){
@@ -1232,7 +1262,7 @@ test('Wasm / drawer slides from the right, respects reduced motion and saves a d
     pointer(1220,EV.down,x+b/2,y+h/2)
     const saved=pointer(1230,EV.up,x+b/2,y+h/2)
     assert.equal(saved.snapshot.state.project,'Atlas')
-    assert.ok(!saved.controls.some(c=>c.name==='×'))
+    assert.ok(!saved.controls.some(c=>c.name==='Close'))
   }
 })
 for(const key of ['button','slider','chart','table','kanban','console','link','dialog','input','video']){
@@ -1267,10 +1297,10 @@ for(const key of ['button','slider','chart','table','kanban','console','link','d
         }
         const [x,y]=control(frame,'Submit').rect
         assert.ok(x>control(frame,'Cancel').rect[0] && x>330)
-        assert.ok(y>control(frame,'×').rect[1])
-        for(const name of ['×','Cancel','Submit']){
+        assert.ok(y>control(frame,'Close').rect[1])
+        for(const name of ['Close','Cancel','Submit']){
           const result=click(input(),name)
-          assert.ok(!control(result,'×'))
+          assert.ok(!control(result,'Close'))
           assert.equal(result.runs.some(r=>r.text==='Draft submitted'),name==='Submit')
           if(name!=='Submit'){
             input(EV.down,100,30)

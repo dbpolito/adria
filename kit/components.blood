@@ -454,8 +454,8 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
             let shortened=end<label.len()
             v.col(key,ui.Box { w:.Fixed(width),gap:6.0*scale }) { mut v =>
                 if interactive {
-                    v.button_box("copy",if shortened { "Copy all" } else { "Copy" },.Fixed(std.num.min(width,78.0)),.Fixed(28.0),
-                        entry_action(w.theme,13.0,mut v),.Act(i,Action { kind:"copy",name:label.clone() }))
+                    compact_action(mut v,w.theme,"copy",if shortened { "Copy all" } else { "Copy" },std.num.min(width,78.0),28.0,
+                        .Some(.Act(i,Action { kind:"copy",name:label.clone() })))
                 }
                 let preview=if shortened { "${label[0..end]}\n…" } else { label.clone() }
                 v.text_box("preview",preview,.Fixed(width),.Hug,style)

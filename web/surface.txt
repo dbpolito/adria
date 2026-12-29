@@ -65,8 +65,8 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
             v.col("confirm",ui.Box { h:.Fill,pad:ui.Insets.all(12.0),style:v.style(ui.Style { overlay:true,bg:.Some(kit.ink(t.paper)) }) }) { mut v =>
                 v.text("prompt",kit.bound(action.confirm,w.state),kit.font(mut v,14.0,t.text,false))
                 v.row("choices",ui.Box { gap:10.0 }) { mut v =>
-                    kit.toolbar_button(mut v,"cancel","Cancel",false,.Dismiss)
-                    kit.toolbar_button(mut v,"apply","Confirm",true,.Confirm)
+                    kit.toolbar_button(mut v,"cancel","Cancel",false,.Dismiss,t)
+                    kit.toolbar_button(mut v,"apply","Confirm",true,.Confirm,t)
                 }
             }
         }
@@ -244,6 +244,46 @@ priv fn field_hints(w:kit.Widget,n:kit.Node,mut json:std.json.Writer) {
     for child in n.kids { field_hints(w,child,mut json) }
 }
 
+// Host-owned controls cannot run inside an untrusted page. Export only the
+// resolved Kit presentation, never session data or administrative callbacks.
+priv fn host_color(mut json:std.json.Writer,key:str,c:ui.Color) {
+    let r=ui.linear_to_srgb_u8(c.r)
+    let g=ui.linear_to_srgb_u8(c.g)
+    let b=ui.linear_to_srgb_u8(c.b)
+    json.field_str(key,"rgb($r $g $b / ${c.a})")
+}
+
+priv fn host_controls(mut json:std.json.Writer,t:kit.Theme) {
+    json.key("kit")
+    json.begin_object()
+    host_color(mut json,"text",kit.ink(t.text))
+    host_color(mut json,"muted",kit.ink(t.muted))
+    host_color(mut json,"accent",kit.ink(t.accent))
+    host_color(mut json,"mint",kit.ink(kit.tone(t,"mint")))
+    host_color(mut json,"error",kit.ink(kit.tone(t,"rose")))
+    host_color(mut json,"surface",kit.ink(t.surface))
+    host_color(mut json,"line",kit.field_line(t))
+    host_color(mut json,"scrim",kit.scrim(t).bg ?? ui.Color.clear())
+    host_color(mut json,"panel",kit.overlay_card(t,kit.PANEL_RADIUS,true).bg ?? kit.ink(t.surface))
+    host_color(mut json,"bubble",kit.message_surface(t,true).bg ?? kit.ink(t.surface))
+    host_color(mut json,"field",kit.field_surface(t,"").bg ?? kit.ink(t.surface))
+    json.field_str("radius","${kit.CONTROL_RADIUS}px")
+    json.field_str("panel-radius","${kit.PANEL_RADIUS}px")
+    let height=kit.control_height("sm")
+    json.field_str("height","${height}px")
+    for variant in ["primary","outline","filled"] {
+        let n=kit.Node { kind:"button",variant:variant.clone(),color:"ink",size:"sm" }
+        let b=kit.ButtonState { label:"",loading:false,disabled:false,on:false }
+        let paint=kit.button_style(t,n,b,true,.Standalone)
+        host_color(mut json,variant,paint.bg ?? ui.Color.clear())
+        host_color(mut json,"$variant-text",paint.color ?? kit.ink(t.text))
+        host_color(mut json,"$variant-edge",paint.border ?? kit.field_line(t))
+        host_color(mut json,"$variant-hover",paint.hover_bg ?? ui.Color.clear())
+        host_color(mut json,"$variant-pressed",paint.pressed_bg ?? ui.Color.clear())
+    }
+    json.end_object()
+}
+
 @export("read_state")
 pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
     let p = std.hot.box_take<Preview>(id)
@@ -267,6 +307,7 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
         if p.app.resize_hover.is_some() { json.field_bool("corner",true) }
         if group_target(p.app,p.surface.win.hovered()).is_some() { json.field_bool("groupHandle",true) }
         if p.app.light { json.field_bool("light",true) }
+        if p.connected { host_controls(mut json,workspace_theme(p.app)) }
         if p.connected && p.app.selected is .Some(i) {
             let w=p.app.board.widgets[i]
             json.field_str("selected",w.id)

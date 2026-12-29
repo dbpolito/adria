@@ -57,7 +57,8 @@ priv fn records(w: Widget,n: Node,i: u64,current: str,width: f32,live: bool,mut 
                 let dest = if direction == "↑" { std.num.max(1u64,j) - 1 } else { std.num.min(j + 1,positions.len() - 1) }
                 next[j] = positions[dest].clone()
                 next[dest] = positions[j].clone()
-                chip(direction,direction,34.0,w.theme,tone(w.theme,n.color),false,live && j != dest,reordered(i,n,next),mut v)
+                compact_action(mut v,w.theme,direction,if direction=="↑" { "Move up" } else { "Move down" },34.0,30.0,
+                    if live && j!=dest { .Some(reordered(i,n,next)) } else { .None },if direction=="↑" { "arrow-up" } else { "arrow-down" })
             }
         }
     }

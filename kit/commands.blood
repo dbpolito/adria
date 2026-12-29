@@ -22,8 +22,7 @@ pub fn command_palette<Msg:std.Clone>(mut v:ui.View<Msg>,t:Theme,key:str,wallpap
     let max_height=std.num.clamp(v.height()-32.0,1.0,chrome+8.0*COMMAND_HEIGHT)
     let height=std.num.min(max_height,chrome+COMMAND_HEIGHT*std.num.max(1u64,count).to_f32())
     let rect=ui.Rect.new((v.width()-width)*0.5,std.num.max(16.0,(v.height()-max_height)*0.32),width,height)
-    v.rect("scrim",ui.Box { w:.Fill,h:.Fill,style:v.style(ui.Style { overlay:true,blocks_input:false,
-        bg:.Some(ui.Color.from_rgb(0x030413,if t.light { 0.16 } else { 0.34 })) }) })
+    v.rect("scrim",ui.Box { w:.Fill,h:.Fill,style:v.style(scrim(t,false)) })
     let material=frosted_card(mut v,t,"command-material",rect,wallpaper,frost)
     let layer=v.style(ui.Style { overlay:true })
     v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:rect.x,top:rect.y },style:layer }) { mut v =>
@@ -40,22 +39,7 @@ pub fn command_palette<Msg:std.Clone>(mut v:ui.View<Msg>,t:Theme,key:str,wallpap
             v.key(.Up,ui.Mods {},select((active+count-1)%count))
             v.scroll("results",ui.Box { h:.Fill }) { mut v =>
                 for i in 0..count {
-                    let item=items[i]
-                    let hovered=v.hover_within(v.scope_id().child(item.key))
-                    let optical=!wallpaper.is_none()
-                    let style=v.style(row_finish(t,hovered,i==active,optical))
-                    v.row(item.key,ui.Box { h:.Fixed(COMMAND_HEIGHT),style,align:.Center,pad:ui.Insets.xy(12.0,0.0),gap:10.0 }) { mut v =>
-                        if optical { row_glass(mut v,hovered,i==active) }
-                        v.on_click(item.action.clone())
-                        v.describe_click_label(if item.detail.is_empty() { item.label.clone() } else { "${item.label} · ${item.detail}" })
-                        draw_icon("icon",lucide("lucide:${item.icon}"),17.0,ink(if i==active { t.accent } else { t.muted }),mut v)
-                        v.text_box("label",item.label,.Fill,.Fixed(18.0),font(mut v,BODY_SIZE,t.text,i==active))
-                        if !item.detail.is_empty() {
-                            let span=std.num.min(width*0.36,v.measure_text(item.detail,ui.Font.sized(12.0,0))+4.0)
-                            v.text_box("detail",item.detail,.Fixed(span),.Fixed(16.0),font(mut v,12.0,t.muted,false))
-                        }
-                        if i==active { draw_icon("enter",lucide("lucide:corner-down-left"),15.0,ink(t.muted),mut v) }
-                    }
+                    command_item(mut v,t,items[i],width,i==active)
                 }
             }
         }
@@ -77,4 +61,17 @@ pub fn reveal_command<Msg>(mut scene:ui.Scene<Msg>,root:ui.Id,index:u64,now:u64)
     if target==y { return false }
     let _=scene.eph.scroll_by(results,target-y,std.num.max(y,target),now)
     true
+}
+
+priv fn command_item<Msg:std.Clone>(mut v:ui.View<Msg>,t:Theme,item:Command<Msg>,width:f32,active:bool) {
+    let name=if item.detail.is_empty() { item.label.clone() } else { "${item.label} · ${item.detail}" }
+    menu_row(mut v,t,item.key,width-24.0,COMMAND_HEIGHT,active,false,name,.Some(item.action.clone())) { mut v =>
+        draw_icon("icon",lucide("lucide:${item.icon}"),17.0,ink(if active { t.accent } else { t.muted }),mut v)
+        v.text_box("label",item.label,.Fill,.Fixed(18.0),font(mut v,BODY_SIZE,t.text,active))
+        if !item.detail.is_empty() {
+            let span=std.num.min(width*0.36,v.measure_text(item.detail,ui.Font.sized(12.0,0))+4.0)
+            v.text_box("detail",item.detail,.Fixed(span),.Fixed(16.0),font(mut v,12.0,t.muted,false))
+        }
+        if active { draw_icon("enter",lucide("lucide:corner-down-left"),15.0,ink(t.muted),mut v) }
+    }
 }

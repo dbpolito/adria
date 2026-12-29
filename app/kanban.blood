@@ -4,7 +4,7 @@ priv fn lifted_item(w:kit.Widget,i:u64,d:kit.CardDrag,mut v:ui.View<Msg>) {
     v.col("lift",ui.Box { w:.Fixed(d.x+d.width),h:.Fixed(d.y+d.height),align:.End,justify:.End }) { mut v =>
         if d.view.is_empty() { kit.task_card("floating",d.title,d.description,d.width,d.height,w.theme,true,mut v) }
         else {
-            v.col("floating",ui.Box { w:.Fixed(d.width),h:.Fixed(d.height),style:v.style(ui.Style { clip_children:true,bg:.Some(kit.ink(w.theme.surface)) }) }) { mut v =>
+            v.col("floating",ui.Box { w:.Fixed(d.width),h:.Fixed(d.height),style:v.style(kit.sortable_surface(w.theme,false,false,true)) }) { mut v =>
                 render(w,d.view[0],i,"view",d.width,1.0,false,mut v)
             }
         }

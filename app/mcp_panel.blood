@@ -1,111 +1,112 @@
 namespace adria
 
-priv fn mcp_label(mut v:ui.View<Msg>,key:str,text:str) {
-    v.text_box(key,text,.Fill,.Hug,kit.font(mut v,13.0,kit.MUTED,false))
+priv fn mcp_label(t:kit.Theme,mut v:ui.View<Msg>,key:str,text:str) {
+    v.text_box(key,text,.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
 }
 
-priv fn mcp_field(mut v:ui.View<Msg>,id:str,hint:str,value:str) {
+priv fn mcp_field(t:kit.Theme,mut v:ui.View<Msg>,id:str,hint:str,value:str) {
     let name = id.clone()
-    kit.text_entry(mut v,kit.Theme {},id,hint,value,ui.FieldSpec { h:.Fixed(40.0) },{ move text => .Mcp(name.clone(),move text) })
+    kit.text_entry(mut v,t,id,hint,value,ui.FieldSpec { h:.Fixed(40.0) },{ move text => .Mcp(name.clone(),move text) })
 }
 
 priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
+    let t=workspace_theme(s)
     let p = s.mcp
-    let shade = v.style(ui.Style { overlay:true,bg:.Some(ui.Color.from_rgb(0x040713,0.68)) })
+    let shade = v.style(kit.scrim(t))
     v.col("mcp-overlay",ui.Box { style:shade,h:.Fill,justify:.Center,align:.Center }) { mut v =>
         v.key(.Escape,ui.Mods {},.Back)
-        let panel = v.style(ui.Style { fade_enter:true,enter_dy:8.0,pad:ui.Insets.all(20.0),..kit.overlay_card(kit.Theme {},kit.PANEL_RADIUS,s.quad_frost) })
+        let panel = v.style(ui.Style { fade_enter:true,enter_dy:8.0,pad:ui.Insets.all(20.0),..kit.overlay_card(t,kit.PANEL_RADIUS,s.quad_frost) })
         v.col("servers",ui.Box { w:.Fixed(std.num.min(670.0,width-32.0)),h:.Fixed(std.num.min(height-48.0,570.0)),gap:14.0,style:panel }) { mut v =>
             v.row("heading",ui.Box { align:.Center,gap:10.0 }) { mut v =>
                 if p.view != "list" {
-                    kit.toolbar_button(mut v,"back","←",false,.Back)
+                    kit.compact_action(mut v,t,"back","Back",30.0,30.0,.Some(.Back),"arrow-left")
                     icon_hint(mut v,"back","Back")
                 }
                 let title = if p.view == "list" { "MCP servers" } else if p.view == "new" { "Add MCP server" }
                     else if p.view == "apps" { "Choose an app" } else if p.view == "restrict" { "Select apps for ${p.form.name}" } else { p.form.name.clone() }
-                v.text_box("title",title,.Fill,.Hug,kit.font(mut v,20.0,kit.INK,true))
-                if p.view == "list" && p.form.op.is_empty() { kit.toolbar_button(mut v,"add","+  Add server",true,.Mcp("new","")) }
-                kit.toolbar_button(mut v,"close","×",false,.Mcp("close",""))
+                v.text_box("title",title,.Fill,.Hug,kit.font(mut v,20.0,t.text,true))
+                if p.view == "list" && p.form.op.is_empty() { kit.toolbar_button(mut v,"add","+  Add server",true,.Mcp("new",""),t) }
+                kit.compact_action(mut v,t,"close","Close",30.0,30.0,.Some(.Mcp("close","")),"x")
                 icon_hint(mut v,"close","Close")
             }
             if !p.notice.is_empty() {
-                v.text_box("notice",p.notice,.Fill,.Hug,kit.font(mut v,13.0,if p.error { kit.AMBER } else { kit.MINT },true))
+                v.text_box("notice",p.notice,.Fill,.Hug,kit.font(mut v,13.0,if p.error { kit.tone(t,"amber") } else { kit.tone(t,"mint") },true))
             }
             if !p.form.op.is_empty() {
                 v.space()
                 let busy = if p.form.op == "login" { "Complete sign-in in your browser, then return to Adria." }
                     else if p.form.op == "connect" { "Connecting and discovering tools…" } else { "Updating servers…" }
-                mcp_label(mut v,"busy",busy)
-                kit.toolbar_button(mut v,"cancel","Cancel",false,.Back)
+                mcp_label(t,mut v,"busy",busy)
+                kit.toolbar_button(mut v,"cancel","Cancel",false,.Back,t)
                 v.space()
             } else if p.view == "list" {
                 v.row("jobs",ui.Box { gap:8.0,align:.Center }) { mut v =>
-                    kit.toolbar_button(mut v,"pause",if s.jobs_paused { "Resume background" } else { "Pause background" },false,.Mcp("pause",""))
-                    kit.toolbar_button(mut v,"alerts",if s.desktop_alerts { "Desktop alerts: on" } else { "Desktop alerts: off" },s.desktop_alerts,.Mcp("alerts",""))
+                    kit.toolbar_button(mut v,"pause",if s.jobs_paused { "Resume background" } else { "Pause background" },false,.Mcp("pause",""),t)
+                    kit.toolbar_button(mut v,"alerts",if s.desktop_alerts { "Desktop alerts: on" } else { "Desktop alerts: off" },s.desktop_alerts,.Mcp("alerts",""),t)
                 }
-                if !s.job_status.is_empty() { mcp_label(mut v,"job-status",s.job_status) }
-                if s.connected { kit.toolbar_button(mut v,"pair","Copy pairing link",false,.Mcp("pair","")) }
-                mcp_label(mut v,"alert-info","Desktop alerts can show app messages on your lock screen.")
-                mcp_label(mut v,"scope",if s.save_path.is_empty() { "Connections for this canvas" } else { "Connections for ${s.save_path}" })
+                if !s.job_status.is_empty() { mcp_label(t,mut v,"job-status",s.job_status) }
+                if s.connected { kit.toolbar_button(mut v,"pair","Copy pairing link",false,.Mcp("pair",""),t) }
+                mcp_label(t,mut v,"alert-info","Desktop alerts can show app messages on your lock screen.")
+                mcp_label(t,mut v,"scope",if s.save_path.is_empty() { "Connections for this canvas" } else { "Connections for ${s.save_path}" })
                 v.scroll("list",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
                     if !s.job_log.is_empty() {
-                        v.text("recent","Recent background checks",kit.font(mut v,14.0,kit.INK,true))
-                        for i in 0..s.job_log.len() { mcp_label(mut v,"job-$i",s.job_log[s.job_log.len()-1-i]) }
+                        v.text("recent","Recent background checks",kit.font(mut v,14.0,t.text,true))
+                        for i in 0..s.job_log.len() { mcp_label(t,mut v,"job-$i",s.job_log[s.job_log.len()-1-i]) }
                     }
                     if p.report.rows.is_empty() {
-                        v.text("empty","No servers configured",kit.font(mut v,16.0,kit.INK,true))
-                        mcp_label(mut v,"intro",if s.connected { "Add a remote MCP URL or configure a local command on the server." } else { "Add a remote MCP URL or a local command, then connect to discover tools." })
+                        v.text("empty","No servers configured",kit.font(mut v,16.0,t.text,true))
+                        mcp_label(t,mut v,"intro",if s.connected { "Add a remote MCP URL or configure a local command on the server." } else { "Add a remote MCP URL or a local command, then connect to discover tools." })
                     }
                     for server in p.report.rows {
-                        let box = v.style(ui.Style { pad:ui.Insets.all(12.0),..kit.surface(kit.Theme {},10.0) })
+                        let box = v.style(ui.Style { pad:ui.Insets.all(12.0),..kit.surface(t,10.0) })
                         v.row("server-${server.name}",ui.Box { align:.Center,gap:10.0,style:box }) { mut v =>
                             v.col("info",ui.Box { w:.Fill,gap:4.0 }) { mut v =>
-                                v.text_box("name",server.name,.Fill,.Hug,kit.font(mut v,15.0,kit.INK,true))
+                                v.text_box("name",server.name,.Fill,.Hug,kit.font(mut v,15.0,t.text,true))
                                 let access = if server.access == "all" { "All apps" } else if server.access == "selected" { "${server.selected.len()} selected" } else { "Custom grants" }
-                                mcp_label(mut v,"target","${server.kind} · ${server.target} · $access")
+                                mcp_label(t,mut v,"target","${server.kind} · ${server.target} · $access")
                             }
                             let status = if server.disabled { "Disabled" } else if server.signed { "Signed in" } else { "Enabled" }
-                            v.text("status",status,kit.font(mut v,12.0,if server.disabled { kit.MUTED } else { kit.MINT },true))
-                            kit.toolbar_button(mut v,"manage","Manage  →",false,.Mcp("detail",server.name.clone()))
+                            v.text("status",status,kit.font(mut v,12.0,if server.disabled { t.muted } else { kit.tone(t,"mint") },true))
+                            kit.toolbar_button(mut v,"manage","Manage  →",false,.Mcp("detail",server.name.clone()),t)
                         }
                     }
                 }
-                mcp_label(mut v,"policy","New servers allow all apps by default. Writes require confirmation.")
+                mcp_label(t,mut v,"policy","New servers allow all apps by default. Writes require confirmation.")
             } else if p.view == "new" {
                 let remote = p.form.kind == "remote"
                 v.scroll("new",ui.Box { h:.Fill,gap:12.0 }) { mut v =>
                     v.row("type",ui.Box { gap:8.0 }) { mut v =>
-                        kit.toolbar_button(mut v,"remote","Remote HTTP",remote,.Mcp("kind","remote"))
-                        if !s.connected { kit.toolbar_button(mut v,"local","Local stdio",!remote,.Mcp("kind","local")) }
+                        kit.toolbar_button(mut v,"remote","Remote HTTP",remote,.Mcp("kind","remote"),t)
+                        if !s.connected { kit.toolbar_button(mut v,"local","Local stdio",!remote,.Mcp("kind","local"),t) }
                     }
-                    mcp_label(mut v,"alias","Server name · used in tools.<name>")
-                    mcp_field(mut v,"name","e.g. linear",p.form.name)
+                    mcp_label(t,mut v,"alias","Server name · used in tools.<name>")
+                    mcp_field(t,mut v,"name","e.g. linear",p.form.name)
                     if remote {
-                        mcp_label(mut v,"url","Streamable HTTP endpoint")
-                        mcp_field(mut v,"address","https://mcp.linear.app/mcp",p.form.address)
-                        mcp_label(mut v,"oauth","OAuth client ID · optional for automatic registration")
-                        mcp_field(mut v,"client","Leave blank for automatic registration",p.form.client)
+                        mcp_label(t,mut v,"url","Streamable HTTP endpoint")
+                        mcp_field(t,mut v,"address","https://mcp.linear.app/mcp",p.form.address)
+                        mcp_label(t,mut v,"oauth","OAuth client ID · optional for automatic registration")
+                        mcp_field(t,mut v,"client","Leave blank for automatic registration",p.form.client)
                     } else {
-                        mcp_label(mut v,"command","Command and arguments · use a JSON array for paths with spaces")
-                        mcp_field(mut v,"address","github-mcp-server stdio",p.form.address)
-                        mcp_label(mut v,"trust","Only run commands you trust. Local servers run with your account’s permissions.")
+                        mcp_label(t,mut v,"command","Command and arguments · use a JSON array for paths with spaces")
+                        mcp_field(t,mut v,"address","github-mcp-server stdio",p.form.address)
+                        mcp_label(t,mut v,"trust","Only run commands you trust. Local servers run with your account’s permissions.")
                     }
-                    mcp_access(mut v,p.form.access,0)
-                    mcp_label(mut v,"secrets","Do not paste tokens or passwords here. These settings are stored as plain text.")
+                    mcp_access(t,mut v,p.form.access,0)
+                    mcp_label(t,mut v,"secrets","Do not paste tokens or passwords here. These settings are stored as plain text.")
                 }
-                kit.toolbar_button(mut v,"save","Add server",true,.Mcp("add",""))
+                kit.toolbar_button(mut v,"save","Add server",true,.Mcp("add",""),t)
             } else if p.view == "restrict" {
-                mcp_label(mut v,"scope","Only selected apps can use this server. Leave all unchecked to block access.")
+                mcp_label(t,mut v,"scope","Only selected apps can use this server. Leave all unchecked to block access.")
                 v.scroll("selection",ui.Box { h:.Fill,gap:8.0 }) { mut v =>
                     for w in s.board.widgets {
                         if named_page_program(w.program) {
                             let enabled = p.form.selected.contains(w.id)
                             let mark = if enabled { "✓" } else { "○" }
-                            kit.toolbar_button(mut v,"toggle-${w.id}","$mark  ${w.title}  ·  ${w.id}",enabled,.Mcp("toggle",w.id.clone()))
+                            kit.toolbar_button(mut v,"toggle-${w.id}","$mark  ${w.title}  ·  ${w.id}",enabled,.Mcp("toggle",w.id.clone()),t)
                         }
                     }
                 }
-                kit.toolbar_button(mut v,"save","Save selection (${p.form.selected.len()})",true,.Mcp("scope",""))
+                kit.toolbar_button(mut v,"save","Save selection (${p.form.selected.len()})",true,.Mcp("scope",""),t)
             } else if p.view == "apps" {
                 v.scroll("apps",ui.Box { h:.Fill,gap:8.0 }) { mut v =>
                     for w in s.board.widgets {
@@ -114,69 +115,69 @@ priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
                             if server.name == p.form.name && server.access == "selected" { allowed = server.selected.contains(w.id) }
                         }
                         if allowed && named_page_program(w.program) {
-                            kit.toolbar_button(mut v,"app-${w.id}","${w.title}  ·  ${w.id}",p.form.app == w.id,.Mcp("app",w.id.clone()))
+                            kit.toolbar_button(mut v,"app-${w.id}","${w.title}  ·  ${w.id}",p.form.app == w.id,.Mcp("app",w.id.clone()),t)
                         }
                     }
                 }
             } else if p.view == "remove" {
-                mcp_label(mut v,"confirm","Remove this server, its local sign-in and all app permissions?")
-                kit.toolbar_button(mut v,"remove","Remove server",true,.Mcp("delete",""))
-                kit.toolbar_button(mut v,"cancel","Cancel",false,.Back)
+                mcp_label(t,mut v,"confirm","Remove this server, its local sign-in and all app permissions?")
+                kit.toolbar_button(mut v,"remove","Remove server",true,.Mcp("delete",""),t)
+                kit.toolbar_button(mut v,"cancel","Cancel",false,.Back,t)
             } else {
                 for server in p.report.rows {
-                    if server.name == p.form.name { mcp_detail(p,server,mut v) }
+                    if server.name == p.form.name { mcp_detail(t,p,server,mut v) }
                 }
             }
         }
     }
 }
 
-priv fn mcp_access(mut v:ui.View<Msg>,access:str,count:u64) {
+priv fn mcp_access(t:kit.Theme,mut v:ui.View<Msg>,access:str,count:u64) {
     v.row("access",ui.Box { gap:8.0,align:.Center }) { mut v =>
-        mcp_label(mut v,"label",if access == "custom" { "Access · custom grants" } else { "App access" })
-        kit.toolbar_button(mut v,"all","All apps",access == "all",.Mcp("access","all"))
-        kit.toolbar_button(mut v,"selected",if count>0 { "Selected apps ($count)" } else { "Selected apps" },access == "selected",.Mcp("access","selected"))
+        mcp_label(t,mut v,"label",if access == "custom" { "Access · custom grants" } else { "App access" })
+        kit.toolbar_button(mut v,"all","All apps",access == "all",.Mcp("access","all"),t)
+        kit.toolbar_button(mut v,"selected",if count>0 { "Selected apps ($count)" } else { "Selected apps" },access == "selected",.Mcp("access","selected"),t)
     }
 }
 
-priv fn mcp_detail(p:McpPanel,server:McpServer,mut v:ui.View<Msg>) {
-    mcp_label(mut v,"endpoint","${server.kind} · ${server.target}")
+priv fn mcp_detail(t:kit.Theme,p:McpPanel,server:McpServer,mut v:ui.View<Msg>) {
+    mcp_label(t,mut v,"endpoint","${server.kind} · ${server.target}")
     v.row("actions",ui.Box { gap:8.0,align:.Center }) { mut v =>
         if !server.disabled {
-            kit.toolbar_button(mut v,"connect","Connect",true,.Mcp("connect",""))
-            if server.oauth && !server.signed { kit.toolbar_button(mut v,"login","Sign in",false,.Mcp("login","")) }
+            kit.toolbar_button(mut v,"connect","Connect",true,.Mcp("connect",""),t)
+            if server.oauth && !server.signed { kit.toolbar_button(mut v,"login","Sign in",false,.Mcp("login",""),t) }
         }
-        if server.signed { kit.toolbar_button(mut v,"logout","Sign out",false,.Mcp("logout","")) }
+        if server.signed { kit.toolbar_button(mut v,"logout","Sign out",false,.Mcp("logout",""),t) }
         v.space()
-        if server.disabled { kit.toolbar_button(mut v,"enable","Enable",false,.Mcp("enable","")) }
-        else { kit.toolbar_button(mut v,"disable","Disable",false,.Mcp("disable","")) }
-        kit.toolbar_button(mut v,"remove","Remove",false,.Mcp("remove",""))
+        if server.disabled { kit.toolbar_button(mut v,"enable","Enable",false,.Mcp("enable",""),t) }
+        else { kit.toolbar_button(mut v,"disable","Disable",false,.Mcp("disable",""),t) }
+        kit.toolbar_button(mut v,"remove","Remove",false,.Mcp("remove",""),t)
     }
-    mcp_access(mut v,server.access,server.selected.len())
-    if server.disabled { mcp_label(mut v,"disabled","Disabled. App permissions are retained until you remove the server."); return }
-    if server.access == "selected" && server.selected.is_empty() { mcp_label(mut v,"blocked","No apps have access. Choose Selected apps to edit the list."); return }
-    if p.report.tools.is_empty() { mcp_label(mut v,"intro","Connect to discover available tools and manage app permissions."); return }
+    mcp_access(t,mut v,server.access,server.selected.len())
+    if server.disabled { mcp_label(t,mut v,"disabled","Disabled. App permissions are retained until you remove the server."); return }
+    if server.access == "selected" && server.selected.is_empty() { mcp_label(t,mut v,"blocked","No apps have access. Choose Selected apps to edit the list."); return }
+    if p.report.tools.is_empty() { mcp_label(t,mut v,"intro","Connect to discover available tools and manage app permissions."); return }
     v.row("application",ui.Box { align:.Center,gap:10.0 }) { mut v =>
-        kit.toolbar_button(mut v,"pick",if p.form.app.is_empty() { "Customize per app" } else { "App: ${p.form.app}" },false,.Mcp("apps",""))
-        mcp_field(mut v,"filter","Filter tools…",p.search)
+        kit.toolbar_button(mut v,"pick",if p.form.app.is_empty() { "Customize per app" } else { "App: ${p.form.app}" },false,.Mcp("apps",""),t)
+        mcp_field(t,mut v,"filter","Filter tools…",p.search)
     }
-    mcp_label(mut v,"help","Read allows automatic queries. Write requires a confirmed click, submit or card move.")
+    mcp_label(t,mut v,"help","Read allows automatic queries. Write requires a confirmed click, submit or card move.")
     v.scroll("tools",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
         for tool in p.report.tools {
             if !std.text.lower(tool).contains(std.text.lower(p.search)) { continue }
             v.row("tool-$tool",ui.Box { align:.Center,gap:6.0 }) { mut v =>
-                v.text_box("name",tool,.Fill,.Hug,kit.font(mut v,13.0,kit.INK,true))
+                v.text_box("name",tool,.Fill,.Hug,kit.font(mut v,13.0,t.text,true))
                 if !p.form.app.is_empty() {
                     let explicit_read = p.report.grants.contains("${p.form.app}:read:${server.name}.$tool")
                     let explicit_write = p.report.grants.contains("${p.form.app}:write:${server.name}.$tool")
                     let inherit = !explicit_read && !explicit_write && !p.report.grants.contains("${p.form.app}:off:${server.name}.$tool")
                     let read = explicit_read || (inherit && server.read.contains(tool))
                     let write = explicit_write || (inherit && server.write.contains(tool))
-                    kit.toolbar_button(mut v,"off","Off",!read && !write,.Mcp("off",tool.clone()))
-                    kit.toolbar_button(mut v,"read","Read",read,.Mcp("read",tool.clone()))
-                    kit.toolbar_button(mut v,"write","Write",write,.Mcp("write",tool.clone()))
+                    kit.toolbar_button(mut v,"off","Off",!read && !write,.Mcp("off",tool.clone()),t)
+                    kit.toolbar_button(mut v,"read","Read",read,.Mcp("read",tool.clone()),t)
+                    kit.toolbar_button(mut v,"write","Write",write,.Mcp("write",tool.clone()),t)
                 } else if server.read.contains(tool) || server.write.contains(tool) {
-                    v.text("default",if server.read.contains(tool) { "Read" } else { "Write" },kit.font(mut v,12.0,kit.MUTED,true))
+                    v.text("default",if server.read.contains(tool) { "Read" } else { "Write" },kit.font(mut v,12.0,t.muted,true))
                 }
             }
         }

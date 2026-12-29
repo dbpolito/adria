@@ -4,26 +4,45 @@ pub fn set_value(i: u64, name: str, value: i64) -> Msg {
     .Act(i, Action { kind: "set", name: name.clone(), amount: value })
 }
 
-priv fn chip(key: str, text: str, width: f32, t:Theme,color: u32, active: bool, live: bool, move msg: Msg, mut v: ui.View<Msg>,icon:str = "") {
-    let st = v.style(control(surface_tint(t,color),active))
-    v.row(key,ui.Box { w: .Fixed(width), style: st,align:.Center,gap:5.0 }) { mut v =>
-        if live && has_glass(v) { glaze(mut v,.Neutral) }
-        if live { v.on_click(move msg) }
-        draw_icon("icon",icon,15.0,ink(color),mut v)
-        v.text_box("label",text,.Fill,.Hug,centered(mut v,13.0,color))
+priv fn choice_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,width:f32,color:u32,active:bool,
+    move action:Option<Msg>,icon:str,tab:bool) {
+    let live=action.is_some()
+    let height=30.0f32
+    let (paint,finish)=ghost_action(t,"button",live,live && v.hover_within(v.scope_id().child(key)),active && !tab)
+    paint.pad=ui.Insets.all(0.0)
+    let box=ui.Box { w:.Fixed(width),h:.Fixed(height) }
+    button_frame(mut v,key,t,box,paint,finish,move action,label,.Some(ui.Size { w:width,h:height }),false) { mut v =>
+        v.col("content",ui.Box { h:.Fill }) { mut v =>
+            v.row("title",ui.Box { h:.Fill,align:.Center,gap:5.0 }) { mut v =>
+                draw_icon("icon",icon,15.0,ink(color),mut v)
+                v.text_box("name",label,.Fill,.Hug,centered(mut v,CAPTION_SIZE,color))
+            }
+            if tab {
+                v.rect("line",ui.Box { h:.Fixed(2.0),style:v.style(ui.Style {
+                    bg:.Some(ui.Color.from_rgb(surface_tint(t,color),if active { 1.0 } else { 0.12 })) }) })
+            }
+        }
+    }
+}
+
+@inline
+pub fn disclosure_row<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,open:bool,move action:Option<Msg>,
+    width:ui.Sizing,scale:f32,compact:bool,body:|mut ui.View<Msg>| -> ()) {
+    let hovered=action.is_some() && v.hover_within(v.scope_id().child(key))
+    let optical=hovered && has_glass(v)
+    v.row(key,ui.Box { w:width,align:.Center,gap:8.0 * scale,
+        pad:if compact { ui.Insets.xy(4.0,6.0) } else { ui.Insets.xy(8.0 * scale,14.0 * scale) },
+        style:v.style(row_finish(t,hovered,false,optical)) }) { mut v =>
+        if optical { row_glass(mut v,hovered,false) }
+        if move action is .Some(msg) { v.on_click(move msg) }
+        body(mut v)
+        draw_icon("arrow",lucide(if open { "lucide:chevron-down" } else { "lucide:chevron-right" }),16.0*scale,ink(t.muted),mut v)
     }
 }
 
 priv fn disclosure(w: Widget,n: Node,i: u64,label: str,width: f32,scale: f32,open: bool,live: bool,mut v: ui.View<Msg>) {
-    let color = tone(w.theme,n.color)
-    let hovered=live && v.hover_within(v.scope_id().child("header"))
-    let optical=hovered && has_glass(v)
-    v.row("header",ui.Box { w:.Fixed(width),align:.Center,gap:10.0 * scale,
-        pad:ui.Insets.xy(8.0 * scale,14.0 * scale),style:v.style(row_finish(w.theme,hovered,false,optical)) }) { mut v =>
-        if optical { row_glass(mut v,hovered,false) }
-        if live { v.on_click(.Act(i,flip(n.bind))) }
-        v.text_box("label",label,.Fill,.Hug,font(mut v,14.0 * scale,color,true))
-        mark(if open { "chevron.up" } else { "chevron.down" },16.0 * scale,ink(w.theme.muted),mut v)
+    disclosure_row(mut v,w.theme,"header",open,if live { .Some(.Act(i,flip(n.bind))) } else { .None },.Fixed(width),scale,false) { mut v =>
+        v.text_box("label",label,.Fill,.Hug,font(mut v,14.0 * scale,tone(w.theme,n.color),true))
     }
 }
 
@@ -66,17 +85,8 @@ priv fn option_grid(w: Widget, n: Node, i: u64, key: str, name: str, width: f32,
                     let color = if selected == j { tone(w.theme,n.color) } else { w.theme.muted }
                     let icon = tab_icon(n,j)
                     let title = tab_label(w,n,j,icon)
-                    if n.kind == "tabs" {
-                        let tint=surface_tint(w.theme,color)
-                        v.col("choice-$j",ui.Box { w:.Fixed(cell),gap:8.0,style:v.style(ui.Style { radius:6.0,hover_bg:.Some(ui.Color.from_rgb(tint,0.06)) }) }) { mut v =>
-                            if live { v.on_click(move msg) }
-                            v.row("title",ui.Box { align:.Center,gap:5.0 }) { mut v =>
-                                draw_icon("icon",icon,15.0,ink(color),mut v)
-                                v.text_box("name",title,.Fill,.Hug,centered(mut v,13.0,color))
-                            }
-                            v.rect("line",ui.Box { h:.Fixed(2.0),style:v.style(ui.Style { bg:.Some(ui.Color.from_rgb(tint,if selected == j { 1.0 } else { 0.12 })) }) })
-                        }
-                    } else { chip("choice-$j",title,cell,w.theme,color,selected == j,live,move msg,mut v,icon) }
+                    choice_action(mut v,w.theme,"choice-$j",title,cell,color,selected==j,
+                        if live { .Some(move msg) } else { .None },icon,n.kind=="tabs")
                 }
             }
         }
@@ -125,11 +135,7 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
         if virtual_item && k=="card" && !n.selected && n.variant=="surface" {
             // A sortable card owns its hover treatment, while the parent
             // lane continues to handle the whole drag and release gesture.
-            let hover=v.hover_within(v.scope_id().child(key))
-            paint.radius=12.0
-            paint.border_w=if hover { 2.0 } else { 1.0 }
-            paint.border=.Some(if hover { ink(w.theme.accent) } else { ui.Color.from_rgb(w.theme.text,0.15) })
-            paint.bg=.Some(ui.Color.from_rgb(if hover { w.theme.elevated } else { w.theme.surface },if optical { 0.62 } else { 0.94 }))
+            paint=sortable_surface(w.theme,optical,v.hover_within(v.scope_id().child(key)),false)
         }
         let st=v.style(paint)
         card_frame(mut v,key,ui.Box { w: .Fixed(width),pad:ui.Insets.all(pad),gap:n.gap * scale,style:st },optical) { mut v =>
@@ -200,19 +206,27 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
         let side = std.num.min(width * 0.24,44.0)
         let pager = k == "pagination"
         v.row(key,ui.Box { w: .Fixed(width),align:.Center }) { mut v =>
-            chip("down",if pager { "‹" } else { "−" },side,w.theme,color,false,live,control_value(i,n,std.num.clamp(value - n.step,n.min,n.max)),mut v)
+            let down:Option<Msg>=if live && value>n.min { .Some(control_value(i,n,std.num.clamp(value - n.step,n.min,n.max))) } else { .None }
+            if pager { page_action(mut v,w.theme,"down",true,side,32.0,move down) }
+            else { compact_action(mut v,w.theme,"down","Decrease",side,32.0,move down,"minus") }
             v.text_box("value",if pager { "Page $value / ${n.max}" } else { "$label  $value" },.Fill,.Hug,centered(mut v,14.0,color))
-            chip("up",if pager { "›" } else { "+" },side,w.theme,color,false,live,control_value(i,n,std.num.clamp(value + n.step,n.min,n.max)),mut v)
+            let up:Option<Msg>=if live && value<n.max { .Some(control_value(i,n,std.num.clamp(value + n.step,n.min,n.max))) } else { .None }
+            if pager { page_action(mut v,w.theme,"up",false,side,32.0,move up) }
+            else { compact_action(mut v,w.theme,"up","Increase",side,32.0,move up,"plus") }
         }
     } else if k == "rating" {
         let side = std.num.min(32.0 * scale,width / 5.0)
         v.row(key,ui.Box { w:.Fixed(width) }) { mut v =>
             for j in 1..6u64 {
                 let active = value >= j.to_i64()
-                let st = v.style(ui.Style { radius:5.0,hover_bg:.Some(ui.Color.from_rgb(tint,0.08)) })
-                v.col("star-$j",ui.Box { w:.Fixed(side),h:.Fixed(side),align:.Center,justify:.Center,style:st }) { mut v =>
-                    if live { v.on_click(control_value(i,n,j.to_i64())) }
-                    mark(if active { "star.fill" } else { "star" },side * 0.65,ink(if active { color } else { MUTED }),mut v)
+                let id="star-$j"
+                let (paint,finish)=ghost_action(w.theme,"button",live,live && v.hover_within(v.scope_id().child(id)))
+                paint.pad=ui.Insets.all(0.0)
+                button_frame(mut v,id,w.theme,ui.Box { w:.Fixed(side),h:.Fixed(side) },paint,finish,
+                    if live { .Some(control_value(i,n,j.to_i64())) } else { .None },"$j of 5",.Some(ui.Size { w:side,h:side }),false) { mut v =>
+                    v.col("content",ui.Box { h:.Fill,align:.Center,justify:.Center }) { mut v =>
+                        mark(if active { "star.fill" } else { "star" },side * 0.65,ink(if active { color } else { MUTED }),mut v)
+                    }
                 }
             }
         }
@@ -325,13 +339,13 @@ priv fn calendar(n: Node,i: u64,value: i64,width: f32,key: str,live: bool,color:
         let picker = is_date_picker(n.kind)
         v.row("month",ui.Box { align:.Center }) { mut v =>
             if picker {
-                nav_action(mut v,t,"prev-year","«",.Picker(.Browse(-12)))
-                nav_action(mut v,t,"prev","‹",.Picker(.Browse(-1)))
+                compact_action(mut v,t,"prev-year","Previous year",28.0,28.0,.Some(.Picker(.Browse(-12))),"chevrons-left")
+                compact_action(mut v,t,"prev","Previous month",28.0,28.0,.Some(.Picker(.Browse(-1))),"chevron-left")
             }
             v.text_box("name","${month_name(n.month)} ${n.year}",.Fill,.Hug,centered(mut v,15.0,color))
             if picker {
-                nav_action(mut v,t,"next","›",.Picker(.Browse(1)))
-                nav_action(mut v,t,"next-year","»",.Picker(.Browse(12)))
+                compact_action(mut v,t,"next","Next month",28.0,28.0,.Some(.Picker(.Browse(1))),"chevron-right")
+                compact_action(mut v,t,"next-year","Next year",28.0,28.0,.Some(.Picker(.Browse(12))),"chevrons-right")
             }
         }
         v.row("week",ui.Box { gap:2.0 }) { mut v =>
@@ -357,12 +371,8 @@ priv fn calendar(n: Node,i: u64,value: i64,width: f32,key: str,live: bool,color:
                     let active = value == day.to_i64() || date == range_end
                     let between = date > range_start && date < range_end
                     let tint = if (active || between) && n.color == "ink" { t.accent } else { color }
-                    let st = v.style(ui.Style { radius:6.0,bg:.Some(ui.Color.from_rgb(tint,if active { 0.16 } else if between { 0.06 } else { 0.0 })),
-                        hover_bg:.Some(ui.Color.from_rgb(surface_tint(t,tint),if active { 0.2 } else { 0.07 })) })
-                    v.col("d$day",ui.Box { w:.Fixed(cell),h:.Fixed(30.0),style:st,justify:.Center }) { mut v =>
-                        if live { v.on_click(move msg) }
-                        v.text_box("label","$day",.Fill,.Hug,centered(mut v,13.0,if between { color } else { tint }))
-                    }
+                    compact_action(mut v,t,"d$day","$day",cell,30.0,if live { .Some(move msg) } else { .None },
+                        "",active,false,.Some(if between { color } else { tint }),between)
                 }
             }
         }

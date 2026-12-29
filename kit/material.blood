@@ -1,5 +1,19 @@
 namespace kit
 
+pub fn scrim(t:Theme,modal:bool=true,reveal:f32=1.0) -> ui.Style {
+    let opacity=if modal { if t.light { 0.32 } else { 0.62 } } else if t.light { 0.16 } else { 0.34 }
+    ui.Style { overlay:true,blocks_input:modal,bg:.Some(ui.Color.from_rgb(0x030413,opacity*reveal)) }
+}
+
+pub fn panel_shadow(material:ui.Style) -> ui.Style {
+    ui.Style { shadow_blur:16.0,shadow_dy:5.0,shadow_alpha:0.22,..material }
+}
+
+pub fn toast_box<Msg>(mut v:ui.View<Msg>,t:Theme,width:f32) -> ui.Box {
+    ui.Box { w:.Fixed(std.num.min(width-36.0,360.0)),gap:10.0,align:.Center,
+        pad:ui.Insets.xy(12.0,8.0),style:v.style(panel_shadow(overlay_card(t,CONTROL_RADIUS,false))) }
+}
+
 // Opt in per view. A scoped Kit render inherits the same declaration as its
 // parent, including this decorative image. Standalone Kit users stay flat.
 pub fn backdrop<Msg>(mut v:ui.View<Msg>,image:ui.ImageId,width:f32,height:f32,theme:u64=0) {
@@ -23,6 +37,19 @@ priv fn has_backdrop<Msg>(v:ui.View<Msg>) -> bool {
     true
 }
 
+// Browser reflections sit below the overlay canvas. An opaque panel on
+// that canvas needs Kit's painted fallback; native can sample inside it.
+priv fn can_reflect<Msg>(v:ui.View<Msg>) -> bool {
+    if !has_backdrop(v) { return false }
+    if std.os.target() is .Wasm {
+        for node in v.open {
+            let style=v.decl.styles[v.decl.style[node.to_u64()].to_u64()]
+            if style.bg is .Some(bg) && bg.a>=1.0 { return false }
+        }
+    }
+    true
+}
+
 pub fn has_glass<Msg>(v:ui.View<Msg>) -> bool {
     if !has_backdrop(v) { return false }
     // The wallpaper sits below the base layer. A modal or popover must
@@ -38,7 +65,7 @@ pub fn has_glass<Msg>(v:ui.View<Msg>) -> bool {
 // inside it so the wallpaper shadow cannot fill the rounded corners.
 priv fn control_pane<Msg>(mut v:ui.View<Msg>,finish:Finish,width:f32,height:f32) {
     control_glass(mut v,finish)
-    if !has_glass(v) && !(std.os.target() is .Wasm) {
+    if !has_glass(v) && !(std.os.target() is .Wasm) && has_backdrop(v) {
         let image=v.decl.images[0].image
         v.image_styled("reflection",ui.Size { w:width,h:height },image,v.style(ui.Style { blocks_input:false }))
         v.decorative()

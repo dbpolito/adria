@@ -113,16 +113,11 @@ priv fn entry(w:Widget,n:Node,i:u64,current:str,hint:str,value:i64,width:f32,err
         if clear && !current.is_empty() {
             let msg = if n.change is .Some(after) { Msg.Change(i,n.text.clone(),"",after.clone()) }
                 else { Msg.Input(i,n.text.clone(),"") }
-            v.button_box("clear","×",.Fixed(26.0),.Fixed(26.0),entry_action(w.theme,17.0,mut v),move msg)
+            compact_action(mut v,w.theme,"clear","Clear",26.0,26.0,.Some(move msg),"x")
         }
         if n.copyable && !current.is_empty() {
-            v.button_box("copy","Copy",.Fixed(48.0),.Fixed(26.0),entry_action(w.theme,12.0,mut v),
-                .Act(i,Action { kind:"copy",name:current.clone() }))
+            compact_action(mut v,w.theme,"copy","Copy",48.0,26.0,
+                .Some(.Act(i,Action { kind:"copy",name:current.clone() })))
         }
     }
-}
-
-priv fn entry_action(t:Theme,size:f32,mut v:ui.View<Msg>) -> ui.StyleId {
-    v.style(ui.Style { bg:.Some(ui.Color.clear()),hover_bg:.Some(ink(t.elevated)),radius:5.0,
-        color:.Some(ink(t.text)),font:ui.Font.aligned(size,ui.FACE_MEDIUM,.Center) })
 }

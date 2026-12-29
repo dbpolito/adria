@@ -121,7 +121,13 @@ test "Genesis and Notifications blur the scene beneath their optical reflection"
             assert pane
             let images=shell.core.fb.images
             assert images.len()>=2
-            let alpha=std.simd.f16x4.to_array(images[images.len()-1].tint)[3].to_f32()
+            // Buttons inside the panel can sample the same texture later.
+            // Inspect the panel's full-size wallpaper, not a control crop.
+            let alpha=for j in 0..images.len() {
+                let image=images[images.len()-1-j]
+                let size=std.simd.f32x4.to_array(image.rect)
+                if size[2]==1080.0 && size[3]==790.0 { break std.simd.f16x4.to_array(image.tint)[3].to_f32() }
+            } else { 0.0 }
             if frost { assert alpha>0.4 && alpha<0.5 } else { assert alpha==1.0 }
         }
     }

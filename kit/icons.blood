@@ -26,7 +26,7 @@ priv fn icon_point(data:str,index:u64,scale:f32) -> ui.canvas.Pt {
 }
 
 pub fn icon_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,name:str,label:str,active:bool,move action:Msg,hover:bool=false,badge:u64=0,primary:bool=false) {
-    let optical=primary && has_backdrop(v)
+    let optical=primary && can_reflect(v)
     let (paint,finish)=if primary { action_surface(t,"iconButton","primary",optical) }
         else { ghost_action(t,"iconButton",true,hover,active) }
     let color=paint.color ?? ink(if active { t.accent } else { t.text })

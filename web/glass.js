@@ -24,8 +24,8 @@ function glassLayer(surface) {
         frost.hidden = false
       })
       for (let i=panels.length;i<frosts.length;i++) frosts[i].hidden = true
-      for (const layer of reflections) layer.hidden = true
       if (!paper) {
+        for (const layer of reflections) layer.hidden = true
         if (canvas) canvas.hidden = true
         return
       }
@@ -62,7 +62,8 @@ function glassLayer(surface) {
         for (const p of frame.surfaces) {
           if (!p.visible || p.slotId < 0x80000008) continue
           if ((p.slotId & 7) === 0) { behind = frosts[panel++]; continue }
-          if (!p.overlay || (p.slotId & 7) !== 2) continue
+          const finish=p.slotId & 7
+          if (!p.overlay || finish<2 || finish>4) continue
           const [x,y,rw,rh] = p.rect
           let layer = reflections[index++]
           if (!layer) {
@@ -82,6 +83,7 @@ function glassLayer(surface) {
           if (layer.height !== Math.ceil(rh)) layer.height = Math.ceil(rh)
           layer.getContext('2d').drawImage(canvas,x*w/width,y*h/height,rw*w/width,rh*h/height,0,0,layer.width,layer.height)
         }
+        for (;index<reflections.length;index++) reflections[index].hidden = true
       }
     },
     close() {

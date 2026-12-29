@@ -52,14 +52,8 @@ pub fn web_symbol(name:str) -> str {
 }
 
 pub fn tab_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,active:bool,move msg:Msg) {
-    let hovered=v.hover_within(v.scope_id().child(key))
-    let optical=has_glass(v)
-    let style=v.style(ui.Style { pad:ui.Insets.xy(9.0,5.0),
-        color:.Some(ink(if active { t.text } else { t.muted })),
-        font:ui.Font.sized(CAPTION_SIZE,if active { ui.FACE_SEMIBOLD } else { 0 }),
-        ..row_finish(t,hovered,active,optical) })
-    v.button_styled(key,label,style,move msg)
-    if optical { row_glass(mut v,hovered,active) }
+    let width=v.measure_text(label,ui.Font.sized(CAPTION_SIZE,ui.FACE_SEMIBOLD))+20.0
+    choice_action(mut v,t,key,label,width,if active { t.text } else { t.muted },active,.Some(move msg),"",true)
 }
 
 pub const BREADCRUMB_SIZE:f32=14.0
@@ -186,14 +180,25 @@ pub fn card_style(t:Theme,n:Node) -> ui.Style {
     move style
 }
 
-pub fn control(color: u32,active: bool) -> ui.Style {
+pub fn sortable_surface(t:Theme,optical:bool,hover:bool,lifted:bool) -> ui.Style {
+    let active=hover || lifted
     ui.Style {
-        bg:.Some(ui.Color.from_rgb(color,if active { 0.12 } else { 0.035 }))
-        hover_bg:.Some(ui.Color.from_rgb(color,if active { 0.16 } else { 0.10 })),radius:CONTROL_RADIUS
-        pressed_bg:.Some(ui.Color.from_rgb(color,0.19))
-        border:.Some(ui.Color.from_rgb(color,if active { 0.22 } else { 0.08 })),border_w:1.0
-        pad:ui.Insets.xy(6.0,7.0)
+        radius:12.0,clip_children:true,border_w:if active { 2.0 } else { 1.0 },
+        border:.Some(if active { ink(t.accent) } else { ui.Color.from_rgb(t.text,0.15) }),
+        bg:.Some(if lifted { ink(t.elevated) } else { ui.Color.from_rgb(t.surface,if optical { 0.62 } else { 0.94 }) }),
+        shadow_blur:if lifted { 18.0 } else { 0.0 },shadow_dy:6.0,shadow_alpha:if lifted { 0.28 } else { 0.0 }
     }
+}
+
+pub fn message_surface(t:Theme,outgoing:bool) -> ui.Style {
+    if !outgoing { return ui.Style { pad:ui.Insets.all(10.0),..surface(t,CONTROL_RADIUS) } }
+    ui.Style { radius:12.0,bg:.Some(ui.Color.mix_srgb(ink(t.surface),ink(t.accent),0.18)),
+        border_w:1.0,border:.Some(field_line(t)),pad:ui.Insets.xy(13.0,10.0) }
+}
+
+pub fn handle_label<Msg>(mut v:ui.View<Msg>,t:Theme,text:str,width:f32,face:ui.Font,tone:u32,enabled:bool) {
+    let color=if enabled && v.hover_within(v.scope_id()) { ui.Color.mix_srgb(ink(tone),ink(t.text),0.22) } else { ink(tone) }
+    v.text_box("label",text,.Fixed(width),.Hug,v.style(ui.Style { color:.Some(color),font:face }))
 }
 
 pub fn ink(rgb: u32) -> ui.Color { ui.Color.from_rgb(rgb, 1.0) }
