@@ -501,6 +501,29 @@ test "Ask AI replaces the sharp backdrop during prompts and streaming" {
     }
 }
 
+test "Ask AI backdrop dismisses without opening a widget or cancelling work" {
+    for busy in [false,true] {
+        let s=State { board:demo_board(),palette:!busy,busy,stage:.GenerateBoard,prompt:"Keep draft" }
+        let scene=ui.Scene.new<Msg>(1080.0,790.0)
+        let shell=ui.FakeShell {}
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let shade=ui.key("root").child("shade")
+        let .Some(backdrop)=scene.rect_of(shade.child("backdrop")) else { assert false; return }
+        let .Some(panel)=scene.rect_of(shade.child("palette")) else { assert false; return }
+        assert backdrop.x==0.0 && backdrop.w==panel.x && backdrop.h==790.0 && panel.w==460.0
+        scene.input_with(mut s,.Down { x:panel.x+10.0,y:300.0 },draw,on)
+        scene.input_with(mut s,.Up { x:panel.x+10.0,y:300.0 },draw,on)
+        assert chat_visible(s)
+        let .Some(tile)=scene.rect_of(ui.key("root").child("slot-0").child("widget")) else { assert false; return }
+        let x=tile.x+tile.w*0.5
+        let y=tile.y+tile.h*0.5
+        scene.input_with(mut s,.Down { x,y },draw,on)
+        scene.input_with(mut s,.Up { x,y },draw,on)
+        assert !chat_visible(s) && s.flight.is_none() && s.selected.is_none()
+        assert s.prompt=="Keep draft" && s.busy==busy && !s.cancel_agent
+    }
+}
+
 test "palette gives focus to the prompt and closes with Escape" {
     let state = State { board: demo_board() }
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)

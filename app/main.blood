@@ -523,7 +523,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             }
         }
         .NewChat => reset_chat(mut s)
-        .ToggleChat => s.palette=false
+        .ToggleChat => { s.palette=false; s.ai.picker="" }
         .ToggleAccess => {
             s.ai.readonly=!s.ai.readonly
             reset_chat(mut s)

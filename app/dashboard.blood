@@ -501,10 +501,18 @@ priv fn change_summary(text:str,mut v:ui.View<Msg>) {
 }
 
 priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
-    let shade = v.style(ui.Style { overlay: true })
-    v.col("shade", ui.Box { style: shade, h: .Fill, align: .End }) { mut v =>
+    let shade = v.style(ui.Style { overlay:true, bg:.Some(ui.Color.from_rgb(0x030413,0.54)) })
+    let panel_width=std.num.min(460.0,width)
+    v.row("shade", ui.Box { style: shade, h: .Fill }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
+        // Keep the dismiss target beside the panel so clicks on its empty
+        // space cannot close it. Back would cancel a running agent.
+        if width>panel_width {
+            v.rect("backdrop",ui.Box.fill())
+            v.on_click(.ToggleChat)
+            v.describe_click_label(if s.busy { "Hide Ask AI" } else if s.ai.picker=="apps" { "Close Find app" } else { "Close Ask AI" })
+        }
         // Frost is the fraction of the sharp scene replaced by the blur.
         // Keep the tint independent of pointer position and the chat state.
         let panel = v.style(ui.Style { overlay:true, blocks_input:false,
@@ -512,7 +520,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
             frost:if s.quad_frost { 1.0 } else { 0.0 },
             hover_bg:.None, hover_border:.None,
             ..glass(kit.LILAC,if s.quad_frost { 0.94 } else { 1.0 }) })
-        v.col("palette", ui.Box { w: .Fixed(std.num.min(460.0,width)), h:.Fill,gap:12.0, style: panel }) { mut v =>
+        v.col("palette", ui.Box { w: .Fixed(panel_width), h:.Fill,gap:12.0, style: panel }) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 if width>=440.0 { brand_mark(mut v) }
                 v.text("title",if s.ai.picker=="apps" { "Find app" } else { "Ask AI" },kit.font(mut v,19.0,kit.INK,true))
