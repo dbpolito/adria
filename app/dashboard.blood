@@ -505,9 +505,13 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     v.col("shade", ui.Box { style: shade, h: .Fill, align: .End }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
-        let panel = v.style(ui.Style { fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0),
-            frost:if s.quad_frost { 0.78 } else { 0.0 },
-            ..glass(kit.LILAC,if s.quad_frost { 0.72 } else { 0.98 }) })
+        // Frost is the fraction of the sharp scene replaced by the blur.
+        // Keep the tint independent of pointer position and the chat state.
+        let panel = v.style(ui.Style { overlay:true, blocks_input:false,
+            fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0),
+            frost:if s.quad_frost { 1.0 } else { 0.0 },
+            hover_bg:.None, hover_border:.None,
+            ..glass(kit.LILAC,if s.quad_frost { 0.94 } else { 1.0 }) })
         v.col("palette", ui.Box { w: .Fixed(std.num.min(460.0,width)), h:.Fill,gap:12.0, style: panel }) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 if width>=440.0 { brand_mark(mut v) }

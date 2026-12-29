@@ -476,6 +476,31 @@ test "drag moves the window, a click opens it, and background drag pans" {
     assert state.selected == .Some(0)
 }
 
+test "Ask AI replaces the sharp backdrop during prompts and streaming" {
+    for frost in [false,true] {
+        for busy in [false,true] {
+            let state=State { board:demo_board(),quad_frost:frost,palette:!busy,busy,stage:.GenerateBoard }
+            let scene=ui.Scene.new<Msg>(1080.0,790.0)
+            let shell=ui.Window.headless(.Dark)
+            let _=scene.step_outline_with(state,mut shell,ui.OutlineText {},draw)
+            let found=false
+            for q in shell.core.fb.quads {
+                let rect=std.simd.f32x4.to_array(q.rect)
+                if rect[2]!=460.0 || rect[3]!=790.0 { continue }
+                assert (q.flags & ui.engine.QUAD_OVERLAY)!=0
+                assert ((q.flags & ui.engine.QUAD_FROST)!=0)==frost
+                let fill=std.simd.f16x4.to_array(q.fill)
+                if frost {
+                    let border=std.simd.f16x4.to_array(q.border)
+                    assert border[3].to_f32()==1.0 && fill[3].to_f32()>0.93
+                } else { assert fill[3].to_f32()==1.0 }
+                found=true
+            }
+            assert found
+        }
+    }
+}
+
 test "palette gives focus to the prompt and closes with Escape" {
     let state = State { board: demo_board() }
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
