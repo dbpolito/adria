@@ -4,7 +4,7 @@ pub fn field_ink(t:Theme,value:str) -> ui.Color {
     ink(if value.is_empty() { t.muted } else { t.text })
 }
 
-priv fn field_surface(t:Theme,error:str,optical:bool=false) -> ui.Style {
+pub fn field_surface(t:Theme,error:str,optical:bool=false) -> ui.Style {
     let line = if error.is_empty() { field_line(t) } else { ink(tone(t,"rose")) }
     ui.Style {
         bg:.Some(if optical { ui.Color.clear() } else if t.light { ink(t.surface) } else { ui.Color.from_rgb(t.paper,0.68) }),

@@ -115,17 +115,13 @@ pub fn button_style(t: Theme,n: Node,b: ButtonState,live: bool,placement: Placem
     style
 }
 
-priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f32,scale: f32,live: bool,grouped: bool,mut v: ui.View<Msg>) {
-    let enabled = live && !b.disabled
-    let popover = n.kind == "dropdown" || n.kind == "popover"
-    let panel = n.kind == "dialog" || n.kind == "drawer"
-    let small = ((n.kind == "button" || popover || panel) && n.size == "small") || n.kind == "iconButton"
-    let paint = button_style(w.theme,n,b,live,if grouped { .Grouped } else { .Standalone })
-    let optical=live && !grouped && !b.disabled && has_glass(v) &&
+priv fn button_surface(t:Theme,n:Node,b:ButtonState,live:bool,grouped:bool,glass:bool) -> (ui.Style,Option<Finish>) {
+    let paint = button_style(t,n,b,live,if grouped { .Grouped } else { .Standalone })
+    let optical=live && !grouped && !b.disabled && glass &&
         (b.on || one_of(n.variant,["primary","danger","outline","filled"]))
-    let violet=n.variant=="primary" && n.color=="ink" && w.theme.accent==if w.theme.light { LIGHT_ACCENT } else { LILAC }
+    let violet=n.variant=="primary" && n.color=="ink" && t.accent==if t.light { LIGHT_ACCENT } else { LILAC }
     let outline=!b.on && n.variant=="outline"
-    if grouped && live && outline && w.theme.light && has_glass(v) { paint.bg=.Some(ui.Color.clear()) }
+    if grouped && live && outline && t.light && glass { paint.bg=.Some(ui.Color.clear()) }
     if optical {
         paint.glass=.Flat
         paint.glass_rim=.None
@@ -135,8 +131,8 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
             paint.border=.Some(ui.Color.clear())
             paint.hover_border=.None
             paint.hover_bg=.None
-            paint.pressed_bg=.Some(ui.Color.from_rgb(w.theme.accent,0.08))
-        } else if n.variant=="danger" && w.theme.light {
+            paint.pressed_bg=.Some(ui.Color.from_rgb(t.accent,0.08))
+        } else if n.variant=="danger" && t.light {
             paint.color=.Some(ink(0xa61231))
             paint.bg=.Some(ui.Color.from_rgb(0xffbed0,0.42))
             paint.hover_bg=.Some(ui.Color.from_rgb(0xffa4b9,0.52))
@@ -147,6 +143,36 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
             paint.hover_bg=.Some(ui.Color.from_rgb(0xa73754,0.68))
         }
     }
+    (paint,if optical { .Some(if violet { .Primary } else if outline { .Field } else { .Neutral }) } else { .None })
+}
+
+// Native panel actions share the standalone button finish and sizing. The
+// panel supplies its own clipped copy of the glass texture above the scene.
+pub fn panel_button<Msg>(mut v:ui.View<Msg>,key:str,label:str,primary:bool,move action:Msg,t:Theme,optical:bool) {
+    let n=Node { kind:"button",variant:if primary { "primary" } else { "outline" },size:"sm",color:"ink" }
+    let b=ButtonState { label:label.clone(),loading:false,disabled:false,on:false }
+    let (paint,finish)=button_surface(t,n,b,true,false,optical)
+    let color=paint.color
+    v.col(key,ui.Box { w:.Hug,h:.Fixed(control_height(n.size)),align:.Center,justify:.Center,style:v.style(paint) }) { mut v =>
+        if finish is .Some(material) { control_glass(mut v,material) }
+        v.on_click(move action)
+        button_label(mut v,"label",label,color,CAPTION_SIZE,true)
+    }
+}
+
+priv fn button_label<Msg>(mut v:ui.View<Msg>,id:str,text:str,color:Option<ui.Color>,size:f32,hug:bool) {
+    let label=v.style(ui.Style { color,font:ui.Font.aligned(size,ui.FACE_SEMIBOLD,.Center) })
+    if hug { v.text(id,text,label) }
+    else { v.text_box(id,text,.Fill,.Hug,label) }
+}
+
+priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f32,scale: f32,live: bool,grouped: bool,mut v: ui.View<Msg>) {
+    let enabled = live && !b.disabled
+    let popover = n.kind == "dropdown" || n.kind == "popover"
+    let panel = n.kind == "dialog" || n.kind == "drawer"
+    let small = ((n.kind == "button" || popover || panel) && n.size == "small") || n.kind == "iconButton"
+    let (paint,finish)=button_surface(w.theme,n,b,live,grouped,live && has_glass(v))
+    let optical=finish.is_some()
     let color = paint.color
     let style = v.style(paint)
     let height = control_height(n.size)
@@ -155,9 +181,9 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
             h:.Fixed(height),align:.Center,justify:.Center,style } }
         else { ui.Box { w:if small { .Hug } else { .Fixed(width) },style } }
     v.col(key,box) { mut v =>
-        if optical {
+        if finish is .Some(material) {
             if n.variant=="danger" { glaze(mut v,.Neutral) }
-            else { control_glass(mut v,if violet { .Primary } else if outline { .Field } else { .Neutral }) }
+            else { control_glass(mut v,material) }
         }
         if !optical && !w.theme.light && !grouped && !b.disabled && control_size(n.size) && (n.variant=="primary" || n.variant=="danger") {
             let span=if n.kind=="iconButton" { height } else { width }
@@ -208,9 +234,7 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
         } else {
             let id = if b.loading { "loading" } else { "label" }
             let size = if !grouped && b.loading { 13.0 } else { 13.0 * scale }
-            let label = v.style(ui.Style { color,font:ui.Font.aligned(size,ui.FACE_SEMIBOLD,.Center) })
-            if !grouped && small { v.text(id,b.label,label) }
-            else { v.text_box(id,b.label,.Fill,.Hug,label) }
+            button_label(mut v,id,b.label,color,size,!grouped && small)
         }
     }
 }

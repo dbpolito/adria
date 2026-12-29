@@ -54,7 +54,7 @@ pub fn overlay_card(t:Theme,radius:f32,frost:bool,blur:f32=0.75,tint:f32=0.72) -
     move panel
 }
 
-priv fn control_glass<Msg>(mut v:ui.View<Msg>,finish:Finish) {
+pub fn control_glass<Msg>(mut v:ui.View<Msg>,finish:Finish) {
     glaze(mut v,finish)
     if v.hover_within(v.decl.id[v.node_count()-1]) { glaze(mut v,.Inset) }
 }

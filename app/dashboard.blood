@@ -588,6 +588,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     v.rect("scrim",ui.Box { w:.Fill,h:.Fill,style:v.style(ui.Style { overlay:true,blocks_input:false,bg:.Some(ui.Color.from_rgb(0x030413,if s.light { 0.16 } else { 0.34 })) }) })
     let t=workspace_theme(s)
     let material=panel_material(s,t,"chat-material",rect,mut v)
+    let optical=!s.wallpaper.is_none()
     v.row("shade", ui.Box { style: shade, h: .Fill,pad:ui.Insets { right:inset,top:inset,bottom:inset } }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
@@ -607,12 +608,13 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 v.text("title",if s.ai.picker=="apps" { "Find app" } else { "Ask AI" },kit.font(mut v,19.0,t.text,true))
                 if s.ai.picker.is_empty() {
                     if s.busy { v.text("agent",s.ai.names[s.ai.index],kit.font(mut v,13.0,t.muted,false)) }
-                    else { kit.select_field(mut v,t,"agent",s.ai.names[s.ai.index],kit.control_height("sm"),.Some(.AgentPicker("agent"))) }
-                    if !s.busy && !s.ai.messages.is_empty() { kit.toolbar_button(mut v,"new","New chat",false,.NewChat,t) }
+                    else { kit.select_field(mut v,t,"agent",s.ai.names[s.ai.index],kit.control_height("sm"),.Some(.AgentPicker("agent")),"",optical) }
+                    if !s.busy && !s.ai.messages.is_empty() { kit.panel_button(mut v,"new","New chat",false,.NewChat,t,optical) }
                 }
                 if s.busy || !s.ai.picker.is_empty() { v.space() }
-                if s.busy && s.ai.picker.is_empty() { kit.toolbar_button(mut v,"hide","Hide",false,.ToggleChat,t) }
-                else { kit.toolbar_button(mut v, "close", if s.ai.picker.is_empty() { "Esc   ×" } else { "Back" }, false, .Back,t) }
+                if s.busy && s.ai.picker.is_empty() { kit.panel_button(mut v,"hide","Hide",false,.ToggleChat,t,optical) }
+                else if s.ai.picker.is_empty() { workspace_icon(mut v,s,t,"close","x","Close Ask AI",false,.Back) }
+                else { kit.panel_button(mut v,"close","Back",false,.Back,t,optical) }
             }
             if !s.ai.picker.is_empty() {
                 if s.ai.picker=="apps" {
@@ -651,7 +653,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                         }
                     }
                     v.row("copy-report",ui.Box { align:.Center,gap:8.0 }) { mut v =>
-                        kit.toolbar_button(mut v,"copy",if error { "Copy error" } else { "Copy diagnostics" },true,.CopyDiagnostics,t)
+                        kit.panel_button(mut v,"copy",if error { "Copy error" } else { "Copy diagnostics" },true,.CopyDiagnostics,t,optical)
                         v.text("status",s.diagnostics.status,kit.font(mut v,12.0,kit.tone(t,"mint"),false))
                     }
                     return
@@ -672,7 +674,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 let pick=!s.busy && !s.ai.models.is_empty()
                 let action:Option<Msg>=if pick { .Some(.AgentPicker("model")) } else { .None }
                 kit.select_field(mut v,t,"model",if s.ai.model.is_empty() { "Select model" } else { s.ai.model },
-                    kit.control_height("md"),move action,"",false,pick)
+                    kit.control_height("md"),move action,"",optical,pick)
             }
             v.scroll("thread",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
                 for j in 0..s.ai.messages.len() {
@@ -712,12 +714,12 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
             if !s.ai.messages.is_empty() {
                 v.row("history",ui.Box { gap:6.0 }) { mut v =>
                     if !s.ai.changes.is_empty() {
-                        kit.toolbar_button(mut v,"details",if s.ai.expanded { "Hide changes" } else { "Changes" },false,.ToggleChanges,t)
+                        kit.panel_button(mut v,"details",if s.ai.expanded { "Hide changes" } else { "Changes" },false,.ToggleChanges,t,optical)
                     }
-                    if s.busy { kit.toolbar_button(mut v,"stop","Stop",false,.Back,t) }
+                    if s.busy { kit.panel_button(mut v,"stop","Stop",false,.Back,t,optical) }
                     else {
-                        kit.toolbar_button(mut v,"retry","Retry",false,.RetryTurn,t)
-                        if s.ai.undo_revision>0 && s.ai.undo_revision==s.revision { kit.toolbar_button(mut v,"undo","Undo turn",false,.UndoTurn,t) }
+                        kit.panel_button(mut v,"retry","Retry",false,.RetryTurn,t,optical)
+                        if s.ai.undo_revision>0 && s.ai.undo_revision==s.revision { kit.panel_button(mut v,"undo","Undo turn",false,.UndoTurn,t,optical) }
                     }
                 }
             }
@@ -725,9 +727,9 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
             prompt_box(s,t,panel_width-40.0,mut v)
             if !s.busy && s.selected is .Some(index) {
                 v.row("context",ui.Box { gap:8.0 }) { mut v =>
-                    kit.toolbar_button(mut v,"element","Select element",false,.AgentPicker("element"),t)
-                    kit.toolbar_button(mut v,"remix","Remix",false,.Remix,t)
-                    if s.scripts && !s.connected { kit.toolbar_button(mut v,"local",if std.os.macos() { "Edit code   ⌘E" } else { "Edit code   Ctrl+E" },false,.EditPage,t) }
+                    kit.panel_button(mut v,"element","Select element",false,.AgentPicker("element"),t,optical)
+                    kit.panel_button(mut v,"remix","Remix",false,.Remix,t,optical)
+                    if s.scripts && !s.connected { kit.panel_button(mut v,"local",if std.os.macos() { "Edit code   ⌘E" } else { "Edit code   Ctrl+E" },false,.EditPage,t,optical) }
                 }
             }
             let hint = if !s.ai.hint.is_empty() { s.ai.hint.clone() } else if s.selected.is_some() {
@@ -741,12 +743,12 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 else { "Edits save immediately. The agent’s own permissions also apply." }, .Fill, .Hug, kit.font(mut v, 12.0, t.muted, false))
             v.row("actions", ui.Box { align: .Center }) { mut v =>
                 if !s.busy {
-                    if !s.external || s.toolkit { kit.toolbar_button(mut v, "reset", "Reset demo", false, .Reset,t) }
-                    kit.toolbar_button(mut v,"access",if s.ai.readonly { "Read only" } else { "Allow edits" },false,.ToggleAccess,t)
+                    if !s.external || s.toolkit { kit.panel_button(mut v,"reset","Reset demo",false,.Reset,t,optical) }
+                    kit.panel_button(mut v,"access",if s.ai.readonly { "Read only" } else { "Allow edits" },false,.ToggleAccess,t,optical)
                     v.space()
-                    if !s.connected { kit.toolbar_button(mut v,"diagnostics","Diagnostics",false,.AgentPicker("diagnostics"),t) }
+                    if !s.connected { kit.panel_button(mut v,"diagnostics","Diagnostics",false,.AgentPicker("diagnostics"),t,optical) }
                     v.space()
-                    kit.toolbar_button(mut v,"send","Send",true,.Generate,t)
+                    kit.panel_button(mut v,"send","Send",true,.Generate,t,optical)
                 }
             }
             v.key(.Enter, ui.Mods {}, .Generate)

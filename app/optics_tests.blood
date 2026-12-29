@@ -58,6 +58,20 @@ test "Ask AI clips the shared glass texture to its card without scaling the wall
         assert scene.rect_of(card.child("origin").child("paper"))==.Some(ui.Rect.new(0.0,0.0,width,790.0))
         let visible=for p in scene.surfaces() { if p.visible && p.rect==rect && p.slot_id%8==1 { break true } } else { false }
         assert visible
+        let panel=root.child("shade").child("palette")
+        let actions=panel.child("actions")
+        let send=actions.child("send")
+        for id in [send,actions.child("access"),panel.child("prompt"),panel.child("heading").child("agent")] {
+            let .Some(box)=scene.rect_of(id) else { assert false; return }
+            let glass=for p in scene.surfaces() {
+                if p.visible && p.rect==box && p.slot_id%8==(if id==send { 3 } else { 4 }) { break true }
+            } else { false }
+            assert glass
+        }
+        let close=panel.child("heading").child("close")
+        assert scene.rect_of(close.child("glyph")).is_some()
+        scene.input_with(mut s,.Activate { id:close },draw,on)
+        assert !s.palette
     }
 }
 
