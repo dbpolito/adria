@@ -111,20 +111,27 @@ pub fn floating_card<Msg>(mut v:ui.View<Msg>,key:str,t:Theme,rect:ui.Rect,c:Floa
 
 // Keep the pane in the base layer so its controls get their own glass and
 // popovers can still blur the entire bar. The panel samples the soft galaxy.
+pub fn topbar_backdrop<Msg>(mut v:ui.View<Msg>,t:Theme,height:f32) {
+    if height<=0.0 { return }
+    let optical=has_glass(v)
+    let style=v.style(ui.Style { blocks_input:false,bg:if optical { .None } else { .Some(ink(t.surface)) } })
+    v.col("topbar",ui.Box { style:v.style(ui.Style { blocks_input:false }) }) { mut v =>
+        v.rect("glass",ui.Box { h:.Fixed(height),style })
+        if optical { glaze(mut v,.Panel) }
+        v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { blocks_input:false,bg:.Some(hairline(t)) }) })
+    }
+}
+
 @inline
-pub fn topbar<Msg>(mut v:ui.View<Msg>,key:str,t:Theme,height:f32,left:f32,body:|mut ui.View<Msg>| -> ()) {
+pub fn topbar<Msg>(mut v:ui.View<Msg>,key:str,height:f32,left:f32,opacity:f32,body:|mut ui.View<Msg>| -> ()) {
     let room=v.width()-left
     let tight=room<550.0
-    let optical=has_glass(v)
-    let style=v.style(ui.Style { bg:if optical { .None } else { .Some(ink(t.surface)) } })
+    let style=v.style(ui.Style { opacity })
     let pad=ui.Insets { left,right:if tight { 4.0 } else { 12.0 } }
     v.row(key,ui.Box { h:.Fixed(height),pad,align:.Center,gap:if tight { 0.0 } else if room<760.0 { 3.0 } else { 7.0 },style }) { mut v =>
-        if optical { glaze(mut v,.Panel) }
         body(mut v)
     }
-    if height>0.0 {
-        v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(hairline(t)) }) })
-    }
+    if height>0.0 { v.rect("gap",ui.Box { h:.Fixed(1.0) }) }
 }
 
 // Attach the material to the layout node itself, keeping child keys and

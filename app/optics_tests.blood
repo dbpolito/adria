@@ -16,17 +16,19 @@ test "the same glass topbar remains above canvas tiles after panning and opening
         let scene=ui.Scene.new<Msg>(width,790.0)
         let shell=ui.FakeShell {}
         let root=ui.key("root")
-        for step in 0..3u64 {
+        for step in 0..7u64 {
             if step==1 { s.camera.manual=true; s.camera.pan.y-=120.0 }
-            if step==2 { focus(mut s,0); s.progress=1.0 }
+            if step==2 { focus(mut s,0) }
+            if step>=2 { s.progress=(step-2).to_f32()*0.25 }
             scene.invalidate()
             let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-            let bar=if step==2 { root.child("detail").child("nav") } else { root.child("hud").child("head") }
+            let bar=if s.progress>=0.5 { root.child("detail").child("nav") } else { root.child("hud").child("head") }
             let .Some(rect)=scene.rect_of(bar) else { assert false; return }
             assert rect==ui.Rect.new(0.0,0.0,width,s.header_height)
+            assert scene.rect_of(root.child("topbar").child("glass"))==.Some(rect)
             let glass=for p in scene.surfaces() { if p.visible && p.rect==rect && p.slot_id%8==1 { break true } } else { false }
             assert glass
-            if step!=2 {
+            if s.progress<0.5 {
                 let .Some(tiles)=scene.rect_of(tiles_id()) else { assert false; return }
                 assert tiles.y==s.header_height && tiles.y+tiles.h==790.0
             }

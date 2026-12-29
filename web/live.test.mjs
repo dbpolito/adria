@@ -745,7 +745,12 @@ test('Wasm / canvas search focuses the field and opens a matching app at both wi
     assert.equal(w.step(3,EV.key,0,63233,0).focus,search.id)
     w.step(4,EV.key,0,63232,0)
     w.step(5,EV.key,0,13,0)
+    const checkBar=frame=>assert.ok(frame.surfaces.some(p=>p.visible && (p.slotId&7)===1 &&
+      p.opacity===1 && p.rect[0]===0 && p.rect[1]===0 && p.rect[2]===width && p.rect[3]===52))
+    for(let ms=25;ms<600;ms+=20) checkBar(w.step(ms))
     assert.ok(w.step(1000).runs.some(r=>r.text==="Research"))
+    w.step(1001,EV.key,0,27,0)
+    for(let ms=1021;ms<1500;ms+=20) checkBar(w.step(ms))
   }
 })
 test('Wasm / command shortcut focuses search and Return runs the first match',async t=>{

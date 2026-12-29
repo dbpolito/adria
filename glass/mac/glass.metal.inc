@@ -64,6 +64,15 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
         bool reflection=type==6||lit;
         float d=dist(p,halfSize,r);
         bool pale=s.view.w==5.;
+        // Flush glass has no raised rim or cast shadow at the window edges.
+        if(type==1 && l.material.x==0. && l.bounds.x==0. && l.bounds.z>=s.view.x) {
+            if(d<=0.) {
+                float3 base=s.options.x>.5 ? soft.sample(smp,pt/s.view.xy).rgb : rgb;
+                float3 tint=pale ? float3(1.) : mix(c.base,c.key,.06);
+                rgb=mix(rgb,mix(base,tint,s.options.y>.5 ? 1. : (pale ? .44 : .54)),opacity);
+            }
+            continue;
+        }
         float shadow=dist(p-float2(0.,pale?(panel?5.:2.):(panel?9.:4.)),halfSize,r);
         if(!reflection) rgb*=1.-(pale?float3(.056,.056,.021):float3(.34))*opacity*exp(-max(shadow,0.)/(panel?9.:5.));
         if(d>px.x) continue;

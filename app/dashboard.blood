@@ -35,13 +35,14 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             v.key(.Escape, ui.Mods {}, .Back)
         }
         galaxy(s,cam,mut v)
+        kit.topbar_backdrop(mut v,workspace_theme(s),s.header_height)
         // Never composite two differently sized text layouts over one another.
         if s.progress < 0.5 {
             v.rect("pan", ui.Box.fill())
             v.on_drag { ev => .Some(.Drag(.None, ev)) }
             // Keep moving labels and hit targets below the glass. Project in
             // window coordinates and translate only the final placement.
-            let inset=if s.flight.is_none() { s.header_height } else { 0.0 }
+            let inset=s.header_height
             v.col("canvas",ui.Box { h:.Fill,pad:ui.Insets { top:inset } }) { mut v =>
                 v.stack("tiles",ui.Box { h:.Fill,style:v.style(ui.Style { clip_children:true }) }) { mut v =>
                     constellation_fog(s,cam,inset,mut v)
@@ -53,7 +54,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                     if s.front is .Some(i) { floating(s,i,cam,inset,mut painted,mut v) }
                 }
             }
-            if s.flight.is_none() { hud(s, width, mut v) }
+            hud(s, width, mut v)
         } else if s.flight is .Some(i) {
             detail(s, i, width, mut v)
         }
@@ -281,13 +282,18 @@ priv fn workspace_identity(s:State,t:kit.Theme,show_name:bool,mut v:ui.View<Msg>
     }
 }
 
+// Fade only the controls around the layout swap, in either direction.
+priv fn navigation_opacity(s:State) -> f32 {
+    ease(std.num.min(1.0,std.f32.abs(s.progress-0.5)/0.16))
+}
+
 priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
     let t=workspace_theme(s)
     let left=std.num.max(16.0,s.titlebar_left)
     let compact=width-left<760.0
     let small=width-left<550.0
     v.col("hud",ui.Box { align:.Center }) { mut v =>
-        kit.topbar(mut v,"head",t,s.header_height,left) { mut v =>
+        kit.topbar(mut v,"head",s.header_height,left,navigation_opacity(s)) { mut v =>
             workspace_identity(s,t,width-left>=430.0 || (!s.toolkit && width-left>=374.0),mut v)
             if width-left>670.0 && !s.grouping.open {
                 v.rect("divider",ui.Box { w:.Fixed(1.0),h:.Fixed(22.0),style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
@@ -412,14 +418,14 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     let max_width = if gallery.is_some() { 880.0 } else { 1120.0 }
     let content_width=detail_width(width,max_width)
     let margin=(width-content_width)*0.5
-    v.col("detail", ui.Box { h: .Fill, style: v.style(ui.Style { opacity }) }) { mut v =>
+    v.col("detail", ui.Box { h: .Fill }) { mut v =>
         if !chat_visible(s) && s.overlay.is_none() && s.pending_action.is_none() {
             if !w.program.is_empty() { v.key(.Char { ch:'i' },ui.Mods { cmd:true },.Inspect) }
             if s.scripts && !s.connected && !(std.os.target() is .Wasm) { v.key(.Char { ch:'e' },ui.Mods { cmd:true },.EditPage) }
             v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance)
         }
         let left = std.num.max(16.0,s.titlebar_left)
-        kit.topbar(mut v,"nav",t,s.header_height,left) { mut v =>
+        kit.topbar(mut v,"nav",s.header_height,left,navigation_opacity(s)) { mut v =>
             if width>=900.0 && !s.inspect && s.gallery.is_empty() {
                 workspace_identity(s,t,true,mut v)
             }
@@ -454,7 +460,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             }
             ask_button(s,t,mut v)
         }
-        v.col("page", ui.Box { h:.Fill,pad:ui.Insets.xy(margin,24.0) }) { mut v =>
+        v.col("page", ui.Box { h:.Fill,style:v.style(ui.Style { opacity }),pad:ui.Insets.xy(margin,24.0) }) { mut v =>
             if s.inspect {
                 inspector(s,w,content_width,mut v)
                 return
