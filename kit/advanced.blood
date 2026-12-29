@@ -32,7 +32,7 @@ priv fn dialog_footer(w: Widget,n: Node,i: u64,mut v: ui.View<Msg>) {
     }
 }
 
-pub fn show_panel(w: Widget,i: u64,overlay: Option<Node>,width: f32,height: f32,mut v: ui.View<Msg>) {
+pub fn show_panel(w: Widget,i: u64,overlay: Option<Node>,width: f32,height: f32,mut v: ui.View<Msg>,frost:bool=false) {
     // Sample while closed too, so a newly opened drawer starts offscreen.
     let opening = if overlay is .Some(layer) { layer.kind == "drawer" } else { false }
     let progress = v.spring("drawer-slide",if opening { 1.0 } else { 0.0 },motion.SETTLE)
@@ -41,14 +41,22 @@ pub fn show_panel(w: Widget,i: u64,overlay: Option<Node>,width: f32,height: f32,
     let size = std.num.min(width - 32.0,if n.panel_width > 0.0 { n.panel_width }
         else if drawer { 390.0 } else if n.kind == "dialog" { 560.0 } else { 360.0 })
     let reveal = if drawer { std.num.clamp(progress,0.0,1.0) } else { 1.0 }
-    let shade = v.style(ui.Style { overlay:true,clip_children:true,bg:.Some(ui.Color.from_rgb(0x030513,0.7 * reveal)) })
+    let shade = v.style(ui.Style { overlay:true,clip_children:true,bg:.Some(ui.Color.from_rgb(0x030513,(if frost { 0.48 } else { 0.7 }) * reveal)) })
     let inset = if drawer { width - size * reveal } else { 0.0 }
     let chrome = if n.footer.is_empty() { 100.0 } else { 150.0 }
     let panel_h = if drawer { height } else { std.num.min(n.height + chrome,height - 44.0) }
     v.col("layer",ui.Box { h:.Fill,pad:ui.Insets { left:inset },align:if drawer { .Start } else { .Center },justify:.Center,style:shade }) { mut v =>
         v.key(.Escape,ui.Mods {},.Back)
+        let panel=surface(w.theme,if drawer { 0.0 } else { 18.0 })
+        panel.glass=.Surface
+        panel.glass_rim=.Some(ui.GlassRim { width:1.0,glow_spread:7.0,glow:0.08,sheen:0.85,corner:0.7,wash:0.035 })
+        panel.border=.Some(ui.Color.from_rgb(w.theme.accent,0.46))
+        if frost {
+            panel.bg=.Some(ui.Color.from_rgb(w.theme.surface,if w.theme.light { 0.84 } else { 0.72 }))
+            panel.frost=0.75
+        }
         v.col("panel",ui.Box { w:.Fixed(size),min_w:size,h:.Fixed(panel_h),
-            style:v.style(surface(w.theme,if drawer { 0.0 } else { 12.0 })),
+            style:v.style(panel),
             pad:ui.Insets.all(20.0),gap:16.0 }) { mut v =>
             v.row("head",ui.Box { align:.Center }) { mut v =>
                 let title = if drawer || n.kind == "dialog" { n.dialog_title.clone() } else { n.label.clone() }

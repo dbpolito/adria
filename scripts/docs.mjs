@@ -182,7 +182,7 @@ ${code(detail)}
 write('assets/live/catalog.json',JSON.stringify(catalog)+'\n')
 const recipes={}
 let guide=read('scripts/recipes.md')
-for(const [id,height] of Object.entries({controls:430,billing:560,directory:370,onboarding:360,crm:630,planner:580,insights:710})){
+for(const [id,height] of Object.entries({controls:960,billing:560,directory:370,onboarding:360,crm:630,planner:580,insights:710})){
   const file=`examples/${id}.js`
   const {widgets}=JSON.parse(execFileSync('./adria',['--compile-page',file]))
   recipes[id]={height,widgets}

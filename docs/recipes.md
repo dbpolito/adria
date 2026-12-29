@@ -176,7 +176,7 @@ metrics, switch the chart type and sort or page through the source records.
 Switch between light and dark. Try **Edit profile**, change the name, then
 open and close the inner dialog. Cancel the outer dialog to test discard confirmation.
 
-<iframe title="Interactive controls playground" src="../assets/live/preview.html?recipe=controls" loading="lazy" style="display:block;width:100%;height:950px;border:0;border-radius:12px"></iframe>
+<iframe title="Interactive controls playground" src="../assets/live/preview.html?recipe=controls" loading="lazy" style="display:block;width:100%;height:1480px;border:0;border-radius:12px"></iframe>
 
 [controls.js](/assets/pages/controls.js)
 

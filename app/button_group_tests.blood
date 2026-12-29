@@ -82,7 +82,7 @@ test "danger has contrast and filled buttons retain the selected hue in either t
         let theme = kit.appearance(light,"mint")
         let b = kit.ButtonState { label:"Remove",loading:false,disabled:false,on:false }
         let danger = kit.button_style(theme,kit.button("Remove").variant("danger"),b,true,.Standalone)
-        assert danger.color == .Some(kit.ink(0xffffff)) && danger.bg != danger.hover_bg
+        assert danger.color == .Some(kit.ink(if light { 0xffffff } else { 0xffacb3 })) && danger.bg != danger.hover_bg
         let filled = kit.button_style(theme,kit.button("Add").color("blue").variant("filled"),b,true,.Grouped)
         assert filled.bg != .Some(ui.Color.clear()) && filled.bg != filled.hover_bg
         assert filled.color == .Some(kit.ink(kit.tone(theme,"blue")))

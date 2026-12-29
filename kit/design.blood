@@ -7,6 +7,14 @@ pub const BODY_SIZE: f32 = 14.0
 pub const TITLE_SIZE: f32 = 18.0
 pub const DISPLAY_SIZE: f32 = 32.0
 
+// A pinch can span hundreds of fractional sizes in one second. Keep the
+// glyph atlas bounded across zoom levels without snapping the geometry.
+pub fn preview_size(points:f32) -> f32 {
+    if points<=20.0 { return std.num.max(8.0,std.f32.round(points)) }
+    if points<=36.0 { return std.f32.round(points/2.0)*2.0 }
+    std.num.min(64.0,std.f32.round(points/4.0)*4.0)
+}
+
 pub fn text_size(size:str,code:bool = false) -> f32 {
     if size == "display" { DISPLAY_SIZE } else if size == "title" { TITLE_SIZE }
     else if size == "small" || code { CAPTION_SIZE } else { BODY_SIZE }

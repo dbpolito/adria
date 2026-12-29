@@ -417,8 +417,9 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
     } else if k == "badge" {
         let b = decorated(n,ButtonState { label:label.clone(),loading:false,disabled:false,on:false })
         let pill = v.style(ui.Style {
-            bg: .Some(ui.Color.from_rgb(color, 0.09)), corners: .Capsule,
-            radius: 16.0, pad: ui.Insets.all(6.0 * scale)
+            bg: .Some(ui.Color.from_rgb(color, if w.theme.light { 0.09 } else { 0.065 })),
+            border_w:1.0,border:.Some(ui.Color.from_rgb(color,0.32)),
+            radius: 8.0*scale, pad: ui.Insets.all(6.0 * scale)
         })
         let size = badge_size(n,scale)
         let span = std.num.min(width,badge_width(n,b,scale,mut v))
@@ -433,7 +434,7 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
         let face = if k == "code" { ui.FACE_MONO } else if bold { ui.FACE_SEMIBOLD } else { 0u8 }
         let align: ui.TextAlign = if n.align == "center" { .Center } else if n.align == "end" { .Right } else { .Left }
         let style = v.style(ui.Style {
-            color: .Some(ink(color)), font: ui.Font.aligned(size * scale, face, align)
+            color: .Some(ink(color)), font: ui.Font.aligned(if interactive { size*scale } else { preview_size(size*scale) }, face, align)
         })
         if k=="code" && n.copyable && !label.is_empty() {
             let end=std.num.min(label.len(),2048)

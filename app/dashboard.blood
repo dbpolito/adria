@@ -44,8 +44,8 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             v.key(.Escape, ui.Mods {}, .Back)
         }
         if s.progress < 0.8 {
-            wash("dusk",kit.ink(0x21103e),kit.ink(0x042732),false,mut v)
-            wash("night",ui.Color.from_rgb(0x060515,0.28),kit.ink(0x060515),true,mut v)
+            wash("dusk",kit.ink(0x0d0621),kit.ink(0x040f1a),false,mut v)
+            wash("night",ui.Color.from_rgb(0x060515,0.42),kit.ink(0x050413),true,mut v)
             v.canvas_static("sky", ui.Size { w: width, h: height }) { mut c => sky(s, cam, mut c) }
             liquid(s, cam, mut v)
         }
@@ -143,22 +143,24 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
         (s.held == .Some(i) || (s.held.is_none() && v.hover_within(id)))
     let light = v.spring("light-$i", if active { 1.0 } else { 0.0 }, motion.SNAP)
     let opacity = 1.0 - ease(std.num.clamp(fade, 0.0, 1.0))
+    let radius=if compact { 15.0 } else { 24.0*scale }
+    let rim=if picked || grouped { tone } else { 0xc3a4ff }
     let st = if dot {
         v.style(ui.Style { opacity, radius: 9.0, bg: .Some(kit.ink(tone)), hover_bg: .Some(kit.ink(kit.INK)) })
     } else {
         v.style(ui.Style {
-            opacity, clip_children: true, corners: .Squircle
-            radius: if compact { 22.0 } else { 29.0 * scale }
-            bg: .Some(ui.Color.mix_srgb(kit.ink(0x13132e),kit.ink(tone),0.065+0.055*light).with_alpha(0.79))
+            opacity, clip_children: true
+            radius
+            bg: .Some(ui.Color.mix_srgb(kit.ink(0x14132f),kit.ink(tone),0.035+0.05*light).with_alpha(0.67))
             gradient:if std.os.target() is .Wasm && !picked { .Some(ui.Gradient {
                 from:ui.Color.mix_srgb(kit.ink(0x281948),kit.ink(tone),0.14+0.12*light),
                 to:ui.Color.mix_srgb(kit.ink(0x101429),kit.ink(tone),0.05+0.06*light),
                 vertical:true,rim_alpha:0.36+0.4*light }) } else { .None }
-            border_w: if picked { 2.0 } else { 1.0 }, border: .Some(ui.Color.from_rgb(tone, if picked { 0.95 } else if grouped { 0.68+0.22*light } else { 0.46 + 0.38 * light }))
+            border_w: if picked { 2.0 } else { 1.0 }, border: .Some(ui.Color.from_rgb(rim, if picked { 0.95 } else if grouped { 0.68+0.22*light } else { 0.44 + 0.38 * light }))
             glass: .Surface
             glass_rim: .Some(ui.GlassRim {
-                width:1.0,glow_spread:7.0,glow: 0.04 + 0.06 * light, sheen: 0.40 + 0.23 * light
-                corner: 0.50 + 0.30 * light, wash: 0.016
+                width:1.0,glow_spread:8.0,glow: 0.035 + 0.04 * light, sheen: 0.60 + 0.20 * light
+                corner: 0.62 + 0.30 * light, wash: 0.024
             })
             shadow_blur: 24.0, shadow_dy: 5.0 + 4.0 * light, shadow_alpha: 0.25 + 0.13 * light
         })
@@ -166,10 +168,20 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
     // End alignment permits negative origins while a window straddles the viewport.
     v.col("slot-$i", ui.Box { w: .Fixed(right), h: .Fixed(bottom), align: .End, justify: .End }) { mut v =>
         let pad = if dot { 0.0 } else if compact { 8.0 } else { 19.0 * scale }
+        if !dot {
+            let spread=if compact { 9.0 } else { 20.0 }
+            let power=opacity*(if compact { 0.43 } else { 0.63 } + 0.28*light)
+            kit.edge_light(right-cw,bottom-ch,cw,ch,radius,1.0,spread,0xa935ff,power,mut v)
+            kit.edge_light(right,bottom,cw,ch,radius,-1.0,spread,0x00e6bd,power,mut v)
+        }
         v.col("widget", ui.Box { w: .Fixed(cw), h: .Fixed(ch), style: st, pad: ui.Insets.all(pad), gap: 9.0 * scale, justify: .Center }) { mut v =>
             v.on_click(.Open(i))
             if !s.grouping.open { v.on_drag { ev => .Some(.Drag(.Some(i), ev)) } }
             if !dot {
+                let reach=if compact { 12.0 } else { radius*0.95 }
+                let power=if compact { 0.52 } else { 0.78 }
+                kit.edge_light(0.0,0.0,cw,ch,radius,1.0,-reach,0x922bff,power,mut v)
+                kit.edge_light(cw,ch,cw,ch,radius,-1.0,-reach,0x00dbbd,power,mut v)
                 if compact {
                     render(w, w.compact, i, "compact", cw - 2.0 * pad, 0.9, false, mut v)
                 } else {
@@ -192,11 +204,10 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
     // Paint above the preview without adding a second drag target.
     let pressed = s.resizing && s.held == .Some(i)
     if !compact && s.flight.is_none() && !chat_visible(s) && (pressed || s.resize_hover == .Some(i)) {
-        let radius = 29.0 * scale
         let alpha = if pressed { 0.42 } else { 0.25 }
         v.col("corner-$i",ui.Box { w:.Fixed(right),h:.Fixed(bottom),align:.End,justify:.End }) { mut v =>
             v.canvas_static("wash",ui.Size { w:radius,h:radius }) { mut c =>
-                // Follow the squircle, fading inward and toward both ends of the curve.
+                // Follow the corner, fading inward and toward both ends of the curve.
                 let clear = ui.Color.from_rgb(tone,0.0)
                 let last = kit.pt(radius,0.0)
                 let color = clear
@@ -204,7 +215,7 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
                     let a = std.f32.TAU * j.to_f32() / 64.0
                     let x = std.num.max(0.0,std.f32.cos(a))
                     let y = std.f32.sin(a)
-                    let next = kit.pt(radius * std.f32.sqrt(x),radius * std.f32.sqrt(y))
+                    let next = kit.pt(radius*x,radius*y)
                     let tint = ui.Color.from_rgb(tone,alpha * 2.0 * x * y)
                     c.tri(kit.pt(0.0,0.0),last,next,clear,color,tint,0)
                     last = next
@@ -219,7 +230,8 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
     let bar = v.style(ui.Style { radius: 24.0, pad: ui.Insets.xy(7.0, 6.0), ..glass(kit.LILAC, 0.95) })
     v.col("hud", ui.Box { h: .Fill, pad: ui.Insets { left:22.0,right:22.0,bottom:22.0 } }) { mut v =>
         let inset = std.num.max(0.0,s.titlebar_left - 22.0)
-        v.row("head", ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left:inset },align: .Center, gap: 12.0 }) { mut v =>
+        let shade=v.style(ui.Style { radius:14.0,bg:.Some(ui.Color.from_rgb(0x09091b,0.94)) })
+        v.row("head", ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left:inset },align: .Center, gap: 12.0,style:if s.camera.manual { shade } else { ui.StyleId.none() } }) { mut v =>
             v.row("identity",ui.Box { w:.Hug,gap:6.0,align:.Center }) { mut v =>
                 if s.brand.is_none() { brand_mark(mut v) }
                 else { v.image("brand",ui.Size { w:24.0,h:24.0 },s.brand) }
@@ -450,7 +462,9 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     v.col("shade", ui.Box { style: shade, h: .Fill, align: .End }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
-        let panel = v.style(ui.Style { fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0), ..glass(kit.LILAC,0.98) })
+        let panel = v.style(ui.Style { fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0),
+            frost:if s.quad_frost { 0.78 } else { 0.0 },
+            ..glass(kit.LILAC,if s.quad_frost { 0.72 } else { 0.98 }) })
         v.col("palette", ui.Box { w: .Fixed(std.num.min(460.0,width)), h:.Fill,gap:12.0, style: panel }) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 if width>=440.0 { brand_mark(mut v) }

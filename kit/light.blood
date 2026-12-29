@@ -1,0 +1,47 @@
+namespace kit
+
+// Emit local geometry on the owning node. A shared canvas would silently
+// truncate the lighting after CTX_TRIS, irrespective of how many tiles fit.
+priv fn strip<Msg>(a:ui.canvas.Pt,b:ui.canvas.Pt,c:ui.canvas.Pt,d:ui.canvas.Pt,
+    ca:ui.Color,cb:ui.Color,cc:ui.Color,cd:ui.Color,mut v:ui.View<Msg>) {
+    v.tri(ui.engine.tri_inst(a.x,a.y,b.x,b.y,c.x,c.y,ca,cb,cc,1.0,ui.engine.NO_CLIP,0))
+    v.tri(ui.engine.tri_inst(c.x,c.y,b.x,b.y,d.x,d.y,cc,cb,cd,1.0,ui.engine.NO_CLIP,0))
+}
+
+// A narrow reflected edge and a broader falloff. Positive spread projects
+// outside the shape; negative spread lights the inside of the glass.
+pub fn edge_light<Msg>(x:f32,y:f32,w:f32,h:f32,radius:f32,sign:f32,spread:f32,
+    rgb:u32,alpha:f32,mut v:ui.View<Msg>) {
+    if std.os.target() is .Wasm || w<8.0 || h<8.0 { return }
+    let r=std.num.min(radius,std.num.min(w,h)*0.5)
+    let cx=x+sign*r
+    let cy=y+sign*r
+    let a=pt(x,y+sign*h*0.78)
+    let b=pt(a.x-sign*spread*0.13,a.y)
+    let c=pt(a.x-sign*spread,a.y)
+    let clear=ui.Color.clear()
+    let core=clear
+    let middle=clear
+    let steps=if r>10.0 { 10u64 } else { 6u64 }
+    for j in 0..steps+3 {
+        let angle=std.num.min(steps,j).to_f32()*std.f32.TAU/(4.0*steps.to_f32())
+        let u=std.num.max(0.0,std.f32.cos(angle))
+        let t=std.f32.sin(angle)
+        let dx=sign*u
+        let dy=sign*t
+        let along=if j>steps { (w-2.0*r)*(if j==steps+1 { 0.31 } else { 1.0 }) } else { 0.0 }
+        let p=pt(cx-dx*r+sign*along,cy-dy*r)
+        let q=pt(p.x-dx*spread*0.13,p.y-dy*spread*0.13)
+        let end=pt(p.x-dx*spread,p.y-dy*spread)
+        let intensity=alpha*(if j==steps+2 { 0.0 } else if j==steps+1 { 0.74 } else { 0.36+0.64*t })
+        let highlight=ui.Color.mix_srgb(ink(rgb),ink(0xffffff),0.36).with_alpha(intensity)
+        let tint=ui.Color.from_rgb(rgb,intensity*0.35)
+        strip(a,p,b,q,core,highlight,middle,tint,mut v)
+        strip(b,q,c,end,middle,tint,clear,clear,mut v)
+        a=p
+        b=q
+        c=end
+        core=highlight
+        middle=tint
+    }
+}

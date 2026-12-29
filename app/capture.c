@@ -37,6 +37,8 @@ typedef struct {
     uint16_t arc[4],ink[4];
     uint32_t clip,duty,caps,kind;
 } Stroke;
+typedef struct { float xy[6]; uint16_t color[3][4]; uint32_t clip,flags,reserved[2]; } Triangle;
+_Static_assert(sizeof(Triangle)==64,"UI triangle ABI");
 _Static_assert(sizeof(Quad)==80 && sizeof(Run)==64 && sizeof(Stroke)==64,"UI frame ABI");
 
 static double half_value(uint16_t bits) {
@@ -51,6 +53,41 @@ static double channel(uint16_t value, double alpha) {
 }
 
 #ifdef __linux__
+// Match the GPU's barycentric, premultiplied interpolation. Use a half-open
+// edge rule so adjacent triangles never brighten a shared diagonal twice.
+static void triangle(uint8_t *out,int w,int h,const Triangle *t,const Clip *clips,size_t nc) {
+    const float *p=t->xy;
+    double l=0,r=w,top=0,bottom=h;
+    if(t->clip<nc){
+        Box b=clips[t->clip].box;
+        l=fmax(l,b.x); r=fmin(r,b.x+b.w);
+        top=fmax(top,b.y); bottom=fmin(bottom,b.y+b.h);
+    }
+    l=fmax(l,fmin(p[0],fmin(p[2],p[4])));
+    r=fmin(r,fmax(p[0],fmax(p[2],p[4])));
+    top=fmax(top,fmin(p[1],fmin(p[3],p[5])));
+    bottom=fmin(bottom,fmax(p[1],fmax(p[3],p[5])));
+    if(l>=r || top>=bottom) return;
+    double dx=p[2]-p[0],dy=p[3]-p[1],ex=p[4]-p[0],ey=p[5]-p[1];
+    double det=dx*ey-dy*ex;
+    if(!isfinite(det) || fabs(det)<1e-6) return;
+    double ink[3][4];
+    for(int i=0;i<3;i++) for(int j=0;j<4;j++) ink[i][j]=half_value(t->color[i][j]);
+    for(int y=(int)ceil(top-0.5);y+0.5<bottom;y++) for(int x=(int)ceil(l-0.5);x+0.5<r;x++){
+        double X=x+0.500001-p[0],Y=y+0.500002-p[1];
+        double b=(X*ey-Y*ex)/det,c=(Y*dx-X*dy)/det,a=1-b-c;
+        if(a<0 || b<0 || c<0) continue;
+        double alpha=a*ink[0][3]+b*ink[1][3]+c*ink[2][3];
+        if(alpha<=0) continue;
+        uint8_t *dest=out+4*(y*w+x);
+        for(int j=0;j<3;j++){
+            double linear=(a*ink[0][j]+b*ink[1][j]+c*ink[2][j])/alpha;
+            double srgb=linear<=0.0031308?12.92*linear:1.055*pow(linear,1/2.4)-0.055;
+            dest[2-j]=(uint8_t)fmin(255,0.5+255*srgb*alpha+dest[2-j]*(1-alpha));
+        }
+    }
+}
+
 static void clip_box(cairo_t *ctx, Box b) {
     if (b.w>0 && b.h>0) {
         cairo_rectangle(ctx,b.x,b.y,b.w,b.h);
@@ -74,7 +111,7 @@ static void rounded_box(cairo_t *ctx,Box b,const Quad *q,double inset) {
 
 int32_t adria_paint(int32_t w,int32_t h,const Quad *quads,size_t nq,const Run *runs,size_t nr,
                     const uint8_t *text,size_t nt,const Clip *clips,size_t nc,
-                    const Stroke *strokes,size_t ns,uint8_t *out,size_t cap) {
+                    const Stroke *strokes,size_t ns,const Triangle *tris,size_t ntri,uint8_t *out,size_t cap) {
 #if defined(__linux__) || defined(_WIN32)
     if (w<1 || h<1 || w>1600 || h>1200 || cap!=(size_t)w*h*4 || !nq) return 0;
 #ifdef __linux__
@@ -93,7 +130,21 @@ int32_t adria_paint(int32_t w,int32_t h,const Quad *quads,size_t nq,const Run *r
     SetBkMode(dc,TRANSPARENT);
     SelectObject(dc,GetStockObject(NULL_PEN));
 #endif
-    for (size_t i=0;i<nq;i++) {
+    // Blood draws the quads in each band before its triangle layer.
+#ifdef __linux__
+    size_t cursor=0;
+#endif
+    for (size_t i=0;i<=nq;i++) {
+#ifdef __linux__
+        unsigned band=i<nq?((quads[i].flags>>8)&255):256;
+        if(cursor<ntri && ((tris[cursor].flags>>8)&255)<band){
+            cairo_surface_flush(surface);
+            while(cursor<ntri && ((tris[cursor].flags>>8)&255)<band)
+                triangle(out,w,h,&tris[cursor++],clips,nc);
+            cairo_surface_mark_dirty(surface);
+        }
+#endif
+        if(i==nq) break;
         const Quad *q=&quads[i];
         Box b=q->box, clip=q->clip;
         if (q->flags&32) {

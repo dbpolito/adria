@@ -51,16 +51,22 @@ pub fn valid_shortcut(value:str) -> bool {
 
 pub fn button_style(t: Theme,n: Node,b: ButtonState,live: bool,placement: Placement) -> ui.Style {
     let grouped = placement is .Grouped
-    let color = if n.variant == "danger" { if t.light { 0xbe123c } else { 0xce2852 } }
+    let violet=!t.light && t.accent==LILAC && n.variant=="primary" && n.color=="ink"
+    let color = if n.variant == "danger" { if t.light { 0xbe123c } else { 0x752339 } }
+        else if violet { 0x6222b8 }
         else if n.variant=="primary" && n.color=="ink" { t.accent } else { tone(t,n.color) }
     let fill = ink(color)
     let primary = n.variant == "primary" || n.variant == "danger"
     let filled = n.variant == "filled"
     let outline = n.variant == "outline"
-    let foreground = if primary { button_ink(fill) } else { fill }
+    let foreground = if n.variant=="danger" && !t.light { ink(0xffacb3) } else if primary { button_ink(fill) } else { fill }
     let style = ui.Style {
         color:.Some(foreground)
-        bg:.Some(if primary { fill } else if b.on { ui.Color.from_rgb(color,0.16) }
+        bg:.Some(if !t.light && n.variant=="danger" { fill.with_alpha(0.66) }
+            else if violet { fill.with_alpha(0.83) }
+            else if primary { fill } else if b.on { ui.Color.from_rgb(color,0.16) }
+            else if !t.light && outline { ui.Color.from_rgb(0x494666,0.24) }
+            else if !t.light && filled && n.color=="ink" { ui.Color.from_rgb(0x625887,0.36) }
             else if filled { ui.Color.mix_srgb(ink(t.surface),fill,0.10) }
             else if outline { ink(t.surface) } else { ui.Color.clear() })
         opacity:if b.disabled { 0.55 } else { 1.0 }
@@ -80,15 +86,24 @@ pub fn button_style(t: Theme,n: Node,b: ButtonState,live: bool,placement: Placem
         style.radius = CONTROL_RADIUS
         if live { style.pad = ui.Insets.xy(if n.kind == "iconButton" { 7.0 } else { 12.0 },7.0) }
         if control_size(n.size) { style.pad = ui.Insets.xy(if n.kind == "iconButton" { 0.0 } else { 12.0 },0.0) }
-        if primary || filled || b.on {
+        if !t.light && !b.disabled && (outline || filled || primary || b.on) {
+            let danger=n.variant=="danger"
+            let bright=violet || danger || b.on
+            let edge=if violet { 0xe1a4ff } else if danger { 0xff879e }
+                else if n.color!="ink" || b.on { color } else { 0xccc5f4 }
+            style.glass=.Surface
+            style.border_w=1.0
+            style.border=.Some(ui.Color.from_rgb(edge,if bright { 0.9 } else { 0.47 }))
+            style.hover_border=.Some(ink(edge))
+            style.glass_rim=.Some(ui.GlassRim { width:1.0,prism:if bright { 0.14 } else { 0.04 },glow_spread:if bright { 10.0 } else { 6.0 },
+                glow:if violet { 0.21 } else if danger { 0.11 } else { 0.055 },
+                sheen:0.96,corner:1.0,wash:if bright { 0.065 } else { 0.032 } })
+        } else if primary || filled || b.on {
             style.border_w=1.0
             style.border=.Some(if primary { ui.Color.from_rgb(0xffffff,0.38) } else { ui.Color.from_rgb(color,if b.on { 0.56 } else { 0.18 }) })
             if primary && !b.disabled {
                 style.glass=.Surface
                 style.glass_rim=.Some(ui.GlassRim { width:1.0,glow:0.06,glow_spread:4.0,sheen:0.55,corner:0.6,wash:0.024 })
-                style.shadow_blur=7.0
-                style.shadow_dy=3.0
-                style.shadow_alpha=if t.light { 0.10 } else { 0.23 }
             }
         } else if outline {
             style.border = .Some(if n.color == "ink" { field_line(t) } else { ui.Color.mix_srgb(ink(t.surface),fill,0.35) })
@@ -113,6 +128,12 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
             h:.Fixed(height),align:.Center,justify:.Center,style } }
         else { ui.Box { w:if small { .Hug } else { .Fixed(width) },style } }
     v.col(key,box) { mut v =>
+        if !w.theme.light && !grouped && !b.disabled && control_size(n.size) && (n.variant=="primary" || n.variant=="danger") {
+            let span=if n.kind=="iconButton" { height } else { width }
+            let edge=if n.variant=="danger" { 0xff446d } else if n.color=="ink" { w.theme.accent } else { tone(w.theme,n.color) }
+            edge_light(0.0,0.0,span,height,CONTROL_RADIUS,1.0,9.0,edge,0.46,mut v)
+            edge_light(span,height,span,height,CONTROL_RADIUS,-1.0,9.0,edge,0.50,mut v)
+        }
         if enabled {
             if popover { v.on_click(popover_msg(i,n,v.scope_id())) }
             else if panel {
@@ -137,7 +158,7 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
             if !data.is_empty() {
                 let side = 18.0 * zoom
                 v.stack("glyph",ui.Box { w:.Fixed(side),h:.Fixed(side) }) { mut v =>
-                    // Blood 0.0.25 derives button names from descendant text.
+                    // Blood derives button names from descendant text.
                     v.text_box("action",action_name,.Fixed(side),.Fixed(side),v.style(ui.Style { color:.Some(ui.Color.clear()) }))
                     draw_icon("icon",data,side,color ?? ink(w.theme.text),mut v)
                 }

@@ -2,7 +2,7 @@ namespace adria
 
 priv extern service Capture {
     fn paint(width:i32,height:i32,quads:[ui.engine.QuadInst],runs:[ui.engine.TextRun],text:[u8],
-        clips:[ui.engine.ClipRect],strokes:[ui.engine.StrokeInst],mut pixels:[u8]) -> i32 = "adria_paint"
+        clips:[ui.engine.ClipRect],strokes:[ui.engine.StrokeInst],tris:[ui.engine.TriInst],mut pixels:[u8]) -> i32 = "adria_paint"
 }
 
 // One server, one workspace. The caller chooses the root at startup; no tool
@@ -589,7 +589,7 @@ priv fn author_screenshot(mut host:AuthorHost,args:std.json.Cursor,app:bool) -> 
         let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
         let fb=shell.core.fb
         let text=if fb.text.is_empty() { scene.slab.v.decl.bytes.view_of() } else { fb.text.view_of() }
-        if Capture.paint(width.to_i32(),height.to_i32(),fb.quads.view_of(),fb.runs.view_of(),text,fb.clips.view_of(),fb.strokes.view_of(),mut bytes)!=1 {
+        if Capture.paint(width.to_i32(),height.to_i32(),fb.quads.view_of(),fb.runs.view_of(),text,fb.clips.view_of(),fb.strokes.view_of(),fb.tris.view_of(),mut bytes)!=1 {
             fail kit.InvalidBoard { message:"Software capture unavailable." }
         }
     }
