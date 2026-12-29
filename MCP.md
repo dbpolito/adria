@@ -74,23 +74,24 @@ Modifier signatures use argument names; read the description for accepted
 values. The example `source` includes required defaults. The link demo also
 needs a destination widget. Use `adria guide ui.page` for the page builder.
 
-## Ask AI
+## Genesis
 
+Genesis is Adria’s workspace for building and editing apps with an AI agent.
 Adria Desktop uses the [Agent Client Protocol (ACP)](https://agentclientprotocol.com/protocol/session-setup)
 to talk to your chosen agent. The agent uses MCP to work on the canvas.
 The desktop supplies the MCP configuration automatically. You can skip
-the client setup above if you only use Ask AI.
+the client setup above if you only use Genesis.
 
 1. Install one agent or adapter and sign in with that tool. Make sure its
    command is on the desktop app's `PATH`. Configure a tool-capable default model.
 2. Open a workspace, press ⌘K or Ctrl+K, and click the agent name beside
-   **Ask AI**. Select a preset or a custom command. Adria remembers the choice
+   **Genesis**. Select a preset or a custom command. Adria remembers the choice
    in `~/.adria/selected-agent`.
 3. Try “Add a linked settings page to this app and validate both pages.”
    The focused page tells the agent where to start. It can edit the whole workspace.
-4. Opening Ask AI or switching agents starts ACP session setup. When the
+4. Opening Genesis or switching agents starts ACP session setup. When the
    agent advertises models through ACP config options, you can select one
-   before your first message. Setup sends no prompt. Reopen Ask AI to
+   before your first message. Setup sends no prompt. Reopen Genesis to
    continue the conversation.
 
 Click the agent or model to search its dropdown. Switching agents starts a
@@ -99,7 +100,7 @@ Scroll up to read earlier replies without following new messages. Choose **View
 error** on a failed call to review the error, then **Copy error** to share it.
 Check the text for private information first.
 
-To share a failure from the standalone desktop app, open **Ask AI → Diagnostics**
+To share a failure from the standalone desktop app, open **Genesis → Diagnostics**
 after the turn finishes. Review the report and click **Copy diagnostics**.
 It includes the latest 100 events from this launch, with elapsed time, workspace
 revision, app IDs, tool activity and error summaries. It excludes chat messages,
@@ -145,7 +146,7 @@ to insert a line break. The prompt grows to six lines and then scrolls.
 Drag across a draft or a chat message to select text and copy it with
 ⌘C or Ctrl+C. Consecutive tool calls appear under a summary between replies.
 Expand the summary, then a call to see its status and details. Failed calls
-are counted even while collapsed. Click the dimmed area outside Ask AI to
+are counted even while collapsed. Click the dimmed area outside Genesis to
 close the panel and keep your draft. During a run, this works like **Hide**
 and the agent keeps working.
 **Changes** opens the latest diff. **Retry** puts the last request back in the editor. Switching between
@@ -153,7 +154,7 @@ and the agent keeps working.
 Adria MCP tool catalog for every harness. The harness's own tools remain
 subject to its own policy.
 
-Each writable Ask AI turn starts with a private workspace backup. See
+Each writable Genesis turn starts with a private workspace backup. See
 [checkpoints and undo](README.md#checkpoints-and-portable-workspaces).
 Standalone MCP clients can use `--backup-workspace` before editing.
 Watch the canvas update as tools save changes. Stop or Esc ends the run;

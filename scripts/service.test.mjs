@@ -264,7 +264,7 @@ test('embedded web client opens a paired workspace', {skip:!process.env.ADRIA_CH
       {role:'Tool',serial:3,category:'read',title:'adria_get_app',status:'completed',text:'Fixture · adria_get_app'},
       {role:'Tool failed',serial:4,category:'check',title:'adria_validate_app',status:'failed',text:'Invalid binding'}]
   }}))
-  await page.locator('dialog nav').getByText('Ask AI',{exact:true}).click()
+  await page.locator('dialog nav').getByText('Genesis',{exact:true}).click()
   await page.getByPlaceholder('Search models…').fill('TWO')
   assert.equal(await page.locator('dialog select[aria-label=Model]').inputValue(),'provider/Two')
   assert.deepEqual(await page.locator('dialog article > p').allTextContents(),['Hello','Checking'])

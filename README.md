@@ -9,7 +9,7 @@ or have an ACP agent generate one. Blood validates and renders its output.
 
 After `make` and `npm ci`, run `npm run demo:build` and serve `site-demo/` over HTTP.
 The browser and desktop demos open the same canvas of 30 examples. Changes
-last until reload. Ask AI and local file editing require the desktop app.
+last until reload. Genesis and local file editing require the desktop app.
 
 For native Blood apps, see the [UI kit](kit/README.md). Try the standalone
 [counter](examples/counter/main.blood) without OpenCode or PsychoScript:
@@ -28,7 +28,7 @@ Use Git, Node.js 24.2+ and Blood 0.0.26. For Windows, follow the [Windows instru
 On macOS and Linux, install Make.
 On macOS, use Apple Silicon, macOS 15+ and Xcode Command Line Tools 16.3+.
 On Linux, see the dependencies below.
-For optional [Ask AI](MCP.md#ask-ai) generation, install an ACP agent
+To build and edit apps with [Genesis](MCP.md#genesis), install an ACP agent
 such as OpenCode, Codex ACP, Claude Agent ACP or Gemini CLI. The application and
 [PsychoScript worker](https://github.com/anomalyco/psychoscript/tree/dev/blood)
 share the toolchain pinned in `workspace.blood`. From a trusted checkout:
@@ -223,7 +223,7 @@ closes search. The desktop MCP panel shows the last 12 background checks
 in this session. “Checked” means the page ran; inspect its query errors
 for the outcome of individual remote reads.
 
-Ask AI saves a full checkpoint under `DIR/.adria-history/` before each
+Genesis saves a full checkpoint under `DIR/.adria-history/` before each
 turn. Expand a tool summary in the chat to inspect individual calls.
 **Changes** shows the latest source and layout differences.
 **Undo turn** restores source, layout and bindings if no other writer
@@ -295,7 +295,7 @@ See the [Lucide and Feather licenses](docs/assets/live/LUCIDE.txt).
 On first launch `./adria` creates `Adria.workspace/` with all 30 examples.
 Later launches reopen your copy. Use `./adria --showcase` to preview the
 current checkout's examples in six constellations. Each launch creates a fresh
-temporary workspace. Try **Ask AI** to edit an example or create an app.
+temporary workspace. Try **Genesis** to edit an example or create an app.
 Closing the window removes the temporary workspace, including its SQLite
 data and undo history. Agent settings and MCP connections persist separately.
 Drag **Accounts CRM** to move the Sales group, or click to open it.
@@ -422,7 +422,7 @@ Select a file in the inspector to copy or edit only that file. See
 **⌘E** edits the selected file. On the **State** tab, it edits
 live values in SQLite. Apply runs the page with the updated values.
 In `--page` previews, edits stay in memory. **Remix** prepares a page-specific
-request. **⌘K** (Ctrl+K) opens [Ask AI](MCP.md#ask-ai)
+request. **⌘K** (Ctrl+K) opens [Genesis](MCP.md#genesis)
 in a saved workspace. The agent can inspect code and field values, edit
 multiple apps and change the layout. Each edit saves as it succeeds.
 Esc stops the run and keeps saved changes. Keep secrets out of forms.

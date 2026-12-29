@@ -71,7 +71,7 @@ The native client accepts HTTP on 127.0.0.1 and HTTPS for remote hosts.
   reads across restarts, set `ADRIA_QUERY_CACHE=1` on the server and use
   `cacheFor` on eligible queries. Results are unencrypted in the server
   user's `~/.adria/query-cache.sqlite`. See [cache settings](APPLICATIONS.md#keeping-successful-reads-across-restarts).
-- **Server → Ask AI** uses agents installed on the server. Clients share one
+- **Server → Genesis** uses agents installed on the server. Clients share one
   conversation, permission prompts and cancellation. The server keeps its
   conversation in memory. Configure commands in the server user's
   `~/.adria/agents.json` as described in [MCP.md](MCP.md). Choose the agent

@@ -48,7 +48,7 @@ Build with `make web` using the [WebAssembly toolchain](development.md).
 Run `./adria web --workspace Team` to open the browser, or
 `./adria serve --workspace Team --port 4096` to print a one-time link.
 The server holds the workspace, SQLite records, MCP and REST connections,
-credentials, Ask AI session and background jobs. The public demo stays local
+credentials, Genesis session and background jobs. The public demo stays local
 to the browser.
 
 In the connected browser, open **Server** to manage MCP, ask an agent,
@@ -61,7 +61,7 @@ HTTPS, self-hosting and API instructions.
 ## Explore the showcase
 
 The desktop showcase starts with a fresh temporary workspace every time.
-Open **Ask AI** to edit an example, try a new app or undo a turn. Closing
+Open **Genesis** to edit an example, try a new app or undo a turn. Closing
 the window discards local edits and data. Agent settings and connections
 persist, and actions on external services still take effect.
 
@@ -125,9 +125,9 @@ Reset shows an [in-app notification](scripting.md#psychoscript-custom-components
 open **⋯ → MCP servers** to enable OS alerts or pause [background reads](scripting.md#psychoscript-custom-components-connected-pages-desktop).
 Use `./adria guide notifications` for examples offline.
 
-## Ask AI
+## Genesis
 
-Install and sign in to an ACP agent. Press ⌘K or Ctrl+K, select the agent beside **Ask AI** and try:
+Genesis lets you build and edit apps with an AI agent. Install and sign in to an ACP agent. Press ⌘K or Ctrl+K, select the agent beside **Genesis** and try:
 
 > Build a capacity planner with a usage slider, a remaining-capacity metric, and a Reset button. Show usage in the canvas preview.
 

@@ -232,7 +232,7 @@ they do not add a SQLite foreign key across apps. Create and migrate the
 owner first. Give the reader a fallback for missing records.
 
 `--page` and standalone browser demos run SQLite in memory. Workspaces use
-`state.sqlite`. `--showcase` creates a fresh temporary workspace for Ask AI
+`state.sqlite`. `--showcase` creates a fresh temporary workspace for Genesis
 and removes it on close.
 Open the inspector with **⌘I** (**Ctrl+I** on Linux and Windows) and choose
 **Database** to browse the current application's tables. Select a table to
@@ -610,7 +610,7 @@ For large galleries, render only the selected category on each event.
 
 Press ⌘E to edit the script. Applying a page runs its first render on a
 draft and validates the result before replacing the current version.
-From a workspace, ⌘K opens Ask AI. Choose an ACP agent to edit the canvas using Adria's MCP
+From a workspace, ⌘K opens Genesis. Choose an ACP agent to edit the canvas using Adria's MCP
 tools. Focus a page to target it. The agent can inspect linked files,
 validate code in the confined worker and save changes to multiple apps.
 Each save refreshes the window. Esc stops the run and keeps completed edits.

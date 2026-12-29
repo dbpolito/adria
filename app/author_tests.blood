@@ -1,6 +1,6 @@
 namespace adria
 
-test "Ask AI owns scrolling while composing and streaming, then releases the canvas when hidden" {
+test "Genesis owns scrolling while composing and streaming, then releases the canvas when hidden" {
     let s=State { board:demo_board(),save_path:"Test.workspace",palette:true,prompt:"Explain" }
     let pan=ui.engine.HostEvent { kind:ui.engine.EV_SCROLL,mods:ui.engine.WHEEL_PRECISE,a:160,b:320,t_ns:0 }
     let wheel=ui.engine.HostEvent { kind:ui.engine.EV_SCROLL,mods:0,a:0,b:160,t_ns:0 }
@@ -16,7 +16,7 @@ test "Ask AI owns scrolling while composing and streaming, then releases the can
     assert !camera_event(mut s,pan) && !camera_interactive(s)
 }
 
-test "Ask AI ignores blank drafts and accepts pasted messages above 16 KiB" {
+test "Genesis ignores blank drafts and accepts pasted messages above 16 KiB" {
     let s=State { board:demo_board(),save_path:"Test.workspace",prompt:"   " }
     let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
     assert !s.busy && s.ai.messages.is_empty() && s.ai.hint.is_empty()
@@ -25,7 +25,7 @@ test "Ask AI ignores blank drafts and accepts pasted messages above 16 KiB" {
     assert s.busy && s.request.len()>16384 && s.ai.messages[0].text==s.prompt
 }
 
-test "Ask AI answers stay in the thread with chat open or hidden" {
+test "Genesis answers stay in the thread with chat open or hidden" {
     provide { std.sys.Host } {
         for hidden in [false,true] {
             let s=State { board:demo_board(),selected:.Some(0),busy:true }
@@ -75,7 +75,7 @@ test "tool trees expand independently and update in place across replies" {
     assert scene.rect_of(thread.child("tree-group-4")).is_none()
 }
 
-test "Ask AI follows replies, respects scrollback and copies errors during a turn" {
+test "Genesis follows replies, respects scrollback and copies errors during a turn" {
     let s=State { board:demo_board(),palette:true }
     chat(mut s.ai,"You","Start here")
     chat(mut s.ai,"Assistant","First reply")
@@ -134,7 +134,7 @@ test "workspace search by group opens the app without editing chat" {
     assert !s.palette && s.prompt=="Draft" && s.selected==.Some(0)
 }
 
-test "Ask AI uses the Kit search popover for long ACP catalogs and keeps the draft" {
+test "Genesis uses the Kit search popover for long ACP catalogs and keeps the draft" {
     let s=State { board:demo_board(),palette:true,prompt:"Keep this draft" }
     for i in 0..30 { s.ai.models.push("provider/$i") }
     let _=on(mut s,.AgentPicker("model"),ui.Cmds.new<Msg>())
@@ -254,7 +254,7 @@ test "ACP advertised model choices apply before the next prompt and switching re
     assert s.ai.reset && s.session.is_empty() && s.ai.models.is_empty() && s.ai.commands[s.ai.index][0]=="codex-acp"
 }
 
-test "showcase accepts Ask AI edits, keeps agent layout and restores the checkpoint" {
+test "showcase accepts Genesis edits, keeps agent layout and restores the checkpoint" {
     provide { std.sys.Host } {
         if !std.sys.Fs.exists(worker_path())? { return }
         std.test.with_temp_dir("adria-showcase",{ dir =>

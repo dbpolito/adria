@@ -573,7 +573,7 @@ test "drag moves the window, a click opens it, and background drag pans" {
     assert state.selected == .Some(0)
 }
 
-test "Ask AI replaces the sharp backdrop during prompts and streaming" {
+test "Genesis replaces the sharp backdrop during prompts and streaming" {
     for frost in [false,true] {
         for busy in [false,true] {
             let state=State { board:demo_board(),quad_frost:frost,palette:!busy,busy,stage:.GenerateBoard }
@@ -598,7 +598,7 @@ test "Ask AI replaces the sharp backdrop during prompts and streaming" {
     }
 }
 
-test "Ask AI backdrop dismisses without opening a widget or cancelling work" {
+test "Genesis backdrop dismisses without opening a widget or cancelling work" {
     for busy in [false,true] {
         let s=State { board:demo_board(),palette:!busy,busy,stage:.GenerateBoard,prompt:"Keep draft" }
         let scene=ui.Scene.new<Msg>(1080.0,790.0)
@@ -634,7 +634,7 @@ test "palette gives focus to the prompt and closes with Escape" {
     assert !state.palette
 }
 
-test "Ask AI filters Kit options and returns focus to the draft on a narrow screen" {
+test "Genesis filters Kit options and returns focus to the draft on a narrow screen" {
     let s=State { board:demo_board(),palette:true,prompt:"A chart" }
     s.ai.models=["Alpha","Beta"]
     s.ai.model="Alpha"
@@ -659,7 +659,7 @@ test "Ask AI filters Kit options and returns focus to the draft on a narrow scre
     assert s.ai.model=="Beta" && s.prompt=="A chart" && scene.focused()==panel.child("prompt")
 }
 
-test "Ask AI switches ACP agents without discarding the prompt" {
+test "Genesis switches ACP agents without discarding the prompt" {
     let s=State { board:demo_board(),palette:true,prompt:"A chart",session:"first" }
     let scene=ui.Scene.open<Msg>(128,540.0,620.0)
     let shell=ui.FakeShell {}
@@ -768,7 +768,7 @@ test "manual camera survives resize notifications until Fit" {
     assert s.camera.pan.x == 10.0 && s.camera.pan.y == 20.0
 }
 
-test "Ask AI edits multiline drafts, selects across lines, scrolls and sends with Return" {
+test "Genesis edits multiline drafts, selects across lines, scrolls and sends with Return" {
     for width in [390.0f32,1080.0] {
         let s=State { board:demo_board(),save_path:"Test.workspace" }
         let scene=ui.Scene.new<Msg>(width,790.0)
@@ -809,7 +809,7 @@ test "Ask AI edits multiline drafts, selects across lines, scrolls and sends wit
     }
 }
 
-test "Ask AI replies support mouse selection and copy while streaming" {
+test "Genesis replies support mouse selection and copy while streaming" {
     let s=State { board:demo_board(),busy:true,stage:.GenerateBoard }
     chat(mut s.ai,"Assistant","Hello\nworld")
     let scene=ui.Scene.new<Msg>(1080.0,790.0)

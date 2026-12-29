@@ -155,7 +155,7 @@ priv fn cut(mut v:ui.View<bloodshot.PreviewMsg>,mut s:bloodshot.Stage,r:Adria,b:
             slab(mut s,43.0+74.0*x,454.0,60.0,25.0*ease(u,1.8+x*0.15,0.62),INK)
         }
     } else if b<50.0 {
-        hit(mut v,mut s,"askbtn","Open Ask AI.",std.num.min(b-46.0,50.0-b),34.0,40.0,844.0,104.0,WHITE)
+        hit(mut v,mut s,"askbtn","Open Genesis.",std.num.min(b-46.0,50.0-b),34.0,40.0,844.0,104.0,WHITE)
         shot(mut s,p,1.22+(b-46.0)*0.46,36.0,205.0,888.0,290.0,207.0,592.0,605.0)
     } else if b<62.0 || (b>=118.0 && b<128.0) {
         let more=b>=118.0

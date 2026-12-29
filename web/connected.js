@@ -318,7 +318,7 @@ function controls(){
     form.replaceChildren()
     if(name==='session' || name==='connections'){
       const agent=name==='session'
-      form.innerHTML=agent?'<input required placeholder="Ask AI"><button>Send</button>':
+      form.innerHTML=agent?'<input required placeholder="Message the agent"><button>Send</button>':
         '<input required placeholder="Server name"><input required type="url" placeholder="MCP URL"><button>Add</button>'
       form.onsubmit=async event=>{
         event.preventDefault()
@@ -342,7 +342,7 @@ function controls(){
     }
     return show(name)
   }
-  for(const [label,name] of [['Ask AI','session'],['MCP','connections'],['Jobs','jobs']]) button(nav,label,()=>open(name))
+  for(const [label,name] of [['Genesis','session'],['MCP','connections'],['Jobs','jobs']]) button(nav,label,()=>open(name))
   button(nav,'Pair',async()=>{
     const {code}=await api('pairing',{})
     prompt('One-time link for a trusted device (valid for five minutes)',`${location.origin}/#${code}`)

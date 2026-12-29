@@ -20,7 +20,7 @@ find it, inspect its arguments and run its example.
   `helperModifiers`), `scripts/modifier-help.js` and, for argument-dependent
   completions, `web/code.mjs`. Document callback payloads, index conventions,
   cancellation, failure behavior and any required permissions.
-- **CLI, MCP and Ask AI:** check CLI usage and `README.md`, the embedded guide
+- **CLI, MCP and Genesis:** check CLI usage and `README.md`, the embedded guide
   (`scripts/guide.mjs`), MCP schemas and handlers (`scripts/author.mjs`,
   `app/author.blood`), `MCP.md`, `app/server.blood` and the app-authoring skill
   (`.agents/skills/adria/SKILL.md`). Keep examples and instructions consistent.
@@ -37,7 +37,7 @@ from the catalogs.
 ## Design and safety
 
 - Use Kit for every workspace and app control, including toolbars, widgets,
-  dialogs, Ask AI and Notifications. Before changing UI, locate the equivalent
+  dialogs, Genesis and Notifications. Before changing UI, locate the equivalent
   Kit component and trace its renderer. If a capability is missing, add a
   reusable option or variant there and migrate equivalent callers together.
 - Keep control appearance and interaction states in Kit. Use the same button

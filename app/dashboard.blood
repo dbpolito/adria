@@ -312,7 +312,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
             }
         }
         if s.busy && s.stage is .GenerateBoard {
-            if s.ai.minimized { v.text("busy","Ask AI is working…",kit.font(mut v,13.0,t.accent,true)) }
+            if s.ai.minimized { v.text("busy","Genesis is working…",kit.font(mut v,13.0,t.accent,true)) }
         } else if !s.notice.is_empty() {
             v.text_box("notice",s.notice,.Fixed(310.0),.Hug,kit.font(mut v,12.0,kit.AMBER,false))
         }
@@ -371,7 +371,7 @@ priv fn ask_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
         kit.nav_action(mut v,t,"stop","Stop   Esc",.Back)
     } else if !s.inspect && !(std.os.target() is .Wasm) {
         let key=if std.os.macos() { "⌘K" } else { "Ctrl+K" }
-        workspace_icon(mut v,s,t,"ask","sparkles","Ask AI   $key",s.palette && s.ai.picker.is_empty(),.Palette,0,true)
+        workspace_icon(mut v,s,t,"ask","sparkles","Genesis   $key",s.palette && s.ai.picker.is_empty(),.Palette,0,true)
     }
 }
 
@@ -528,7 +528,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         if width>panel_width {
             v.rect("backdrop",ui.Box { h:.Fill })
             v.on_click(.ToggleChat)
-            v.describe_click_label(if s.busy { "Hide Ask AI" } else if s.ai.picker=="apps" { "Close Find app" } else { "Close Ask AI" })
+            v.describe_click_label(if s.busy { "Hide Genesis" } else if s.ai.picker=="apps" { "Close Find app" } else { "Close Genesis" })
         }
         let panel = v.style(ui.Style { overlay:true, blocks_input:false,
             pad: ui.Insets.all(20.0),
@@ -536,7 +536,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         kit.card_frame(mut v,"palette", ui.Box { w: .Fixed(panel_width), h:.Fill,gap:12.0, style: panel },false) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 if width>=440.0 { brand_mark(mut v,s.bloody) }
-                v.text("title",if s.ai.picker=="apps" { "Find app" } else { "Ask AI" },kit.font(mut v,19.0,t.text,true))
+                v.text("title",if s.ai.picker=="apps" { "Find app" } else { "Genesis" },kit.font(mut v,19.0,t.text,true))
                 if s.ai.picker.is_empty() {
                     if s.busy { v.text("agent",s.ai.names[s.ai.index],kit.font(mut v,13.0,t.muted,false)) }
                     else { kit.select_field(mut v,t,"agent",s.ai.names[s.ai.index],kit.control_height("sm"),.Some(.AgentPicker("agent")),"",optical) }
@@ -544,7 +544,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 }
                 if s.busy || !s.ai.picker.is_empty() { v.space() }
                 if s.busy && s.ai.picker.is_empty() { kit.panel_button(mut v,"hide","Hide",false,.ToggleChat,t,optical) }
-                else if s.ai.picker.is_empty() { workspace_icon(mut v,s,t,"close","x","Close Ask AI",false,.Back) }
+                else if s.ai.picker.is_empty() { workspace_icon(mut v,s,t,"close","x","Close Genesis",false,.Back) }
                 else { kit.panel_button(mut v,"close","Back",false,.Back,t,optical) }
             }
             if !s.ai.picker.is_empty() {

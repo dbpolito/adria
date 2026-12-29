@@ -46,7 +46,7 @@ priv fn chat_trigger(kind:str) -> ui.Id {
     if kind=="agent" { panel.child("heading").child("agent") } else { panel.child("model") }
 }
 
-// Page popovers share the stack and may still be mounted under Ask AI.
+// Page popovers share the stack and may still be mounted under Genesis.
 priv fn chat_select(p:kit.Popover) -> bool {
     p.trigger==chat_trigger("agent") || p.trigger==chat_trigger("model")
 }
