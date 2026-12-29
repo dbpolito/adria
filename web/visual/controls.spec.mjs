@@ -50,8 +50,12 @@ test('glass follows responsive controls and repaints in light mode',async ({page
 test('outline hover changes the glass rim and leaves the center clear',async ({page})=>{
   await page.setViewportSize({width:1080,height:900})
   await page.goto('/assets/live/preview.html?recipe=controls')
-  const cancel=page.locator('#surface').getByRole('button',{name:'Cancel',exact:true})
+  const surface=page.locator('#surface')
+  const cancel=surface.getByRole('button',{name:'Cancel',exact:true})
   await expect(cancel).toBeVisible()
+  // The preview mounts its cached scene first, then replaces it when the
+  // worker finishes. The surface ignores pointer events during that mount.
+  await expect(surface).toHaveJSProperty('inert',false)
   for(const mode of ['Dark','Light']){
     if(mode==='Light') await page.getByRole('button',{name:'Light',exact:true}).click()
     await page.mouse.move(1,1)
