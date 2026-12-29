@@ -130,12 +130,15 @@ priv fn select_option(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:bool,
 
 priv fn tooltip_panel(key:str,t:Theme,anchor:ui.Rect,text:str,color:u32,width:f32,height:f32,
     limit:f32,transient:bool,glass:PanelGlass,mut v:ui.View<Msg>) {
-    let natural=std.f32.ceil(v.measure_text(text,ui.Font.sized(13.0,0)))+16.0
+    let extra=4.0f32
+    let natural=std.f32.ceil(v.measure_text(text,ui.Font.sized(13.0,0)))+2.0*(8.0+extra)
     let size=std.num.min(280.0,natural)
     let wrap=natural>std.num.min(size,width-16.0) || text.contains("\n")
     let desired=if wrap { std.num.min(limit,68.0) } else { 34.0f32 }
     anchored_panel(key,t,anchor,width,height,size,desired,8.0,0.0,.None,.None,transient,glass,mut v) { mut v,_ =>
-        v.text_box("tip",text,.Fill,if wrap { .Hug } else { .Fixed(18.0) },font(mut v,13.0,color,false))
+        v.col("label",ui.Box { pad:ui.Insets.xy(extra,0.0) }) { mut v =>
+            v.text_box("tip",text,.Fill,if wrap { .Hug } else { .Fixed(18.0) },font(mut v,13.0,color,false))
+        }
     }
 }
 

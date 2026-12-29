@@ -216,6 +216,8 @@ test "canvas icon hints yield to clicks and stay within a narrow header" {
         let hint=root.child("workspace").child("hint").child("items")
         assert scene.rect_of(head.child("more").child("rim"))==.Some(more)
         let .Some(tip)=scene.rect_of(hint) else { assert false; return }
+        let .Some(text)=scene.rect_of(hint.child("label").child("tip")) else { assert false; return }
+        assert text.x==tip.x+12.0 && text.w==tip.w-24.0 && text.y==tip.y+8.0
         assert scene.rect_of(root.child("workspace").child("hint-material").child("card"))==.Some(tip)
         assert tip.x>=0.0 && tip.x+tip.w<=width && tip.y>s.header_height+1.0
         assert tip.x==std.num.min(x-tip.w*0.5,width-tip.w-8.0)
