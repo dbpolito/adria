@@ -110,6 +110,43 @@ test('the shared canvas opens every example and retains edits across gallery nav
   assert.ok(parseInt(zoom())>280)
   click('Fit')
   for(const {title} of widgets) assert.ok(find(title),`Missing narrow preview: ${title}`)
+  click('Settings')
+  click('General')
+  assert.ok(find('Display name'))
+})
+
+test('one theme button opens an anchored select on the canvas and in an app',async t=>{
+  const w=await openWindow(readFileSync('site-demo/surface.wasm'),1080,790,true)
+  t.after(()=>w.close())
+  w.scene(readFileSync('site-demo/workspace.json','utf8'),false)
+  let time=1,frame=w.step(time)
+  const click=(x,y,width,height)=>{
+    for(const kind of [EV.move,EV.down,EV.up,0])
+      frame=w.step(time+=32,kind,0,Math.round((x+width/2)*16),Math.round((y+height/2)*16))
+  }
+  const text=name=>{
+    const run=frame.runs.find(r=>r.text===name)
+    assert.ok(run,`Missing ${name}`)
+    click(run.x,run.y,run.w,run.h)
+  }
+  const choose=(current,next)=>{
+    const buttons=frame.controls.filter(c=>c.name.startsWith('Change theme:'))
+    assert.equal(buttons.length,1)
+    assert.equal(buttons[0].name,`Change theme: ${current}`)
+    click(...buttons[0].rect)
+    for(const name of ['Dark','Light','Bloody']) assert.ok(frame.runs.some(r=>r.text===name))
+    text(next)
+  }
+  choose('Dark','Bloody')
+  assert.ok(frame.surfaces.some(s=>s.slotId===0x80000004))
+  text('Settings')
+  choose('Bloody','Light')
+  assert.ok(frame.snapshot.light)
+  frame=w.step(time+=32,EV.resize,0,390*16,844*16)
+  choose('Light','Dark')
+  text('←  Canvas')
+  choose('Dark','Light')
+  assert.ok(frame.snapshot.light)
 })
 
 test('group controls move a constellation together and detach its members',async t=>{

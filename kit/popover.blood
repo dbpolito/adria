@@ -48,7 +48,7 @@ pub fn show_select(key:str,t:Theme,state:Vec<Binding>,p:Popover,selected:u64,wid
     let filter = std.text.lower(p.query.trim())
     for j in 0..n.options.len() {
         let option=bound(n.options[j],state)
-        size=std.num.max(size,v.measure_text(option,face)+48.0)
+        size=std.num.max(size,v.measure_text(option,face)+if j<n.icons.len() { 70.0 } else { 48.0 })
         if filter.is_empty() || std.text.lower(option).contains(filter) { items.push(j) }
     }
     let rows=std.num.max(1u64,items.len())
@@ -78,13 +78,13 @@ priv fn select_items(t:Theme,state:Vec<Binding>,n:Node,items:Vec<u64>,selected:u
             pending = false
         }
         let detail = if j < n.descriptions.len() { bound(n.descriptions[j],state) } else { "" }
-        select_option(mut v,t,item_key(n,j),option,selected==j,.PickItem(j),detail)
+        select_option(mut v,t,item_key(n,j),option,selected==j,.PickItem(j),detail,tab_icon(n,j))
         menu_keys(n,items,slot,mut v)
     }
     if items.is_empty() { v.text_box("empty","No results",.Fill,.Fixed(28.0),heading) }
 }
 
-pub fn select_option<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:bool,move action:Msg,detail:str="") {
+pub fn select_option<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:bool,move action:Msg,detail:str="",icon:str="") {
     let label=font(mut v,13.0,t.text,false)
     let style=v.style(ui.Style {
         radius:5.0,clip_children:true,
@@ -95,6 +95,7 @@ pub fn select_option<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:b
     v.row(key,ui.Box { w:.Fill,h:.Fixed(if detail.is_empty() { 28.0 } else { 46.0 }),align:.Center,
         pad:ui.Insets.xy(8.0,0.0),gap:6.0,style }) { mut v =>
         v.on_click(action)
+        if !icon.is_empty() { draw_icon("icon",icon,16.0,ink(if active { t.accent } else { t.text }),mut v) }
         if detail.is_empty() { v.text_box("label",option,.Fill,.Fixed(18.0),label) }
         else {
             v.col("copy",ui.Box { w:.Fill }) { mut v =>

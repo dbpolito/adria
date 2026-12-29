@@ -180,12 +180,7 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
             let icon = v.style(ui.Style { color,font:ui.Font.sized(16.0 * zoom,0) })
             let data = lucide(n.text)
             if !data.is_empty() {
-                let side = 18.0 * zoom
-                v.stack("glyph",ui.Box { w:.Fixed(side),h:.Fixed(side) }) { mut v =>
-                    // Blood derives button names from descendant text.
-                    v.text_box("action",action_name,.Fixed(side),.Fixed(side),v.style(ui.Style { color:.Some(ui.Color.clear()) }))
-                    draw_icon("icon",data,side,color ?? ink(w.theme.text),mut v)
-                }
+                action_glyph(action_name,data,18.0*zoom,color ?? ink(w.theme.text),mut v)
             }
             else if one_of(n.text,["heart.fill","star.fill","star","checkmark"]) {
                 mark(n.text,18.0 * zoom,color ?? ink(w.theme.text),mut v)

@@ -61,7 +61,6 @@ priv struct State {
     header_height: f32 = 52.0
     light: bool = false
     bloody:bool = false
-    sidebar:bool = true
     accent: str = ""
     board: Board
     alternate: Option<Board> = .None
@@ -206,8 +205,8 @@ priv enum Msg {
     CopySource
     CopyDiagnostics
     Appearance
-    BloodTheme
-    Sidebar
+    ThemeMenu(ui.Id,kit.Node)
+    SetTheme(u64)
     EditPage
     Remix
     Open(u64)
@@ -377,6 +376,10 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .ClosePopover => close_popover(mut s,mut cmds)
         .FocusItem(id) => { cmds.focus(id) }
         .PickItem(index) => {
+            if !s.popovers.is_empty() && theme_select(s.popovers[s.popovers.len()-1]) {
+                close_popover(mut s,mut cmds)
+                return on(mut s,.SetTheme(index),move cmds)
+            }
             if s.palette && !s.popovers.is_empty() && chat_select(s.popovers[s.popovers.len()-1]) {
                 let n=s.popovers[s.popovers.len()-1].node
                 if index>=n.options.len() { return move cmds }
@@ -494,15 +497,18 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 s.copy_source = .Some(gallery_text(s,s.board.widgets[i],name))
             }
         }
-        .Sidebar => s.sidebar=!s.sidebar
-        .BloodTheme => {
-            s.bloody=!s.bloody
-            s.light=false
-            apply_theme(mut s)
+        .ThemeMenu(trigger,node) => {
+            if !s.popovers.is_empty() { close_popover(mut s,mut cmds) }
+            s.popovers.push(kit.Popover { trigger,node:move node })
         }
         .Appearance => {
-            s.light = !s.light
-            s.bloody=false
+            let target=if s.light { 0u64 } else { 1u64 }
+            return on(mut s,.SetTheme(target),move cmds)
+        }
+        .SetTheme(index) => {
+            if index>2 { return move cmds }
+            s.light=index==1
+            s.bloody=index==2
             apply_theme(mut s)
             if s.selected is .Some(i) {
                 if s.inspect && s.code.part == "Tools" { s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.tool_catalog) }

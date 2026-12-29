@@ -58,7 +58,6 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             if s.flight.is_none() { hud(s, width, mut v) }
         } else if s.flight is .Some(i) {
             detail(s, i, width, mut v)
-            if rail_visible(s,width) { page_rail(s,i,mut v) }
         }
         show_layer(s,width,height,mut v)
         if s.selected is .Some(i) && s.board.widgets[i].card_drag is .Some(drag) && drag.moving {
@@ -268,7 +267,7 @@ priv fn canvas_tools(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
     if !(std.os.target() is .Wasm) {
         kit.icon_action(mut v,t,"grid","grid-3x3",if s.snap_grid { "Disable grid snapping" } else { "Snap to grid" },s.snap_grid,.Grid)
     }
-    theme_actions(t,s.bloody,mut v)
+    theme_button(s,t,mut v)
 }
 
 priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
@@ -363,32 +362,20 @@ priv fn detail_width(width:f32,maximum:f32) -> f32 {
     std.num.min(maximum,width - if width<700.0 { 36.0 } else { 80.0 })
 }
 
-priv fn theme_actions(t:kit.Theme,bloody:bool,mut v:ui.View<Msg>) {
-    kit.icon_action(mut v,t,"appearance",if t.light { "moon" } else { "sun" },
-        if t.light { "Dark theme" } else { "Light theme" },false,.Appearance)
-    kit.icon_action(mut v,t,"blood","droplet",if bloody { "Dark theme" } else { "Bloody theme" },bloody,.BloodTheme)
+priv fn theme_index(s:State) -> u64 {
+    if s.light { 1 } else if s.bloody { 2 } else { 0 }
 }
 
-priv fn rail_visible(s:State,width:f32) -> bool {
-    s.sidebar && width>=900.0 && s.gallery.is_empty() && !s.inspect && !s.preview
-}
-
-priv fn page_rail(s:State,i:u64,mut v:ui.View<Msg>) {
-    let t=s.board.widgets[i].theme
-    let optical=kit.has_glass(v)
-    let style=v.style(ui.Style { radius:18.0,border_w:1.0,border:.Some(ui.Color.from_rgb(0xffffff,if t.light { 0.9 } else { 0.14 })),
-        bg:.Some(ui.Color.from_rgb(t.surface,if optical { 0.25 } else { 0.68 })) })
-    v.col("sidebar",ui.Box { w:.Fixed(68.0),h:.Fill,pad:ui.Insets { left:12.0,top:s.header_height+16.0,bottom:16.0 } }) { mut v =>
-        kit.card_frame(mut v,"rail",ui.Box { h:.Fill,align:.Center,gap:10.0,pad:ui.Insets.xy(6.0,12.0),style },optical) { mut v =>
-            kit.icon_action(mut v,t,"home","house","Canvas",false,.Canvas)
-            if !s.busy {
-                kit.icon_action(mut v,t,"find","search","Find app",false,.FindApps)
-                if !s.board.widgets[i].program.is_empty() { kit.icon_action(mut v,t,"inspect","code","Inspect app",false,.Inspect) }
-            }
-            v.space()
-            if !(std.os.target() is .Wasm) { kit.icon_action(mut v,t,"ask","sparkles","Ask AI",true,.Palette) }
-        }
-    }
+priv fn theme_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
+    let names:Vec<str>=["Dark","Light","Bloody"]
+    let icons:Vec<str>=["moon","sun","droplet"]
+    let i=theme_index(s)
+    let trigger=v.scope_id().child("appearance")
+    let label="Change theme: ${names[i]}"
+    let icon=icons[i].clone()
+    for name in mut icons { name="lucide:$name" }
+    let node=kit.select("appearance",move names).icons(move icons).searchable(false)
+    kit.icon_action(mut v,t,"appearance",icon,label,false,.ThemeMenu(trigger,move node))
 }
 
 priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
@@ -397,8 +384,8 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     let opacity = ease(std.num.clamp((s.progress - 0.5) / 0.3, 0.0, 1.0))
     let gallery: Option<str> = if s.inspect { .None } else { gallery_component(s,w) }
     let max_width = if gallery.is_some() { 880.0 } else { 1120.0 }
-    let rail=if rail_visible(s,width) { 68.0f32 } else { 0.0f32 }
-    let margin = (width-rail-detail_width(width-rail,max_width))*0.5
+    let content_width=detail_width(width,max_width)
+    let margin=(width-content_width)*0.5
     v.col("detail", ui.Box { h: .Fill, style: v.style(ui.Style { opacity }) }) { mut v =>
         if !chat_visible(s) && s.overlay.is_none() && s.pending_action.is_none() {
             if !w.program.is_empty() { v.key(.Char { ch:'i' },ui.Mods { cmd:true },.Inspect) }
@@ -410,7 +397,6 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
         let chrome=v.style(ui.Style { bg:.Some(ui.Color.from_rgb(t.surface,0.62)) })
         v.row("nav", ui.Box { style:chrome,h:.Fixed(s.header_height),pad:ui.Insets { left,right:16.0 },align: .Center, gap: 10.0 }) { mut v =>
             if width>=900.0 && !s.inspect && s.gallery.is_empty() {
-                kit.icon_action(mut v,t,"sidebar","panel-left",if s.sidebar { "Hide sidebar" } else { "Show sidebar" },s.sidebar,.Sidebar)
                 brand_mark(mut v,s.bloody)
                 v.text("name","Adria",kit.font(mut v,17.0,t.text,true))
             }
@@ -427,8 +413,10 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                     v.text_box("group",w.title,.Fill,.Fixed(18.0),kit.font(mut v,14.0,t.text,true))
                 } else { v.space() }
             }
-            if !s.inspect && !compact { theme_actions(t,s.bloody,mut v) }
-            else { kit.nav_action(mut v,t,"appearance",if t.light { "Dark" } else { "Light" },.Appearance) }
+            if width>=900.0 && !s.inspect && s.gallery.is_empty() && !s.busy {
+                kit.icon_action(mut v,t,"find","search","Find app",false,.FindApps)
+            }
+            theme_button(s,t,mut v)
             if !s.inspect && !w.program.is_empty() { kit.nav_action(mut v,t,"code","‹ ›",.Inspect) }
             if !s.busy && s.inspect && !kit.one_of(s.code.part,["Database","Tools"]) && !(std.os.target() is .Wasm) {
                 if s.scripts && !s.connected {
@@ -445,8 +433,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             }
         }
         v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
-        v.col("page", ui.Box { h: .Fill, pad: ui.Insets { left:margin+rail,right:margin,top:24.0,bottom:24.0 } }) { mut v =>
-            let content_width = width - rail - margin * 2.0
+        v.col("page", ui.Box { h:.Fill,pad:ui.Insets.xy(margin,24.0) }) { mut v =>
             if s.inspect {
                 inspector(s,w,content_width,mut v)
                 return

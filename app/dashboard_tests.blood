@@ -197,7 +197,7 @@ test "Gallery opens as a page and returns to the same canvas" {
     }
 }
 
-test "workspace themes and sidebar shortcuts preserve saved apps" {
+test "workspace actions stay in the header and leave navigation to the app" {
     let s=State { board:demo_board() }
     let saved=board_json(s.board)
     let scene=ui.Scene.new<Msg>(1080.0,790.0)
@@ -205,26 +205,37 @@ test "workspace themes and sidebar shortcuts preserve saved apps" {
     let root=ui.key("root")
     let head=root.child("hud").child("head")
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-    scene.input_with(mut s,.Activate { id:head.child("blood") },draw,on)
+    let menu=root.child("theme").child("menu").child("items")
+    scene.input_with(mut s,.Activate { id:head.child("appearance") },draw,on)
+    assert sync_popovers(mut s,scene)
+    scene.invalidate()
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    for j in 0..3u64 {
+        let row=menu.child("choice-$j")
+        assert scene.rect_of(row.child("icon")).is_some()
+        assert scene.rect_of(row.child("check")).is_some()==(j==0)
+    }
+    scene.input_with(mut s,.Activate { id:menu.child("choice-2") },draw,on)
     assert glass_theme(s)==4 && s.bloody && !s.light
     focus(mut s,0)
     s.progress=1.0
     scene.invalidate()
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let nav=root.child("detail").child("nav")
-    let rail=root.child("sidebar").child("rail")
-    assert glass_theme(s)==4 && scene.rect_of(rail).is_some()
+    assert glass_theme(s)==4 && scene.rect_of(root.child("sidebar")).is_none()
+    assert scene.rect_of(nav.child("sidebar")).is_none()
     scene.input_with(mut s,.Activate { id:nav.child("appearance") },draw,on)
-    assert s.light && !s.bloody && s.board.widgets[0].theme.light
-    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-    scene.input_with(mut s,.Activate { id:rail.child("find") },draw,on)
-    assert s.palette && s.ai.picker=="apps"
-    let _=on(mut s,.Back,ui.Cmds.new<Msg>())
+    assert sync_popovers(mut s,scene)
     scene.invalidate()
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-    scene.input_with(mut s,.Activate { id:nav.child("sidebar") },draw,on)
+    assert scene.rect_of(menu.child("choice-2").child("check")).is_some()
+    scene.input_with(mut s,.Activate { id:menu.child("choice-1") },draw,on)
+    assert s.light && !s.bloody && s.board.widgets[0].theme.light
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-    assert !s.sidebar && scene.rect_of(rail).is_none()
+    scene.input_with(mut s,.Activate { id:nav.child("find") },draw,on)
+    assert s.palette && s.ai.picker=="apps"
+    let _=on(mut s,.Back,ui.Cmds.new<Msg>())
+    assert !s.palette && s.selected==.Some(0)
     assert board_json(s.board)==saved
 }
 
@@ -252,7 +263,7 @@ test "macOS window controls have room in both headers" {
         s.titlebar_left = 0.0
         scene.invalidate()
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
-        let .Some(full) = scene.rect_of(nav.child(if width>=900.0 { "sidebar" } else { "back" })) else { assert false; return }
+        let .Some(full) = scene.rect_of(nav.child(if width>=900.0 { "brand" } else { "back" })) else { assert false; return }
         assert full.x == 16.0
     }
 }

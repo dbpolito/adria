@@ -309,10 +309,10 @@ Open [Customers](examples/previews/customers.png), add a company and follow
 [Product roadmap](examples/previews/projects.png) or edit [Settings](examples/previews/settings.png).
 The canvas and dark pages use Adria Glass on macOS with Metal, Linux and
 the web. The same star field continues from the canvas into app pages.
-Use the sun or moon for Light and Dark, or the droplet for Bloody.
-On wide pages, the sidebar button toggles shortcuts for the canvas, app
-search, inspection, gallery and Ask AI where available. Appearance and
-sidebar choices last for the current session.
+Click the current theme icon in the top bar to choose Dark, Light or Bloody.
+Workspace controls stay in the top bar. Apps can define their own navigation
+with `ui.sidebar()` or `ui.workspace()`, as in [Settings](examples/settings.js).
+Appearance choices last for the current session.
 Press **⌘L** (Ctrl+L on Linux) to switch between Light and Dark,
 or launch with `./adria --light --accent '#6149bc' --showcase`.
 

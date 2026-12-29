@@ -1,5 +1,12 @@
 namespace adria
 
+priv fn theme_select(p:kit.Popover) -> bool {
+    let root=ui.key("root")
+    p.trigger==root.child("detail").child("nav").child("appearance") ||
+        p.trigger==root.child("hud").child("head").child("appearance") ||
+        p.trigger==root.child("hud").child("tools").child("appearance")
+}
+
 priv fn chat_trigger(kind:str) -> ui.Id {
     let panel=ui.key("root").child("shade").child("palette")
     if kind=="agent" { panel.child("heading").child("agent") } else { panel.child("model") }
