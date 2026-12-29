@@ -40,8 +40,6 @@ priv fn menu_keys(n:Node,items:Vec<u64>,slot:u64,mut v:ui.View<Msg>) {
 
 priv fn select_items(w: Widget,n: Node,query: str,mut v: ui.View<Msg>) {
     let selected = number(w.state,n.text).to_u64()
-    let text = w.theme.text
-    let label = font(mut v,13.0,text,false)
     let heading = v.style(ui.Style { font:ui.Font.sized(12.0,ui.FACE_MEDIUM),
         color:.Some(ink(w.theme.muted)),pad:ui.Insets.xy(8.0,5.0) })
     let group: u64 = 0
@@ -63,35 +61,39 @@ priv fn select_items(w: Widget,n: Node,query: str,mut v: ui.View<Msg>) {
             v.text_box("group-$g",bound(n.groups[g].label,w.state),.Fill,.Fixed(26.0),heading)
             pending = false
         }
-        let active = selected == j
-        let style = v.style(ui.Style {
-            radius:5.0,clip_children:true,
-            bg:.Some(if active { ink(w.theme.elevated) } else { ui.Color.clear() }),
-            hover_bg:.Some(ui.Color.mix_srgb(ink(w.theme.surface),ink(text),if active { 0.12 } else { 0.065 })),
-            pressed_bg:.Some(ui.Color.mix_srgb(ink(w.theme.surface),ink(text),0.16))
-        })
         let detail = if j < n.descriptions.len() { bound(n.descriptions[j],w.state) } else { "" }
-        v.row(item_key(n,j),ui.Box { w:.Fill,h:.Fixed(if detail.is_empty() { 28.0 } else { 46.0 }),align:.Center,
-            pad:ui.Insets.xy(8.0,0.0),gap:6.0,style }) { mut v =>
-            v.on_click(.PickItem(j))
-            if detail.is_empty() { v.text_box("label",option,.Fill,.Fixed(18.0),label) }
-            else {
-                v.col("copy",ui.Box { w:.Fill }) { mut v =>
-                    v.text_box("label",option,.Fill,.Fixed(18.0),label)
-                    v.text_box("detail",detail,.Fill,.Fixed(17.0),font(mut v,12.0,w.theme.muted,false))
-                }
-            }
-            if active {
-                v.canvas_static("check",ui.Size { w:14.0,h:14.0 }) { mut c =>
-                    let pen = stroke(text,1.0,1.6)
-                    c.line(pt(2.0,7.0),pt(5.5,10.5),pen)
-                    c.line(pt(5.5,10.5),pt(12.0,3.5),pen)
-                }
-            }
-        }
+        select_option(mut v,w.theme,item_key(n,j),option,selected==j,.PickItem(j),detail)
         menu_keys(n,items,slot,mut v)
     }
     if items.is_empty() { v.text_box("empty","No results",.Fill,.Fixed(28.0),heading) }
+}
+
+pub fn select_option<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:bool,move action:Msg,detail:str="") {
+    let label=font(mut v,13.0,t.text,false)
+    let style=v.style(ui.Style {
+        radius:5.0,clip_children:true,
+        bg:.Some(if active { ink(t.elevated) } else { ui.Color.clear() }),
+        hover_bg:.Some(ui.Color.mix_srgb(ink(t.surface),ink(t.text),if active { 0.12 } else { 0.065 })),
+        pressed_bg:.Some(ui.Color.mix_srgb(ink(t.surface),ink(t.text),0.16))
+    })
+    v.row(key,ui.Box { w:.Fill,h:.Fixed(if detail.is_empty() { 28.0 } else { 46.0 }),align:.Center,
+        pad:ui.Insets.xy(8.0,0.0),gap:6.0,style }) { mut v =>
+        v.on_click(action)
+        if detail.is_empty() { v.text_box("label",option,.Fill,.Fixed(18.0),label) }
+        else {
+            v.col("copy",ui.Box { w:.Fill }) { mut v =>
+                v.text_box("label",option,.Fill,.Fixed(18.0),label)
+                v.text_box("detail",detail,.Fill,.Fixed(17.0),font(mut v,12.0,t.muted,false))
+            }
+        }
+        if active {
+            v.canvas_static("check",ui.Size { w:14.0,h:14.0 }) { mut c =>
+                let pen=stroke(t.text,1.0,1.6)
+                c.line(pt(2.0,7.0),pt(5.5,10.5),pen)
+                c.line(pt(5.5,10.5),pt(12.0,3.5),pen)
+            }
+        }
+    }
 }
 
 pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f32,mut v: ui.View<Msg>,top:bool = true) {
@@ -211,8 +213,7 @@ priv fn anchored_panel(key:str,t:Theme,anchor:ui.Rect,width:f32,height:f32,prefe
     v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:x,top:y },style:v.style(ui.Style { overlay:!transient }) }) { mut v =>
         v.key(.Escape,ui.Mods {},.ClosePopover)
         if search is .Some(query) {
-            v.field("search","Search options",query,ui.FieldSpec { w:.Fixed(size),h:.Fixed(header),
-                style:v.style(ui.Style { color:.Some(field_ink(t,query)),pad:ui.Insets.xy(10.0,6.0),..surface(t,7.0) }) },
+            text_entry(mut v,t,"search","Search options",query,ui.FieldSpec { w:.Fixed(size),h:.Fixed(header) },
                 { move text => .SearchSelect(move text) })
         }
         v.scroll("items",ui.Box { w:.Fixed(size),h:.Fixed(std.num.max(1.0,h-header)),pad:ui.Insets.all(pad),gap,style:panel }) { mut v =>

@@ -515,11 +515,13 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         }
         // Frost is the fraction of the sharp scene replaced by the blur.
         // Keep the tint independent of pointer position and the chat state.
+        let tint=if s.quad_frost { 0.94f32 } else { 1.0f32 }
         let panel = v.style(ui.Style { overlay:true, blocks_input:false,
             fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0),
             frost:if s.quad_frost { 1.0 } else { 0.0 },
-            hover_bg:.None, hover_border:.None,
-            ..glass(kit.LILAC,if s.quad_frost { 0.94 } else { 1.0 }) })
+            radius:23.0,corners:.Squircle,border_w:1.0,
+            gradient:.Some(ui.Gradient { vertical:true,rim_alpha:0.32,
+                from:ui.Color.from_rgb(0x292043,tint),to:ui.Color.from_rgb(0x102632,tint) }) })
         v.col("palette", ui.Box { w: .Fixed(panel_width), h:.Fill,gap:12.0, style: panel }) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 if width>=440.0 { brand_mark(mut v) }
@@ -536,8 +538,8 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
             if !s.ai.picker.is_empty() {
                 if s.ai.picker=="apps" {
                     let matches=matching_apps(s)
-                    let style=v.style(ui.Style { bg:.Some(kit.ink(0x24252a)),radius:8.0,color:.Some(kit.field_ink(kit.Theme {},s.app_query)),pad:ui.Insets.xy(12.0,8.0) })
-                    v.field("app-search","Search title, ID or group…",s.app_query,ui.FieldSpec { style,h:.Fixed(40.0) },{ move text => .SearchApps(move text) })
+                    kit.text_entry(mut v,kit.Theme {},"app-search","Search title, ID or group…",s.app_query,
+                        ui.FieldSpec { h:.Fixed(kit.control_height("md")) },{ move text => .SearchApps(move text) })
                     if matches.is_empty() { v.text("empty","No matching apps",kit.font(mut v,14.0,kit.MUTED,false)) }
                     else { v.key(.Enter,ui.Mods {},.ChooseApp(matches[0])) }
                     v.scroll("apps",ui.Box { h:.Fill,gap:6.0 }) { mut v =>
@@ -571,19 +573,13 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 }
                 if s.ai.picker=="model" {
                     let matches=matching_models(s.ai)
-                    let style=v.style(ui.Style { bg:.Some(kit.ink(0x24252a)),radius:8.0,color:.Some(kit.field_ink(kit.Theme {},s.ai.model_query)),pad:ui.Insets.xy(12.0,8.0) })
-                    v.field("model-search","Search models…",s.ai.model_query,ui.FieldSpec { style,h:.Fixed(40.0) },{ move text => .SearchModels(move text) })
+                    kit.text_entry(mut v,kit.Theme {},"model-search","Search models…",s.ai.model_query,
+                        ui.FieldSpec { h:.Fixed(kit.control_height("md")) },{ move text => .SearchModels(move text) })
                     if matches.is_empty() { v.text("empty","No matching models",kit.font(mut v,14.0,kit.MUTED,false)) }
                     else { v.key(.Enter,ui.Mods {},.PickModel(matches[0])) }
                     v.scroll("models",ui.Box { h:.Fill,gap:4.0 }) { mut v =>
                         for i in matches {
-                            let chosen=s.ai.models[i]==s.ai.model
-                            let row=v.style(ui.Style { radius:7.0,bg:.Some(kit.ink(if chosen { 0x363153 } else { 0x202126 })),hover_bg:.Some(kit.ink(0x383742)),pad:ui.Insets.all(10.0) })
-                            v.row("model-$i",ui.Box { w:.Fill,style:row,gap:6.0 }) { mut v =>
-                                v.text_box("name",s.ai.models[i],.Fill,.Hug,kit.font(mut v,13.0,kit.INK,false))
-                                if chosen { v.text("check","✓",kit.font(mut v,13.0,kit.LILAC,true)) }
-                            }
-                            v.on_click(.PickModel(i))
+                            kit.select_option(mut v,kit.Theme {},"model-$i",s.ai.models[i],s.ai.models[i]==s.ai.model,.PickModel(i))
                         }
                     }
                     return
@@ -601,12 +597,9 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
             }
             if !s.ai.model.is_empty() || !s.ai.models.is_empty() {
                 let pick=!s.busy && !s.ai.models.is_empty()
-                let style=v.style(ui.Style { radius:8.0,bg:.Some(kit.ink(0x24252a)),pad:ui.Insets.xy(12.0,9.0) })
-                v.row("model",ui.Box { w:.Fill,align:.Center,gap:8.0,style }) { mut v =>
-                    v.text_box("name",if s.ai.model.is_empty() { "Select model" } else { s.ai.model },.Fill,.Hug,kit.font(mut v,13.0,kit.INK,false))
-                    if pick { v.text("arrow","⌄",kit.font(mut v,14.0,kit.LILAC,true)) }
-                }
-                if pick { v.on_click(.AgentPicker("model")) }
+                let action:Option<Msg>=if pick { .Some(.AgentPicker("model")) } else { .None }
+                kit.select_field(mut v,kit.Theme {},"model",if s.ai.model.is_empty() { "Select model" } else { s.ai.model },
+                    kit.control_height("md"),move action,"",false,pick)
             }
             v.scroll("thread",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
                 for j in 0..s.ai.messages.len() {
@@ -655,8 +648,8 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 }
             }
             if s.busy { return }
-            let field = v.style(ui.Style { bg: .Some(kit.ink(0x24233f)), radius: 13.0,border_w:1.0,border:.Some(kit.ink(0x776399)),pressed_border:.Some(kit.ink(kit.LILAC)), color: .Some(kit.field_ink(kit.Theme {},s.prompt)), pad: ui.Insets.xy(14.0, 8.0) })
-            v.field("prompt", if s.selected.is_some() { "Change this page…" } else { "Build a new page…" }, s.prompt, ui.FieldSpec { style: field, h: .Fixed(46.0) },
+            kit.text_entry(mut v,kit.Theme {},"prompt",if s.selected.is_some() { "Change this page…" } else { "Build a new page…" },
+                s.prompt,ui.FieldSpec { h:.Fixed(kit.control_height("lg")) },
                 { move text => .Edit(move text) })
             if !s.busy && s.selected is .Some(index) {
                 v.row("context",ui.Box { gap:8.0 }) { mut v =>

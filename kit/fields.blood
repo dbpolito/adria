@@ -14,6 +14,37 @@ priv fn field_surface(t:Theme,error:str,optical:bool=false) -> ui.Style {
     }
 }
 
+priv fn entry_style(t:Theme,current:str,base:ui.Style) -> ui.Style {
+    ui.Style { color:.Some(field_ink(t,current)),font:ui.Font.sized(14.0,0),pad:ui.Insets.xy(10.0,5.0),..base }
+}
+
+pub fn text_entry<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,hint:str,current:str,spec:ui.FieldSpec,send:|move str| -> Msg) {
+    let optical=has_glass(v)
+    let style=v.style(entry_style(t,current,field_surface(t,"",optical)))
+    v.field(key,hint,current,ui.FieldSpec { style,..spec },send)
+    if optical { glaze(mut v,.Field) }
+}
+
+pub fn select_field<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,choice:str,height:f32,move action:Option<Msg>,
+    error:str="",optical:bool=false,arrow:bool=true) {
+    let field=v.style(ui.Style {
+        clip_children:true,pressed_border:.Some(ink(t.muted)),..field_surface(t,error,optical)
+    })
+    v.row(key,ui.Box { w:.Fill,h:.Fixed(height),align:.Center,
+        pad:ui.Insets.xy(10.0,0.0),gap:CONTROL_GAP,style:field }) { mut v =>
+        if optical { glaze(mut v,.Field) }
+        if action is .Some(msg) { v.on_click(msg) }
+        v.text_box("label",choice,.Fill,.Fixed(18.0),font(mut v,13.0,t.text,false))
+        if arrow {
+            v.canvas_static("chevron",ui.Size { w:14.0,h:14.0 }) { mut c =>
+                let pen = stroke(t.muted,1.0,1.5)
+                c.line(pt(3.0,5.0),pt(7.0,9.0),pen)
+                c.line(pt(7.0,9.0),pt(11.0,5.0),pen)
+            }
+        }
+    }
+}
+
 priv fn field_feedback(w:Widget,n:Node,error:str,scale:f32,mut v:ui.View<Msg>) {
     let invalid = !error.is_empty()
     if !invalid && n.description.is_empty() { return }
@@ -52,7 +83,7 @@ priv fn entry_control(n:Node,i:u64,current:str,hint:str,value:i64,style:ui.Style
 priv fn entry(w:Widget,n:Node,i:u64,current:str,hint:str,value:i64,width:f32,error:str,mut v:ui.View<Msg>) {
     let optical=has_glass(v)
     let base = field_surface(w.theme,error,optical)
-    let style = ui.Style { color:.Some(field_ink(w.theme,current)),font:ui.Font.sized(14.0,0),pad:ui.Insets.xy(10.0,5.0),..base }
+    let style = entry_style(w.theme,current,base)
     let height = control_height(n.size)
     let clear = n.clearable && !n.read_only && n.kind == "input"
     let icon = lucide(n.icon)

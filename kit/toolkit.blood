@@ -167,20 +167,9 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
             if !label.is_empty() { v.text_box("label",label,.Fill,.Hug,font(mut v,CAPTION_SIZE,INK,true)) }
             if k == "select" {
                 let choice = if value.to_u64() < n.options.len() { bound(n.options[value.to_u64()],w.state) } else { "Choose…" }
-                let field = v.style(ui.Style {
-                    clip_children:true,pressed_border:.Some(ink(MUTED)),..field_surface(w.theme,error,live && has_glass(v))
-                })
-                v.row("selected",ui.Box { w:.Fixed(width),h:.Fixed(control_height(n.size)),align:.Center,
-                    pad:ui.Insets.xy(10.0,0.0),gap:CONTROL_GAP,style:field }) { mut v =>
-                    if live && has_glass(v) { glaze(mut v,.Field) }
-                    if live { v.on_click(popover_msg(i,n,v.scope_id())) }
-                    v.text_box("label",choice,.Fill,.Fixed(18.0),font(mut v,13.0,INK,false))
-                    v.canvas_static("chevron",ui.Size { w:14.0,h:14.0 }) { mut c =>
-                        let pen = stroke(MUTED,1.0,1.5)
-                        c.line(pt(3.0,5.0),pt(7.0,9.0),pen)
-                        c.line(pt(7.0,9.0),pt(11.0,5.0),pen)
-                    }
-                }
+                let action:Option<Msg>=if live { .Some(popover_msg(i,n,v.scope_id().child("selected"))) } else { .None }
+                let optical=live && has_glass(v)
+                select_field(mut v,w.theme,"selected",choice,control_height(n.size),move action,error,optical)
             } else if k == "radio" {
                 v.col("options",ui.Box { w:.Fixed(width),gap:3.0 * scale }) { mut v =>
                     for j in 0..n.options.len() {

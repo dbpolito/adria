@@ -537,6 +537,28 @@ test "palette gives focus to the prompt and closes with Escape" {
     assert !state.palette
 }
 
+test "Ask AI filters Kit options and returns focus to the draft on a narrow screen" {
+    let s=State { board:demo_board(),palette:true,prompt:"A chart" }
+    s.ai.models=["Alpha","Beta"]
+    s.ai.model="Alpha"
+    let scene=ui.Scene.new<Msg>(390.0,670.0)
+    let shell=ui.FakeShell {}
+    let panel=ui.key("root").child("shade").child("palette")
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(panel.child("model").child("chevron")).is_some()
+    scene.input_with(mut s,.Activate { id:panel.child("model") },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.focused()==panel.child("model-search")
+    let rows=panel.child("models")
+    assert scene.rect_of(rows.child("model-0").child("check")).is_some()
+    scene.input_with(mut s,.Key { key:.Char { ch:'b' } },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(rows.child("model-0")).is_none()
+    scene.input_with(mut s,.Activate { id:rows.child("model-1") },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert s.ai.model=="Beta" && s.prompt=="A chart" && scene.focused()==panel.child("prompt")
+}
+
 test "Ask AI switches ACP agents without discarding the prompt" {
     let s=State { board:demo_board(),palette:true,prompt:"A chart",session:"first" }
     let scene=ui.Scene.open<Msg>(128,540.0,620.0)
