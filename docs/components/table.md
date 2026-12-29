@@ -3,7 +3,7 @@ title: table
 ---
 # table
 
-Click a header to sort or a row to inspect. `bind` stores the original one-based record ID. Numeric `page` and `sort` start at zero. `limit` sets page size. String bindings: `filter` for a query, `selection` for checked IDs, `visible` for zero-based column indices, `widths` for comma-separated weights (40–300). `expanded` needs one string per record and `bind`. `.editable(true)` enables editing cells containing a single string binding. `.rowActions(controls)` adds a final Actions column. Supply one button, icon button, dropdown or button group per record in source order.
+Click a header to sort or a row to inspect. `bind` stores the one-based source position. Click the active row again to clear it (`0`) without changing checked rows. Numeric `page` and `sort` start at zero. `limit` sets page size. String bindings: `filter` for a query, `selection` for checked IDs, `visible` for zero-based column indices, `widths` for comma-separated weights (40–300). `expanded` needs one string per record and `bind`. `.editable(true)` enables editing cells containing a single string binding. `.rowActions(controls)` adds a final Actions column. Supply one button, icon button, dropdown or button group per record in source order.
 
 <iframe title="Interactive table playground" src="../../assets/live/preview.html?table" loading="lazy" style="display:block;width:100%;height:878px;border:0;border-radius:12px"></iframe>
 
@@ -42,7 +42,7 @@ Type a dot after `ui.table(…)` in the editor for suggestions.
 | `.expanded(details)` | Provide one detail string per record and bind the selected row. |
 | `.columnDefs(definitions)` | One object per column: width (40–300), align, sortable, searchable and optional cells in source order. |
 | `.rowActions(controls)` | Add an Actions column with one button, icon button, button group or dropdown per source record. |
-| `.onChange(action)` | Run after row selection or a bulk checkbox changes. |
+| `.onChange(action)` | Run after selecting a row, clearing it by clicking it again (bind becomes 0), or changing a bulk checkbox. |
 
 ## Snapshot schema
 

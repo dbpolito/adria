@@ -235,7 +235,8 @@ The mobile layout keeps sorting, custom cells, selection and actions.
 `ui.resourceTable(rows, columns, options)` accepts up to 100 records and
 eight columns. A column has `field`, optional `label`, `format` (`text`,
 `number`, `usd`, `status`) and optional `value(row)`. Set `bind` for
-selected-row actions and `selection` for bulk actions. Clear both after deleting records:
+selected-row actions and `selection` for bulk actions. Clicking the active row
+again resets `bind` to `0` and leaves checked rows alone. Clear both after deleting records:
 the native table identifies rows by one-based source position. `empty`
 accepts a replacement view when there are no records.
 Pass `loading: true` for a skeleton, or `error: message` for a callout.

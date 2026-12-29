@@ -229,6 +229,10 @@ test "narrow records preserve table sort and source selection" {
     assert scene.rect_of(root.index(2).child("fields").child("c1")).is_some()
     scene.input_with(mut state,.Activate { id:root.index(2) },draw,on)
     assert kit.number(state.board.widgets[0].state,"order")==2
+    let _=scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut state,.Activate { id:root.index(2) },draw,on)
+    assert kit.number(state.board.widgets[0].state,"order")==0
+    assert kit.number(state.board.widgets[0].state,"sort")==1
 }
 
 test "search input filters, header sorts, record selection and navigation work together" {
@@ -260,6 +264,9 @@ test "search input filters, header sorts, record selection and navigation work t
     scene.input_with(mut state,.Activate { id:table.index(6) },draw,on)
     let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
     assert kit.number(state.board.widgets[0].state,"order") == 6
+    scene.input_with(mut state,.Activate { id:table.index(6) },draw,on)
+    let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
+    assert kit.number(state.board.widgets[0].state,"order") == 0
     scene.input_with(mut state,.Activate { id:bar.child("n1") },draw,on)
     assert state.selected == .Some(1)
 }

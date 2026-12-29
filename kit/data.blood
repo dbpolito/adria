@@ -296,7 +296,7 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                 v.row_ix(row,ui.Box { style,pad:ui.Insets.xy(0.0,vertical * scale),align:.Center }) { mut v =>
                     if optical { row_glass(mut v,hovered,selected) }
                     if live && !n.bind.is_empty() {
-                        let id = if selected && !n.expanded.is_empty() { 0 } else { row.to_i64() }
+                        let id = if selected { 0 } else { row.to_i64() }
                         if n.change is .Some(after) { v.on_click(.Change(i,n.bind.clone(),"$id",after.clone())) }
                         else { v.on_click(set_value(i,n.bind,id)) }
                     }

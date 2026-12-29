@@ -103,6 +103,21 @@ test('narrow planner keeps filters and the first virtual column usable',async ({
   await expect(surface).toHaveScreenshot('planner-narrow.png',{maxDiffPixelRatio:process.env.CI ? 0.015 : 0})
 })
 
+test('clicking the active account row again clears it',async ({page})=>{
+  await page.goto('/assets/live/preview.html?recipe=crm')
+  const surface=page.locator('#surface')
+  const open=surface.getByRole('button',{name:'Open',exact:true}).first()
+  await expect(open).toBeVisible()
+  const position=await open.evaluate(button=>{
+    const row=button.getBoundingClientRect(),table=button.closest('#surface').getBoundingClientRect()
+    return {x:table.width/3,y:row.y-table.y+row.height/2}
+  })
+  for(const row of [1,0]){
+    await surface.click({position})
+    await expect(page.locator('#state')).toContainText(`"row": ${row}`)
+  }
+})
+
 test('account row actions and nested breadcrumbs preserve the parent draft',async ({page})=>{
   await page.goto('/assets/live/preview.html?recipe=crm')
   await activate(page,'Open',0)

@@ -138,7 +138,7 @@ export function modifierHelp(kind, name) {
   if(kind==='route' && name==='title') return ['text','Set the breadcrumb title for this page.']
   if(kind==='route' && name==='child') return ['routes','Nest one or more ui.route() definitions under this page.']
   if(kind==='route' && name==='onLeave') return ['callback','Run when leaving this branch, including through a breadcrumb.']
-  if(kind==="table" && name==="onChange") return ["action","Run after row selection or a bulk checkbox changes."]
+  if(kind==="table" && name==="onChange") return ["action","Run after selecting a row, clearing it by clicking it again (bind becomes 0), or changing a bulk checkbox."]
   if(name==='required' && ['input','number'].includes(kind)) return ['message','Require a value in ui.form. Optionally supply a custom error message.']
   if(name==='size' && ['text','code'].includes(kind)) return ['size','Choose small, body, title or display.']
   if(name==='bind' && kind==='link') return ['id','Open the widget with this ID.']
