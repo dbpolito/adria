@@ -159,6 +159,14 @@ priv fn action_surface(t:Theme,kind:str,variant:str,optical:bool,live:bool=true,
     button_surface(t,n,b,live,false,optical,hovered)
 }
 
+// A ghost action on a frosted surface must paint its inset above the blur.
+// Use the same finish as an app button, but place it in the action's layer.
+priv fn ghost_action(t:Theme,kind:str,live:bool,hovered:bool,selected:bool=false) -> (ui.Style,Option<Finish>) {
+    let (paint,finish)=action_surface(t,kind,"ghost",true,live,hovered || selected)
+    if selected { paint.bg=.Some(ui.Color.from_rgb(t.accent,0.075)) }
+    (paint,finish)
+}
+
 pub fn panel_button<Msg>(mut v:ui.View<Msg>,key:str,label:str,primary:bool,move action:Msg,t:Theme,optical:bool) {
     let (paint,finish)=action_surface(t,"button",if primary { "primary" } else { "outline" },optical)
     let color=paint.color

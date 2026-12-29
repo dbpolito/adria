@@ -213,6 +213,7 @@ test "canvas icon hints yield to clicks and stay within a narrow header" {
         scene.invalidate()
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let hint=root.child("workspace").child("hint").child("items")
+        assert scene.rect_of(head.child("more").child("rim"))==.Some(more)
         let .Some(tip)=scene.rect_of(hint) else { assert false; return }
         assert tip.x>=0.0 && tip.x+tip.w<=width && tip.y>s.header_height+1.0
         scene.input_with(mut s,.Down { x,y },draw,on)

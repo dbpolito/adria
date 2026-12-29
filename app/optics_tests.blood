@@ -123,7 +123,7 @@ test "Genesis clips the shared glass texture to its card without scaling the wal
             assert glass
         }
         let close=panel.child("heading").child("close")
-        assert scene.rect_of(close.child("glyph")).is_some()
+        assert scene.rect_of(close.child("symbol").child("glyph")).is_some()
         scene.input_with(mut s,.Activate { id:close },draw,on)
         assert !s.palette
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
@@ -164,8 +164,10 @@ test "breadcrumb labels stay fixed when a page becomes a hovered ancestor" {
     let shell=ui.FakeShell {}
     let scene=ui.Scene.new<Msg>(1080.0,790.0)
     let context=ui.key("root").child("detail").child("nav").child("leading").child("context")
-    let label=context.child("crumb0").child("label")
+    let ancestor=context.child("crumb0")
+    let label=ancestor.child("content").child("label")
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(ancestor.child("rim")).is_none()
     let .Some(before)=scene.rect_of(label) else { assert false; return }
     s.board.widgets[0].detail.trail.push("New account")
     scene.invalidate()
@@ -174,8 +176,11 @@ test "breadcrumb labels stay fixed when a page becomes a hovered ancestor" {
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let .Some(after)=scene.rect_of(label) else { assert false; return }
     assert before.x==after.x && before.y==after.y && before.h==after.h
+    assert scene.rect_of(ancestor.child("rim"))==scene.rect_of(ancestor)
     let .Some(last)=scene.rect_of(context.child("crumb1")) else { assert false; return }
     scene.input_with(mut s,.Move { x:last.x+18.0,y:last.y+12.0 },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(context.child("crumb1").child("rim")).is_none()
     assert scene.hovered()!=context.child("crumb1")
 }
 

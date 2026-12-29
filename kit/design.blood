@@ -73,12 +73,18 @@ pub fn breadcrumb_font<Msg>(mut v:ui.View<Msg>,t:Theme) -> ui.StyleId {
 pub fn breadcrumb_segment<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,move action:Option<Msg>) {
     let live=action.is_some()
     let hovered=live && v.hover_within(v.scope_id().child(key))
-    let (paint,finish)=action_surface(t,"button","ghost",has_glass(v),live,hovered)
-    let width:ui.Sizing=if live { .Hug } else { .Fill }
-    v.col(key,ui.Box { w:width,h:.Fixed(control_height("sm")),justify:.Center,style:v.style(paint) }) { mut v =>
-        if finish is .Some(material) { glaze(mut v,material) }
+    let (paint,finish)=ghost_action(t,"button",live,hovered)
+    let pad=paint.pad
+    paint.pad=ui.Insets.all(0.0)
+    let height=control_height("sm")
+    let span=if live { v.measure_text(label,ui.Font.sized(BREADCRUMB_SIZE,0))+pad.left+pad.right } else { 0.0 }
+    let width:ui.Sizing=if live { .Fixed(span) } else { .Fill }
+    v.stack(key,ui.Box { w:width,h:.Fixed(height),style:v.style(paint) }) { mut v =>
         if move action is .Some(msg) { v.on_click(move msg) }
-        v.text_box("label",label,width,.Fixed(18.0),breadcrumb_font(mut v,t))
+        if finish is .Some(.Inset) { inset_rim(mut v,t,span,height) }
+        v.col("content",ui.Box { h:.Fill,justify:.Center,pad }) { mut v =>
+            v.text_box("label",label,.Fill,.Fixed(18.0),breadcrumb_font(mut v,t))
+        }
     }
 }
 
