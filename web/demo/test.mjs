@@ -165,11 +165,15 @@ test('one theme button opens an anchored select on the canvas and in an app',asy
   text('Settings')
   choose('Bloody','Light')
   assert.ok(frame.snapshot.light)
+  assert.ok(frame.surfaces.some(s=>s.slotId===0x80000005))
+  assert.ok(frame.surfaces.some(s=>s.visible && s.slotId>=0x80000008))
   frame=w.step(time+=32,EV.resize,0,390*16,844*16)
   choose('Light','Dark')
   text('←  Canvas')
   choose('Dark','Light')
   assert.ok(frame.snapshot.light)
+  assert.ok(frame.surfaces.some(s=>s.slotId===0x80000005))
+  assert.ok(frame.surfaces.some(s=>s.visible && s.slotId>=0x80000008 && (s.slotId&7)===1))
 })
 
 test('connected notifications keep their read state across workspace updates',async t=>{

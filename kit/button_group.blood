@@ -123,8 +123,9 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
     let paint = button_style(w.theme,n,b,live,if grouped { .Grouped } else { .Standalone })
     let optical=live && !grouped && !b.disabled && has_glass(v) &&
         (b.on || one_of(n.variant,["primary","danger","outline","filled"]))
-    let violet=n.variant=="primary" && n.color=="ink" && w.theme.accent==LILAC
+    let violet=n.variant=="primary" && n.color=="ink" && w.theme.accent==if w.theme.light { LIGHT_ACCENT } else { LILAC }
     let outline=!b.on && n.variant=="outline"
+    if grouped && live && outline && w.theme.light && has_glass(v) { paint.bg=.Some(ui.Color.clear()) }
     if optical {
         paint.glass=.Flat
         paint.glass_rim=.None

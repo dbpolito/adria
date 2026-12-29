@@ -84,7 +84,7 @@ priv fn table_view(w:kit.Widget,d:TableView,width:f32,mut v:ui.View<Msg>) {
             if i % 3 != 0 { continue }
             v.row("tables$i",ui.Box { gap:6.0 }) { mut v =>
                 for j in i..std.num.min(i+3,d.names.len()) {
-                    kit.toolbar_button(mut v,"table$j",d.names[j],d.index == j,.BrowseTable(j,0,0))
+                    kit.toolbar_button(mut v,"table$j",d.names[j],d.index == j,.BrowseTable(j,0,0),t)
                 }
             }
         }

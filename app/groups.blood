@@ -129,9 +129,10 @@ priv fn move_group(mut s:State,i:u64,dx:f32,dy:f32) {
 
 priv fn group_actions(s:State,mut v:ui.View<Msg>) {
     let g=s.grouping
-    kit.toolbar_button(mut v,"cancel","Cancel",false,.Group("cancel"))
-    if !g.original.is_empty() { kit.toolbar_button(mut v,"remove","Ungroup",false,.Group("remove")) }
-    kit.toolbar_button(mut v,"save","Group (${g.members.len()})",true,.Group("save"))
+    let t=workspace_theme(s)
+    kit.toolbar_button(mut v,"cancel","Cancel",false,.Group("cancel"),t)
+    if !g.original.is_empty() { kit.toolbar_button(mut v,"remove","Ungroup",false,.Group("remove"),t) }
+    kit.toolbar_button(mut v,"save","Group (${g.members.len()})",true,.Group("save"),t)
 }
 
 priv fn group_editor(s:State,width:f32,compact:bool,mut v:ui.View<Msg>) {

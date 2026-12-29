@@ -13,7 +13,7 @@ priv fn apply_theme(mut s:State) {
 }
 
 priv fn glass_theme(s:State) -> u64 {
-    if s.bloody { 4 } else { 3 }
+    if s.light { 5 } else if s.bloody { 4 } else { 3 }
 }
 
 priv fn halo(mut c: ui.canvas.Ctx, x: f32, y: f32, rx: f32, ry: f32, rgb: u32, alpha: f32) {

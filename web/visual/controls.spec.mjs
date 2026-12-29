@@ -26,7 +26,7 @@ for (const [name,width,light] of [['controls',640,false],['billing',360,true],['
   })
 }
 
-test('glass follows responsive controls and clears for light mode',async ({page})=>{
+test('glass follows responsive controls and repaints in light mode',async ({page})=>{
   await page.goto('/assets/live/preview.html?recipe=controls')
   const layer=page.locator('#aurora')
   await expect(layer).toBeVisible()
@@ -40,7 +40,11 @@ test('glass follows responsive controls and clears for light mode',async ({page}
     expect(purple).toBeTruthy()
   }
   await page.getByRole('button',{name:'Light',exact:true}).click()
-  await expect(layer).toBeHidden()
+  await expect(layer).toBeVisible()
+  await expect.poll(()=>layer.evaluate(c=>{
+    const [r,g,b]=c.getContext('2d').getImageData(0,0,1,1).data
+    return r>160 && g>150 && b>220 && b>r && r>g
+  })).toBe(true)
 })
 
 test('narrow planner keeps filters and the first virtual column usable',async ({page})=>{

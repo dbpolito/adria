@@ -4,6 +4,7 @@ struct Pane { float4 bounds, material, clip; };
 struct Scene { float4 view,options; };
 struct Colors { float3 base, key, accent; };
 inline Colors colors(int i) {
+    if(i==5) return {float3(.97,.97,1.),float3(.44,.22,.80),float3(.10,.76,.68)};
     if(i==1) return {float3(.085,.075,.112),float3(.59,.46,.72),float3(.61,.55,.72)};
     if(i==2 || i==4) return {float3(.055,.006,.021),float3(.65,.018,.15),float3(.90,.09,.135)};
     return {float3(.035,.029,.091),float3(.535,.18,.995),float3(.088,.962,.794)};
@@ -24,7 +25,11 @@ kernel void backdrop(texture2d<float,access::write> out [[texture(0)]],
     col+=c.accent*(.24*exp(-abs(green-.015)*370.)+.095*exp(-abs(green-.025)*420.));
     col+=c.accent*.10*exp(-4.*length(uv-float2(.88,.88)));
     col*=1.-.55*smoothstep(.31,.52,abs(y-.5));
-    if(s.view.w>=3.) {
+    if(s.view.w==5.) {
+        float violet=.52*exp(-3.*length(uv-float2(0.,.16)))+.25*exp(-4.*length(uv-float2(.62,1.)));
+        float mint=.46*exp(-3.6*length(uv-float2(1.,.22)));
+        col=mix(mix(c.base,c.key,violet),c.accent,mint);
+    } else if(s.view.w>=3.) {
         float a=.46*exp(-5.*length(uv-float2(0.,.84)))+.14*exp(-5.*length(uv-float2(.43,.22)));
         float b=.62*exp(-7.*length(uv-float2(.96,0.)))+.15*exp(-5.*length(uv-float2(.9,1.)));
         float strength=s.view.w==4.0 ? 0.45 : 1.0;
@@ -61,7 +66,8 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
         bool panel=type==1,primary=type==3,lit=type==7,field=type==4||lit,on=type==5;
         float d=dist(p,halfSize,r);
         float shadow=dist(p-float2(0.,panel?9.:4.),halfSize,r);
-        rgb*=1.-.34*opacity*exp(-max(shadow,0.)/(panel?9.:5.));
+        bool pale=s.view.w==5.;
+        rgb*=1.-(pale?.066:.34)*opacity*exp(-max(shadow,0.)/(panel?9.:5.));
         if(d>px.x) continue;
         float2 local=p/halfSize;
         float depth=max(-d,0.);
@@ -101,6 +107,14 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
             float top=saturate(.5-.5*local.y);
             float shine=exp(-depth/4.)*(.10+.36*top+.22*shoulder);
             body=mix(body*1.32,float3(1.),saturate(shine+.35*line));
+        }
+        if(pale) {
+            float3 hue=mix(c.key,c.accent,side);
+            body=primary||on ? mix(under,tint,primary?.96:.84) : mix(under,float3(1.),panel?.45:.58);
+            if(lit) body=mix(body,c.key,.18);
+            float edge=(.08+.18*key)*bevel+(panel?.17:.08)*shoulder*exp(-depth/(panel?36.:9.));
+            body=mix(body,hue,exp(-depth/4.)*(.23+.11*local.y)+.09*shoulder*exp(-depth/18.));
+            body=mix(body,float3(1.),saturate(edge*.8+(.68+.32*key)*line));
         }
         if(type==6) body=mix(rgb,body,.58);
         if(s.options.y>.5) body=mix(c.base,tint,(on||primary)?.76:.36)+.043;

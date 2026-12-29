@@ -68,6 +68,7 @@ pub fn nav_action<Msg>(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg
 pub const INK: u32 = 0xf5f4fc
 pub const MUTED: u32 = 0xabaec5
 pub const LILAC: u32 = 0xc39aff
+pub const LIGHT_ACCENT:u32 = 0x7138cc
 pub const MINT: u32 = 0x55e7c1
 pub const AMBER: u32 = 0xe8b674
 pub const BLUE: u32 = 0x89b4fa
@@ -86,7 +87,7 @@ pub struct Theme {
 pub fn appearance(light: bool,accent: str) -> Theme {
     if light {
         let theme = Theme { light:true,paper:0xf1f1fc,surface:0xfdfdff,elevated:0xe9e8fa,text:0x15152b,
-            muted:0x565b77,accent:0x7138cc }
+            muted:0x565b77,accent:LIGHT_ACCENT }
         if !accent.is_empty() { theme.accent = tone(theme,accent) }
         return theme
     }
@@ -193,15 +194,27 @@ pub fn stroke(color: u32, alpha: f32, width: f32) -> ui.canvas.StrokeStyle {
     ui.canvas.StrokeStyle { ink: ui.Color.from_rgb(color, alpha), width, caps: ui.CAP_ROUND }
 }
 
-pub fn toolbar_button<Msg>(mut v: ui.View<Msg>, key: str, label: str, primary: bool, move msg: Msg) {
+pub fn toolbar_button<Msg>(mut v: ui.View<Msg>, key: str, label: str, primary: bool, move msg: Msg,t:Theme=Theme {}) {
     if has_glass(v) {
         let st=v.style(ui.Style {
             radius:10.0,pad:ui.Insets.xy(11.0,7.0),bg:.Some(ui.Color.clear()),
             hover_bg:.Some(glass_hover()),pressed_bg:.Some(ui.Color.from_rgb(0xc4baff,0.12)),
-            color:.Some(ink(INK)),font:ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
+            color:.Some(ink(if primary { INK } else { t.text })),font:ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
         })
         v.button_styled(key,label,st,move msg)
         glaze(mut v,if primary { .Primary } else { .Neutral })
+        return
+    }
+    if t.light {
+        let style=v.style(ui.Style {
+            pad:ui.Insets.xy(11.0,7.0),radius:CONTROL_RADIUS,
+            bg:.Some(ink(if primary { t.accent } else { t.surface })),
+            hover_bg:.Some(if primary { ui.Color.mix_srgb(ink(t.accent),ink(t.text),0.12) } else { ink(t.elevated) }),
+            border_w:1.0,border:.Some(field_line(t)),glass:.Surface,
+            color:.Some(if primary { button_ink(ink(t.accent)) } else { ink(t.text) }),
+            font:ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
+        })
+        v.button_styled(key,label,style,move msg)
         return
     }
     let st = v.style(ui.Style {

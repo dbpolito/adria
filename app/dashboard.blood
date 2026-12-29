@@ -87,7 +87,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                     for j in 0..p.node.options.len() { if p.node.options[j]==s.ai.model { break j } } else { p.node.options.len() }
                 }
                 v.scope("chat-select",from_kit) { mut view =>
-                    kit.show_select("menu",kit.Theme {},[],p,selected,width,height,mut view,true)
+                    kit.show_select("menu",workspace_theme(s),[],p,selected,width,height,mut view,true)
                 }
             }
         }
@@ -157,7 +157,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
     let rim=if picked || grouped { tone } else { 0xc8c5f7 }
     // A shared light source across the workspace, with a cooler right side.
     let across=std.num.clamp(p.x/std.num.max(1.0,cam.width),0.0,1.0)
-    let sky_color=ui.Color.mix_srgb(kit.ink(0x302548),kit.ink(0x192c41),across)
+    let sky_color=if s.light { kit.ink(w.theme.surface) } else { ui.Color.mix_srgb(kit.ink(0x302548),kit.ink(0x192c41),across) }
     // The shared texture is behind all text. Give overlapping windows their
     // own fill so lower labels cannot show through the top widget.
     let optical=!s.wallpaper.is_none() && !dot
@@ -173,7 +173,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
     }
     let st = if dot {
         v.style(ui.Style { opacity, radius: 9.0, bg: .Some(kit.ink(tone)), hover_bg: .Some(kit.ink(kit.INK)) })
-    } else if s.light {
+    } else if s.light && !optical {
         v.style(ui.Style { opacity,clip_children:true,radius,bg:.Some(ui.Color.from_rgb(0xffffff,0.76)),
             border_w:if picked { 2.0 } else { 1.0 },border:.Some(kit.ink(if picked || active { tone } else { 0xffffff })),
             shadow_blur:20.0,shadow_dy:6.0,shadow_alpha:0.1 })
@@ -181,7 +181,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
         // Tint the pane lightly so the violet and mint reflections remain
         // visible at opposite corners, even on compact constellation cards.
         let tint=if grouped { 0.016 } else { 0.0 }
-        let edge=if overlaps { 0.55 } else if grouped { 0.14 } else { 0.0 }
+        let edge=if overlaps { 0.55 } else if grouped && !s.light { 0.14 } else { 0.0 }
         v.style(ui.Style {
             opacity,clip_children:true,radius
             bg:.Some(if overlaps { ui.Color.mix_srgb(sky_color,kit.ink(tone),0.08+light*0.08) }
@@ -501,13 +501,13 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     }
 }
 
-priv fn element_choices(node:kit.Node,path:str,mut v:ui.View<Msg>) {
+priv fn element_choices(node:kit.Node,path:str,t:kit.Theme,mut v:ui.View<Msg>) {
     let label=if node.key.is_empty() { node.kind.clone() } else { "${node.kind} · ${node.key}" }
     v.row(path,ui.Box { align:.Center,gap:8.0 }) { mut v =>
-        kit.toolbar_button(mut v,"choose",label,false,.SelectElement("$path ($label)"))
-        v.text_box("path",path,.Fill,.Hug,kit.font(mut v,12.0,kit.MUTED,false))
+        kit.toolbar_button(mut v,"choose",label,false,.SelectElement("$path ($label)"),t)
+        v.text_box("path",path,.Fill,.Hug,kit.font(mut v,12.0,t.muted,false))
     }
-    for i in 0..node.kids.len() { element_choices(node.kids[i],"$path.${node.kind}[$i]",mut v) }
+    for i in 0..node.kids.len() { element_choices(node.kids[i],"$path.${node.kind}[$i]",t,mut v) }
 }
 
 priv fn chat_error(role:str) -> bool { role=="Tool failed" || role=="Error" || role=="App error" }
@@ -540,12 +540,12 @@ priv fn matching_apps(s:State) -> Vec<u64> {
 }
 
 // Group neighboring diff lines so a large paste stays a handful of text runs.
-priv fn change_summary(text:str,mut v:ui.View<Msg>) {
+priv fn change_summary(text:str,t:kit.Theme,mut v:ui.View<Msg>) {
     let block=""
-    let color=kit.INK
+    let color=t.text
     let index=0u64
     for line in text.split("\n") {
-        let tone=if line.starts_with("+ ") { kit.MINT } else if line.starts_with("- ") { 0xff9299 } else { kit.INK }
+        let tone=if line.starts_with("+ ") { kit.tone(t,"mint") } else if line.starts_with("- ") { kit.tone(t,"rose") } else { t.text }
         if tone!=color && !block.is_empty() {
             v.text_box("diff-$index",block,.Fill,.Hug,kit.font(mut v,12.0,color,false))
             index+=1
@@ -582,7 +582,8 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     let panel_width=std.num.min(460.0,width-2.0*inset)
     let rect=ui.Rect.new(width-panel_width-inset,inset,panel_width,v.height()-2.0*inset)
     v.rect("scrim",ui.Box { w:.Fill,h:.Fill,style:v.style(ui.Style { overlay:true,blocks_input:false,bg:.Some(ui.Color.from_rgb(0x030413,0.54)) }) })
-    let material=panel_material(s,kit.Theme {},"chat-material",rect,mut v)
+    let t=workspace_theme(s)
+    let material=panel_material(s,t,"chat-material",rect,mut v)
     v.row("shade", ui.Box { style: shade, h: .Fill,pad:ui.Insets { right:inset,top:inset,bottom:inset } }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
@@ -599,15 +600,15 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         kit.card_frame(mut v,"palette", ui.Box { w: .Fixed(panel_width), h:.Fill,gap:12.0, style: panel },false) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 if width>=440.0 { brand_mark(mut v,s.bloody) }
-                v.text("title",if s.ai.picker=="apps" { "Find app" } else { "Ask AI" },kit.font(mut v,19.0,kit.INK,true))
+                v.text("title",if s.ai.picker=="apps" { "Find app" } else { "Ask AI" },kit.font(mut v,19.0,t.text,true))
                 if s.ai.picker.is_empty() {
-                    if s.busy { v.text("agent",s.ai.names[s.ai.index],kit.font(mut v,13.0,kit.MUTED,false)) }
-                    else { kit.select_field(mut v,kit.Theme {},"agent",s.ai.names[s.ai.index],kit.control_height("sm"),.Some(.AgentPicker("agent"))) }
-                    if !s.busy && !s.ai.messages.is_empty() { kit.toolbar_button(mut v,"new","New chat",false,.NewChat) }
+                    if s.busy { v.text("agent",s.ai.names[s.ai.index],kit.font(mut v,13.0,t.muted,false)) }
+                    else { kit.select_field(mut v,t,"agent",s.ai.names[s.ai.index],kit.control_height("sm"),.Some(.AgentPicker("agent"))) }
+                    if !s.busy && !s.ai.messages.is_empty() { kit.toolbar_button(mut v,"new","New chat",false,.NewChat,t) }
                 }
                 if s.busy || !s.ai.picker.is_empty() { v.space() }
-                if s.busy && s.ai.picker.is_empty() { kit.toolbar_button(mut v,"hide","Hide",false,.ToggleChat) }
-                else { kit.toolbar_button(mut v, "close", if s.ai.picker.is_empty() { "Esc   ×" } else { "Back" }, false, .Back) }
+                if s.busy && s.ai.picker.is_empty() { kit.toolbar_button(mut v,"hide","Hide",false,.ToggleChat,t) }
+                else { kit.toolbar_button(mut v, "close", if s.ai.picker.is_empty() { "Esc   ×" } else { "Back" }, false, .Back,t) }
             }
             if !s.ai.picker.is_empty() {
                 if s.ai.picker=="apps" {
@@ -616,133 +617,134 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                     let query=std.text.lower(s.app_query.trim())
                     let gallery=examples && find_widget(s.board,"gallery").is_none() && "gallery".contains(query)
                     let toolkit=examples && !s.toolkit && "component kit".contains(query)
-                    kit.text_entry(mut v,kit.Theme {},"app-search","Search title, ID or group…",s.app_query,
+                    kit.text_entry(mut v,t,"app-search","Search title, ID or group…",s.app_query,
                         ui.FieldSpec { h:.Fixed(kit.control_height("md")) },{ move text => .SearchApps(move text) })
                     if !matches.is_empty() { v.key(.Enter,ui.Mods {},.ChooseApp(matches[0])) }
                     else if gallery { v.key(.Enter,ui.Mods {},.Gallery) }
                     else if toolkit { v.key(.Enter,ui.Mods {},.Toolkit) }
-                    else { v.text("empty","No matching apps",kit.font(mut v,14.0,kit.MUTED,false)) }
+                    else { v.text("empty","No matching apps",kit.font(mut v,14.0,t.muted,false)) }
                     if gallery || toolkit {
                         v.row("examples",ui.Box { gap:6.0 }) { mut v =>
-                            if gallery { kit.toolbar_button(mut v,"gallery","Gallery",matches.is_empty(),.Gallery) }
-                            if toolkit { kit.toolbar_button(mut v,"toolkit","Component kit",matches.is_empty() && !gallery,.Toolkit) }
+                            if gallery { kit.toolbar_button(mut v,"gallery","Gallery",matches.is_empty(),.Gallery,t) }
+                            if toolkit { kit.toolbar_button(mut v,"toolkit","Component kit",matches.is_empty() && !gallery,.Toolkit,t) }
                         }
                     }
                     v.scroll("apps",ui.Box { h:.Fill,gap:6.0 }) { mut v =>
                         for i in matches {
                             let w=s.board.widgets[i]
-                            kit.toolbar_button(mut v,"app-$i","${w.title} · ${w.id}   ${w.group}",i==matches[0],.ChooseApp(i))
+                            kit.toolbar_button(mut v,"app-$i","${w.title} · ${w.id}   ${w.group}",i==matches[0],.ChooseApp(i),t)
                         }
                     }
                     return
                 }
                 if s.ai.picker=="diagnostics" || s.ai.picker=="error" {
                     let error=s.ai.picker=="error"
-                    v.text_box("review",if error { "Error details · Review for private information before sharing." } else { "Review before sharing. Includes app IDs and error summaries. No prompts, source, or issue records." },.Fill,.Hug,kit.font(mut v,13.0,kit.MUTED,false))
+                    v.text_box("review",if error { "Error details · Review for private information before sharing." } else { "Review before sharing. Includes app IDs and error summaries. No prompts, source, or issue records." },.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
                     v.scroll("report",ui.Box { h:.Fill,gap:4.0 }) { mut v =>
                         let lines=s.diagnostics.preview.split("\n")
                         for i in 0..lines.len() {
-                            v.text_box("event-$i",lines[i],.Fill,.Hug,kit.font(mut v,13.0,kit.INK,false))
+                            v.text_box("event-$i",lines[i],.Fill,.Hug,kit.font(mut v,13.0,t.text,false))
                         }
                     }
                     v.row("copy-report",ui.Box { align:.Center,gap:8.0 }) { mut v =>
-                        kit.toolbar_button(mut v,"copy",if error { "Copy error" } else { "Copy diagnostics" },true,.CopyDiagnostics)
-                        v.text("status",s.diagnostics.status,kit.font(mut v,12.0,kit.MINT,false))
+                        kit.toolbar_button(mut v,"copy",if error { "Copy error" } else { "Copy diagnostics" },true,.CopyDiagnostics,t)
+                        v.text("status",s.diagnostics.status,kit.font(mut v,12.0,kit.tone(t,"mint"),false))
                     }
                     return
                 }
                 if s.ai.picker=="element" && s.selected is .Some(i) {
                     v.scroll("elements",ui.Box { h:.Fill,gap:6.0 }) { mut v =>
-                        element_choices(s.board.widgets[i].detail,"detail",mut v)
+                        element_choices(s.board.widgets[i].detail,"detail",t,mut v)
                     }
                     return
                 }
                 return
             }
             if s.ai.preparing {
-                v.text("loading-models","Loading models…",kit.font(mut v,13.0,kit.MUTED,false))
+                v.text("loading-models","Loading models…",kit.font(mut v,13.0,t.muted,false))
             } else if !s.ai.setup_error.is_empty() {
-                v.text_box("model-error",s.ai.setup_error,.Fill,.Hug,kit.font(mut v,13.0,kit.AMBER,false))
+                v.text_box("model-error",s.ai.setup_error,.Fill,.Hug,kit.font(mut v,13.0,kit.tone(t,"amber"),false))
             } else if !s.ai.model.is_empty() || !s.ai.models.is_empty() {
                 let pick=!s.busy && !s.ai.models.is_empty()
                 let action:Option<Msg>=if pick { .Some(.AgentPicker("model")) } else { .None }
-                kit.select_field(mut v,kit.Theme {},"model",if s.ai.model.is_empty() { "Select model" } else { s.ai.model },
+                kit.select_field(mut v,t,"model",if s.ai.model.is_empty() { "Select model" } else { s.ai.model },
                     kit.control_height("md"),move action,"",false,pick)
             }
             v.scroll("thread",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
                 for j in 0..s.ai.messages.len() {
                     let line=s.ai.messages[j]
                     if tool_line(line) {
-                        if j==0 || !tool_line(s.ai.messages[j-1]) { tool_tree(s.ai,j,mut v) }
+                        if j==0 || !tool_line(s.ai.messages[j-1]) { tool_tree(s.ai,j,t,mut v) }
                         continue
                     }
                     if chat_error(line.role) {
-                        let style=v.style(ui.Style { bg:.Some(kit.ink(0x39242c)),hover_bg:.Some(kit.ink(0x482b34)),radius:8.0,pad:ui.Insets.all(10.0) })
+                        let error=if t.light { kit.tone(t,"rose") } else { 0xffa5af }
+                        let style=v.style(ui.Style { bg:.Some(ui.Color.from_rgb(error,0.08)),hover_bg:.Some(ui.Color.from_rgb(error,0.14)),radius:8.0,pad:ui.Insets.all(10.0) })
                         v.row("error-$j",ui.Box { w:.Fill,align:.Center,gap:8.0,style }) { mut v =>
                             let label=if line.role=="Tool failed" { line.text.split(":")[0].clone() }
                                 else if line.role=="App error" { "App error · ${line.text.split(":")[0]}" } else { "Agent error" }
-                            v.text_box("what",label,.Fill,.Hug,kit.font(mut v,13.0,0xffa5af,true))
-                            v.text("open","View error  ›",kit.font(mut v,13.0,0xffa5af,true))
+                            v.text_box("what",label,.Fill,.Hug,kit.font(mut v,13.0,error,true))
+                            v.text("open","View error  ›",kit.font(mut v,13.0,error,true))
                         }
                         v.on_click(.ShowError(j))
                     } else if line.role=="You" {
                         v.row("user-$j",ui.Box { w:.Fill }) { mut v =>
                             v.rect("inset",ui.Box { w:.Fixed(36.0) })
-                            let bubble=v.style(ui.Style { radius:12.0,bg:.Some(kit.ink(0x362e56)),border_w:1.0,border:.Some(kit.ink(0x64538a)),pad:ui.Insets.xy(13.0,10.0) })
+                            let bubble=v.style(ui.Style { radius:12.0,bg:.Some(ui.Color.mix_srgb(kit.ink(t.surface),kit.ink(t.accent),0.18)),border_w:1.0,border:.Some(kit.field_line(t)),pad:ui.Insets.xy(13.0,10.0) })
                             v.col("bubble",ui.Box { w:.Fill,style:bubble }) { mut v =>
-                                v.text_box("body",line.text,.Fill,.Hug,kit.font(mut v,14.0,kit.INK,false))
+                                v.text_box("body",line.text,.Fill,.Hug,kit.font(mut v,14.0,t.text,false))
                             }
                         }
                     } else if line.role=="Assistant" {
-                        v.text_box("body-$j",line.text,.Fill,.Hug,kit.font(mut v,14.0,kit.INK,false))
-                    } else { v.text_box("meta-$j",line.text,.Fill,.Hug,kit.font(mut v,12.0,kit.MUTED,false)) }
+                        v.text_box("body-$j",line.text,.Fill,.Hug,kit.font(mut v,14.0,t.text,false))
+                    } else { v.text_box("meta-$j",line.text,.Fill,.Hug,kit.font(mut v,12.0,t.muted,false)) }
                 }
                 if s.ai.expanded && !s.ai.changes.is_empty() {
-                    change_summary(s.ai.changes,mut v)
+                    change_summary(s.ai.changes,t,mut v)
                 }
-                if s.busy { v.text("working","Working…",kit.font(mut v,12.0,kit.LILAC,true)) }
+                if s.busy { v.text("working","Working…",kit.font(mut v,12.0,t.accent,true)) }
                 v.rect("end",ui.Box { h:.Fixed(1.0) })
             }
             if !s.ai.messages.is_empty() {
                 v.row("history",ui.Box { gap:6.0 }) { mut v =>
                     if !s.ai.changes.is_empty() {
-                        kit.toolbar_button(mut v,"details",if s.ai.expanded { "Hide changes" } else { "Changes" },false,.ToggleChanges)
+                        kit.toolbar_button(mut v,"details",if s.ai.expanded { "Hide changes" } else { "Changes" },false,.ToggleChanges,t)
                     }
-                    if s.busy { kit.toolbar_button(mut v,"stop","Stop",false,.Back) }
+                    if s.busy { kit.toolbar_button(mut v,"stop","Stop",false,.Back,t) }
                     else {
-                        kit.toolbar_button(mut v,"retry","Retry",false,.RetryTurn)
-                        if s.ai.undo_revision>0 && s.ai.undo_revision==s.revision { kit.toolbar_button(mut v,"undo","Undo turn",false,.UndoTurn) }
+                        kit.toolbar_button(mut v,"retry","Retry",false,.RetryTurn,t)
+                        if s.ai.undo_revision>0 && s.ai.undo_revision==s.revision { kit.toolbar_button(mut v,"undo","Undo turn",false,.UndoTurn,t) }
                     }
                 }
             }
             if s.busy { return }
-            kit.text_entry(mut v,kit.Theme {},"prompt",if s.selected.is_some() { "Change this page…" } else { "Build a new page…" },
+            kit.text_entry(mut v,t,"prompt",if s.selected.is_some() { "Change this page…" } else { "Build a new page…" },
                 s.prompt,ui.FieldSpec { h:.Fixed(kit.control_height("lg")) },
                 { move text => .Edit(move text) })
             if !s.busy && s.selected is .Some(index) {
                 v.row("context",ui.Box { gap:8.0 }) { mut v =>
-                    kit.toolbar_button(mut v,"element","Select element",false,.AgentPicker("element"))
-                    kit.toolbar_button(mut v,"remix","Remix",false,.Remix)
-                    if s.scripts && !s.connected { kit.toolbar_button(mut v,"local",if std.os.macos() { "Edit code   ⌘E" } else { "Edit code   Ctrl+E" },false,.EditPage) }
+                    kit.toolbar_button(mut v,"element","Select element",false,.AgentPicker("element"),t)
+                    kit.toolbar_button(mut v,"remix","Remix",false,.Remix,t)
+                    if s.scripts && !s.connected { kit.toolbar_button(mut v,"local",if std.os.macos() { "Edit code   ⌘E" } else { "Edit code   Ctrl+E" },false,.EditPage,t) }
                 }
             }
             let hint = if !s.ai.hint.is_empty() { s.ai.hint.clone() } else if s.selected.is_some() {
                 if std.os.macos() { "⌘I   Inspect page      ⌘L   Switch appearance" } else { "Ctrl+I   Inspect page      Ctrl+L   Switch appearance" }
             } else { "Try: Build an interactive savings goal with a slider and a progress ring." }
             if s.ai.messages.is_empty() || !s.ai.hint.is_empty() {
-                v.text_box("hint", hint, .Fill, .Hug, kit.font(mut v, 13.0, kit.MUTED, false))
+                v.text_box("hint", hint, .Fill, .Hug, kit.font(mut v, 13.0, t.muted, false))
             }
             v.text_box("scope", if s.ai.readonly { "Adria tools are read-only. The agent’s own permissions still apply." }
                 else if s.showcase { "Showcase edits are discarded on close. The agent’s own permissions still apply." }
-                else { "Edits save immediately. The agent’s own permissions also apply." }, .Fill, .Hug, kit.font(mut v, 12.0, kit.MUTED, false))
+                else { "Edits save immediately. The agent’s own permissions also apply." }, .Fill, .Hug, kit.font(mut v, 12.0, t.muted, false))
             v.row("actions", ui.Box { align: .Center }) { mut v =>
                 if !s.busy {
-                    if !s.external || s.toolkit { kit.toolbar_button(mut v, "reset", "Reset demo", false, .Reset) }
-                    kit.toolbar_button(mut v,"access",if s.ai.readonly { "Read only" } else { "Allow edits" },false,.ToggleAccess)
+                    if !s.external || s.toolkit { kit.toolbar_button(mut v, "reset", "Reset demo", false, .Reset,t) }
+                    kit.toolbar_button(mut v,"access",if s.ai.readonly { "Read only" } else { "Allow edits" },false,.ToggleAccess,t)
                     v.space()
-                    if !s.connected { kit.toolbar_button(mut v,"diagnostics","Diagnostics",false,.AgentPicker("diagnostics")) }
+                    if !s.connected { kit.toolbar_button(mut v,"diagnostics","Diagnostics",false,.AgentPicker("diagnostics"),t) }
                     v.space()
-                    kit.toolbar_button(mut v, "send", "Send   ↵", true, .Generate)
+                    kit.toolbar_button(mut v,"send","Send",true,.Generate,t)
                 }
             }
             v.key(.Enter, ui.Mods {}, .Generate)

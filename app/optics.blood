@@ -23,7 +23,7 @@ priv fn optics_close(mut o:Optics) needs { glass.Optics } {
 priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut window:ui.Window) -> ui.engine.FrameKind
     needs { ui.WindowHost,ui.MacUnsafeHost,glass.Optics } {
     let .Some(slot)=ui.ExternalSlot.new(1) else { return scene.step_host_with(s,mut window,draw) }
-    let enabled=o.handle!=0 && !s.light
+    let enabled=o.handle!=0
     let settings=glass.Settings { theme:glass_theme(s) }
     if enabled && std.os.linux() && o.image.is_none() {
         let dark:Vec<u8>=[9,7,23,255]
