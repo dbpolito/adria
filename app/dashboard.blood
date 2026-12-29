@@ -321,7 +321,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 let temporary=s.showcase && kit.one_of(s.source,["Workspace","Saved","Updated by MCP","Undone"])
                 v.text("source",if temporary { "Temporary showcase" } else { s.source.clone() },kit.font(mut v,12.0,kit.tone(t,"mint"),true))
             }
-            if !s.busy && (width-left>=324.0 || std.os.target() is .Wasm) {
+            if width-left>=324.0 || std.os.target() is .Wasm {
                 find_button(s,t,mut v)
             }
             theme_button(s,t,mut v)
@@ -454,7 +454,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                     }
                 }
             }
-            if !s.inspect && s.gallery.is_empty() && !s.busy && (room>=324.0 || std.os.target() is .Wasm) {
+            if !s.inspect && s.gallery.is_empty() && (room>=324.0 || std.os.target() is .Wasm) {
                 find_button(s,t,mut v)
             }
             theme_button(s,t,mut v)

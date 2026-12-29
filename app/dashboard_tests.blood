@@ -316,6 +316,15 @@ test "zoom centers in the window and common toolbar actions stay put across navi
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         assert scene.rect_of(nav.child("leading").child("divider"))==.Some(divider)
         for i in 0..keys.len() { assert scene.rect_of(nav.child(keys[i]))==.Some(positions[i]) }
+        s.stage=.Script
+        s.busy=true
+        scene.invalidate()
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let find=nav.child("find")
+        assert scene.rect_of(find)==.Some(positions[0])
+        scene.input_with(mut s,.Activate { id:find },draw,on)
+        assert !s.palette
+        s.busy=false
         scene.input_with(mut s,.Activate { id:nav.child("leading").child("context").child("back") },draw,on)
         assert s.selected.is_none()
     }
