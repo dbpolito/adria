@@ -56,7 +56,7 @@ If generation cannot start, check that the selected ACP command is on PATH for t
 
 ## Checks
 
-On Windows, run `npm ci` and `npm run test:windows` from the repository root with Blood 0.0.25.
+On Windows, run `npm ci` and `npm run test:windows` from the repository root with Blood 0.0.26.
 
 On macOS and Linux, with Node 24.2+ and the [native prerequisites](index.md):
 
@@ -362,7 +362,7 @@ The development server listens on all IPv4 interfaces (`0.0.0.0`). Use it on a t
 
 ### How previews work
 
-`node web/build.mjs` compiles the current Adria sources and `web/surface.txt` with Blood 0.0.25 and `ui.web`. It copies the locked browser host and WGSL shader and adds scene loading and state reporting. WebGPU renders shapes when available, with Canvas 2D fallback. `node scripts/build-worker.mjs --wasm` compiles the same PsychoScript interpreter, SDK and update validator as the desktop app using the workspace toolchain.
+`node web/build.mjs` compiles the current Adria sources and `web/surface.txt` with Blood 0.0.26 and `ui.web`. It copies the locked browser host and WGSL shader and adds scene loading and state reporting. WebGPU renders shapes when available, with Canvas 2D fallback. `node scripts/build-worker.mjs --wasm` compiles the same PsychoScript interpreter, SDK and update validator as the desktop app using the workspace toolchain.
 
 The editor runs one page in a dedicated browser worker with a fresh Wasm instance per evaluation, 2,000,000 interpreter steps, a 32 MiB interpreter heap and a five-second worker deadline. Scripts cannot access the DOM, network or filesystem. Each example gets its initial state from the catalog. The generator embeds these values in the JavaScript `defaults` export. Invalid edits leave the last working preview available. The link example includes a read-only destination. Browser previews accept text for native panels, substitute text glyphs for system symbols and do not contact OpenCode.
 

@@ -1,5 +1,5 @@
 // Software preview of Blood UI frame buffers on hosts without Metal.
-// Wire layout: pkg/ui 0.0.25, also described by docs/assets/live/abi.js.
+// Wire layout: pkg/ui 0.0.26, also described by docs/assets/live/abi.js.
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -195,7 +195,7 @@ int32_t adria_paint(int32_t w,int32_t h,const Quad *quads,size_t nq,const Run *r
         const Run *run=&runs[i];
         if (!run->size || !run->len || run->start>nt || run->len>nt-run->start || run->len>1048576) continue;
         Box b=run->box,clip=run->clip;
-        double size=run->size/16.0;
+        double size=run->size/64.0;
         if (run->align&64) {
             uint32_t slot;
             memcpy(&slot,&clip.x,4);

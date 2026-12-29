@@ -177,22 +177,15 @@ for (const name of hostModules) {
           else b.removeAttribute('aria-invalid')
         }`)
     splice("const desc = !input && c.value", "const desc = input ? (field?.error || field?.help || '') : c.value")
-    // The upstream mirror handles Escape but returns early for other text keys.
-    // Give single-line fields the same Return binding as native v.on_key.
-    splice("      if (e.target.isComposing?.()) return", `      if (e.target.isComposing?.()) return
-      if (e.key === 'Enter' && !e.shiftKey && e.target.tagName === 'INPUT' && isEditableTarget(e.target) && inAccess(e.target)) {
-        e.preventDefault()
-        if (!e.repeat) send(ev.key, 0, 13)
-        return
-      }`)
-    splice("    if (isTextTarget(e.target)) {\n      if (e.target.isComposing?.()) return", `    if (accessOverlay.contains(e.target) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')
+    // Blood forwards Return and Escape. Also navigate the open search list.
+    splice("    if (isTextTarget(e.target)) {\n      if (e.target.isComposing?.() || e.keyCode === 229) return", `    if (e.target.isComposing?.() || e.keyCode === 229) return
+    if (accessOverlay.contains(e.target) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')
         && (!isTextTarget(e.target) || e.target.getAttribute('aria-label') === 'Search options')) {
       e.preventDefault()
       send(ev.key, 0, e.key === 'ArrowUp' ? 63232 : 63233)
       return
     }
-    if (isTextTarget(e.target)) {
-      if (e.target.isComposing?.()) return`)
+    if (isTextTarget(e.target)) {`)
     splice("if (frame.wakeup.kind === 'now') {", "if (frame.snapshot.moving || frame.wakeup.kind === 'now') {")
     splice('  runtimeReady = true', `  runtimeReady = true
   opts.ready?.((scene,light) => { ui.scene(scene,light); if (width) send() })`)

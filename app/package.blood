@@ -18,6 +18,7 @@ Package {
         }
     } }
     deps: [
+        Dep { name:"motion", source:.Blood },
         Dep { name:"schedule", source:.Blood, caps:[.Clock] },
         Dep { name:"image", source:.Blood },
         Dep { name:"mcp", source:.Blood },
