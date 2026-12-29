@@ -22,9 +22,13 @@ test "compact and full preview lighting reaches the last tile in a 32-app worksp
             for tri in shell.core.fb.tris {
                 let point=std.simd.f32x2.to_array(tri.a)
                 let color=std.simd.f16x4.to_array(tri.ink_a)
-                if std.f32.abs(point[1]-box.y-box.h)<1.0 && point[0]>box.x+box.w*0.5 && point[0]<box.x+box.w && color[1]>color[0] {
+                if std.f32.abs(point[1]-box.y-box.h)<0.05 && point[0]>box.x+box.w*0.5 && point[0]<box.x+box.w && color[1]>color[0] {
                     lit=true
-                    break
+                    // A resting rim stays inside the card and within two
+                    // points of its edge, even on the widest preview.
+                    let end=std.simd.f32x2.to_array(tri.c)
+                    let inset=box.y+box.h-end[1]
+                    assert inset>=-0.05 && inset<2.0
                 }
             }
             assert lit

@@ -663,8 +663,7 @@ test('Wasm / related contacts, task edits and regional sales update their views'
   }
   let page=act(recipes.crm.widgets[0],'onClick:open-co1')
   assert.equal(page.state.route,'accounts.account')
-  const contact=page.detail.column[2].row[2]
-  page=act(page,contact.onClick.script)
+  page=act(page,'onClick:new-contact')
   assert.equal(page.state.route,'accounts.account.contact')
   assert.deepEqual(page.detail.trail,['Northwind','New contact'])
   const root=act(page,'back:0')
