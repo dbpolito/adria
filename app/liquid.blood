@@ -21,8 +21,6 @@ priv fn pools(s: State, cam: Camera) -> Vec<Drop> {
     let drops: Vec<Drop> = []
     let t = s.phase
     let z = cam.zoom
-    let hub = kit.Point { x: cam.width * 0.5 + cam.pan.x, y: cam.height * 0.5 + cam.pan.y }
-    drops.push(drop(hub, 176.0 * z, 144.0 * z, 0x856aff, 0.76, 0.3 * std.f32.sin(t)))
     for i in 0..s.board.widgets.len() {
         let w = s.board.widgets[i]
         let p = project(cam, w)
@@ -64,8 +62,6 @@ priv fn pools(s: State, cam: Camera) -> Vec<Drop> {
         }
         drops.push(drop(p, rx, ry, color, 0.94 + hover * 0.3, a * 0.22 - 0.12))
         drops.push(drop(pull, rx * 0.56, ry * 0.65, color, 0.51, -0.2))
-        let bridge = kit.Point { x: p.x * 0.55 + hub.x * 0.45 + b * 22.0 * z, y: p.y * 0.55 + hub.y * 0.45 + a * 36.0 * z }
-        drops.push(drop(bridge, 145.0 * z, 116.0 * z, color, 0.32, 0.4 * a))
     }
     move drops
 }

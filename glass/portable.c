@@ -82,8 +82,8 @@ static void wallpaper(Glass *g) {
             float fade = 1 - .55f * smooth(.31f, .52f, absf(y - .5f));
             Pixel *dst = &g->paper[j * w + i];
             if (g->theme >= 3) {
-                a = .46f * fall(5 * length2(x, y - .84f)) + .14f * fall(5 * length2(x - .43f, y - .22f)) + .06f * a;
-                b = .62f * fall(7 * length2(x - .96f, y)) + .15f * fall(5 * length2(x - .9f, y - 1)) + .05f * b;
+                a = .46f * fall(5 * length2(x, y - .84f)) + .14f * fall(5 * length2(x - .43f, y - .22f));
+                b = .62f * fall(7 * length2(x - .96f, y)) + .15f * fall(5 * length2(x - .9f, y - 1));
                 if (g->theme == 4) b *= .45f;
                 fade = .85f;
             }

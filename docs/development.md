@@ -354,7 +354,7 @@ Install the Blood toolchain described in [Run Adria](index.md), Clang with WebAs
 
 `glass/portable.c` implements the Adria Glass wallpaper and pane materials for Linux and the web. Linux renders glass at the window's physical resolution up to 4,194,304 pixels and uses the same renderer for software screenshots. At lower pixel densities it samples the rim four times per pixel. `web/build.mjs` compiles the compositor to WebAssembly and embeds it in `host.js`. A decorative canvas capped at 1600 × 1200 sits behind the WebGPU or Canvas 2D layers. Text and interactive elements retain their normal resolution. The Metal implementation lives in `glass/mac/`.
 
-The browser reserves slots `0x80000000` through `0x80000007` for the backdrop. The low bits carry the same theme as `glass.Settings`: 0 and 2 for Dark and Bloody pages, 3 and 4 for their galaxy canvases. Light uses Kit without a wallpaper texture. Higher slots identify panes. Keep material numbers in sync with `kit/material.blood` and the surface wire format in `web/surface.txt` when updating Blood.
+The browser reserves slots `0x80000000` through `0x80000007` for the backdrop. The low bits carry the same theme as `glass.Settings`: 3 for Dark and 4 for Bloody across the canvas, pages and previews. Light uses Kit without a wallpaper texture. Higher slots identify panes. Keep material numbers in sync with `kit/material.blood` and the surface wire format in `web/surface.txt` when updating Blood.
 
 ```sh
 npm run docs

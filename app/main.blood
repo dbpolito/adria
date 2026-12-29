@@ -419,10 +419,15 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             if s.selected == .Some(i) && !s.busy { s.document = .Some((i,move kind,move name)) }
         }
         .Gallery => {
-            if !s.connected && !s.busy && (s.flight.is_none() || s.progress==1.0) && !s.palette { s.open_gallery = true }
+            if !s.connected && !s.busy && s.flight.is_none() && s.ai.picker=="apps" {
+                s.palette=false
+                s.ai.picker=""
+                s.open_gallery=true
+            }
         }
         .Toolkit => {
             if s.connected || s.busy || s.flight.is_some() { return move cmds }
+            if s.ai.picker=="apps" { s.palette=false; s.ai.picker="" }
             let other = std.mem.replace(mut s.alternate, .None)
             let next = match move other { .Some(b) => move b, .None => if s.toolkit { demo_board() } else { toolkit_board() } }
             s.alternate = .Some(std.mem.replace(mut s.board, move next))
@@ -433,7 +438,6 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.front = .None
             s.feedback = ""
             s.notice = ""
-            s.prompt = ""
             clear_motion(mut s)
             let saved = s.alternate_camera
             s.alternate_camera = s.camera

@@ -132,7 +132,7 @@ One file opens directly. Pass several files to build a canvas:
 
 ### Visual gallery
 
-Click **Gallery** on the canvas or run `./adria --gallery`. The examples
+Choose **Find app → Gallery** in the showcase or run `./adria --gallery`. The examples
 open in the same window. **Canvas** or Escape returns to your workspace
 with the same zoom and layout. Use the arrows to move through
 the catalog or jump to a component in the grouped menu. **Script** shows
@@ -160,7 +160,7 @@ Learn** without an API key. Node is used at build time only.
 
 ### Group widgets
 
-Choose **Group** in the canvas dock, select widgets, optionally enter a
+Choose **Group** in the top bar, select widgets, optionally enter a
 name, then click **Group (N)**. Drag any member to move the constellation.
 Clicking and resizing still work per widget. To change membership or ungroup,
 choose **Group** and click a member first. Escape cancels.
@@ -301,14 +301,14 @@ after an update, run `./adria --init-examples NewExamples` and then
 Click **Accounts CRM**,
 **Project planner** or **Sales analytics** to open a full page. Press Escape
 to return to the canvas. Zoom in for live previews, or choose **Fit** for
-the overview. **Gallery** opens all 113 components.
+the overview. **Find app → Gallery** in the showcase opens all 113 components.
 
 Open [Customers](examples/previews/customers.png), add a company and follow
 **Revenue report** to see the count change. Switch the reporting period in
 [Revenue overview](examples/previews/light-analytics.png), drag tasks in
 [Product roadmap](examples/previews/projects.png) or edit [Settings](examples/previews/settings.png).
 The canvas and dark pages use Adria Glass on macOS with Metal, Linux and
-the web. The canvas uses a star field and pages use a wave background.
+the web. The same star field continues from the canvas into app pages.
 Use the sun or moon for Light and Dark, or the droplet for Bloody.
 On wide pages, the sidebar button toggles shortcuts for the canvas, app
 search, inspection, gallery and Ask AI where available. Appearance and
@@ -318,12 +318,12 @@ or launch with `./adria --light --accent '#6149bc' --showcase`.
 
 Run `./adria --apps` for the six application examples, `./adria --kit` for
 the component kit or `./adria --playground` for the playground. The playground includes Start here, Beta rollout, Studio checklist,
-Focus trends, Activity goals and Layout studio. The top bar switches between
-the current canvas and the component kit. Gallery and preview sessions are temporary.
+Focus trends, Activity goals and Layout studio. In the showcase, choose
+**Find app → Component kit**. Gallery and preview sessions are temporary.
 
 Drag widgets to move them, drag the lower-right corner to resize, and press
 ⌘G to toggle a 20-point snap grid. Drag empty space or scroll with two fingers to pan.
-Zoom with the dock, wheel, pinch or ⌘-scroll. **Fit** recenters the canvas.
+Zoom with the top bar, wheel, pinch or ⌘-scroll. **Fit** recenters the canvas.
 Click a widget to work with its controls. **Esc** goes back through linked
 pages, then returns to the canvas.
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {splitPage} from '../scripts/page-source.mjs'
 import {openWindow} from '../docs/assets/live/window.js'
-import {EV,EDIT_OP} from '../docs/assets/live/abi.js'
+import {EV,EDIT_OP,STROKE,STROKE_KIND,STRIDE} from '../docs/assets/live/abi.js'
 import {runPage,previewDatabase} from '../docs/assets/live/programs.js'
 import {entries} from '../scripts/catalog.mjs'
 import {gallerySource} from '../scripts/large-page.mjs'
@@ -945,9 +945,15 @@ test('Wasm / spinner repaints without input and rests with reduced motion',async
     const angle=ms=>{
       const frame=w.step(ms)
       assert.equal(frame.wakeup.kind,reduced?'idle':'now')
-      assert.equal(frame.strokeCount,1)
+      const data=new DataView(frame.strokes.buffer,frame.strokes.byteOffset)
+      const arcs=[]
+      for(let i=0;i<frame.strokeCount;i++){
+        const offset=i*STRIDE.stroke
+        if(data.getUint32(offset+STROKE.meta+12,true)===STROKE_KIND.arc) arcs.push(offset)
+      }
+      assert.equal(arcs.length,1)
       // The arc's control vector is [centerX, centerY, start, end].
-      return new DataView(frame.strokes.buffer,frame.strokes.byteOffset).getFloat32(8,true)
+      return data.getFloat32(arcs[0]+STROKE.ctrl+8,true)
     }
     const start=angle(1)
     assert.ok(Math.abs(angle(251)-start-(reduced?0:Math.PI/2))<0.001)

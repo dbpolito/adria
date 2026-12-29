@@ -28,7 +28,7 @@ kernel void backdrop(texture2d<float,access::write> out [[texture(0)]],
         float a=.46*exp(-5.*length(uv-float2(0.,.84)))+.14*exp(-5.*length(uv-float2(.43,.22)));
         float b=.62*exp(-7.*length(uv-float2(.96,0.)))+.15*exp(-5.*length(uv-float2(.9,1.)));
         float strength=s.view.w==4.0 ? 0.45 : 1.0;
-        col=.85*(c.base+c.key*a+c.accent*b*strength+.055*(col-c.base));
+        col=.85*(c.base+c.key*a+c.accent*b*strength);
     }
     if (s.options.w > .5) {
         float line=abs(fract(dot(uv,s.view.xy)/36.)-.5)*36.;

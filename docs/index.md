@@ -40,7 +40,7 @@ offline guide. Run `./run.sh` again to rebuild when inputs change, or
 `./run.sh --rebuild` to force a fresh build. To open one page, run
 `./run.sh --page examples/projects.js`.
 
-Drag empty space to pan. Use the wheel, pinch or dock to zoom. Drag a widget to move it or its lower-right corner to resize. ⌘G toggles a 20-point grid. Fit recenters the view. Click a widget to open it. Escape goes back through linked pages and then to the canvas.
+Drag empty space to pan. Use the wheel, pinch or top bar to zoom. Drag a widget to move it or its lower-right corner to resize. ⌘G toggles a 20-point grid. Fit recenters the view. Click a widget to open it. Escape goes back through linked pages and then to the canvas.
 
 ## Connect a browser or desktop
 
@@ -65,7 +65,7 @@ Open **Ask AI** to edit an example, try a new app or undo a turn. Closing
 the window discards local edits and data. Agent settings and connections
 persist, and actions on external services still take effect.
 
-Run `./adria --showcase` or open the [browser demo](https://adria-demo.dbpolito.dev/) to explore the same 30 widgets. Try Accounts CRM, Project planner or Microsoft Learn. Press Escape to return to the canvas. Zoom in to see live previews, or open Gallery for the 113 individual components.
+Run `./adria --showcase` or open the [browser demo](https://adria-demo.dbpolito.dev/) to explore the same 30 widgets. Try Accounts CRM, Project planner or Microsoft Learn. Press Escape to return to the canvas. Zoom in to see live previews, or choose **Find app** to open Component kit or Gallery.
 
 Add a company in Customers. Open Revenue report and check that the company count increased. Change the reporting period. In Product roadmap, move a task into Completed and watch the total. In Settings, edit the workspace preferences. These examples use local data.
 

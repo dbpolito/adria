@@ -167,7 +167,7 @@ test "JavaScript regex quotes stay inside the pattern in the Learn inspector" {
 
 test "Gallery opens as a page and returns to the same canvas" {
     for width in [470.0f32,1080.0f32] {
-        let s = State { board:demo_board(),titlebar_left:96.0,prompt:"Unsaved draft" }
+        let s = State { board:demo_board(),showcase:true,titlebar_left:96.0,prompt:"Unsaved draft" }
         let scene = ui.Scene.open<Msg>(256,width,790.0)
         let shell = ui.FakeShell {}
         let head = ui.key("root").child("hud").child("head")
@@ -175,10 +175,13 @@ test "Gallery opens as a page and returns to the same canvas" {
             if kit { let _ = on(mut s,.Toolkit,ui.Cmds.new<Msg>()); scene.invalidate() }
             let before = board_json(s.board)
             let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
-            let .Some(gallery) = scene.rect_of(head.child("gallery")) else { assert false; return }
-            let .Some(fit_button) = scene.rect_of(head.child("fit")) else { assert false; return }
-            assert gallery.w > 0.0 && gallery.x + gallery.w <= fit_button.x && fit_button.x + fit_button.w <= width
-            scene.input_with(mut s,.Activate { id:head.child("gallery") },draw,on)
+            assert scene.rect_of(head.child("gallery")).is_none() && scene.rect_of(head.child("toolkit")).is_none()
+            let .Some(ask)=scene.rect_of(head.child("ask")) else { assert false; return }
+            assert ask.x+ask.w<=width
+            scene.input_with(mut s,.Activate { id:head.child("find") },draw,on)
+            let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+            let examples=ui.key("root").child("shade").child("palette").child("examples")
+            scene.input_with(mut s,.Activate { id:examples.child("gallery") },draw,on)
             assert s.open_gallery && s.toolkit == kit && !s.scripts && board_json(s.board) == before
             let page = State { board:demo_board(),scripts:true }
             page.gallery.insert("column",GallerySample { source:"example",fields:[] })
@@ -189,7 +192,7 @@ test "Gallery opens as a page and returns to the same canvas" {
             assert switch_gallery(mut s,mut other)
             assert s.selected.is_none() && !s.open_gallery && s.toolkit == kit && !s.scripts
             assert board_json(s.board) == before
-            if !kit { assert s.prompt == "Unsaved draft" }
+            assert s.prompt == "Unsaved draft"
         }
     }
 }
@@ -210,7 +213,7 @@ test "workspace themes and sidebar shortcuts preserve saved apps" {
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let nav=root.child("detail").child("nav")
     let rail=root.child("sidebar").child("rail")
-    assert glass_theme(s)==2 && scene.rect_of(rail).is_some()
+    assert glass_theme(s)==4 && scene.rect_of(rail).is_some()
     scene.input_with(mut s,.Activate { id:nav.child("appearance") },draw,on)
     assert s.light && !s.bloody && s.board.widgets[0].theme.light
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
