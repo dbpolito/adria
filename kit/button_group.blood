@@ -274,6 +274,23 @@ priv fn button_width(child:Node,b:ButtonState,scale:f32,mut v:ui.View<Msg>) -> f
     std.num.max(44.0 * scale,text + (22.0 + extra) * scale + icon_span(b,scale))
 }
 
+@inline
+priv fn group_row(mut v:ui.View<Msg>,row:u64,width:f32,height:f32,style:ui.StyleId,filled:bool,live:bool,
+    body:|mut ui.View<Msg>| -> ()) {
+    let box=ui.Box { w:.Fixed(width),h:.Fixed(height),style,align:.Start }
+    if filled {
+        v.stack_ix(row,box) { mut v =>
+            if live && has_backdrop(v) { filled_pane(mut v,width,height) }
+            v.row("items",ui.Box { w:.Fill,h:.Fill,align:.Start },body)
+        }
+    } else {
+        v.row_ix(row,box) { mut v =>
+            if live && has_glass(v) { glaze(mut v,.Neutral) }
+            body(mut v)
+        }
+    }
+}
+
 priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: bool,mut v: ui.View<Msg>) {
     // Pack visible actions by label width, retaining source indices for unkeyed children.
     let buttons: Vec<GroupButton> = []
@@ -315,9 +332,7 @@ priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,liv
                 style=v.style(ui.Style { radius:CONTROL_RADIUS*scale,clip_children:true,
                     glass:paint.glass,glass_rim:paint.glass_rim,border:paint.border,border_w:paint.border_w })
             }
-            v.row_ix(row,ui.Box { w:.Fixed(used),style,align:.Start }) { mut v =>
-                if optical { filled_pane(mut v) }
-                else if live && has_glass(v) { glaze(mut v,.Neutral) }
+            group_row(mut v,row,used,32.0*scale,style,filled,live) { mut v =>
                 for slot in start..end {
                     let j = buttons[slot].index
                     let child = n.kids[j]

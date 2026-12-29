@@ -50,7 +50,13 @@ test "filled zoom samples its own neutral pane above the toolbar and reflects ho
         let sampled=for image in shell.core.fb.images {
             let uv=std.simd.f32x4.to_array(image.uv)
             if image.image==s.wallpaper.raw && uv[0]==rect.x/width && uv[1]==rect.y/790.0 &&
-                uv[2]==(rect.x+rect.w)/width && uv[3]==(rect.y+rect.h)/790.0 { break true }
+                uv[2]==(rect.x+rect.w)/width && uv[3]==(rect.y+rect.h)/790.0 {
+                assert (image.flags & ui.engine.QUAD_CLIP_INDEX)!=0
+                let clip=shell.core.fb.clips[(image.flags>>16u32).to_u64()]
+                let radii=std.simd.f32x4.to_array(clip.radii)
+                assert radii[0]>0.0 && radii[0]==radii[1] && radii[0]==radii[2] && radii[0]==radii[3]
+                break true
+            }
         } else { false }
         assert sampled
         scene.input_with(mut s,.Move { x:rect.x+12.0,y:rect.y+12.0 },draw,on)

@@ -37,7 +37,7 @@ priv fn theme_select(p:kit.Popover) -> bool {
 }
 
 priv fn zoom_trigger(head:ui.Id) -> ui.Id {
-    head.child("center").child("zoom").child("buttons").index(0).child("n1")
+    head.child("center").child("zoom").child("buttons").index(0).child("items").child("n1")
 }
 
 priv fn canvas_select(p:kit.Popover) -> bool {

@@ -34,13 +34,14 @@ pub fn has_glass<Msg>(v:ui.View<Msg>) -> bool {
     true
 }
 
-// Reuse the filled control's optical pane above frost. Its final texture
-// coordinates are known only after layout, when the frame is presented.
-priv fn filled_pane<Msg>(mut v:ui.View<Msg>) {
+// The frame clips descendants, not its own image. Keep the reflection
+// inside it so the wallpaper shadow cannot fill the rounded corners.
+priv fn filled_pane<Msg>(mut v:ui.View<Msg>,width:f32,height:f32) {
     control_glass(mut v,.Neutral)
     if !has_glass(v) && !(std.os.target() is .Wasm) {
         let image=v.decl.images[0].image
-        v.decl.images.push(ui.engine.ImageAt { node:(v.node_count()-1).to_u32(),image })
+        v.image_styled("reflection",ui.Size { w:width,h:height },image,v.style(ui.Style { blocks_input:false }))
+        v.decorative()
     }
 }
 
