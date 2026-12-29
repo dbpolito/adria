@@ -29,6 +29,10 @@ priv fn edit_document(mut s: State) needs { Trackpad } {
     let _ = on(mut s,.Input(i,name,move result),ui.Cmds.new<Msg>())
 }
 
+priv fn panel_glass(s:State) -> kit.PanelGlass {
+    kit.PanelGlass { wallpaper:s.wallpaper,live:s.quad_frost }
+}
+
 priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
     if !s.popovers.is_empty() {
         let p=s.popovers[s.popovers.len()-1]
@@ -37,12 +41,12 @@ priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
             notification_list(s,anchor,width,height,mut v)
         } else if canvas && p.node.kind=="dropdown" {
             v.scope("kit",from_kit) { mut view =>
-                kit.show_popover(kit.mount(kit.space(),[],workspace_theme(s)),p,0,0,width,height,mut view)
+                kit.show_popover(kit.mount(kit.space(),[],workspace_theme(s)),p,0,0,width,height,mut view,true,panel_glass(s))
             }
         } else if (theme_select(p) || canvas) && p.anchor.is_some() {
             let selected=if !canvas { theme_index(s) } else if s.snap_grid { 0u64 } else { p.node.options.len() }
             v.scope(if canvas { "options" } else { "theme" },from_kit) { mut view =>
-                kit.show_select("menu",workspace_theme(s),[],p,selected,width,height,mut view)
+                kit.show_select("menu",workspace_theme(s),[],p,selected,width,height,mut view,false,panel_glass(s))
             }
         }
     }
@@ -51,7 +55,7 @@ priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
             kit.show_panel(s.board.widgets[i],i,s.overlay,width,height,mut view,s.quad_frost)
             for depth in 0..s.popovers.len() {
                 if chat_select(s.popovers[depth]) || theme_select(s.popovers[depth]) || inbox_panel(s.popovers[depth]) { continue }
-                kit.show_popover(s.board.widgets[i],s.popovers[depth],i,depth,width,height,mut view,depth + 1 == s.popovers.len())
+                kit.show_popover(s.board.widgets[i],s.popovers[depth],i,depth,width,height,mut view,depth + 1 == s.popovers.len(),panel_glass(s))
             }
         }
     }

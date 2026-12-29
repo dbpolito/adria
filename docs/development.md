@@ -363,6 +363,7 @@ and `kit/design.blood` when adding a component so it inherits each appearance.
 | Button and switch | `button_surface` resolves the variant for both SDK controls and native actions. Ghost buttons use a glass rim on hover with a clear center. Use `breadcrumb_segment` for every level, with no action on the current page. Use `icon_action` for icon-only actions, `toolbar_button` for text actions and `panel_button` inside a clipped glass panel. Switches use `.Active` when enabled. |
 | Row or menu item | Use `row_finish` and `row_glass`. Hover reflects the two theme colors along the edge at 39% strength. Selection uses `.LitField` at 64% with a 5.5% key-color tint. Neither adds a shadow. In overlays, Kit draws the reflection locally. |
 | Genesis and Notifications | `frosted_card` clips the shared card layer to the panel bounds. `CardFrost` controls radius, live blur, reflection opacity and tint for each rendering path. Place fixed or scrolling content above that layer so only the background blurs. |
+| Menus and tooltips | Pass `PanelGlass` to Kit's anchored panels for the same `frosted_card` material. Transient hints leave the underlying controls clickable. Select and dropdown rows share the ghost button rim and keep their hit targets fixed on hover. |
 
 Metal blurs the base scene and adds a translucent wallpaper reflection.
 Linux blurs the glass panes below the panel before text is drawn. The browser

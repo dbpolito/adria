@@ -67,7 +67,7 @@ test('outline hover changes the glass rim and leaves the center clear',async ({p
   }
 })
 
-test('notification blur covers the panel and clears on dismissal',async ({page})=>{
+test('toolbar hints, menus and notifications share a dismissible blur layer',async ({page})=>{
   await page.setViewportSize({width:390,height:790})
   await page.route('**/panel.html',route=>route.fulfill({contentType:'text/html',body:`
     <body style="margin:0"><div id="surface" data-height="790">
@@ -84,8 +84,17 @@ test('notification blur covers the panel and clears on dismissal',async ({page})
   const layers=page.locator('#surface > div[style*="backdrop-filter"]')
   await expect(layers.first()).toHaveCSS('backdrop-filter','blur(12px)')
   await expect(layers.first()).toHaveCSS('height','52px')
-  await activate(page,'Notifications · Unread: 1')
   const frost=layers.nth(1)
+  const options=page.locator('#surface').getByRole('button',{name:'Canvas options'})
+  await expect(options).toBeVisible()
+  const more=await options.boundingBox()
+  await page.mouse.move(more.x+more.width/2,more.y+more.height/2)
+  await expect(frost).toHaveCSS('height','34px')
+  await activate(page,'Canvas options')
+  await expect(frost).toHaveCSS('border-radius','13px')
+  await activate(page,'Snap to grid')
+  await expect(frost).toBeHidden()
+  await activate(page,'Notifications · Unread: 1')
   await expect(frost).toBeVisible()
   await expect(frost).toHaveCSS('backdrop-filter','blur(12px)')
   await expect(frost).toHaveCSS('pointer-events','none')

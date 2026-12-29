@@ -1,5 +1,11 @@
 namespace kit
 
+@derive(Copy)
+pub struct PanelGlass {
+    pub wallpaper:ui.ImageId=ui.ImageId.none()
+    pub live:bool=false
+}
+
 pub struct Popover {
     pub trigger: ui.Id
     pub node: Node
@@ -38,7 +44,7 @@ priv fn menu_keys(n:Node,items:Vec<u64>,slot:u64,mut v:ui.View<Msg>) {
     v.on_key(.Up,ui.Mods {},.FocusItem(root.child(item_key(n,items[(slot+count-1)%count]))))
 }
 
-pub fn show_select(key:str,t:Theme,state:Vec<Binding>,p:Popover,selected:u64,width:f32,height:f32,mut v:ui.View<Msg>,enter_first:bool=false) {
+pub fn show_select(key:str,t:Theme,state:Vec<Binding>,p:Popover,selected:u64,width:f32,height:f32,mut v:ui.View<Msg>,enter_first:bool=false,glass:PanelGlass=PanelGlass {}) {
     let n=p.node
     let anchor=p.anchor ?? ui.Rect.zero()
     let size=std.num.max(152.0,anchor.w)
@@ -55,12 +61,12 @@ pub fn show_select(key:str,t:Theme,state:Vec<Binding>,p:Popover,selected:u64,wid
     let desired = 12.0 + std.num.min(336.0,26.0 * n.groups.len().to_f32() + 28.0 * rows.to_f32() + 18.0 * std.num.min(rows,n.descriptions.len()).to_f32())
     let search: Option<str> = if n.searchable { .Some(p.query.clone()) } else { .None }
     let first:Option<u64>=if enter_first && !filter.is_empty() && !items.is_empty() { .Some(items[0]) } else { .None }
-    anchored_panel(key,t,anchor,width,height,std.num.max(anchor.w,std.num.min(size,320.0)),desired,5.0,0.0,search,first,false,mut v) { mut v,_ =>
-        select_items(t,state,n,items,selected,mut v)
+    anchored_panel(key,t,anchor,width,height,std.num.max(anchor.w,std.num.min(size,320.0)),desired,5.0,0.0,search,first,false,glass,mut v) { mut v,inner =>
+        select_items(t,state,n,items,selected,inner,mut v)
     }
 }
 
-priv fn select_items(t:Theme,state:Vec<Binding>,n:Node,items:Vec<u64>,selected:u64,mut v:ui.View<Msg>) {
+priv fn select_items(t:Theme,state:Vec<Binding>,n:Node,items:Vec<u64>,selected:u64,width:f32,mut v:ui.View<Msg>) {
     let heading = v.style(ui.Style { font:ui.Font.sized(12.0,ui.FACE_MEDIUM),
         color:.Some(ink(t.muted)),pad:ui.Insets.xy(8.0,5.0) })
     let group: u64 = 0
@@ -78,19 +84,32 @@ priv fn select_items(t:Theme,state:Vec<Binding>,n:Node,items:Vec<u64>,selected:u
             pending = false
         }
         let detail = if j < n.descriptions.len() { bound(n.descriptions[j],state) } else { "" }
-        select_option(mut v,t,item_key(n,j),option,selected==j,.PickItem(j),detail,tab_icon(n,j))
+        select_option(mut v,t,item_key(n,j),option,selected==j,.PickItem(j),width,detail,tab_icon(n,j))
         menu_keys(n,items,slot,mut v)
     }
     if items.is_empty() { v.text_box("empty","No results",.Fill,.Fixed(28.0),heading) }
 }
 
-pub fn select_option<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:bool,move action:Msg,detail:str="",icon:str="") {
+@inline
+priv fn menu_row(mut v:ui.View<Msg>,t:Theme,key:str,width:f32,height:f32,selected:bool,disabled:bool,
+    move action:Option<Msg>,body:|mut ui.View<Msg>| -> ()) {
+    let live=action.is_some()
+    let hovered=live && v.hover_within(v.scope_id().child(key))
+    let (paint,finish)=ghost_action(t,"button",live,hovered,selected)
+    paint.pad=ui.Insets.all(0.0)
+    if disabled { paint.opacity=0.52 }
+    v.stack(key,ui.Box { h:.Fixed(height),style:v.style(paint) }) { mut v =>
+        if move action is .Some(msg) { v.on_click(move msg) }
+        if finish is .Some(.Inset) { inset_rim(mut v,t,width,height) }
+        v.row("content",ui.Box { h:.Fill,align:.Center,pad:ui.Insets.xy(8.0,0.0),gap:6.0,
+            style:v.style(ui.Style { clip_children:true }) },body)
+    }
+}
+
+priv fn select_option(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:bool,move action:Msg,width:f32,detail:str="",icon:str="") {
     let label=font(mut v,13.0,t.text,false)
-    let finish=row_finish(t,v.hover_within(v.scope_id().child(key)),active)
-    let style=v.style(ui.Style { clip_children:true,..finish })
-    v.row(key,ui.Box { w:.Fill,h:.Fixed(if detail.is_empty() { 28.0 } else { 46.0 }),align:.Center,
-        pad:ui.Insets.xy(8.0,0.0),gap:6.0,style }) { mut v =>
-        v.on_click(action)
+    let height=if detail.is_empty() { 28.0f32 } else { 46.0f32 }
+    menu_row(mut v,t,key,width,height,active,false,.Some(move action)) { mut v =>
         if !icon.is_empty() { draw_icon("icon",icon,16.0,ink(if active { t.accent } else { t.text }),mut v) }
         if detail.is_empty() { v.text_box("label",option,.Fill,.Fixed(18.0),label) }
         else {
@@ -109,15 +128,15 @@ pub fn select_option<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:b
     }
 }
 
-pub fn show_hint(t:Theme,p:Popover,width:f32,height:f32,mut v:ui.View<Msg>) {
+pub fn show_hint(t:Theme,p:Popover,width:f32,height:f32,mut v:ui.View<Msg>,glass:PanelGlass=PanelGlass {}) {
     let .Some(anchor)=p.anchor else { return }
     let size=v.measure_text(p.node.text,ui.Font.sized(13.0,0))*1.2+24.0
-    anchored_panel("hint",t,anchor,width,height,size,34.0,8.0,0.0,.None,.None,true,mut v) { mut v,_ =>
+    anchored_panel("hint",t,anchor,width,height,size,34.0,8.0,0.0,.None,.None,true,glass,mut v) { mut v,_ =>
         v.text_box("tip",p.node.text,.Fill,.Fixed(18.0),font(mut v,13.0,t.text,false))
     }
 }
 
-pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f32,mut v: ui.View<Msg>,top:bool = true) {
+pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f32,mut v: ui.View<Msg>,top:bool = true,glass:PanelGlass=PanelGlass {}) {
     let n = p.node
     // Declare the search field during the opening focus probe, before the
     // host supplies the trigger's presented bounds for the first visible frame.
@@ -129,17 +148,17 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
         let grid = 72.0 + 33.0 * weeks.to_f32()
         let desired = if n.kind == "monthPicker" { 206.0 } else if n.kind == "dateTimePicker" { grid + 40.0 }
             else if n.kind == "dateRange" { grid + 24.0 } else { grid }
-        anchored_panel(key,w.theme,anchor,width,height,328.0,desired,10.0,6.0,.None,.None,false,mut v) { mut v,inner =>
-            picker_body(w,p,i,inner,mut v)
+        anchored_panel(key,w.theme,anchor,width,height,328.0,desired,10.0,6.0,.None,.None,false,glass,mut v) { mut v,inner =>
+            picker_body(w,p,i,std.num.max(1.0,inner-8.0),mut v)
         }
         return
     }
     if n.kind != "dropdown" && n.kind != "select" {
         let tip = n.kind == "tooltip"
         let desired = if tip { std.num.min(n.height,68.0) } else { n.height }
-        anchored_panel(key,w.theme,anchor,width,height,if tip { 280.0 } else { 360.0 },desired,12.0,n.gap,.None,.None,p.transient,mut v) { mut v,inner =>
+        anchored_panel(key,w.theme,anchor,width,height,if tip { 280.0 } else { 360.0 },desired,12.0,n.gap,.None,.None,p.transient,glass,mut v) { mut v,inner =>
             if n.kind == "tooltip" { v.text_box("tip",bound(n.text,w.state),.Fill,.Hug,font(mut v,13.0,w.theme.muted,false)) }
-            for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",inner,1.0,true,mut v) }
+            for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",std.num.max(1.0,inner-8.0),1.0,true,mut v) }
         }
         return
     }
@@ -148,7 +167,7 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
     let size = 152.0
     let face = ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
     if n.kind == "select" {
-        show_select(key,w.theme,w.state,p,number(w.state,n.text).to_u64(),width,height,mut v)
+        show_select(key,w.theme,w.state,p,number(w.state,n.text).to_u64(),width,height,mut v,false,glass)
         return
     }
     for j in 0..n.kids.len() {
@@ -161,7 +180,7 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
         size = std.num.max(size,v.measure_text(menu_caption(btn,b),face) + 40.0 + icon_span(b,1.0))
     }
     let desired = 12.0 + 34.0 * std.num.clamp(visible.len(),1u64,8u64).to_f32()
-    anchored_panel(key,w.theme,anchor,width,height,std.num.min(size,320.0),desired,5.0,0.0,.None,.None,false,mut v) { mut v,_ =>
+    anchored_panel(key,w.theme,anchor,width,height,std.num.min(size,320.0),desired,5.0,0.0,.None,.None,false,glass,mut v) { mut v,inner =>
         if visible.is_empty() { v.text("empty","No actions",font(mut v,13.0,w.theme.muted,false)) }
         let slot = 0u64
         for j in visible {
@@ -181,24 +200,13 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
             let disabled = b.disabled
             let color = tone(w.theme,if btn.variant == "danger" { "danger" } else { btn.color })
             let label = menu_caption(btn,b)
-            let hovered=top && !disabled && v.hover_within(v.scope_id().child(item))
-            let style = v.style(ui.Style {
-                font:face,color:.Some(ink(color)),pad:ui.Insets.xy(10.0,7.0),
-                opacity:if disabled { 0.52 } else { 1.0 },..row_finish(w.theme,hovered,false)
-            })
-            if icon_span(b,1.0) > 0.0 {
-                v.row(item,ui.Box { w:.Fill,h:.Fixed(34.0),style,align:.Center,gap:6.0 }) { mut v =>
-                    if top && !disabled {
-                        v.on_click(if btn.kind == "dropdown" { popover_msg(i,btn,v.scope_id()) } else { Msg.PickItem(j) })
-                    }
-                    draw_icon("leading",b.leading,16.0,ink(color),mut v)
-                    v.text_box("caption",label,.Fill,.Hug,v.style(ui.Style { font:face,color:.Some(ink(color)) }))
-                    draw_icon("trailing",b.trailing,16.0,ink(color),mut v)
-                }
-            } else if disabled || !top { v.text_box(item,label,.Fill,.Fixed(34.0),style) }
-            else {
-                let next = if btn.kind == "dropdown" { popover_msg(i,btn,v.scope_id().child(item)) } else { Msg.PickItem(j) }
-                v.button_box(item,label,.Fill,.Fixed(34.0),style,move next)
+            let action:Option<Msg>=if disabled || !top { .None }
+                else if btn.kind=="dropdown" { .Some(popover_msg(i,btn,v.scope_id().child(item))) }
+                else { .Some(.PickItem(j)) }
+            menu_row(mut v,w.theme,item,inner,34.0,false,disabled,move action) { mut v =>
+                draw_icon("leading",b.leading,16.0,ink(color),mut v)
+                v.text_box("caption",label,.Fill,.Hug,v.style(ui.Style { font:face,color:.Some(ink(color)) }))
+                draw_icon("trailing",b.trailing,16.0,ink(color),mut v)
             }
             if !disabled && top {
                 if !btn.shortcut.is_empty() {
@@ -225,9 +233,11 @@ pub fn panel_bounds(anchor:ui.Rect,width:f32,height:f32,preferred:f32,desired:f3
 }
 
 pub fn anchored_panel(key:str,t:Theme,anchor:ui.Rect,width:f32,height:f32,preferred:f32,desired:f32,
-    pad:f32,gap:f32,search:Option<str>,first:Option<u64>,transient:bool,mut v:ui.View<Msg>,body: |mut ui.View<Msg>,f32| -> ()) {
+    pad:f32,gap:f32,search:Option<str>,first:Option<u64>,transient:bool,glass:PanelGlass,mut v:ui.View<Msg>,body: |mut ui.View<Msg>,f32| -> ()) {
     let rect=panel_bounds(anchor,width,height,preferred,desired+if search.is_some() { 36.0 } else { 0.0 })
-    let panel = v.style(ui.Style { shadow_blur:16.0,shadow_dy:5.0,shadow_alpha:0.25,..surface(t,9.0) })
+    let frost=CardFrost { radius:if transient { 10.0 } else { 13.0 },reflection:0.32,tint:0.44,portable_tint:0.28 }
+    let material=frosted_card(mut v,t,"$key-material",rect,glass.wallpaper,glass.live,frost)
+    let panel = v.style(ui.Style { shadow_blur:16.0,shadow_dy:5.0,shadow_alpha:0.22,..material })
     positioned_panel(key,t,rect,panel,pad,gap,search,first,transient,mut v,body)
 }
 
@@ -238,7 +248,7 @@ pub fn positioned_panel(key:str,t:Theme,rect:ui.Rect,panel:ui.StyleId,
     let size=rect.w
     let h=rect.h
     let header=if search.is_some() { 36.0f32 } else { 0.0f32 }
-    v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:x,top:y },style:v.style(ui.Style { overlay:!transient }) }) { mut v =>
+    v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:x,top:y },style:v.style(ui.Style { overlay:true,blocks_input:!transient }) }) { mut v =>
         v.key(.Escape,ui.Mods {},.ClosePopover)
         if search is .Some(query) {
             text_entry(mut v,t,"search","Search options",query,ui.FieldSpec { w:.Fixed(size),h:.Fixed(header) },
@@ -246,7 +256,7 @@ pub fn positioned_panel(key:str,t:Theme,rect:ui.Rect,panel:ui.StyleId,
             if first is .Some(index) { v.on_key(.Enter,ui.Mods {},.PickItem(index)) }
         }
         v.scroll("items",ui.Box { w:.Fixed(size),h:.Fixed(std.num.max(1.0,h-header)),pad:ui.Insets.all(pad),gap,style:panel }) { mut v =>
-            body(mut v,std.num.max(1.0,size - pad*2.0 - 8.0))
+            body(mut v,std.num.max(1.0,size - pad*2.0))
         }
     }
     // Leave the underlying controls clickable until the user pins the panel.

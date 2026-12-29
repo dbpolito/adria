@@ -198,8 +198,9 @@ test "Gallery opens as a page and returns to the same canvas" {
 }
 
 test "canvas icon hints yield to clicks and stay within a narrow header" {
+    let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
     for width in [390.0f32,1080.0f32] {
-        let s=State { board:demo_board() }
+        let s=State { board:demo_board(),wallpaper:ui.ImageId.external(slot),quad_frost:width>400.0 }
         let scene=ui.Scene.new<Msg>(width,790.0)
         let shell=ui.FakeShell {}
         let root=ui.key("root")
@@ -215,6 +216,7 @@ test "canvas icon hints yield to clicks and stay within a narrow header" {
         let hint=root.child("workspace").child("hint").child("items")
         assert scene.rect_of(head.child("more").child("rim"))==.Some(more)
         let .Some(tip)=scene.rect_of(hint) else { assert false; return }
+        assert scene.rect_of(root.child("workspace").child("hint-material").child("card"))==.Some(tip)
         assert tip.x>=0.0 && tip.x+tip.w<=width && tip.y>s.header_height+1.0
         scene.input_with(mut s,.Down { x,y },draw,on)
         scene.input_with(mut s,.Up { x,y },draw,on)
@@ -224,6 +226,13 @@ test "canvas icon hints yield to clicks and stay within a narrow header" {
         scene.invalidate()
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let items=root.child("options").child("menu").child("items")
+        let .Some(panel)=scene.rect_of(items) else { assert false; return }
+        assert scene.rect_of(root.child("options").child("menu-material").child("card"))==.Some(panel)
+        let choice=items.child("choice-0")
+        let .Some(row)=scene.rect_of(choice) else { assert false; return }
+        scene.input_with(mut s,.Move { x:row.x+12.0,y:row.y+12.0 },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert scene.rect_of(choice.child("rim"))==.Some(row)
         scene.input_with(mut s,.Activate { id:items.child("choice-0") },draw,on)
         assert s.snap_grid && s.popovers.is_empty()
         assert !menu_open(s,head.child("more")) && s.hint.is_none()
@@ -261,7 +270,7 @@ test "workspace actions stay in the header and leave navigation to the app" {
     scene.invalidate()
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     for j in 0..3u64 {
-        let row=menu.child("choice-$j")
+        let row=menu.child("choice-$j").child("content")
         assert scene.rect_of(row.child("icon")).is_some()
         assert scene.rect_of(row.child("check")).is_some()==(j==0)
     }
@@ -278,7 +287,7 @@ test "workspace actions stay in the header and leave navigation to the app" {
     assert sync_popovers(mut s,scene)
     scene.invalidate()
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-    assert scene.rect_of(menu.child("choice-2").child("check")).is_some()
+    assert scene.rect_of(menu.child("choice-2").child("content").child("check")).is_some()
     scene.input_with(mut s,.Activate { id:menu.child("choice-1") },draw,on)
     assert s.light && !s.bloody && s.board.widgets[0].theme.light
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
@@ -727,7 +736,7 @@ test "Genesis filters Kit options and returns focus to the draft on a narrow scr
     let menu=ui.key("root").child("chat-select").child("menu")
     assert scene.focused()==menu.child("search") && scene.rect_of(panel.child("prompt")).is_some()
     let rows=menu.child("items")
-    assert scene.rect_of(rows.child("choice-0").child("check")).is_some()
+    assert scene.rect_of(rows.child("choice-0").child("content").child("check")).is_some()
     scene.input_with(mut s,.Key { key:.Char { ch:'b' } },draw,on)
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     assert scene.rect_of(rows.child("choice-0")).is_none()

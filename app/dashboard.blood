@@ -83,7 +83,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                     for j in 0..p.node.options.len() { if p.node.options[j]==s.ai.model { break j } } else { p.node.options.len() }
                 }
                 v.scope("chat-select",from_kit) { mut view =>
-                    kit.show_select("menu",workspace_theme(s),[],p,selected,width,height,mut view,true)
+                    kit.show_select("menu",workspace_theme(s),[],p,selected,width,height,mut view,true,panel_glass(s))
                 }
             }
         }
@@ -121,7 +121,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
         }
         if s.hint is .Some(p) {
             v.scope("workspace",from_kit) { mut view =>
-                kit.show_hint(workspace_theme(s),p,width,height,mut view)
+                kit.show_hint(workspace_theme(s),p,width,height,mut view,panel_glass(s))
             }
         }
     }
