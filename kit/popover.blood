@@ -86,12 +86,8 @@ priv fn select_items(t:Theme,state:Vec<Binding>,n:Node,items:Vec<u64>,selected:u
 
 pub fn select_option<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:bool,move action:Msg,detail:str="",icon:str="") {
     let label=font(mut v,13.0,t.text,false)
-    let style=v.style(ui.Style {
-        radius:5.0,clip_children:true,
-        bg:.Some(if active { ink(t.elevated) } else { ui.Color.clear() }),
-        hover_bg:.Some(ui.Color.mix_srgb(ink(t.surface),ink(t.text),if active { 0.12 } else { 0.065 })),
-        pressed_bg:.Some(ui.Color.mix_srgb(ink(t.surface),ink(t.text),0.16))
-    })
+    let finish=row_finish(t,v.hover_within(v.scope_id().child(key)),active)
+    let style=v.style(ui.Style { clip_children:true,..finish })
     v.row(key,ui.Box { w:.Fill,h:.Fixed(if detail.is_empty() { 28.0 } else { 46.0 }),align:.Center,
         pad:ui.Insets.xy(8.0,0.0),gap:6.0,style }) { mut v =>
         v.on_click(action)
@@ -185,10 +181,10 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
             let disabled = b.disabled
             let color = tone(w.theme,if btn.variant == "danger" { "danger" } else { btn.color })
             let label = menu_caption(btn,b)
+            let hovered=top && !disabled && v.hover_within(v.scope_id().child(item))
             let style = v.style(ui.Style {
-                font:face,color:.Some(ink(color)),radius:5.0,pad:ui.Insets.xy(10.0,7.0),
-                opacity:if disabled { 0.52 } else { 1.0 },bg:.Some(ui.Color.clear()),
-                hover_bg:if disabled { .None } else { .Some(ui.Color.from_rgb(color,0.09)) }
+                font:face,color:.Some(ink(color)),pad:ui.Insets.xy(10.0,7.0),
+                opacity:if disabled { 0.52 } else { 1.0 },..row_finish(w.theme,hovered,false)
             })
             if icon_span(b,1.0) > 0.0 {
                 v.row(item,ui.Box { w:.Fill,h:.Fixed(34.0),style,align:.Center,gap:6.0 }) { mut v =>

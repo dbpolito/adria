@@ -292,12 +292,13 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                 let row = order[j]
                 let selected = number(w.state,n.bind).to_u64() == row
                 if j > first { table_rule("rule-$row",w.theme,mut v) }
-                let style = v.style(ui.Style {
-                    bg:.Some(ui.Color.from_rgb(color,if selected { 0.095 } else { 0.0 })),
-                    hover_bg:.Some(ui.Color.from_rgb(if selected { color } else { INK },if selected { 0.13 } else { 0.045 }))
-                })
+                let hovered=live && v.hover_within(v.scope_id().index(row))
+                let paint=row_finish(w.theme,hovered,selected,optical)
+                if selected { paint.bg=.Some(ui.Color.from_rgb(color,0.095)) }
+                let style=v.style(paint)
                 let vertical = if actions > 0.0 { 6.0 } else { 11.0 }
                 v.row_ix(row,ui.Box { style,pad:ui.Insets.xy(0.0,vertical * scale),align:.Center }) { mut v =>
+                    if optical && hovered { glaze(mut v,.LitField) }
                     if live && !n.bind.is_empty() {
                         let id = if selected && !n.expanded.is_empty() { 0 } else { row.to_i64() }
                         if n.change is .Some(after) { v.on_click(.Change(i,n.bind.clone(),"$id",after.clone())) }

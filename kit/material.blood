@@ -54,6 +54,25 @@ pub fn overlay_card(t:Theme,radius:f32,frost:bool,blur:f32=0.75,tint:f32=0.72) -
 
 priv fn glass_hover() -> ui.Color { ui.Color.from_rgb(0xc4baff,0.065) }
 
+// Wallpaper panes sit behind the app. Inside a popover, draw the reflection
+// on the row itself so the opaque panel doesn't hide it.
+priv fn row_finish(t:Theme,hovered:bool,selected:bool,optical:bool=false) -> ui.Style {
+    let style=ui.Style {
+        radius:8.0
+        bg:.Some(if selected { ui.Color.from_rgb(t.accent,0.12) } else { ui.Color.clear() })
+        pressed_bg:.Some(ui.Color.from_rgb(t.accent,0.22))
+    }
+    if hovered && !optical {
+        style.bg=.Some(ui.Color.from_rgb(t.accent,if selected { 0.18 } else { 0.09 }))
+        style.glass=.Surface
+        style.glass_rim=.Some(ui.GlassRim { width:1.0,prism:0.08,glow_spread:6.0,glow:0.10,
+            sheen:0.96,corner:0.9,wash:0.035 })
+        style.border_w=1.0
+        style.border=.Some(ui.Color.from_rgb(if t.light { t.accent } else { 0xddd6ff },0.55))
+    }
+    move style
+}
+
 // Attach a placement to the control itself. This preserves the existing
 // layout, key paths, accessibility tree and input routes. See glass/host.blood.
 pub fn glaze<Msg>(mut v:ui.View<Msg>,finish:Finish) {
