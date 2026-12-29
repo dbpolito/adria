@@ -261,6 +261,8 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
     }
     if p.app.preview { json.field_raw("state",kit.state_json(p.app.board.widgets[0].state)) ?? () }
     else {
+        if can_find_apps(p.app) && !p.app.palette && p.app.pending_action.is_none() { json.field_bool("canFindApps",true) }
+        if p.app.palette && p.app.ai.picker=="apps" { json.field_bool("findingApps",true) }
         if (p.app.selected.is_none() || p.app.progress < 1.0) && (!p.reduced || p.app.flight.is_some()) { json.field_bool("moving",true) }
         if p.app.resize_hover.is_some() { json.field_bool("corner",true) }
         if group_target(p.app,p.surface.win.hovered()).is_some() { json.field_bool("groupHandle",true) }
@@ -338,7 +340,8 @@ pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]
         sync_source_scroll_at(mut p.app,mut p.surface.win,ui.key("root").child("preview").child("page"))
     }
     let refreshed = provide { std.sys.Fs.Empty } { refresh_table(mut p.app) }
-    if refreshed || sync_popovers(mut p.app,p.surface.win) || top != p.app.source_top || changed || switched {
+    let revealed=reveal_command(mut p.app,mut p.surface.win,ns)
+    if refreshed || sync_popovers(mut p.app,p.surface.win) || top != p.app.source_top || changed || switched || revealed {
         p.surface.win.invalidate()
         h = p.surface.step_with(mut p.app,ns,ui.engine.EV_TICK,0,0,0,preview_draw,preview_on)
     }

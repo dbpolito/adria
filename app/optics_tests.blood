@@ -59,6 +59,10 @@ test "Genesis clips the shared glass texture to its card without scaling the wal
         let visible=for p in scene.surfaces() { if p.visible && p.rect==rect && p.slot_id%8==1 { break true } } else { false }
         assert visible
         let panel=root.child("shade").child("palette")
+        let head=root.child("hud").child("head")
+        assert scene.rect_of(head.child("ask")).is_none()
+        let .Some(slot_rect)=scene.rect_of(head.child("reserved")) else { assert false; return }
+        for p in scene.surfaces() { assert p.rect!=slot_rect }
         let actions=panel.child("actions")
         let send=actions.child("send")
         for id in [send,actions.child("access"),panel.child("prompt"),panel.child("heading").child("agent")] {
@@ -72,6 +76,8 @@ test "Genesis clips the shared glass texture to its card without scaling the wal
         assert scene.rect_of(close.child("glyph")).is_some()
         scene.input_with(mut s,.Activate { id:close },draw,on)
         assert !s.palette
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert scene.rect_of(head.child("ask"))==.Some(slot_rect)
     }
 }
 

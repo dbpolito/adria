@@ -1,0 +1,80 @@
+namespace kit
+
+priv const COMMAND_HEIGHT:f32=44.0
+
+pub struct Command<Msg> {
+    pub key:str
+    pub label:str
+    pub detail:str=""
+    pub icon:str="square-terminal"
+    pub action:Msg
+}
+
+// The caller supplies filtered commands in priority order. Keep focus in
+// search while navigating so the next keystroke continues the query.
+pub fn command_palette<Msg:std.Clone>(mut v:ui.View<Msg>,t:Theme,key:str,wallpaper:ui.ImageId,frost:bool,
+    hint:str,empty:str,query:str,items:Vec<Command<Msg>>,selected:u64,
+    search:|move str| -> Msg,select:|u64| -> Msg,move dismiss:Msg) {
+    let count=items.len()
+    let active=if selected<count { selected } else { 0u64 }
+    let width=std.num.clamp(v.width()-32.0,1.0,560.0)
+    let chrome=32.0+control_height("lg")
+    let max_height=std.num.clamp(v.height()-32.0,1.0,chrome+8.0*COMMAND_HEIGHT)
+    let height=std.num.min(max_height,chrome+COMMAND_HEIGHT*std.num.max(1u64,count).to_f32())
+    let rect=ui.Rect.new((v.width()-width)*0.5,std.num.max(16.0,(v.height()-max_height)*0.32),width,height)
+    v.rect("scrim",ui.Box { w:.Fill,h:.Fill,style:v.style(ui.Style { overlay:true,blocks_input:false,
+        bg:.Some(ui.Color.from_rgb(0x030413,if t.light { 0.16 } else { 0.34 })) }) })
+    let material=frosted_card(mut v,t,"command-material",rect,wallpaper,frost)
+    let layer=v.style(ui.Style { overlay:true })
+    v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:rect.x,top:rect.y },style:layer }) { mut v =>
+        v.key(.Escape,ui.Mods {},dismiss.clone())
+        let panel=v.style(ui.Style { overlay:true,clip_children:true,..material })
+        card_layer(mut v,"palette",ui.Box { w:.Fixed(width),h:.Fixed(height),style:panel,pad:ui.Insets.all(12.0),gap:8.0 },.None) { mut v =>
+            text_entry(mut v,t,"search",hint,query,ui.FieldSpec { h:.Fixed(control_height("lg")) },search)
+            if count==0 {
+                v.text_box("empty",empty,.Fill,.Hug,font(mut v,BODY_SIZE,t.muted,false))
+                return
+            }
+            v.on_key(.Enter,ui.Mods {},items[active].action.clone())
+            v.key(.Down,ui.Mods {},select((active+1)%count))
+            v.key(.Up,ui.Mods {},select((active+count-1)%count))
+            v.scroll("results",ui.Box { h:.Fill }) { mut v =>
+                for i in 0..count {
+                    let item=items[i]
+                    let hovered=v.hover_within(v.scope_id().child(item.key))
+                    let optical=!wallpaper.is_none()
+                    let style=v.style(row_finish(t,hovered,i==active,optical))
+                    v.row(item.key,ui.Box { h:.Fixed(COMMAND_HEIGHT),style,align:.Center,pad:ui.Insets.xy(12.0,0.0),gap:10.0 }) { mut v =>
+                        if optical { row_glass(mut v,hovered,i==active) }
+                        v.on_click(item.action.clone())
+                        v.describe_click_label(if item.detail.is_empty() { item.label.clone() } else { "${item.label} · ${item.detail}" })
+                        draw_icon("icon",lucide("lucide:${item.icon}"),17.0,ink(if i==active { t.accent } else { t.muted }),mut v)
+                        v.text_box("label",item.label,.Fill,.Fixed(18.0),font(mut v,BODY_SIZE,t.text,i==active))
+                        if !item.detail.is_empty() {
+                            let span=std.num.min(width*0.36,v.measure_text(item.detail,ui.Font.sized(12.0,0))+4.0)
+                            v.text_box("detail",item.detail,.Fixed(span),.Fixed(16.0),font(mut v,12.0,t.muted,false))
+                        }
+                        if i==active { draw_icon("enter",lucide("lucide:corner-down-left"),15.0,ink(t.muted),mut v) }
+                    }
+                }
+            }
+        }
+    }
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { button:.Left,.. } if ev.x<rect.x || ev.x>=rect.x+rect.w || ev.y<rect.y || ev.y>=rect.y+rect.h => .Send(dismiss.clone())
+            _ => .Pass
+        }
+    }
+}
+
+pub fn reveal_command<Msg>(mut scene:ui.Scene<Msg>,root:ui.Id,index:u64,now:u64) -> bool {
+    let results=root.child("palette").child("results")
+    let .Some(box)=scene.rect_of(results) else { return false }
+    let y=scene.scroll_of(results)
+    let top=index.to_f32()*COMMAND_HEIGHT
+    let target=std.num.clamp(y,top-std.num.max(0.0,box.h-COMMAND_HEIGHT),top)
+    if target==y { return false }
+    let _=scene.eph.scroll_by(results,target-y,std.num.max(y,target),now)
+    true
+}

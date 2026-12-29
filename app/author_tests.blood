@@ -126,7 +126,7 @@ test "workspace search by group opens the app without editing chat" {
         let scene=ui.Scene.open<Msg>(512,width,700.0)
         let shell=ui.FakeShell {}
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-        let search=ui.key("root").child("shade").child("palette").child("app-search")
+        let search=ui.key("root").child("commands").child("palette").child("search")
         let .Some(rect)=scene.rect_of(search) else { assert false; return }
         assert rect.x>=0.0 && rect.x+rect.w<=width
     }

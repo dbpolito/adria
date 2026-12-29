@@ -65,7 +65,9 @@ Open **Genesis** to edit an example, try a new app or undo a turn. Closing
 the window discards local edits and data. Agent settings and connections
 persist, and actions on external services still take effect.
 
-Run `./adria --showcase` or open the [browser demo](https://adria-demo.dbpolito.dev/) to explore the same 30 widgets. Try Accounts CRM, Project planner or Microsoft Learn. Press Escape to return to the canvas. Zoom in to see live previews, or choose **Find app** to open Component kit or Gallery. The desktop showcase also has a **Gallery** tile in **Getting started**.
+Run `./adria --showcase` or open the [browser demo](https://adria-demo.dbpolito.dev/) to explore the same 30 widgets. Try Accounts CRM, Project planner or Microsoft Learn. Press Escape to return to the canvas. Zoom in to see live previews.
+
+Press ⌘P or Ctrl+P to open **Find app** from the canvas or an app. Type a title, app ID or group, use ↑ and ↓ to select a match, then press Enter. On the showcase canvas you can also search for Component kit or Gallery. The desktop showcase has a **Gallery** tile in **Getting started**.
 
 Add a company in Customers. Open Revenue report and check that the company count increased. Change the reporting period. In Product roadmap, move a task into Completed and watch the total. In Settings, edit the workspace preferences. These examples use local data.
 

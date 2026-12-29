@@ -160,6 +160,7 @@ for (const name of hostModules) {
     glass.draw(frame, width, height)`)
     splice('    tornDown = true', '    tornDown = true\n    glass.close()')
     splice("surface.querySelectorAll('canvas')", "surface.querySelectorAll('canvas:not(#aurora)')")
+    splice('  let modalOpen = false', '  let findingApps = false, modalOpen = false')
     splice('  let announcer = createAnnouncer(null, null)', `  let lastNotice = ''
   let announcer = createAnnouncer(null, null)`)
     splice('    const wasPointer = !!(getPointerMode && getPointerMode())', `    if (modalOpen && e.key === 'Tab') {
@@ -173,7 +174,15 @@ for (const name of hostModules) {
       }
     }
     const wasPointer = !!(getPointerMode && getPointerMode())`)
-    splice('      const noMod = !e.metaKey && !e.ctrlKey && !e.altKey', `      if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && !e.isComposing &&
+    splice('      const noMod = !e.metaKey && !e.ctrlKey && !e.altKey', `      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !e.isComposing &&
+          !e.defaultPrevented && e.key.toLowerCase() === 'p' && lastFrame?.snapshot?.canFindApps &&
+          (inSurface(e.target) || isRootTarget(e.target))) {
+        e.preventDefault()
+        if (isRootTarget(e.target)) surface.focus({preventScroll:true})
+        send(ev.key, 1, 112)
+        return
+      }
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && !e.isComposing &&
           !e.defaultPrevented && (inSurface(e.target) || isRootTarget(e.target)) &&
           lastFrame?.snapshot.fields?.some(f => f.shortcut === e.key.toLowerCase())) {
         e.preventDefault()
@@ -182,6 +191,7 @@ for (const name of hostModules) {
       }
       const noMod = !e.metaKey && !e.ctrlKey && !e.altKey`)
     splice('      const live = new Set()', `      const live = new Set()
+      findingApps = !!frame.snapshot.findingApps
       const fields = new Map()
       for (const field of frame.snapshot.fields ?? []) {
         // Avoid assigning another field's feedback to duplicate placeholders.
@@ -199,7 +209,7 @@ for (const name of hostModules) {
     // Blood forwards Return and Escape. Also navigate the open search list.
     splice("    if (isTextTarget(e.target)) {\n      if (e.target.isComposing?.() || e.keyCode === 229) return", `    if (e.target.isComposing?.() || e.keyCode === 229) return
     if (accessOverlay.contains(e.target) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')
-        && (!isTextTarget(e.target) || e.target.getAttribute('aria-label') === 'Search options')) {
+        && (findingApps || !isTextTarget(e.target) || e.target.getAttribute('aria-label') === 'Search options')) {
       e.preventDefault()
       send(ev.key, 0, e.key === 'ArrowUp' ? 63232 : 63233)
       return

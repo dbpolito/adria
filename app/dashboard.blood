@@ -30,6 +30,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             if !(std.os.target() is .Wasm) { v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette) }
             if s.flight.is_none() { v.key(.Char { ch:'g' },ui.Mods { cmd:true },.Grid) }
             if s.flight.is_none() && !s.grouping.open { v.key(.Char { ch:'f' },ui.Mods { cmd:true },.FindApps) }
+            if can_find_apps(s) { v.key(.Char { ch:'p' },ui.Mods { cmd:true },.FindApps) }
             if s.flight.is_none() { v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance) }
             v.key(.Escape, ui.Mods {}, .Back)
         }
@@ -69,7 +70,8 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             }
         }
         if chat_visible(s) {
-            composer(s, width, mut v)
+            if s.ai.picker=="apps" { find_apps(s,mut v) }
+            else { composer(s, width, mut v) }
             if s.palette && !s.popovers.is_empty() && chat_select(s.popovers[s.popovers.len()-1]) {
                 let p=s.popovers[s.popovers.len()-1]
                 let selected=if p.node.text=="agent" { s.ai.index } else {
@@ -295,7 +297,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 else { kit.nav_action(mut v,t,"return","←  Canvas",.Toolkit) }
             }
             if !s.busy {
-                workspace_icon(mut v,s,t,"find","search","Find app",s.palette && s.ai.picker=="apps",.FindApps)
+                find_button(s,t,mut v)
             }
             zoom_controls(s,t,small,mut v)
             theme_button(s,t,mut v)
@@ -367,11 +369,19 @@ priv fn theme_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
 }
 
 priv fn ask_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
+    // The launcher's smaller radius would peek through the rounded corner
+    // of the panel. Reserve its slot without painting a second glass rim.
+    if chat_visible(s) && s.ai.picker!="apps" && !s.inspect && !(std.os.target() is .Wasm) {
+        let side=kit.control_height("md")
+        v.rect("reserved",ui.Box { w:.Fixed(side),h:.Fixed(side) })
+        v.decorative()
+        return
+    }
     if s.busy && s.stage is .GenerateBoard {
         kit.nav_action(mut v,t,"stop","Stop   Esc",.Back)
     } else if !s.inspect && !(std.os.target() is .Wasm) {
         let key=if std.os.macos() { "⌘K" } else { "Ctrl+K" }
-        workspace_icon(mut v,s,t,"ask","sparkles","Genesis   $key",s.palette && s.ai.picker.is_empty(),.Palette,0,true)
+        workspace_icon(mut v,s,t,"ask","sparkles","Genesis   $key",false,.Palette,0,true)
     }
 }
 
@@ -418,7 +428,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                 } else { v.space() }
             }
             if width>=900.0 && !s.inspect && s.gallery.is_empty() && !s.busy {
-                workspace_icon(mut v,s,t,"find","search","Find app",s.palette && s.ai.picker=="apps",.FindApps)
+                find_button(s,t,mut v)
             }
             theme_button(s,t,mut v)
             bell_button(s,t,mut v)
@@ -482,6 +492,16 @@ priv fn sync_chat(mut ai:Assistant,mut scene:ui.Scene<Msg>,mut bottom:Option<f32
     ai.keep_position=false
 }
 
+priv fn can_find_apps(s:State) -> bool {
+    !s.busy && !s.inspect && !s.grouping.open && s.overlay.is_none() && s.popovers.is_empty() &&
+        (s.flight.is_none() || (s.progress==1.0 && s.gallery.is_empty()))
+}
+
+priv fn find_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
+    let label=if std.os.target() is .Wasm { "Find app" } else if std.os.macos() { "Find app   ⌘P" } else { "Find app   Ctrl+P" }
+    workspace_icon(mut v,s,t,"find","search",label,s.palette && s.ai.picker=="apps",.FindApps)
+}
+
 priv fn matching_apps(s:State) -> Vec<u64> {
     let query=std.text.lower(s.app_query.trim())
     let matches:Vec<u64>=[]
@@ -490,6 +510,33 @@ priv fn matching_apps(s:State) -> Vec<u64> {
         if query.is_empty() || std.text.lower("${w.title} ${w.id} ${w.group}").contains(query) { matches.push(i) }
     }
     move matches
+}
+
+priv fn find_apps(s:State,mut v:ui.View<Msg>) {
+    let items:Vec<kit.Command<Msg>>=[]
+    for i in matching_apps(s) {
+        let w=s.board.widgets[i]
+        let detail=if w.group.is_empty() { w.id.clone() } else { "${w.group} · ${w.id}" }
+        items.push(kit.Command<Msg> { key:"app-$i",label:w.title.clone(),detail:move detail,icon:"app-window",action:.ChooseApp(i) })
+    }
+    if (s.showcase || (s.external && s.demo_grid)) && !s.connected && s.flight.is_none() {
+        let query=std.text.lower(s.app_query.trim())
+        if find_widget(s.board,"gallery").is_none() && "gallery".contains(query) {
+            items.push(kit.Command<Msg> { key:"gallery",label:"Gallery",icon:"gallery-horizontal",action:.Gallery })
+        }
+        if !s.toolkit && "component kit".contains(query) {
+            items.push(kit.Command<Msg> { key:"toolkit",label:"Component kit",icon:"blocks",action:.Toolkit })
+        }
+    }
+    kit.command_palette(mut v,workspace_theme(s),"commands",s.wallpaper,s.quad_frost,
+        "Search title, ID or group…","No matching apps",s.app_query,items,s.app_cursor,
+        { move text => .SearchApps(move text) },{ index => .PointApp(index) },.Back)
+}
+
+priv fn reveal_command(mut s:State,mut scene:ui.Scene<Msg>,now:u64) -> bool {
+    if !s.reveal_app || !s.palette || s.ai.picker!="apps" { return false }
+    s.reveal_app=false
+    kit.reveal_command(mut scene,ui.key("root").child("commands"),s.app_cursor,now)
 }
 
 // Group neighboring diff lines so a large paste stays a handful of text runs.
@@ -528,7 +575,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         if width>panel_width {
             v.rect("backdrop",ui.Box { h:.Fill })
             v.on_click(.ToggleChat)
-            v.describe_click_label(if s.busy { "Hide Genesis" } else if s.ai.picker=="apps" { "Close Find app" } else { "Close Genesis" })
+            v.describe_click_label(if s.busy { "Hide Genesis" } else { "Close Genesis" })
         }
         let panel = v.style(ui.Style { overlay:true, blocks_input:false,
             pad: ui.Insets.all(20.0),
@@ -536,7 +583,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         kit.card_frame(mut v,"palette", ui.Box { w: .Fixed(panel_width), h:.Fill,gap:12.0, style: panel },false) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 if width>=440.0 { brand_mark(mut v,s.bloody) }
-                v.text("title",if s.ai.picker=="apps" { "Find app" } else { "Genesis" },kit.font(mut v,19.0,t.text,true))
+                v.text("title","Genesis",kit.font(mut v,19.0,t.text,true))
                 if s.ai.picker.is_empty() {
                     if s.busy { v.text("agent",s.ai.names[s.ai.index],kit.font(mut v,13.0,t.muted,false)) }
                     else { kit.select_field(mut v,t,"agent",s.ai.names[s.ai.index],kit.control_height("sm"),.Some(.AgentPicker("agent")),"",optical) }
@@ -548,32 +595,6 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 else { kit.panel_button(mut v,"close","Back",false,.Back,t,optical) }
             }
             if !s.ai.picker.is_empty() {
-                if s.ai.picker=="apps" {
-                    let matches=matching_apps(s)
-                    let examples=(s.showcase || (s.external && s.demo_grid)) && !s.connected && s.flight.is_none()
-                    let query=std.text.lower(s.app_query.trim())
-                    let gallery=examples && find_widget(s.board,"gallery").is_none() && "gallery".contains(query)
-                    let toolkit=examples && !s.toolkit && "component kit".contains(query)
-                    kit.text_entry(mut v,t,"app-search","Search title, ID or group…",s.app_query,
-                        ui.FieldSpec { h:.Fixed(kit.control_height("md")) },{ move text => .SearchApps(move text) })
-                    if !matches.is_empty() { v.key(.Enter,ui.Mods {},.ChooseApp(matches[0])) }
-                    else if gallery { v.key(.Enter,ui.Mods {},.Gallery) }
-                    else if toolkit { v.key(.Enter,ui.Mods {},.Toolkit) }
-                    else { v.text("empty","No matching apps",kit.font(mut v,14.0,t.muted,false)) }
-                    if gallery || toolkit {
-                        v.row("examples",ui.Box { gap:6.0 }) { mut v =>
-                            if gallery { kit.toolbar_button(mut v,"gallery","Gallery",matches.is_empty(),.Gallery,t) }
-                            if toolkit { kit.toolbar_button(mut v,"toolkit","Component kit",matches.is_empty() && !gallery,.Toolkit,t) }
-                        }
-                    }
-                    v.scroll("apps",ui.Box { h:.Fill,gap:6.0 }) { mut v =>
-                        for i in matches {
-                            let w=s.board.widgets[i]
-                            kit.toolbar_button(mut v,"app-$i","${w.title} · ${w.id}   ${w.group}",i==matches[0],.ChooseApp(i),t)
-                        }
-                    }
-                    return
-                }
                 if s.ai.picker=="diagnostics" || s.ai.picker=="error" {
                     let error=s.ai.picker=="error"
                     v.text_box("review",if error { "Error details · Review for private information before sharing." } else { "Review before sharing. Includes app IDs and error summaries. No prompts, source, or issue records." },.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))

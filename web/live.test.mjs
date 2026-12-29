@@ -737,12 +737,14 @@ test('Wasm / canvas search focuses the field and opens a matching app at both wi
     const workspace={title:"Test",widgets:[{...catalog.card.widgets[0],title:"Research"}]}
     w.scene(JSON.stringify({workspace,showcase:workspace,samples:{}}),false)
     w.step(1)
-    const frame=w.step(2,EV.key,1,102,0)
+    const frame=w.step(2,EV.key,1,112,0)
     const search=frame.controls.find(c=>c.name==="Search title, ID or group…")
     assert.ok(search)
     assert.equal(frame.focus,search.id)
-    assert.ok(frame.controls.some(c=>c.name.startsWith("Research ·")))
-    w.step(3,EV.key,0,13,0)
+    assert.ok(frame.controls.some(c=>c.overlay && c.name===`Research ${workspace.widgets[0].id}`))
+    assert.equal(w.step(3,EV.key,0,63233,0).focus,search.id)
+    w.step(4,EV.key,0,63232,0)
+    w.step(5,EV.key,0,13,0)
     assert.ok(w.step(1000).runs.some(r=>r.text==="Research"))
   }
 })

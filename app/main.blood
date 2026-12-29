@@ -98,6 +98,8 @@ priv struct State {
     job_status: str = ""
     job_log: Vec<str> = []
     app_query: str = ""
+    app_cursor:u64=0
+    reveal_app:bool=false
     data_notice: str = ""
     inbox:Vec<Notice>=[]
     notice_id:u64=0
@@ -197,6 +199,7 @@ priv enum Msg {
     PickModel(u64)
     FindApps
     SearchApps(str)
+    PointApp(u64)
     ChooseApp(u64)
     ShowError(u64)
     NewChat
@@ -657,14 +660,18 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 s.palette=true
                 s.ai.picker="apps"
                 s.app_query=""
-                cmds.focus(ui.key("root").child("shade").child("palette").child("app-search"))
+                s.app_cursor=0
+                s.reveal_app=true
+                cmds.focus(ui.key("root").child("commands").child("palette").child("search"))
             }
         }
-        .SearchApps(query) => s.app_query=move query
+        .SearchApps(query) => { s.app_query=move query; s.app_cursor=0; s.reveal_app=true }
+        .PointApp(index) => { s.app_cursor=index; s.reveal_app=true }
         .ChooseApp(i) => {
             if s.ai.picker=="apps" && i<s.board.widgets.len() {
                 s.palette=false
                 s.ai.picker=""
+                if s.selected!=.Some(i) { s.history.clear() }
                 focus(mut s,i)
             }
         }
@@ -999,6 +1006,7 @@ pub fn main() -> u8 {
             if state.inspect || !state.gallery.is_empty() { sync_source_scroll(mut state,mut scene) }
             if sync_popovers(mut state,scene) { scene.invalidate() }
             let frame = desktop_frame(mut optics,mut state,mut scene,mut window)
+            if reveal_command(mut state,mut scene,now) { scene.invalidate() }
             sync_chat(mut state.ai,mut scene,mut chat_bottom,now)
             if !(frame is .Idle) || window.has_pending_submit() {
                 let _ = window.present(mut scene, frame, scene.wants_frame())

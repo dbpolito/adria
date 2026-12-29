@@ -217,9 +217,10 @@ The [MCP guide tools](MCP.md#embedded-reference) use the same catalog.
 
 ### Checkpoints and portable workspaces
 
-On the canvas choose **Find app** or press Ctrl+F (⌘F on macOS).
-Search by title, app ID or group. Enter opens the first match and Escape
-closes search. The desktop MCP panel shows the last 12 background checks
+Choose **Find app** or press ⌘P (Ctrl+P on Linux and Windows) from the
+canvas or an open app. Search by title, app ID or group. Use ↑ and ↓ to
+select a match, Enter to open it, or Escape to dismiss the palette.
+The desktop MCP panel shows the last 12 background checks
 in this session. “Checked” means the page ran; inspect its query errors
 for the outcome of individual remote reads.
 
