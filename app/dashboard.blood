@@ -258,11 +258,11 @@ priv fn zoom_controls(s:State,t:kit.Theme,tight:bool,mut v:ui.View<Msg>) {
     for item in canvas_menu(s,true) {
         choices.push(kit.button(item.0).icon("lucide:${item.1}"))
     }
-    let trigger=v.scope_id().child("center").child("zoom").child("buttons").index(0).child("n1")
+    let trigger=zoom_trigger(v.scope_id())
     let group=kit.buttons([
-        kit.icon_button("lucide:minus",kit.Action { kind:"out" }).label("Zoom out").on_hover(kit.Action { name:"Zoom out" }),
-        kit.dropdown(label,move choices).variant(if menu_open(s,trigger) { "filled" } else { "outline" }),
-        kit.icon_button("lucide:plus",kit.Action { kind:"in" }).label("Zoom in").on_hover(kit.Action { name:"Zoom in" })
+        kit.icon_button("lucide:minus",kit.Action { kind:"out" }).variant("filled").label("Zoom out").on_hover(kit.Action { name:"Zoom out" }),
+        kit.dropdown(label,move choices).variant("filled").color(if menu_open(s,trigger) { "accent" } else { "ink" }),
+        kit.icon_button("lucide:plus",kit.Action { kind:"in" }).variant("filled").label("Zoom in").on_hover(kit.Action { name:"Zoom in" })
     ]).align("center")
     let widget=kit.mount(move group,[],t)
     let room=v.width()-std.num.max(16.0,s.titlebar_left)

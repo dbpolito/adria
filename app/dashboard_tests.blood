@@ -298,7 +298,10 @@ test "zoom centers in the window and common toolbar actions stay put across navi
         let head=root.child("hud").child("head")
         let nav=root.child("detail").child("nav")
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-        let .Some(zoom)=scene.rect_of(head.child("center").child("zoom").child("buttons").index(0)) else { assert false; return }
+        let row=head.child("center").child("zoom").child("buttons").index(0)
+        let .Some(zoom)=scene.rect_of(row) else { assert false; return }
+        let .Some(segment)=scene.rect_of(zoom_trigger(head)) else { assert false; return }
+        assert segment.x>zoom.x && segment.x+segment.w<zoom.x+zoom.w
         assert std.f32.abs(zoom.x+zoom.w*0.5-540.0)<=1.0
         let keys:Vec<str>=["find","appearance","notifications","ask"]
         let positions:Vec<ui.Rect>=[]

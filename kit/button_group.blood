@@ -291,12 +291,21 @@ priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,liv
             let end = start + 1
             let used = buttons[start].width
             let boxed = n.kids[buttons[start].index].variant == "outline"
+            let filled = n.kids[buttons[start].index].variant == "filled"
             while end < buttons.len() && used + 1.0 + buttons[end].width <= width {
                 if n.kids[buttons[end].index].variant == "outline" { boxed = true }
+                if n.kids[buttons[end].index].variant != "filled" { filled = false }
                 used += 1.0 + buttons[end].width
                 end += 1
             }
-            v.row_ix(row,ui.Box { w:.Fixed(used),style:if boxed { outlined } else { plain },align:.Start }) { mut v =>
+            let style=if boxed { outlined } else { plain }
+            if live && filled && !has_glass(v) {
+                // One filled button rim around the run; each segment supplies its own fill.
+                let (paint,_)=action_surface(w.theme,"button","filled",false)
+                style=v.style(ui.Style { radius:CONTROL_RADIUS*scale,clip_children:true,
+                    glass:paint.glass,glass_rim:paint.glass_rim,border:paint.border,border_w:paint.border_w })
+            }
+            v.row_ix(row,ui.Box { w:.Fixed(used),style,align:.Start }) { mut v =>
                 if live && has_glass(v) { glaze(mut v,.Neutral) }
                 for slot in start..end {
                     let j = buttons[slot].index

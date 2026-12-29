@@ -36,9 +36,13 @@ priv fn theme_select(p:kit.Popover) -> bool {
         p.trigger==root.child("hud").child("head").child("appearance")
 }
 
+priv fn zoom_trigger(head:ui.Id) -> ui.Id {
+    head.child("center").child("zoom").child("buttons").index(0).child("n1")
+}
+
 priv fn canvas_select(p:kit.Popover) -> bool {
     let head=ui.key("root").child("hud").child("head")
-    p.trigger==head.child("more") || p.trigger==head.child("center").child("zoom").child("buttons").index(0).child("n1")
+    p.trigger==head.child("more") || p.trigger==zoom_trigger(head)
 }
 
 priv fn chat_trigger(kind:str) -> ui.Id {
@@ -68,6 +72,10 @@ priv fn close_popover(mut s: State,mut cmds: ui.Cmds<Msg>) {
     }
 }
 
+priv fn toolbar_anchor(s:State,rect:ui.Rect) -> ui.Rect {
+    ui.Rect.new(rect.x,rect.y,rect.w,std.num.max(rect.h,s.header_height+1.0-rect.y))
+}
+
 // The scene owns presented geometry, including scroll offsets and drawer motion.
 // Keep panels at the root so a trigger's scroll container cannot clip them.
 priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
@@ -76,7 +84,7 @@ priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
     let y = scene.eph.pointer_y
     if s.hint is .Some(p) {
         let rect=scene.rect_of(p.trigger) ?? ui.Rect.zero()
-        let anchor=ui.Rect.new(rect.x,rect.y,rect.w,std.num.max(rect.h,s.header_height+1.0-rect.y))
+        let anchor=toolbar_anchor(s,rect)
         if x<rect.x || x>=rect.x+rect.w || y<rect.y || y>=rect.y+rect.h {
             s.hint=.None
             changed=true
@@ -111,8 +119,9 @@ priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
                 }
             }
         }
-        if s.popovers[depth].anchor != .Some(rect) {
-            s.popovers[depth].anchor = .Some(rect)
+        let anchor=if canvas_select(s.popovers[depth]) || theme_select(s.popovers[depth]) { toolbar_anchor(s,rect) } else { rect }
+        if s.popovers[depth].anchor != .Some(anchor) {
+            s.popovers[depth].anchor = .Some(anchor)
             changed = true
         }
     }
