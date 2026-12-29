@@ -126,8 +126,8 @@ test "widget resize rim appears only during hover and drag" {
     let scene = ui.Scene.open<Msg>(256,1080.0,790.0)
     let shell = ui.FakeShell {}
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
-    let .Some(rect) = scene.rect_of(ui.key("root").child("slot-0").child("widget")) else { assert false; return }
-    let rim = ui.key("root").child("corner-0").child("rim")
+    let .Some(rect) = scene.rect_of(tiles_id().child("slot-0").child("widget")) else { assert false; return }
+    let rim = tiles_id().child("corner-0").child("rim")
     assert scene.rect_of(rim).is_none()
     let x = rect.x + rect.w - 14.0
     let y = rect.y + rect.h - 14.0

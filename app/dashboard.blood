@@ -39,12 +39,20 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
         if s.progress < 0.5 {
             v.rect("pan", ui.Box.fill())
             v.on_drag { ev => .Some(.Drag(.None, ev)) }
-            let order = depth_order(s.board)
-            let painted:Vec<ui.Rect>=[]
-            for i in order {
-                if s.front != .Some(i) { floating(s, i, cam, mut painted,mut v) }
+            // Keep moving labels and hit targets below the glass. Project in
+            // window coordinates and translate only the final placement.
+            let inset=if s.flight.is_none() { s.header_height } else { 0.0 }
+            v.col("canvas",ui.Box { h:.Fill,pad:ui.Insets { top:inset } }) { mut v =>
+                v.stack("tiles",ui.Box { h:.Fill,style:v.style(ui.Style { clip_children:true }) }) { mut v =>
+                    constellation_fog(s,cam,inset,mut v)
+                    let order=depth_order(s.board)
+                    let painted:Vec<ui.Rect>=[]
+                    for i in order {
+                        if s.front != .Some(i) { floating(s,i,cam,inset,mut painted,mut v) }
+                    }
+                    if s.front is .Some(i) { floating(s,i,cam,inset,mut painted,mut v) }
+                }
             }
-            if s.front is .Some(i) { floating(s, i, cam,mut painted, mut v) }
             if s.flight.is_none() { hud(s, width, mut v) }
         } else if s.flight is .Some(i) {
             detail(s, i, width, mut v)
@@ -122,7 +130,9 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: ui.View<Msg>) {
+priv fn tiles_id() -> ui.Id { ui.key("root").child("canvas").child("tiles") }
+
+priv fn floating(s: State, i: u64, cam: Camera,inset:f32,mut painted:Vec<ui.Rect>, mut v: ui.View<Msg>) {
     let w = s.board.widgets[i]
     let p = project(cam, w)
     // The flight camera moves the window centers and liquid field. Keep the
@@ -135,14 +145,14 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
     let cw = size.width
     let ch = size.height
     let right = p.x + cw * 0.5
-    let bottom = p.y + ch * 0.5
-    if right < 0.0 || bottom < 0.0 || right - cw > cam.width || bottom - ch > cam.height { return }
+    let bottom = p.y + ch * 0.5 - inset
+    if right < 0.0 || bottom < 0.0 || right - cw > cam.width || bottom - ch > cam.height-inset { return }
     let picked=s.grouping.open && s.grouping.members.contains(w.id)
     let grouped=!w.group.is_empty()
     let tone = if picked { kit.tone(w.theme,"mint") } else if s.bloody || s.light { w.theme.accent } else if grouped { group_tint(w.group) } else { kit.tint(w.color) }
     let fade = if s.flight == .Some(i) { (s.progress - 0.31) / 0.19 } else { s.progress / 0.38 }
     if fade >= 1.0 { return }
-    let id = ui.key("root").child("slot-$i").child("widget")
+    let id = tiles_id().child("slot-$i").child("widget")
     let active = !chat_visible(s) && s.flight.is_none() &&
         (s.held == .Some(i) || (s.held.is_none() && v.hover_within(id)))
     let light = v.spring("light-$i", if active { 1.0 } else { 0.0 }, motion.SNAP)
@@ -256,9 +266,18 @@ priv fn zoom_controls(s:State,t:kit.Theme,tight:bool,mut v:ui.View<Msg>) {
         kit.icon_button("lucide:plus",kit.Action { kind:"in" }).label("Zoom in").on_hover(kit.Action { name:"Zoom in" })
     ])
     let widget=kit.mount(move group,[],t)
+    let room=v.width()-std.num.max(16.0,s.titlebar_left)
+    let scale=if !tight { 1.0f32 } else if room<400.0 { 0.72f32 } else { 0.84f32 }
     v.scope("zoom",zoom_event) { mut view =>
-        let scale=if tight { 0.84f32 } else { 1.0f32 }
         kit.render(widget,widget.detail,0,"buttons",156.0*scale,scale,true,mut view)
+    }
+}
+
+priv fn workspace_identity(s:State,t:kit.Theme,show_name:bool,mut v:ui.View<Msg>) {
+    v.row("identity",ui.Box { w:.Hug,gap:6.0,align:.Center }) { mut v =>
+        if s.brand.is_none() || s.bloody { brand_mark(mut v,s.bloody) }
+        else { v.image("brand",ui.Size { w:24.0,h:24.0 },s.brand) }
+        if show_name { v.text("name","Adria",kit.font(mut v,17.0,t.text,true)) }
     }
 }
 
@@ -267,16 +286,9 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
     let left=std.num.max(16.0,s.titlebar_left)
     let compact=width-left<760.0
     let small=width-left<550.0
-    let shade=v.style(kit.toolbar_surface(t,kit.has_glass(v),s.camera.manual || compact))
     v.col("hud",ui.Box { align:.Center }) { mut v =>
-        v.row("head",ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left,right:if small { 4.0 } else { 12.0 } },align:.Center,gap:if small { 0.0 } else if compact { 3.0 } else { 7.0 },style:shade }) { mut v =>
-            v.row("identity",ui.Box { w:.Hug,gap:6.0,align:.Center }) { mut v =>
-                if s.brand.is_none() || s.bloody { brand_mark(mut v,s.bloody) }
-                else { v.image("brand",ui.Size { w:24.0,h:24.0 },s.brand) }
-                if width-left>=410.0 || (!s.toolkit && width-left>=374.0) {
-                    v.text("name","Adria",kit.font(mut v,17.0,t.text,true))
-                }
-            }
+        kit.topbar(mut v,"head",t,s.header_height,left) { mut v =>
+            workspace_identity(s,t,width-left>=430.0 || (!s.toolkit && width-left>=374.0),mut v)
             if width-left>670.0 && !s.grouping.open {
                 v.rect("divider",ui.Box { w:.Fixed(1.0),h:.Fixed(22.0),style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
                 v.text_box("title", s.board.title, .Fill, .Hug, kit.font(mut v, 15.0,t.text, false))
@@ -407,12 +419,9 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance)
         }
         let left = std.num.max(16.0,s.titlebar_left)
-        let compact = width - left < 450.0
-        let chrome=v.style(kit.toolbar_surface(t,kit.has_glass(v)))
-        v.row("nav", ui.Box { style:chrome,h:.Fixed(s.header_height),pad:ui.Insets { left,right:if compact { 6.0 } else { 16.0 } },align: .Center, gap:if compact { 2.0 } else { 8.0 } }) { mut v =>
+        kit.topbar(mut v,"nav",t,s.header_height,left) { mut v =>
             if width>=900.0 && !s.inspect && s.gallery.is_empty() {
-                brand_mark(mut v,s.bloody)
-                v.text("name","Adria",kit.font(mut v,17.0,t.text,true))
+                workspace_identity(s,t,true,mut v)
             }
             if !s.inspect && !w.detail.trail.is_empty() {
                 if width - left > 580.0 {
@@ -445,7 +454,6 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             }
             ask_button(s,t,mut v)
         }
-        v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
         v.col("page", ui.Box { h:.Fill,pad:ui.Insets.xy(margin,24.0) }) { mut v =>
             if s.inspect {
                 inspector(s,w,content_width,mut v)

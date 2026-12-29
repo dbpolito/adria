@@ -9,6 +9,31 @@ test "Linux glass resolves the device scale within its pixel budget" {
     assert w*h<=4194304 && w>1920 && std.f32.abs(w.to_f32()/h.to_f32()-16.0/9.0)<0.002
 }
 
+test "the same glass topbar remains above canvas tiles after panning and opening an app" {
+    let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
+    for width in [390.0f32,1080.0] {
+        let s=State { board:demo_board(),wallpaper:ui.ImageId.external(slot) }
+        let scene=ui.Scene.new<Msg>(width,790.0)
+        let shell=ui.FakeShell {}
+        let root=ui.key("root")
+        for step in 0..3u64 {
+            if step==1 { s.camera.manual=true; s.camera.pan.y-=120.0 }
+            if step==2 { focus(mut s,0); s.progress=1.0 }
+            scene.invalidate()
+            let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+            let bar=if step==2 { root.child("detail").child("nav") } else { root.child("hud").child("head") }
+            let .Some(rect)=scene.rect_of(bar) else { assert false; return }
+            assert rect==ui.Rect.new(0.0,0.0,width,s.header_height)
+            let glass=for p in scene.surfaces() { if p.visible && p.rect==rect && p.slot_id%8==1 { break true } } else { false }
+            assert glass
+            if step!=2 {
+                let .Some(tiles)=scene.rect_of(tiles_id()) else { assert false; return }
+                assert tiles.y==s.header_height && tiles.y+tiles.h==790.0
+            }
+        }
+    }
+}
+
 test "Genesis and Notifications blur the scene beneath their optical reflection" {
     let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
     for frost in [false,true] {
@@ -127,7 +152,7 @@ test "desktop glass follows widget and Kit bounds without changing input routes"
         s.wallpaper=ui.ImageId.external(slot)
         scene.invalidate()
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-        let widget=scene.rect_of(root.child("slot-0").child("widget")) ?? ui.Rect.zero()
+        let widget=scene.rect_of(tiles_id().child("slot-0").child("widget")) ?? ui.Rect.zero()
         assert widget.w>0.0
         let found=for p in scene.surfaces() { if p.rect==widget { break true } } else { false }
         assert found

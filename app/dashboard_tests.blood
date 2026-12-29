@@ -17,7 +17,7 @@ test "compact and full preview lighting reaches the last tile in a 32-app worksp
         let shell=ui.Window.headless(.Dark)
         let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
         for index in [0u64,31] {
-            let .Some(box)=scene.rect_of(ui.key("root").child("slot-$index").child("widget")) else { assert false; return }
+            let .Some(box)=scene.rect_of(tiles_id().child("slot-$index").child("widget")) else { assert false; return }
             let lit=false
             for tri in shell.core.fb.tris {
                 let point=std.simd.f32x2.to_array(tri.a)
@@ -312,7 +312,7 @@ test "macOS window controls have room in both headers" {
         s.titlebar_left = 0.0
         scene.invalidate()
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
-        let .Some(full) = scene.rect_of(nav.child(if width>=900.0 { "brand" } else { "back" })) else { assert false; return }
+        let .Some(full) = scene.rect_of(if width>=900.0 { nav.child("identity").child("brand") } else { nav.child("back") }) else { assert false; return }
         assert full.x == 16.0
     }
 }
@@ -321,7 +321,7 @@ test "focus moves the preview without rasterizing a new font size each frame" {
     let state = State { board: demo_board() }
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
     let shell = ui.FakeShell {}
-    let label = ui.key("root").child("slot-5").child("widget").child("kit").child("preview").child("n0")
+    let label = tiles_id().child("slot-5").child("widget").child("kit").child("preview").child("n0")
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
     let .Some(start) = scene.rect_of(label) else { assert false; return }
     focus(mut state, 5)
@@ -339,7 +339,7 @@ test "zoom shows only one text layout at a time in both directions" {
     let state = State { board: demo_board() }
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
     let shell = ui.FakeShell {}
-    let preview_id = ui.key("root").child("slot-0").child("widget").child("kit").child("preview").child("n1")
+    let preview_id = tiles_id().child("slot-0").child("widget").child("kit").child("preview").child("n1")
     let detail_id = ui.key("root").child("detail").child("page").child("body").child("kit").child("content").child("n0")
     focus(mut state, 0)
     for t in [0.4f32, 0.49, 0.5, 0.58, 0.65, 1.0, 0.55, 0.45] {
@@ -450,7 +450,7 @@ test "a widget opens from the dashboard and Escape returns to it" {
     let scene = ui.Scene.open<Msg>(64, 1080.0, 790.0)
     let shell = ui.FakeShell {}
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
-    let row = ui.key("root").child("slot-0")
+    let row = tiles_id().child("slot-0")
     scene.input_with(mut state, .Activate { id: row.child("widget") }, draw, on)
     assert state.selected == .Some(0)
     for _ in 0..12u64 { let _ = advance(mut state, 0.05) }
@@ -496,7 +496,7 @@ test "constellation heading slides off the left edge without wrapping" {
     s.camera.zoom=0.41
     let scene=ui.Scene.open<Msg>(256,1080.0,790.0)
     let shell=ui.FakeShell {}
-    let tag=ui.key("root").child("group-tag-0").child("handle").child("label")
+    let tag=tiles_id().child("group-tag-0").child("handle").child("label")
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let .Some(before)=scene.rect_of(tag) else { assert false; return }
     s.camera.pan.x = -580.0
@@ -611,7 +611,7 @@ test "Genesis backdrop dismisses without opening a widget or cancelling work" {
         scene.input_with(mut s,.Down { x:panel.x+10.0,y:300.0 },draw,on)
         scene.input_with(mut s,.Up { x:panel.x+10.0,y:300.0 },draw,on)
         assert chat_visible(s)
-        let .Some(tile)=scene.rect_of(ui.key("root").child("slot-0").child("widget")) else { assert false; return }
+        let .Some(tile)=scene.rect_of(tiles_id().child("slot-0").child("widget")) else { assert false; return }
         let x=tile.x+tile.w*0.5
         let y=tile.y+tile.h*0.5
         scene.input_with(mut s,.Down { x,y },draw,on)
@@ -735,7 +735,7 @@ test "dragging the title moves both members while a widget moves alone" {
     s.front=.Some(0)
     let scene=ui.Scene.open<Msg>(256,1080.0,790.0)
     let shell=ui.FakeShell {}
-    let root=ui.key("root")
+    let root=tiles_id()
     for id in [root.child("group-tag-0").child("handle"),root.child("slot-0").child("widget")] {
         scene.invalidate()
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)

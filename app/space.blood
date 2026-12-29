@@ -103,7 +103,7 @@ priv fn resize_target(s: State, scene: ui.Scene<Msg>) -> Option<u64> {
     let .Some(rect) = scene.rect_of(id) else { return .None }
     if !resize_corner(rect,s.camera.pointer.x,s.camera.pointer.y) { return .None }
     for i in 0..s.board.widgets.len() {
-        if id == ui.key("root").child("slot-$i").child("widget") { return .Some(i) }
+        if id == tiles_id().child("slot-$i").child("widget") { return .Some(i) }
     }
     .None
 }
