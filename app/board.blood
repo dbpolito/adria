@@ -861,14 +861,16 @@ priv fn widget_json(w: kit.Widget,layout:bool = false) -> str {
     }
     if !w.drop.is_empty() { out.field_str("drop",w.drop) }
     if !w.schema.is_empty() { out.field_raw("schema",w.schema) ?? () }
-    let names = ["compact","preview","detail"]
-    if !layout || !named_page_program(w.program) {
-        for i in 0..3u64 {
-            if !w.sources[i].is_empty() { out.field_raw(names[i], w.sources[i]) ?? () }
-        }
-    }
+    if !layout || !named_page_program(w.program) { write_roots(mut out,w) }
     out.end_object()
     std.json.Writer.finish(move out)
+}
+
+priv fn write_roots(mut out:std.json.Writer,w:kit.Widget) {
+    let names = ["compact","preview","detail"]
+    for i in 0..std.num.min(3u64,w.sources.len()) {
+        if !w.sources[i].is_empty() { out.field_raw(names[i],w.sources[i]) ?? () }
+    }
 }
 
 priv fn board_json(board: Board,layout:bool = false) -> str {

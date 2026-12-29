@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {openWindow} from '../../site-demo/window.js'
-import {EV} from '../../site-demo/abi.js'
+import {EV,EDIT_OP} from '../../site-demo/abi.js'
 import {runRequest,previewDatabase} from '../../site-demo/programs.js'
 
 test('the shared canvas opens every example and retains edits across gallery navigation',async t=>{
@@ -34,6 +34,18 @@ test('the shared canvas opens every example and retains edits across gallery nav
     if(details[id]) assert.ok(find(details[id]),`Missing detail for ${id}`)
     click('←  Canvas')
   }
+  click('Budget sheet')
+  const cells=frame.controls.filter(c=>['Discipline','Hours','Rate ($)'].includes(c.name))
+  assert.equal(cells.length,9)
+  for(const cell of cells) assert.ok(frame.surfaces.some(s=>s.visible && (s.slotId&7)===4 &&
+    s.rect.every((value,i)=>value===cell.rect[i])),`Missing glass for ${cell.name}`)
+  click('Hours')
+  assert.ok(w.edit(time+=32,frame.controls.find(c=>c.name==='Hours').id,EDIT_OP.paste,0,2,'13'))
+  frame=w.step(time+=32)
+  click('Recalculate')
+  await run(frame.snapshot.request)
+  assert.ok(find('$5,235'))
+  click('←  Canvas')
   click('Accounts CRM')
   click('‹ ›')
   click('Database')

@@ -58,11 +58,13 @@ priv fn script_input(board: Board,index: u64,action: str,result_field: str,answe
     input.end_array()
     input.key("widgets")
     input.begin_array()
-    // The VM only consumes the active program and the widgets' bindings.
-    // Layout trees and unrelated programs never need to cross the pipe.
+    // Legacy actions can replace keyed components in sibling widgets. The
+    // normalizer needs their current roots; SDK pages render their own trees.
+    let legacy = !named_page_program(board.widgets[index].program)
     for w in board.widgets {
         input.begin_object()
         input.field_str("id",w.id)
+        if legacy && !named_page_program(w.program) { write_roots(mut input,w) }
         if w.id == board.widgets[index].id {
             input.field_str("program",w.program)
             input.field_raw("state",kit.state_json(w.state)) ?? ()
