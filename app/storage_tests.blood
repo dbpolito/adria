@@ -67,7 +67,11 @@ test "showcase fits six draggable constellations without regrouping after a move
         if !std.sys.Fs.exists(worker_path())? { return }
         let s=State { board:Board { title:"Test",widgets:[] },showcase:true }
         assert load_demo(mut s).is_none()
-        assert s.board.widgets.len()==30
+        assert s.board.widgets.len()==31
+        let gallery=find_widget(s.board,"gallery") ?? fail kit.InvalidBoard {}
+        let _=on(mut s,.Open(gallery),ui.Cmds.new<Msg>())
+        assert s.open_gallery && s.selected.is_none()
+        s.open_gallery=false
         for width in [600.0f32,1080.0f32] {
             s.camera.width=width
             fit(mut s)

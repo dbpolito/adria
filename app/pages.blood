@@ -12,7 +12,7 @@ priv fn example_root(exe:str) -> str {
 // Keep the original widget order: the script host uses board indices.
 priv fn arrange_showcase(mut board:Board,width:f32) {
     let clusters:Vec<Vec<str>>=[
-        ["Getting started","guide","learn","onboarding","greeting","counter"],
+        ["Getting started","guide","learn","onboarding","greeting","counter","gallery"],
         ["Sales","customers","crm","pipeline","directory","insights"],
         ["Productivity","projects","planner","tasks","activity","focus"],
         ["Finance","analytics","revenue","billing","budget","capacity"],
@@ -27,7 +27,8 @@ priv fn arrange_showcase(mut board:Board,width:f32) {
         for j in 1..cluster.len() {
             let i=find_widget(board,cluster[j]) ?? continue
             board.widgets[i].group=cluster[0].clone()
-            board.widgets[i].x=x+(if j<=3 { j.to_f32()-2.0 } else { j.to_f32()-4.5 })*406.0
+            let center=if j<=3 { 2.0f32 } else if cluster.len()==7 { 5.0f32 } else { 4.5f32 }
+            board.widgets[i].x=x+(j.to_f32()-center)*406.0
             board.widgets[i].y=y+(if j<=3 { -110.0 } else { 110.0 })
         }
     }
@@ -53,8 +54,17 @@ priv fn load_demo(mut s:State) -> Option<u8> needs { std.sys.Fs,std.sys.Stdio,st
         paths.push("${root}examples/$name.js")
     }
     if load_pages(mut s,paths,"Examples",false) is .Some(status) { return .Some(status) }
-    for name in ["apps","schedule","operations","playground"] {
-        let text = if name == "playground" { gallery() } else {
+    for name in ["apps","schedule","operations","playground","gallery"] {
+        if name=="gallery" && !s.showcase { continue }
+        let text = if name=="gallery" {
+            // Launch the existing isolated gallery without copying its sample
+            // programs and database into every showcase script request.
+            """
+            {"title":"Gallery","widgets":[{"id":"gallery","title":"Gallery","position":[0,0,0.5],
+             "preview":{"column":[{"text":"Gallery","size":"title"},{"text":"Explore components and their source"}]},
+             "detail":{"text":"Visual gallery"}}]}
+            """
+        } else if name == "playground" { gallery() } else {
             load_document("${root}examples/$name.json") catch { _ => {
                 std.sys.Stdio.eprintln("Cannot read examples/$name.json")
                 return .Some(2)

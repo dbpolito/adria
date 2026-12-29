@@ -132,7 +132,8 @@ One file opens directly. Pass several files to build a canvas:
 
 ### Visual gallery
 
-Choose **Find app → Gallery** in the showcase or run `./adria --gallery`. The examples
+Open **Gallery** in the **Getting started** constellation in `--showcase`,
+choose **Find app → Gallery**, or run `./adria --gallery`. The examples
 open in the same window. **Canvas** or Escape returns to your workspace
 with the same zoom and layout. Use the arrows to move through
 the catalog or jump to a component in the grouped menu. **Script** shows

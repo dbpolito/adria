@@ -21,9 +21,34 @@ test "Linux Ask AI clips the shared glass texture to its card without scaling th
         let card=root.child("chat-material").child("card")
         let .Some(rect)=scene.rect_of(card) else { assert false; return }
         assert scene.rect_of(root.child("shade").child("palette"))==.Some(rect)
-        assert scene.rect_of(card.child("paper"))==.Some(ui.Rect.new(0.0,0.0,width,790.0))
+        assert scene.rect_of(card.child("origin").child("paper"))==.Some(ui.Rect.new(0.0,0.0,width,790.0))
         let visible=for p in scene.surfaces() { if p.visible && p.rect==rect && p.slot_id%8==1 { break true } } else { false }
         assert visible
+    }
+}
+
+test "Linux notification glass matches the anchored list and keeps the wallpaper aligned" {
+    if !std.os.linux() { return }
+    let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
+    for width in [390.0f32,1080.0] {
+        let s=State { board:demo_board(),wallpaper:ui.ImageId.external(slot) }
+        let scene=ui.Scene.new<Msg>(width,790.0)
+        let shell=ui.FakeShell {}
+        let root=ui.key("root")
+        let bell=root.child("hud").child("head").child("notifications")
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        scene.input_with(mut s,.Activate { id:bell },draw,on)
+        assert sync_popovers(mut s,scene)
+        for count in 0..2u64 {
+            if count>0 { show_toast(mut s,kit.toast("Saved")) }
+            scene.invalidate()
+            let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+            let card=root.child("inbox-material").child("card")
+            let .Some(rect)=scene.rect_of(card) else { assert false; return }
+            assert rect.x>=0.0 && rect.x+rect.w<=width && rect.y>0.0
+            assert scene.rect_of(root.child("inbox").child("panel").child("items"))==.Some(rect)
+            assert scene.rect_of(card.child("origin").child("paper"))==.Some(ui.Rect.new(0.0,0.0,width,790.0))
+        }
     }
 }
 

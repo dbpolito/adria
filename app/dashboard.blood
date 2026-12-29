@@ -566,24 +566,28 @@ priv fn change_summary(text:str,mut v:ui.View<Msg>) {
     if !block.is_empty() { v.text_box("diff-$index",block,.Fill,.Hug,kit.font(mut v,12.0,color,false)) }
 }
 
-priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
-    let shade = v.style(ui.Style { overlay:true })
-    let panel_width=std.num.min(460.0,width)
-    let radius=23.0f32
+priv fn panel_material(s:State,t:kit.Theme,key:str,rect:ui.Rect,radius:f32,mut v:ui.View<Msg>) -> ui.Style {
     let paper=!s.quad_frost && !s.wallpaper.is_none() && std.os.linux()
+    if !paper { return kit.overlay_card(t,radius,s.quad_frost,1.0,0.42) }
     // Linux has no scene frost. Reuse the compositor's blurred card above
     // the canvas labels, clipped to the same window coordinates.
-    if paper {
-        let size=ui.Size { w:width,h:v.height() }
-        let layer=v.style(ui.Style { overlay:true,blocks_input:false })
-        v.col("chat-material",ui.Box { h:.Fill,align:.End,style:layer }) { mut v =>
-            let clip=v.style(ui.Style { radius,clip_children:true,blocks_input:false })
-            kit.card_frame(mut v,"card",ui.Box { w:.Fixed(panel_width),h:.Fill,align:.End,style:clip },true) { mut v =>
-                v.image("paper",size,s.wallpaper)
+    let layer=v.style(ui.Style { overlay:true,blocks_input:false })
+    v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:rect.x,top:rect.y },style:layer }) { mut v =>
+        let clip=v.style(ui.Style { radius,clip_children:true,blocks_input:false })
+        kit.card_frame(mut v,"card",ui.Box { w:.Fixed(rect.w),h:.Fixed(rect.h),align:.End,justify:.End,style:clip },true) { mut v =>
+            v.col("origin",ui.Box { w:.Fixed(rect.x+rect.w),h:.Fixed(rect.y+rect.h) }) { mut v =>
+                v.image("paper",ui.Size { w:v.width(),h:v.height() },s.wallpaper)
                 v.decorative()
             }
         }
     }
+    ui.Style { radius }
+}
+
+priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
+    let shade = v.style(ui.Style { overlay:true })
+    let panel_width=std.num.min(460.0,width)
+    let material=panel_material(s,kit.Theme {},"chat-material",ui.Rect.new(width-panel_width,0.0,panel_width,v.height()),23.0,mut v)
     v.row("shade", ui.Box { style: shade, h: .Fill }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
@@ -594,7 +598,6 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
             v.on_click(.ToggleChat)
             v.describe_click_label(if s.busy { "Hide Ask AI" } else if s.ai.picker=="apps" { "Close Find app" } else { "Close Ask AI" })
         }
-        let material=if paper { ui.Style { radius } } else { kit.overlay_card(kit.Theme {},radius,s.quad_frost,1.0,0.42) }
         let panel = v.style(ui.Style { overlay:true, blocks_input:false,
             fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0),
             ..material })
@@ -616,7 +619,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                     let matches=matching_apps(s)
                     let examples=(s.showcase || (s.external && s.demo_grid)) && !s.connected && s.flight.is_none()
                     let query=std.text.lower(s.app_query.trim())
-                    let gallery=examples && "gallery".contains(query)
+                    let gallery=examples && find_widget(s.board,"gallery").is_none() && "gallery".contains(query)
                     let toolkit=examples && !s.toolkit && "component kit".contains(query)
                     kit.text_entry(mut v,kit.Theme {},"app-search","Search title, ID or group…",s.app_query,
                         ui.FieldSpec { h:.Fixed(kit.control_height("md")) },{ move text => .SearchApps(move text) })

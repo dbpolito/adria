@@ -34,9 +34,7 @@ priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
         let p=s.popovers[s.popovers.len()-1]
         let canvas=canvas_select(p)
         if inbox_panel(p) && p.anchor is .Some(anchor) {
-            v.scope("inbox",from_kit) { mut view =>
-                notification_list(s,anchor,width,height,mut view)
-            }
+            notification_list(s,anchor,width,height,mut v)
         } else if canvas && p.node.kind=="dropdown" {
             v.scope("kit",from_kit) { mut view =>
                 kit.show_popover(kit.mount(kit.space(),[],workspace_theme(s)),p,0,0,width,height,mut view)
@@ -59,11 +57,20 @@ priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
     }
 }
 
-priv fn notification_list(s:State,anchor:ui.Rect,width:f32,height:f32,mut v:ui.View<kit.Msg>) {
+priv fn notification_list(s:State,anchor:ui.Rect,width:f32,height:f32,mut v:ui.View<Msg>) {
     let t=workspace_theme(s)
+    let desired=if s.inbox.is_empty() { 88.0f32 } else { std.num.min(410.0,72.0+88.0*s.inbox.len().to_f32()) }
+    let rect=kit.panel_bounds(anchor,width,height,376.0,desired)
+    let material=panel_material(s,t,"inbox-material",rect,18.0,mut v)
+    v.scope("inbox",from_kit) { mut view =>
+        let panel=view.style(ui.Style { shadow_blur:16.0,shadow_dy:5.0,shadow_alpha:0.22,..material })
+        notification_rows(s,t,rect,panel,mut view)
+    }
+}
+
+priv fn notification_rows(s:State,t:kit.Theme,rect:ui.Rect,panel:ui.StyleId,mut v:ui.View<kit.Msg>) {
     let unread=unread_count(s)
-    let desired=if s.inbox.is_empty() { 112.0f32 } else { std.num.min(410.0,64.0+92.0*s.inbox.len().to_f32()) }
-    kit.anchored_panel("panel",t,anchor,width,height,376.0,desired,12.0,8.0,.None,.None,false,mut v) { mut v,_ =>
+    kit.positioned_panel("panel",t,rect,panel,16.0,10.0,.None,.None,false,mut v) { mut v,_ =>
         v.row("head",ui.Box { align:.Center,gap:8.0 }) { mut v =>
             v.text("title","Notifications",kit.font(mut v,16.0,t.text,true))
             v.space()
@@ -76,7 +83,8 @@ priv fn notification_list(s:State,anchor:ui.Rect,width:f32,height:f32,mut v:ui.V
         while j>0 {
             j-=1
             let item=s.inbox[j]
-            let style=v.style(ui.Style { radius:9.0,bg:.Some(ui.Color.from_rgb(t.accent,if item.read { 0.0 } else { 0.10 })) })
+            let style=v.style(ui.Style { radius:10.0,bg:.Some(ui.Color.from_rgb(t.accent,if item.read { 0.0 } else { 0.045 })),
+                border_w:1.0,border:.Some(ui.Color.from_rgb(t.accent,if item.read { 0.12 } else { 0.36 })) })
             v.col("notice-${item.id}",ui.Box { style,pad:ui.Insets.xy(10.0,6.0),gap:3.0 }) { mut v =>
                 v.text_box("message",item.message,.Fill,.Hug,kit.font(mut v,13.0,if item.read { t.muted } else { t.text },!item.read))
                 v.row("actions",ui.Box { align:.Center,gap:6.0 }) { mut v =>
