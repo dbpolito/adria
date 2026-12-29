@@ -51,18 +51,26 @@ pub fn web_symbol(name:str) -> str {
     name.clone()
 }
 
-pub fn nav_action<Msg>(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg: Msg) {
-    let ask=key=="ask"
+pub fn tab_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,active:bool,move msg:Msg) {
+    let hovered=v.hover_within(v.scope_id().child(key))
     let optical=has_glass(v)
-    let style = v.style(ui.Style { bg:.Some(ui.Color.from_rgb(t.accent,if ask { 0.15 } else { 0.0 })),
-        hover_bg:if optical { .None } else { .Some(if ask { ui.Color.from_rgb(t.accent,0.26) } else { ink(t.elevated) }) },
-        border_w:if ask { 1.0 } else { 0.0 },border:.Some(ui.Color.from_rgb(t.accent,0.5)),
-        radius:CONTROL_RADIUS,pad:ui.Insets.xy(8.0,6.0),font:ui.Font.sized(13.0,if ask { ui.FACE_SEMIBOLD } else { 0 }),color:.Some(ink(t.text)) })
+    let style=v.style(ui.Style { pad:ui.Insets.xy(9.0,5.0),
+        color:.Some(ink(if active { t.text } else { t.muted })),
+        font:ui.Font.sized(CAPTION_SIZE,if active { ui.FACE_SEMIBOLD } else { 0 }),
+        ..row_finish(t,hovered,active,optical) })
+    v.button_styled(key,label,style,move msg)
+    if optical { row_glass(mut v,hovered,active) }
+}
+
+pub fn nav_action<Msg>(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg: Msg) {
+    let (paint,finish)=action_surface(t,"button","filled",has_glass(v))
+    paint.pad=ui.Insets.xy(8.0,6.0)
+    paint.font=ui.Font.sized(CAPTION_SIZE,0)
     let width: ui.Sizing = if std.os.target() is .Wasm {
-        .Fixed(16.0 + v.measure_text(label,ui.Font.sized(13.0,0)) * 1.2)
+        .Fixed(16.0 + v.measure_text(label,paint.font) * 1.2)
     } else { .Hug }
-    v.button_box(key,label,width,.Hug,style,move msg)
-    if optical { control_glass(mut v,if ask { .Primary } else { .Neutral }) }
+    v.button_box(key,label,width,.Hug,v.style(paint),move msg)
+    if finish is .Some(material) { control_glass(mut v,material) }
 }
 
 pub const INK: u32 = 0xf5f4fc
@@ -195,38 +203,5 @@ pub fn stroke(color: u32, alpha: f32, width: f32) -> ui.canvas.StrokeStyle {
 }
 
 pub fn toolbar_button<Msg>(mut v: ui.View<Msg>, key: str, label: str, primary: bool, move msg: Msg,t:Theme=Theme {}) {
-    if has_glass(v) {
-        let st=v.style(ui.Style {
-            radius:10.0,pad:ui.Insets.xy(11.0,7.0),bg:.Some(ui.Color.clear()),
-            pressed_bg:.Some(ui.Color.from_rgb(t.accent,0.08)),
-            color:.Some(ink(if primary { INK } else { t.text })),font:ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
-        })
-        v.button_styled(key,label,st,move msg)
-        control_glass(mut v,if primary { .Primary } else { .Neutral })
-        return
-    }
-    if t.light {
-        let style=v.style(ui.Style {
-            pad:ui.Insets.xy(11.0,7.0),radius:CONTROL_RADIUS,
-            bg:.Some(ink(if primary { t.accent } else { t.surface })),
-            hover_bg:.Some(if primary { ui.Color.mix_srgb(ink(t.accent),ink(t.text),0.12) } else { ink(t.elevated) }),
-            border_w:1.0,border:.Some(field_line(t)),glass:.Surface,
-            color:.Some(if primary { button_ink(ink(t.accent)) } else { ink(t.text) }),
-            font:ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
-        })
-        v.button_styled(key,label,style,move msg)
-        return
-    }
-    let st = v.style(ui.Style {
-        pad: ui.Insets.xy(11.0, 7.0), radius: 10.0
-        glass:if primary { .Surface } else { .Flat }
-        glass_rim:.Some(ui.GlassRim { width:1.0,glow:0.05,sheen:0.6,corner:0.65,wash:0.027 })
-        border_w:1.0,border:.Some(ui.Color.from_rgb(0xe5d7ff,if primary { 0.68 } else { 0.23 }))
-        hover_border:.Some(ink(LILAC))
-        bg: .Some(ink(if primary { LILAC } else { 0x24253e }))
-        hover_bg: .Some(ink(if primary { 0xdac3ff } else { 0x393555 }))
-        color: .Some(ink(if primary { 0x14152a } else { INK }))
-        font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD)
-    })
-    v.button_styled(key, label, st, move msg)
+    panel_button(mut v,key,label,primary,move msg,t,has_glass(v))
 }

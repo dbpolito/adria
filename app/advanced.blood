@@ -61,7 +61,7 @@ priv fn notification_list(s:State,anchor:ui.Rect,width:f32,height:f32,mut v:ui.V
     let t=workspace_theme(s)
     let desired=if s.inbox.is_empty() { 88.0f32 } else { std.num.min(410.0,72.0+88.0*s.inbox.len().to_f32()) }
     let rect=kit.panel_bounds(anchor,width,height,376.0,desired)
-    let material=panel_material(s,t,"inbox-material",rect,mut v)
+    let material=kit.frosted_card(mut v,t,"inbox-material",rect,s.wallpaper,s.quad_frost)
     v.scope("inbox",from_kit) { mut view =>
         let panel=view.style(ui.Style { shadow_blur:16.0,shadow_dy:5.0,shadow_alpha:0.22,..material })
         notification_rows(s,t,rect,panel,mut view)

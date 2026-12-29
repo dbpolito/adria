@@ -357,11 +357,11 @@ and `kit/design.blood` when adding a component so it inherits each appearance.
 | Role | Material and behavior |
 | --- | --- |
 | Canvas and page | Use one continuous galaxy. Keep the violet pool at lower left and mint at upper right. Light mixes the same pools into pale paper. Bloody uses its red palette. Keep stars clear of labels and retain fog behind each constellation. |
-| Widget, card, table | `card_frame` applies `.Panel`. Keep the center translucent. Let the renderer draw the thin rim, refraction and shadow once. The upper left catches the key color and the lower right catches the accent. |
+| Widget, card, table | `card_frame` and `floating_card` use the same card layer. Pass geometry, selection and overlap to `FloatingCard`. Kit supplies the rim, tint and shadow, and masks lower labels where cards overlap. |
 | Field, select, outline button | `control_glass` keeps the `.Field` bevel and layers an `.Inset` reflection on hover. Leave the center clear and preserve focus and validation borders. |
-| Button and switch | `.Neutral` for ordinary controls, `.Primary` for the main action and `.Active` for an enabled switch. Keep the action label legible against its fill. |
+| Button and switch | `button_surface` resolves the variant for both SDK controls and native actions. Use `icon_action` for icon-only actions, `toolbar_button` for text actions and `panel_button` inside a clipped glass panel. Use `toolbar_surface` to keep the header tint off the controls. Switches use `.Active` when enabled. |
 | Row or menu item | Use `row_finish` and `row_glass`. Hover reflects the two theme colors along the edge at 39% strength. Selection uses `.LitField` at 64% with a 5.5% key-color tint. Neither adds a shadow. In overlays, Kit draws the reflection locally. |
-| Ask AI and Notifications | Share `panel_material` and `PANEL_RADIUS` (18 pt). Clip blur to the panel. Background shapes should remain visible while underlying words are unreadable. Keep the panel's own text sharp. |
+| Ask AI and Notifications | `frosted_card` clips the shared card layer to the panel bounds. `CardFrost` controls radius, live blur, reflection opacity and tint for each rendering path. Place fixed or scrolling content above that layer so only the background blurs. |
 
 Metal blurs the base scene and adds a translucent wallpaper reflection.
 Linux blurs the glass panes below the panel before text is drawn. The browser

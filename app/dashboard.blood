@@ -1,16 +1,5 @@
 namespace adria
 
-priv fn glass(tone: u32, alpha: f32) -> ui.Style {
-    ui.Style {
-        radius: 23.0, corners: .Squircle, glass: .Surface
-        glass_rim: .Some(ui.GlassRim { glow: 0.045, sheen: 0.38, corner: 0.5, wash: 0.012 })
-        bg: .Some(ui.Color.from_rgb(0x191932, alpha))
-        hover_bg: .Some(ui.Color.from_rgb(0x293150, 0.82))
-        border_w: 1.0, border: .Some(ui.Color.from_rgb(tone, 0.54)), hover_border: .Some(kit.ink(tone))
-        shadow_blur: 22.0, shadow_dy: 9.0, shadow_alpha: 0.32
-    }
-}
-
 priv fn latest_notice(s:State) -> str {
     if !s.feedback.is_empty() { return s.feedback.clone() }
     if s.toasts.is_empty() { return "" }
@@ -94,13 +83,14 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
         if !s.ai.permission.is_empty() {
             let shade=v.style(ui.Style { overlay:true,bg:.Some(ui.Color.from_rgb(0x040713,0.8)) })
             v.col("agent-permission",ui.Box { style:shade,h:.Fill,align:.Center,justify:.Center }) { mut v =>
-                let panel=v.style(ui.Style { pad:ui.Insets.all(20.0),..kit.surface(kit.Theme {},12.0) })
-                v.col("request",ui.Box { style:panel,w:.Fixed(std.num.min(520.0,width-40.0)),gap:14.0 }) { mut v =>
-                    v.text("title","${s.ai.names[s.ai.index]} requests permission",kit.font(mut v,17.0,kit.INK,true))
-                    v.text_box("detail",s.ai.permission,.Fill,.Hug,kit.font(mut v,14.0,kit.INK,false))
+                let t=workspace_theme(s)
+                let panel=v.style(kit.overlay_card(t,kit.PANEL_RADIUS,s.quad_frost))
+                kit.card_frame(mut v,"request",ui.Box { style:panel,pad:ui.Insets.all(20.0),w:.Fixed(std.num.min(520.0,width-40.0)),gap:14.0 },false) { mut v =>
+                    v.text("title","${s.ai.names[s.ai.index]} requests permission",kit.font(mut v,17.0,t.text,true))
+                    v.text_box("detail",s.ai.permission,.Fill,.Hug,kit.font(mut v,14.0,t.text,false))
                     v.row("choices",ui.Box { gap:10.0 }) { mut v =>
-                        kit.toolbar_button(mut v,"deny","Decline",false,.Permission(false))
-                        kit.toolbar_button(mut v,"allow","Allow once",true,.Permission(true))
+                        kit.toolbar_button(mut v,"deny","Decline",false,.Permission(false),t)
+                        kit.toolbar_button(mut v,"allow","Allow once",true,.Permission(true),t)
                     }
                 }
             }
@@ -110,12 +100,14 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             let shade = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0x040713, 0.75)) })
             v.col("confirm", ui.Box { h: .Fill, style: shade, justify: .Center, align: .Center }) { mut v =>
                 v.key(.Escape, ui.Mods {}, .Dismiss)
-                v.col("dialog", ui.Box { w: .Fixed(std.num.min(440.0,width - 48.0)), pad: ui.Insets.all(24.0), gap: 20.0, style: v.style(glass(kit.LILAC,1.0)) }) { mut v =>
-                    v.text_box("message", kit.bound(a.confirm,s.board.widgets[i].state), .Fill, .Hug, kit.font(mut v,18.0,kit.INK,true))
+                let t=s.board.widgets[i].theme
+                let panel=v.style(kit.overlay_card(t,kit.PANEL_RADIUS,s.quad_frost))
+                kit.card_frame(mut v,"dialog", ui.Box { w: .Fixed(std.num.min(440.0,width - 48.0)), pad: ui.Insets.all(24.0), gap: 20.0, style:panel },false) { mut v =>
+                    v.text_box("message", kit.bound(a.confirm,s.board.widgets[i].state), .Fill, .Hug, kit.font(mut v,18.0,t.text,true))
                     v.row("buttons",ui.Box { gap: 12.0 }) { mut v =>
                         v.space()
-                        kit.toolbar_button(mut v,"cancel","Cancel",false,.Dismiss)
-                        kit.toolbar_button(mut v,"apply","Confirm",true,.Confirm)
+                        kit.toolbar_button(mut v,"cancel","Cancel",false,.Dismiss,t)
+                        kit.toolbar_button(mut v,"apply","Confirm",true,.Confirm,t)
                     }
                 }
             }
@@ -153,11 +145,8 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
         (s.held == .Some(i) || (s.held.is_none() && v.hover_within(id)))
     let light = v.spring("light-$i", if active { 1.0 } else { 0.0 }, motion.SNAP)
     let opacity = 1.0 - ease(std.num.clamp(fade, 0.0, 1.0))
-    let radius=if compact { 15.0 } else { 24.0*scale }
-    let rim=if picked || grouped { tone } else { 0xc8c5f7 }
     // A shared light source across the workspace, with a cooler right side.
     let across=std.num.clamp(p.x/std.num.max(1.0,cam.width),0.0,1.0)
-    let sky_color=if s.light { kit.ink(w.theme.surface) } else { ui.Color.mix_srgb(kit.ink(0x302548),kit.ink(0x192c41),across) }
     // The shared texture is behind all text. Give overlapping windows their
     // own fill so lower labels cannot show through the top widget.
     let optical=!s.wallpaper.is_none() && !dot
@@ -171,52 +160,16 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
         }
         painted.push(ui.Rect.new(right-cw,bottom-ch,cw,ch))
     }
-    let st = if dot {
-        v.style(ui.Style { opacity, radius: 9.0, bg: .Some(kit.ink(tone)), hover_bg: .Some(kit.ink(kit.INK)) })
-    } else if s.light && !optical {
-        v.style(ui.Style { opacity,clip_children:true,radius,bg:.Some(ui.Color.from_rgb(0xffffff,0.76)),
-            border_w:if picked { 2.0 } else { 1.0 },border:.Some(kit.ink(if picked || active { tone } else { 0xffffff })),
-            shadow_blur:20.0,shadow_dy:6.0,shadow_alpha:0.1 })
-    } else if optical {
-        // Tint the pane lightly so the violet and mint reflections remain
-        // visible at opposite corners, even on compact constellation cards.
-        let tint=if grouped && !s.light { 0.016 } else { 0.0 }
-        let edge=if overlaps { 0.55 } else if grouped && !s.light { 0.14 } else { 0.0 }
-        v.style(ui.Style {
-            opacity,clip_children:true,radius
-            bg:.Some(if overlaps { ui.Color.mix_srgb(sky_color,kit.ink(tone),0.08+light*0.08) }
-                else { ui.Color.from_rgb(tone,if picked { 0.14 } else { tint+light*0.055 }) })
-            border_w:if picked { 2.0 } else { 1.0 }
-            border:.Some(ui.Color.from_rgb(rim,if picked { 0.98 } else { edge+light*0.18 }))
-        })
-    } else {
-        v.style(ui.Style {
-            opacity, clip_children: true
-            radius
-            gradient:.Some(ui.Gradient {
-                from:ui.Color.mix_srgb(sky_color,kit.ink(tone),if picked { 0.21 } else { 0.09*light }).with_alpha(0.80),
-                to:ui.Color.mix_srgb(kit.ink(0x101123),kit.ink(tone),0.04*light).with_alpha(0.86),
-                vertical:true })
-            border_w: if picked { 2.0 } else { 1.0 }, border: .Some(ui.Color.from_rgb(rim, if picked { 0.95 } else if grouped { 0.56+0.22*light } else { 0.23 + 0.24 * light }))
-            shadow_blur: 24.0, shadow_dy: 5.0 + 4.0 * light, shadow_alpha: 0.25 + 0.13 * light
-        })
-    }
+    let card=kit.FloatingCard { accent:tone,opacity,scale,compact,dot,selected:picked,grouped,active,overlaps,highlight:light,across }
+    let radius=card.radius()
     // End alignment permits negative origins while a window straddles the viewport.
     v.col("slot-$i", ui.Box { w: .Fixed(right), h: .Fixed(bottom), align: .End, justify: .End }) { mut v =>
         let pad = if dot { 0.0 } else if compact { 8.0 } else { 19.0 * scale }
-        if !optical && !dot && light>0.01 {
-            kit.edge_light(right-cw,bottom-ch,cw,ch,radius,1.0,5.0,0xa935ff,opacity*light*0.25,mut v)
-            kit.edge_light(right,bottom,cw,ch,radius,-1.0,5.0,0x00e6bd,opacity*light*0.17,mut v)
-        }
-        kit.card_frame(mut v,"widget", ui.Box { w: .Fixed(cw), h: .Fixed(ch), style: st, pad: ui.Insets.all(pad), gap: 9.0 * scale, justify: .Center },optical) { mut v =>
+        let box=ui.Box { pad:ui.Insets.all(pad),gap:9.0*scale,justify:.Center }
+        kit.floating_card(mut v,"widget",w.theme,ui.Rect.new(right-cw,bottom-ch,cw,ch),card,optical,box) { mut v =>
             v.on_click(.Open(i))
             if !s.grouping.open { v.on_drag { ev => .Some(.Drag(.Some(i), ev)) } }
             if !dot {
-                let power=if compact { 0.33 } else { 0.48 }
-                if !optical && !s.light {
-                    kit.edge_light(0.0,0.0,cw,ch,radius,1.0,-1.5,0xbc94ff,power*(1.0-across*0.5)+0.35*light,mut v)
-                    kit.edge_light(cw,ch,cw,ch,radius,-1.0,-1.25,0x47e3d0,power*(0.28+across*0.65)+0.35*light,mut v)
-                }
                 if compact {
                     render(w, w.compact, i, "compact", cw - 2.0 * pad, 0.9, false, mut v)
                 } else {
@@ -312,7 +265,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
     let left=std.num.max(16.0,s.titlebar_left)
     let compact=width-left<760.0
     let small=width-left<550.0
-    let shade=v.style(ui.Style { bg:.Some(ui.Color.from_rgb(t.surface,if s.camera.manual || compact { 1.0 } else if s.light { 0.28 } else { 0.62 })) })
+    let shade=v.style(kit.toolbar_surface(t,kit.has_glass(v),s.camera.manual || compact))
     v.col("hud",ui.Box { align:.Center }) { mut v =>
         v.row("head",ui.Box { h:.Fixed(s.header_height),pad:ui.Insets { left,right:if small { 4.0 } else { 12.0 } },align:.Center,gap:if small { 0.0 } else if compact { 3.0 } else { 7.0 },style:shade }) { mut v =>
             v.row("identity",ui.Box { w:.Hug,gap:6.0,align:.Center }) { mut v =>
@@ -445,7 +398,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
         }
         let left = std.num.max(16.0,s.titlebar_left)
         let compact = width - left < 450.0
-        let chrome=v.style(ui.Style { bg:.Some(ui.Color.from_rgb(t.surface,0.62)) })
+        let chrome=v.style(kit.toolbar_surface(t,kit.has_glass(v)))
         v.row("nav", ui.Box { style:chrome,h:.Fixed(s.header_height),pad:ui.Insets { left,right:if compact { 6.0 } else { 16.0 } },align: .Center, gap:if compact { 2.0 } else { 8.0 } }) { mut v =>
             if width>=900.0 && !s.inspect && s.gallery.is_empty() {
                 brand_mark(mut v,s.bloody)
@@ -558,28 +511,6 @@ priv fn change_summary(text:str,t:kit.Theme,mut v:ui.View<Msg>) {
     if !block.is_empty() { v.text_box("diff-$index",block,.Fill,.Hug,kit.font(mut v,12.0,color,false)) }
 }
 
-priv fn panel_material(s:State,t:kit.Theme,key:str,rect:ui.Rect,mut v:ui.View<Msg>) -> ui.Style {
-    let radius=kit.PANEL_RADIUS
-    if s.wallpaper.is_none() { return kit.overlay_card(t,radius,s.quad_frost,1.0,0.42) }
-    // Metal can blur the live base layer. Keep a translucent optical pane
-    // above it for the two-color rim and the first drawable. Linux blurs
-    // the underlying panes in the compositor before drawing sharp labels.
-    let layer=v.style(ui.Style { overlay:true,blocks_input:false })
-    v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:rect.x,top:rect.y },style:layer }) { mut v =>
-        let clip=v.style(ui.Style { radius,overlay:true,clip_children:true,blocks_input:false,
-            frost:if s.quad_frost { 1.0 } else { 0.0 } })
-        v.col("card",ui.Box { w:.Fixed(rect.w),h:.Fixed(rect.h),align:.End,justify:.End,style:clip }) { mut v =>
-            kit.glaze(mut v,if s.quad_frost { .Panel } else { .FrostedPanel })
-            v.col("origin",ui.Box { w:.Fixed(rect.x+rect.w),h:.Fixed(rect.y+rect.h) }) { mut v =>
-                let reflection=v.style(ui.Style { opacity:if s.quad_frost { 0.46 } else { 1.0 } })
-                v.image_styled("paper",ui.Size { w:v.width(),h:v.height() },s.wallpaper,reflection)
-                v.decorative()
-            }
-        }
-    }
-    ui.Style { radius,bg:.Some(ui.Color.from_rgb(t.surface,if s.quad_frost { 0.22 } else { 0.08 })) }
-}
-
 priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     let shade = v.style(ui.Style { overlay:true })
     let inset=8.0f32
@@ -587,7 +518,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     let rect=ui.Rect.new(width-panel_width-inset,inset,panel_width,v.height()-2.0*inset)
     v.rect("scrim",ui.Box { w:.Fill,h:.Fill,style:v.style(ui.Style { overlay:true,blocks_input:false,bg:.Some(ui.Color.from_rgb(0x030413,if s.light { 0.16 } else { 0.34 })) }) })
     let t=workspace_theme(s)
-    let material=panel_material(s,t,"chat-material",rect,mut v)
+    let material=kit.frosted_card(mut v,t,"chat-material",rect,s.wallpaper,s.quad_frost)
     let optical=!s.wallpaper.is_none()
     v.row("shade", ui.Box { style: shade, h: .Fill,pad:ui.Insets { right:inset,top:inset,bottom:inset } }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)

@@ -23,7 +23,8 @@ pub fn has_glass<Msg>(v:ui.View<Msg>) -> bool {
     // The wallpaper sits below the base layer. A modal or popover must
     // retain its own background so controls stay readable over other apps.
     for node in v.open {
-        if v.decl.styles[v.decl.style[node.to_u64()].to_u64()].overlay { return false }
+        let style=v.decl.styles[v.decl.style[node.to_u64()].to_u64()]
+        if style.overlay || (style.bg is .Some(bg) && bg.a>=1.0) { return false }
     }
     true
 }
@@ -33,13 +34,129 @@ pub enum Finish { Panel, Neutral, Primary, Field, Active, Inset, LitField, Frost
 
 pub const PANEL_RADIUS:f32=18.0
 
+// Floating cards share the canvas light source. The caller supplies geometry
+// and interaction state; overlapping cards must mask text on lower layers.
+pub struct FloatingCard {
+    pub accent:u32
+    pub opacity:f32=1.0
+    pub scale:f32=1.0
+    pub compact:bool=false
+    pub dot:bool=false
+    pub selected:bool=false
+    pub grouped:bool=false
+    pub active:bool=false
+    pub overlaps:bool=false
+    pub highlight:f32=0.0
+    pub across:f32=0.5
+}
+
+pub fn FloatingCard.radius(c:FloatingCard) -> f32 {
+    if c.dot { CONTROL_RADIUS } else if c.compact { 15.0 } else { 24.0*c.scale }
+}
+
+priv fn floating_surface(t:Theme,c:FloatingCard,optical:bool) -> ui.Style {
+    let radius=c.radius()
+    let accent=ink(c.accent)
+    let light=c.highlight
+    let rim=if c.selected || c.grouped { c.accent } else { 0xc8c5f7 }
+    let sky=if t.light { ink(t.surface) } else { ui.Color.mix_srgb(ink(0x302548),ink(0x192c41),c.across) }
+    if c.dot { return ui.Style { opacity:c.opacity,radius,bg:.Some(accent),hover_bg:.Some(ink(INK)) } }
+    let paint=surface(t,radius)
+    paint.opacity=c.opacity
+    paint.clip_children=true
+    if c.selected { paint.border_w=2.0 }
+    if optical {
+        let tint=if c.grouped && !t.light { 0.016 } else { 0.0 }
+        let edge=if c.overlaps { 0.55 } else if c.grouped && !t.light { 0.14 } else { 0.0 }
+        paint.bg=.Some(if c.overlaps { ui.Color.mix_srgb(sky,accent,0.08+light*0.08) }
+            else { accent.with_alpha(if c.selected { 0.14 } else { tint+light*0.055 }) })
+        paint.border=.Some(ui.Color.from_rgb(rim,if c.selected { 0.98 } else { edge+light*0.18 }))
+    } else if t.light {
+        paint.bg=.Some(ui.Color.from_rgb(0xffffff,0.76))
+        paint.border=.Some(if c.selected || c.active { accent } else { ink(0xffffff) })
+        paint.shadow_blur=20.0
+        paint.shadow_dy=6.0
+        paint.shadow_alpha=0.1
+    } else {
+        paint.bg=.None
+        paint.gradient=.Some(ui.Gradient {
+            from:ui.Color.mix_srgb(sky,accent,if c.selected { 0.21 } else { 0.09*light }).with_alpha(0.80),
+            to:ui.Color.mix_srgb(ink(0x101123),accent,0.04*light).with_alpha(0.86),vertical:true })
+        paint.border=.Some(ui.Color.from_rgb(rim,if c.selected { 0.95 } else if c.grouped { 0.56+0.22*light } else { 0.23+0.24*light }))
+        paint.shadow_blur=24.0
+        paint.shadow_dy=5.0+4.0*light
+        paint.shadow_alpha=0.25+0.13*light
+    }
+    move paint
+}
+
+pub fn floating_card<Msg>(mut v:ui.View<Msg>,key:str,t:Theme,rect:ui.Rect,c:FloatingCard,optical:bool,box:ui.Box,body:|mut ui.View<Msg>| -> ()) {
+    let radius=c.radius()
+    let light=c.highlight
+    let fallback=!optical && !c.dot
+    if fallback && light>0.01 {
+        edge_light(rect.x,rect.y,rect.w,rect.h,radius,1.0,5.0,0xa935ff,c.opacity*light*0.25,mut v)
+        edge_light(rect.x+rect.w,rect.y+rect.h,rect.w,rect.h,radius,-1.0,5.0,0x00e6bd,c.opacity*light*0.17,mut v)
+    }
+    let frame=ui.Box { w:.Fixed(rect.w),h:.Fixed(rect.h),style:v.style(floating_surface(t,c,optical)),..box }
+    card_layer(mut v,key,frame,if optical { .Some(.Panel) } else { .None }) { mut v =>
+        body(mut v)
+        if fallback && !t.light {
+            let power=if c.compact { 0.33 } else { 0.48 }
+            edge_light(0.0,0.0,rect.w,rect.h,radius,1.0,-1.5,0xbc94ff,power*(1.0-c.across*0.5)+0.35*light,mut v)
+            edge_light(rect.w,rect.h,rect.w,rect.h,radius,-1.0,-1.25,0x47e3d0,power*(0.28+c.across*0.65)+0.35*light,mut v)
+        }
+    }
+}
+
+pub fn toolbar_surface(t:Theme,optical:bool,opaque:bool=false) -> ui.Style {
+    // The glass texture already contains the buttons. A tint painted on
+    // top of it would also tint their primary fill and hover reflections.
+    ui.Style { bg:.Some(ui.Color.from_rgb(t.surface,if opaque { 1.0 } else if optical { 0.0 } else { 0.62 })) }
+}
+
 // Attach the material to the layout node itself, keeping child keys and
 // pointer routes identical for flat, wallpaper and overlay cards.
 pub fn card_frame<Msg>(mut v:ui.View<Msg>,key:str,box:ui.Box,optical:bool,body:|mut ui.View<Msg>| -> ()) {
+    card_layer(mut v,key,box,if optical { .Some(.Panel) } else { .None },body)
+}
+
+@inline
+priv fn card_layer<Msg>(mut v:ui.View<Msg>,key:str,box:ui.Box,finish:Option<Finish>,body:|mut ui.View<Msg>| -> ()) {
     v.col(key,box) { mut v =>
-        if optical { glaze(mut v,.Panel) }
+        if finish is .Some(material) { glaze(mut v,material) }
         body(mut v)
     }
+}
+
+pub struct CardFrost {
+    pub radius:f32=PANEL_RADIUS
+    pub blur:f32=1.0
+    pub tint:f32=0.22
+    pub reflection:f32=0.46
+    pub portable_tint:f32=0.08
+    pub fallback_tint:f32=0.42
+}
+
+// Paint a clipped card behind either scrolling or fixed content. Metal
+// blurs the live scene; the portable compositor blurs the underlying panes.
+pub fn frosted_card<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,rect:ui.Rect,wallpaper:ui.ImageId,live_blur:bool,options:CardFrost=CardFrost {}) -> ui.Style {
+    let radius=options.radius
+    if wallpaper.is_none() { return overlay_card(t,radius,live_blur,options.blur,options.fallback_tint) }
+    let reflection=v.style(ui.Style { opacity:if live_blur { options.reflection } else { 1.0 } })
+    let layer=v.style(ui.Style { overlay:true,blocks_input:false })
+    v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:rect.x,top:rect.y },style:layer }) { mut v =>
+        let clip=v.style(ui.Style { radius,overlay:true,clip_children:true,blocks_input:false,
+            frost:if live_blur { options.blur } else { 0.0 } })
+        let box=ui.Box { w:.Fixed(rect.w),h:.Fixed(rect.h),align:.End,justify:.End,style:clip }
+        card_layer(mut v,"card",box,.Some(if live_blur { .Panel } else { .FrostedPanel })) { mut v =>
+            v.col("origin",ui.Box { w:.Fixed(rect.x+rect.w),h:.Fixed(rect.y+rect.h) }) { mut v =>
+                v.image_styled("paper",ui.Size { w:v.width(),h:v.height() },wallpaper,reflection)
+                v.decorative()
+            }
+        }
+    }
+    ui.Style { radius,bg:.Some(ui.Color.from_rgb(t.surface,if live_blur { options.tint } else { options.portable_tint })) }
 }
 
 pub fn overlay_card(t:Theme,radius:f32,frost:bool,blur:f32=0.75,tint:f32=0.72) -> ui.Style {

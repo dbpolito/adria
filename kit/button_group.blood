@@ -146,14 +146,17 @@ priv fn button_surface(t:Theme,n:Node,b:ButtonState,live:bool,grouped:bool,glass
     (paint,if optical { .Some(if violet { .Primary } else if outline { .Field } else { .Neutral }) } else { .None })
 }
 
-// Native panel actions share the standalone button finish and sizing. The
-// panel supplies its own clipped copy of the glass texture above the scene.
+// Native actions have a typed message instead of a widget binding.
+priv fn action_surface(t:Theme,kind:str,variant:str,optical:bool) -> (ui.Style,Option<Finish>) {
+    let n=Node { kind:kind.clone(),variant:variant.clone(),size:"md",color:"ink" }
+    let b=ButtonState { label:"",loading:false,disabled:false,on:false }
+    button_surface(t,n,b,true,false,optical)
+}
+
 pub fn panel_button<Msg>(mut v:ui.View<Msg>,key:str,label:str,primary:bool,move action:Msg,t:Theme,optical:bool) {
-    let n=Node { kind:"button",variant:if primary { "primary" } else { "outline" },size:"sm",color:"ink" }
-    let b=ButtonState { label:label.clone(),loading:false,disabled:false,on:false }
-    let (paint,finish)=button_surface(t,n,b,true,false,optical)
+    let (paint,finish)=action_surface(t,"button",if primary { "primary" } else { "outline" },optical)
     let color=paint.color
-    v.col(key,ui.Box { w:.Hug,h:.Fixed(control_height(n.size)),align:.Center,justify:.Center,style:v.style(paint) }) { mut v =>
+    v.col(key,ui.Box { w:.Hug,h:.Fixed(control_height("sm")),align:.Center,justify:.Center,style:v.style(paint) }) { mut v =>
         if finish is .Some(material) { control_glass(mut v,material) }
         v.on_click(move action)
         button_label(mut v,"label",label,color,CAPTION_SIZE,true)

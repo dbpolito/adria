@@ -132,6 +132,16 @@ test "desktop glass follows widget and Kit bounds without changing input routes"
         let body=root.child("detail").child("page").child("body").child("kit").child("content")
         let field=body.child("key-search").child("field")
         let button=body.child("key-next")
+        let ask=root.child("detail").child("nav").child("ask")
+        let .Some(icon)=scene.rect_of(ask) else { assert false; return }
+        assert icon.w==kit.control_height("md") && icon.h==icon.w
+        for id in [button,ask] {
+            let .Some(box)=scene.rect_of(id) else { assert false; return }
+            let primary=for p in scene.surfaces() {
+                if p.visible && p.rect==box && p.slot_id%8==3 && p.radii.tl==kit.CONTROL_RADIUS { break true }
+            } else { false }
+            assert primary
+        }
         for id in [field,body.child("key-panel"),button] {
             let rect=scene.rect_of(id) ?? ui.Rect.zero()
             assert rect.w>0.0

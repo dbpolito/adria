@@ -36,9 +36,18 @@ from the catalogs.
 
 ## Design and safety
 
-- Prefer reusable Kit primitives for layout, input, scrolling and rendering.
-  Compose common workflows in JavaScript. See `docs/development.md` for the
-  component boundaries and `examples/pages/Board.js` for a custom board.
+- Use Kit for every workspace and app control, including toolbars, widgets,
+  dialogs, Ask AI and Notifications. Before changing UI, locate the equivalent
+  Kit component and trace its renderer. If a capability is missing, add a
+  reusable option or variant there and migrate equivalent callers together.
+- Keep control appearance and interaction states in Kit. Use the same button
+  renderer for icon and text actions and the same card primitives for widgets
+  and floating panels. Express blur, transparency and selection through Kit
+  options. Never branch on a screen name or control key to style a component.
+- Before finishing a UI change, check the diff for local copies of Kit styles
+  and verify the shared behavior in the workspace and an app. See the Liquid
+  Glass section in `docs/development.md` for materials and platform fallbacks.
+  Compose common workflows in JavaScript.
 - Preserve saved apps, snapshot formats, opaque record IDs and custom fields.
   Append SQLite migrations; never rewrite applied migrations.
 - Keep PsychoScript sandboxed and rendering free of side effects. Credentials

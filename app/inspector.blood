@@ -187,10 +187,7 @@ priv fn inspector(s: State,w: kit.Widget,width: f32,mut v: ui.View<Msg>) {
 }
 
 priv fn source_tab(t:kit.Theme,active:bool,part:str,label:str,mut v:ui.View<Msg>) {
-    let finish=kit.row_finish(t,v.hover_within(v.scope_id().child(part)),active)
-    let style = v.style(ui.Style { pad:ui.Insets.xy(9.0,5.0),
-        color:.Some(kit.ink(if active { t.text } else { t.muted })),font:ui.Font.sized(13.0,if active { ui.FACE_SEMIBOLD } else { 0 }),..finish })
-    v.button_styled(part,label,style,.InspectPart(part.clone()))
+    kit.tab_action(mut v,t,part,label,active,.InspectPart(part.clone()))
 }
 
 priv fn source_panel(w: kit.Widget,code: SourceCode,id: str,scroll_top: u64,width: f32,compact: bool,mut v: ui.View<Msg>,entry:str = "Script",tools:bool = false) {
