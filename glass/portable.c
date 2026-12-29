@@ -187,7 +187,7 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
     const Colors *c = colors(g);
     float sx = g->width / g->w, sy = g->height / g->h;
     int panel = l.kind == 1 || l.kind == 0, primary = l.kind == 3, on = l.kind == 5, lit = l.kind == 7;
-    int pale = g->theme == 5;
+    int pale = g->theme == 5, reflection = l.kind == 6 || lit;
     float hw = l.w * .5f, hh = l.h * .5f, r = maxf(.1f, minf(l.r, minf(hw, hh)));
     float span = minf(20, r * .91f), offset = panel ? 9 : 4;
     if (pale) offset = panel ? 5 : 2;
@@ -225,7 +225,7 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
     for (int k = 0; k < 3; k++)
         tint[k] = on        ? c->accent[k]
                   : primary ? c->key[k]
-                            : mix(c->base[k], c->key[k], lit || l.kind == 4 ? .075f : .12f);
+                            : mix(c->base[k], c->key[k], l.kind == 4 ? .075f : .12f);
     for (int j = y0; j < y1; j++) {
         float y = (j + .5f) * sy - l.y - hh, v = y / hh, qy = absf(y) - hh + r;
         for (int i = x0; i < x1; i++) {
@@ -233,10 +233,12 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
             float ax = maxf(qx, 0), ay = maxf(qy, 0);
             float d = length2(ax, ay) + minf(maxf(qx, qy), 0) - r;
             Pixel *out = &g->out[j * g->w + i];
-            if (d > -.6f * sx || l.alpha < 1 || l.kind == 6) {
+            if (reflection) {
+                if (d > .6f * sx) continue;
+            } else if (d > -.6f * sx || l.alpha < 1) {
                 float q = absf(y - offset) - hh + r;
                 float shadow = length2(ax, maxf(q, 0)) + minf(maxf(qx, q), 0) - r;
-                float shade = l.kind == 6 ? 0 : l.alpha * fall(maxf(shadow, 0) / (panel ? 9 : 5));
+                float shade = l.alpha * fall(maxf(shadow, 0) / (panel ? 9 : 5));
                 for (int k = 0; k < 3; k++)
                     out->c[k] *= 1 - (pale ? (k == 2 ? .021f : .056f) : .34f) * shade;
                 if (d > .6f * sx)
@@ -276,7 +278,19 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
             float glaze = .94f * smooth(.09f, .88f, z), alpha = l.alpha * coverage;
             float inset = 1 - .13f * fall(absf(depth - 1.7f) * 2);
             float pearl = pale ? fall(depth / 2.8f) : 0;
-            if (l.kind == 6) alpha *= .36f;
+            // Reflect across the existing glass without replacing its center.
+            if (reflection) {
+                float strength = lit ? .64f : .39f;
+                float shine = strength * ((.49f + .38f * key) * line + (.14f + .15f * key) * fall(depth / 3.1f));
+                for (int k = 0; k < 3; k++) {
+                    float base = out->c[k] / 255.f;
+                    float hue = mix(c->key[k], c->accent[k], side);
+                    float body = lit ? mix(base, c->key[k], .055f) : base;
+                    float glint = mix(hue, 1, pale ? .08f : .22f + .24f * spec);
+                    out->c[k] = byte(mix(base, mix(body, glint, shine), alpha));
+                }
+                continue;
+            }
             for (int k = 0; k < 3; k++) {
                 float hue = mix(c->key[k], c->accent[k], side);
                 float shift = 1 + (1 - k) * .035f;
@@ -292,7 +306,6 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
                     float body = mix(under, 1, panel ? .28f : .44f);
                     if (primary || on) body = mix(under, tint[k], .92f + .06f * v);
                     else {
-                        if (lit) body = mix(body, c->key[k], .085f);
                         body = mix(body, hue, (.08f + .22f * key) * pearl);
                     }
                     body = mix(body, 1, sat(.48f * edge + (.55f + .32f * key) * line));
@@ -303,13 +316,10 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
                 float body = mix(under, tint[k],
                                  on                   ? .82f
                                  : primary            ? .70f
-                                 : lit || l.kind == 4 ? .49f
+                                 : l.kind == 4        ? .49f
                                                       : .42f);
                 body = (body + rim * edge + (k == 2 ? .024f : .021f) * (1 - v)) * inset;
                 body = mix(body, mix(rim, 1, .38f + .45f * spec), (.28f + .65f * key) * line);
-                if (lit)
-                    body = mix(body * 1.32f, 1,
-                               sat(fall(depth / 4) * (.28f - .18f * v + .22f * shoulder) + .35f * line));
                 out->c[k] = byte(mix(out->c[k] / 255.f, body, alpha));
             }
         }

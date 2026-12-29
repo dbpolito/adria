@@ -105,15 +105,15 @@ pub fn task_card<Msg>(key: str,title: str,description: str,width: f32,height: f3
     let optical=!lifted && has_glass(v)
     let style = v.style(ui.Style {
         bg:.Some(if optical { ui.Color.from_rgb(t.surface,0.16) } else { ink(if lifted { t.elevated } else { t.surface }) }),
-        hover_bg:.Some(if optical { glass_hover(t) } else { ink(t.elevated) }),
+        hover_bg:if optical { .None } else { .Some(ink(t.elevated)) },
         radius:12.0,border_w:if lifted { 2.0 } else { 1.0 },border:.Some(if lifted { ink(t.accent) } else if t.light { ui.Color.from_rgb(0xffffff,0.76) } else { ui.Color.from_rgb(t.text,0.18) }),
-        hover_border:.Some(ink(t.accent)),
+        hover_border:if optical { .None } else { .Some(ink(t.accent)) },
         shadow_blur:if lifted { 18.0 } else { 0.0 },shadow_dy:6.0,shadow_alpha:if lifted { 0.28 } else { 0.0 },
         clip_children:true
     })
     v.row(key,ui.Box { w:.Fixed(width),h:.Fixed(height),align:.Center,gap:6.0,
         pad:ui.Insets.xy(if width < 150.0 { 8.0 } else { 12.0 },6.0),style }) { mut v =>
-        if optical { glaze(mut v,.Neutral) }
+        if optical { control_glass(mut v,.Neutral) }
         v.col("content",ui.Box { w:.Fill,gap:5.0 }) { mut v =>
             v.text_box("title",title,.Fill,.Hug,font(mut v,if width < 150.0 { 13.0 } else { 14.0 },t.text,true))
             if !description.is_empty() { v.text_box("description",description,.Fill,.Hug,font(mut v,12.0,t.muted,false)) }

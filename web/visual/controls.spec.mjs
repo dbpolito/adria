@@ -47,6 +47,26 @@ test('glass follows responsive controls and repaints in light mode',async ({page
   })).toBe(true)
 })
 
+test('outline hover changes the glass rim and leaves the center clear',async ({page})=>{
+  await page.setViewportSize({width:1080,height:900})
+  await page.goto('/assets/live/preview.html?recipe=controls')
+  const cancel=page.locator('#surface').getByRole('button',{name:'Cancel',exact:true})
+  await expect(cancel).toBeVisible()
+  for(const mode of ['Dark','Light']){
+    if(mode==='Light') await page.getByRole('button',{name:'Light',exact:true}).click()
+    await page.mouse.move(1,1)
+    const {x,y,width,height}=await cancel.boundingBox()
+    const sample=(top,h)=>page.screenshot({clip:{x:x+width/5,y:top,width:width/6,height:h}})
+    const center=await sample(y+height/2-2,4)
+    const edge=await sample(y,5)
+    await page.mouse.move(x+width/2,y+height/2)
+    await expect.poll(()=>sample(y,5)).not.toEqual(edge)
+    expect(await sample(y+height/2-2,4)).toEqual(center)
+    await page.mouse.move(1,1)
+    await expect.poll(()=>sample(y,5)).toEqual(edge)
+  }
+})
+
 test('notification blur covers the panel and clears on dismissal',async ({page})=>{
   await page.setViewportSize({width:390,height:790})
   await page.route('**/panel.html',route=>route.fulfill({contentType:'text/html',body:`

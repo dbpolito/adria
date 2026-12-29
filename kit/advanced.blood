@@ -205,7 +205,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
         let optical=live && has_glass(v)
         let field = v.style(if optical { field_surface(w.theme,"",true) } else { ui.Style { hover_bg:.Some(ink(w.theme.elevated)),..surface(w.theme,7.0) } })
         v.col(key,ui.Box { w:.Fixed(width),gap:6.0 * scale,style:field,pad:ui.Insets.xy(12.0 * scale,9.0 * scale) }) { mut v =>
-            if optical { glaze(mut v,.Field) }
+            if optical { control_glass(mut v,.Field) }
             if live { v.on_click(.Document(i,k.clone(),n.text.clone())) }
             v.row("choose",ui.Box { align:.Center,gap:8.0 * scale }) { mut v =>
                 v.text_box("label",title,.Fill,.Hug,font(mut v,14.0 * scale,color,true))
@@ -227,7 +227,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                     v.field("query",n.hint,current,ui.FieldSpec { style:v.style(ui.Style {
                         color:.Some(field_ink(w.theme,current)),pad:ui.Insets.xy(10.0,5.0),..field_surface(w.theme,error,has_glass(v))
                     }) },{ move text => .Input(i,n.text.clone(),move text) })
-                    if has_glass(v) { glaze(mut v,.Field) }
+                    if has_glass(v) { control_glass(mut v,.Field) }
                 }
                 for j in 0..n.options.len() {
                     let text = bound(n.options[j],w.state)
@@ -239,8 +239,8 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                 let label = picker_label(n,current)
                 let optical=live && has_glass(v)
                 v.row("date",ui.Box { w:.Fixed(width),h:.Fixed(36.0),align:.Center,pad:ui.Insets.xy(10.0,0.0),
-                    style:v.style(ui.Style { hover_bg:.Some(if optical { glass_hover(w.theme) } else { ink(w.theme.elevated) }),..field_surface(w.theme,error,optical) }) }) { mut v =>
-                    if optical { glaze(mut v,.Field) }
+                    style:v.style(ui.Style { hover_bg:if optical { .None } else { .Some(ink(w.theme.elevated)) },..field_surface(w.theme,error,optical) }) }) { mut v =>
+                    if optical { control_glass(mut v,.Field) }
                     if live { v.on_click(popover_msg(i,n,v.scope_id())) }
                     v.text_box("value",label,.Fill,.Hug,font(mut v,14.0,color,false))
                     mark("chevron.down",15.0,ink(w.theme.muted),mut v)
@@ -323,7 +323,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                 entry.font=ui.Font.sized(14.0,ui.FACE_MONO)
                 v.field("code","Enter JavaScript expression",code,ui.FieldSpec { style:v.style(entry),h:.Fixed(control_height("md")) },
                     { move text => .Input(i,n.text.clone(),move text) })
-                if optical { glaze(mut v,.Field) }
+                if optical { control_glass(mut v,.Field) }
                 let action = Action { kind:"evaluate",name:n.text.clone(),text:.Some(n.bind.clone()) }
                 v.on_key(.Enter,ui.Mods {},.Act(i,action.clone()))
                 toolbar_button(mut v,"run","Evaluate   ↵",true,.Act(i,move action))

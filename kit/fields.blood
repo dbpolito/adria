@@ -9,8 +9,7 @@ priv fn field_surface(t:Theme,error:str,optical:bool=false) -> ui.Style {
     ui.Style {
         bg:.Some(if optical { ui.Color.clear() } else if t.light { ink(t.surface) } else { ui.Color.from_rgb(t.paper,0.68) }),
         radius:CONTROL_RADIUS,border_w:1.0,border:.Some(if !error.is_empty() { line } else if optical { ui.Color.clear() } else if t.light { line } else { ui.Color.from_rgb(0xc4bde8,0.28) }),
-        hover_bg:if optical { .Some(glass_hover(t)) } else { .None },
-        hover_border:.Some(if !error.is_empty() { line } else if optical { ui.Color.from_rgb(t.accent,0.18) } else { ui.Color.mix_srgb(line,ink(t.accent),0.36) }),
+        hover_border:if optical { .None } else { .Some(if !error.is_empty() { line } else { ui.Color.mix_srgb(line,ink(t.accent),0.36) }) },
         pressed_border:.Some(if error.is_empty() { ink(t.accent) } else { line })
     }
 }
@@ -25,7 +24,7 @@ pub fn text_entry<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,hint:str,current:str,s
     if opaque { base.bg=.Some(ink(t.surface)) }
     let style=v.style(entry_style(t,current,base))
     v.field(key,hint,current,ui.FieldSpec { style,..spec },send)
-    if optical { glaze(mut v,.Field) }
+    if optical { control_glass(mut v,.Field) }
 }
 
 pub fn select_field<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,choice:str,height:f32,move action:Option<Msg>,
@@ -35,7 +34,7 @@ pub fn select_field<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,choice:str,height:f3
     })
     v.row(key,ui.Box { w:.Fill,h:.Fixed(height),align:.Center,
         pad:ui.Insets.xy(10.0,0.0),gap:CONTROL_GAP,style:field }) { mut v =>
-        if optical { glaze(mut v,.Field) }
+        if optical { control_glass(mut v,.Field) }
         if action is .Some(msg) { v.on_click(msg) }
         v.text_box("label",choice,.Fill,.Fixed(18.0),font(mut v,13.0,t.text,false))
         if arrow {
@@ -98,14 +97,14 @@ priv fn entry(w:Widget,n:Node,i:u64,current:str,hint:str,value:i64,width:f32,err
     let extra = (if clear { 34.0 } else { 0.0 }) + (if n.copyable { 56.0 } else { 0.0 })
     if before + after + extra == 0.0 || width < before + after + extra + 80.0 {
         entry_control(n,i,current,hint,value,style,mut v,height)
-        if optical { glaze(mut v,.Field) }
+        if optical { control_glass(mut v,.Field) }
         return
     }
     let unit = v.style(ui.Style { font:small,color:.Some(ink(w.theme.muted)) })
     v.row("entry",ui.Box { w:.Fixed(width),align:.Center,gap:5.0,style:v.style(base),pad:ui.Insets {
         top:2.0,bottom:2.0,left:if before > 0.0 { 10.0 } else { 2.0 },right:if after > 0.0 { 10.0 } else { 2.0 }
     } }) { mut v =>
-        if optical { glaze(mut v,.Field) }
+        if optical { control_glass(mut v,.Field) }
         draw_icon("icon",icon,16.0,ink(w.theme.muted),mut v)
         if !prefix.is_empty() { v.text("prefix",prefix,unit) }
         entry_control(n,i,current,hint,value,ui.Style { font:style.font,color:style.color,bg:base.bg,

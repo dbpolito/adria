@@ -54,8 +54,9 @@ pub fn overlay_card(t:Theme,radius:f32,frost:bool,blur:f32=0.75,tint:f32=0.72) -
     move panel
 }
 
-priv fn glass_hover(t:Theme) -> ui.Color {
-    ui.Color.from_rgb(if t.light { t.accent } else { 0xc4baff },0.045)
+priv fn control_glass<Msg>(mut v:ui.View<Msg>,finish:Finish) {
+    glaze(mut v,finish)
+    if v.hover_within(v.decl.id[v.node_count()-1]) { glaze(mut v,.Inset) }
 }
 
 // Wallpaper panes sit behind the app. Inside a popover, draw the reflection
@@ -67,12 +68,12 @@ pub fn row_finish(t:Theme,hovered:bool,selected:bool,optical:bool=false) -> ui.S
         pressed_bg:.Some(ui.Color.from_rgb(t.accent,0.22))
     }
     if (hovered || selected) && !optical {
-        style.bg=.Some(if selected { ui.Color.from_rgb(t.accent,0.22) } else { glass_hover(t) })
+        style.bg=.Some(ui.Color.from_rgb(t.accent,if selected { 0.075 } else { 0.0 }))
         style.glass=.Surface
         style.glass_rim=.Some(ui.GlassRim { width:1.0,prism:0.08,glow_spread:6.0,glow:0.10,
-            sheen:if selected { 0.96 } else { 0.32 },corner:0.9,wash:0.025 })
+            sheen:if selected { 0.48 } else { 0.30 },corner:0.9,wash:0.0 })
         style.border_w=1.0
-        style.border=.Some(ui.Color.from_rgb(if t.light { t.accent } else { 0xddd6ff },if selected { 0.55 } else { 0.18 }))
+        style.border=.Some(ui.Color.from_rgb(t.accent,if selected { 0.40 } else { 0.22 }))
     }
     move style
 }

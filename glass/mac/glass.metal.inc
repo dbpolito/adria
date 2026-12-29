@@ -60,11 +60,12 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
         float r=max(.1,min(l.material.x,min(halfSize.x,halfSize.y)));
         float opacity=saturate(l.material.z);
         int type=int(l.material.y);
-        bool panel=type==1||type==0,primary=type==3,lit=type==7,field=type==4||lit,on=type==5;
+        bool panel=type==1||type==0,primary=type==3,lit=type==7,field=type==4,on=type==5;
+        bool reflection=type==6||lit;
         float d=dist(p,halfSize,r);
         bool pale=s.view.w==5.;
         float shadow=dist(p-float2(0.,pale?(panel?5.:2.):(panel?9.:4.)),halfSize,r);
-        if(type!=6) rgb*=1.-(pale?float3(.056,.056,.021):float3(.34))*opacity*exp(-max(shadow,0.)/(panel?9.:5.));
+        if(!reflection) rgb*=1.-(pale?float3(.056,.056,.021):float3(.34))*opacity*exp(-max(shadow,0.)/(panel?9.:5.));
         if(d>px.x) continue;
         float2 local=p/halfSize;
         float depth=max(-d,0.);
@@ -100,23 +101,21 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
         body+=float3(.046,.045,.053)*(1.-local.y)*.46;
         body*=1.-.13*exp(-abs(depth-1.7)*2.);
         body=mix(body,mix(rim,float3(1.),.38+.45*spec),(.28+.65*key)*line);
-        if(lit) {
-            // White grazing light on the bevel, with the glass hue intact at center.
-            float top=saturate(.5-.5*local.y);
-            float shine=exp(-depth/4.)*(.10+.36*top+.22*shoulder);
-            body=mix(body*1.32,float3(1.),saturate(shine+.35*line));
-        }
         if(pale) {
             body=mix(under,float3(1.),panel?.28:.44);
             if(primary||on) body=mix(under,tint,.92+.06*local.y);
             else {
-                if(lit) body=mix(body,c.key,.085);
                 body=mix(body,hue,(.08+.22*key)*exp(-depth/2.8));
             }
             float edge=(.08+.18*key)*bevel+(panel?.17:.08)*shoulder*exp(-depth/(panel?36.:9.));
             body=mix(body,float3(1.),saturate(edge*.48+(.55+.32*key)*line));
         }
-        if(type==6) body=mix(rgb,body,.36);
+        if(reflection) {
+            float strength=lit?.64:.39;
+            float shine=strength*((.49+.38*key)*line+(.14+.15*key)*bevel);
+            float3 glint=mix(hue,float3(1.),pale?.08:.22+.24*spec);
+            body=mix(lit?mix(rgb,c.key,.055):rgb,glint,shine);
+        }
         if(s.options.y>.5) body=mix(c.base,tint,(on||primary)?.76:.36)+.043;
         rgb=mix(rgb,body,opacity*(1.-smoothstep(-.58*px.x,.58*px.x,d)));
     }

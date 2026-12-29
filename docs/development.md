@@ -358,9 +358,9 @@ and `kit/design.blood` when adding a component so it inherits each appearance.
 | --- | --- |
 | Canvas and page | Use one continuous galaxy. Keep the violet pool at lower left and mint at upper right. Light mixes the same pools into pale paper. Bloody uses its red palette. Keep stars clear of labels and retain fog behind each constellation. |
 | Widget, card, table | `card_frame` applies `.Panel`. Keep the center translucent. Let the renderer draw the thin rim, refraction and shadow once. The upper left catches the key color and the lower right catches the accent. |
-| Field, select, outline button | `.Field` keeps its bevel on hover. Use `glass_hover` for a 4.5% wash. Preserve focus and validation borders. |
+| Field, select, outline button | `control_glass` keeps the `.Field` bevel and layers an `.Inset` reflection on hover. Leave the center clear and preserve focus and validation borders. |
 | Button and switch | `.Neutral` for ordinary controls, `.Primary` for the main action and `.Active` for an enabled switch. Keep the action label legible against its fill. |
-| Row or menu item | Use `row_finish` and `row_glass`. Hover uses `.Inset` at 36% strength without a shadow. Selection uses `.LitField` and persists after pointer exit. In overlays, Kit draws the reflection locally. |
+| Row or menu item | Use `row_finish` and `row_glass`. Hover reflects the two theme colors along the edge at 39% strength. Selection uses `.LitField` at 64% with a 5.5% key-color tint. Neither adds a shadow. In overlays, Kit draws the reflection locally. |
 | Ask AI and Notifications | Share `panel_material` and `PANEL_RADIUS` (18 pt). Clip blur to the panel. Background shapes should remain visible while underlying words are unreadable. Keep the panel's own text sharp. |
 
 Metal blurs the base scene and adds a translucent wallpaper reflection.
