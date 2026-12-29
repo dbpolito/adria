@@ -32,9 +32,15 @@ priv fn edit_document(mut s: State) needs { Trackpad } {
 priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
     if !s.popovers.is_empty() {
         let p=s.popovers[s.popovers.len()-1]
-        if theme_select(p) && p.anchor.is_some() {
-            v.scope("theme",from_kit) { mut view =>
-                kit.show_select("menu",workspace_theme(s),[],p,theme_index(s),width,height,mut view)
+        let canvas=canvas_select(p)
+        if canvas && p.node.kind=="dropdown" {
+            v.scope("kit",from_kit) { mut view =>
+                kit.show_popover(kit.mount(kit.space(),[],workspace_theme(s)),p,0,0,width,height,mut view)
+            }
+        } else if (theme_select(p) || canvas) && p.anchor.is_some() {
+            let selected=if !canvas { theme_index(s) } else if s.snap_grid { 0u64 } else { p.node.options.len() }
+            v.scope(if canvas { "options" } else { "theme" },from_kit) { mut view =>
+                kit.show_select("menu",workspace_theme(s),[],p,selected,width,height,mut view)
             }
         }
     }

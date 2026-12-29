@@ -261,7 +261,7 @@ return ui.queryView(
 
 #### Manage MCP servers
 
-Open **MCP** in the canvas toolbar. Choose **Add server**, give it a name
+Open **⋯ → MCP servers** in the canvas toolbar. Choose **Add server**, give it a name
 such as `linear`, and enter a Streamable HTTP URL or a local stdio command.
 Use a JSON array for commands with spaces in an argument. Local commands run
 as your user, without a shell. Only add servers you trust.

@@ -197,6 +197,36 @@ test "Gallery opens as a page and returns to the same canvas" {
     }
 }
 
+test "canvas icon hints yield to clicks and stay within a narrow header" {
+    for width in [390.0f32,1080.0f32] {
+        let s=State { board:demo_board() }
+        let scene=ui.Scene.new<Msg>(width,790.0)
+        let shell=ui.FakeShell {}
+        let root=ui.key("root")
+        let head=root.child("hud").child("head")
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let .Some(more)=scene.rect_of(head.child("more")) else { assert false; return }
+        let x=more.x+more.w*0.5
+        let y=more.y+more.h*0.5
+        scene.input_with(mut s,.Move { x,y },draw,on)
+        assert sync_popovers(mut s,scene)
+        scene.invalidate()
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let hint=root.child("workspace").child("hint").child("items")
+        let .Some(tip)=scene.rect_of(hint) else { assert false; return }
+        assert tip.x>=0.0 && tip.x+tip.w<=width && tip.y>=more.y+more.h
+        scene.input_with(mut s,.Down { x,y },draw,on)
+        scene.input_with(mut s,.Up { x,y },draw,on)
+        assert s.hint.is_none() && s.popovers.len()==1
+        assert sync_popovers(mut s,scene)
+        scene.invalidate()
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let items=root.child("options").child("menu").child("items")
+        scene.input_with(mut s,.Activate { id:items.child("choice-0") },draw,on)
+        assert s.snap_grid && s.popovers.is_empty()
+    }
+}
+
 test "workspace actions stay in the header and leave navigation to the app" {
     let s=State { board:demo_board() }
     let saved=board_json(s.board)

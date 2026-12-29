@@ -153,17 +153,17 @@ build one `adria` executable. Adria launches itself with `--worker` to run
 scripts in a separate process. Building requires no `npm install`, and
 running Adria requires no Node.js.
 [MCP and REST](APPLICATIONS.md#connected-pages-desktop) are built into the
-desktop executable. Open **MCP** in the canvas toolbar to add servers, sign
+desktop executable. Open **⋯ → MCP servers** in the canvas toolbar to add servers, sign
 in and manage access. New servers default to **All apps**. Choose **Selected
 apps** to restrict a server. Try `./run.sh --showcase` to search **Microsoft
 Learn** without an API key. Node is used at build time only.
 
 ### Group widgets
 
-Choose **Group** in the top bar, select widgets, optionally enter a
+Choose **⋯ → Group apps** in the top bar, select widgets, optionally enter a
 name, then click **Group (N)**. Drag any member to move the constellation.
 Clicking and resizing still work per widget. To change membership or ungroup,
-choose **Group** and click a member first. Escape cancels.
+choose **Group apps** and click a member first. Escape cancels.
 
 ### Run a connected workspace
 
@@ -182,7 +182,7 @@ Connected apps can refresh while you work elsewhere in the workspace.
 Use `{every:60, background:true, notify:true}` on a `query`, or set
 `{cron:"0 9 * * 1-5", notify:true}` for weekday mornings at 09:00 UTC.
 Use [`notify("Saved")`](APPLICATIONS.md#notifications) in a handler or
-query loader to show a custom message. Open **MCP** to pause background
+query loader to show a custom message. Open **⋯ → MCP servers** to pause background
 reads or enable desktop alerts for the session. In server mode schedules
 continue after the browser closes, until the server exits.
 
@@ -300,7 +300,7 @@ after an update, run `./adria --init-examples NewExamples` and then
 `./adria --workspace NewExamples`. Existing folders are never overwritten.
 Click **Accounts CRM**,
 **Project planner** or **Sales analytics** to open a full page. Press Escape
-to return to the canvas. Zoom in for live previews, or choose **Fit** for
+to return to the canvas. Zoom in for live previews, or click the zoom percentage and choose **Fit to canvas** for
 the overview. **Find app → Gallery** in the showcase opens all 113 components.
 
 Open [Customers](examples/previews/customers.png), add a company and follow
@@ -323,7 +323,8 @@ Focus trends, Activity goals and Layout studio. In the showcase, choose
 
 Drag widgets to move them, drag the lower-right corner to resize, and press
 ⌘G to toggle a 20-point snap grid. Drag empty space or scroll with two fingers to pan.
-Zoom with the top bar, wheel, pinch or ⌘-scroll. **Fit** recenters the canvas.
+Use **−** and **+** to zoom, or click the percentage between them for **Fit to canvas**, **Actual size**, **Zoom in** and **Zoom out**.
+You can also use the wheel, pinch or ⌘-scroll. Hover over an icon to see its action.
 Click a widget to work with its controls. **Esc** goes back through linked
 pages, then returns to the canvas.
 

@@ -104,6 +104,7 @@ priv struct State {
     parents: Vec<kit.Node> = []
     drafts: Vec<Vec<kit.Binding>> = []
     popovers: Vec<kit.Popover> = []
+    hint:Option<kit.Popover> = .None
     hover_action: ui.Id = ui.Id.none()
     document: Option<(u64,str,str)> = .None
     save_path: str = ""
@@ -164,6 +165,7 @@ priv enum Msg {
     CloseLayer
     OpenPopover(u64,ui.Id,kit.Node)
     HoverPopover(u64,ui.Id,kit.Node)
+    Hint(ui.Id,str)
     HoverAction(u64,ui.Id,kit.Action)
     LeaveHover(ui.Id)
     PickItem(u64)
@@ -205,7 +207,8 @@ priv enum Msg {
     CopySource
     CopyDiagnostics
     Appearance
-    ThemeMenu(ui.Id,kit.Node)
+    WorkspaceMenu(ui.Id,kit.Node)
+    CanvasMenu(ui.Id)
     SetTheme(u64)
     EditPage
     Remix
@@ -237,6 +240,7 @@ priv fn reset_chat(mut s:State) {
 }
 
 priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    if !(msg is .Hint) { s.hint=.None }
     if msg is .Disclosure(key) {
         if s.ai.disclosures.remove(key).is_none() {
             s.ai.disclosures.insert(key.clone(),true)
@@ -267,7 +271,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         return move cmds
     }
-    if s.mcp.open && !(msg is .Mcp(_,_)) {
+    if s.mcp.open && !(msg is .Mcp(_,_)) && !(msg is .Hint) {
         if msg is .Back { mcp_action(mut s,"back","") }
         return move cmds
     }
@@ -293,6 +297,14 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         if msg is .Back { return move cmds }
     }
     match move msg {
+        .Hint(trigger,label) => {
+            if label.is_empty() {
+                if s.hint is .Some(p) && p.trigger==trigger { s.hint=.None }
+            } else if s.popovers.is_empty() && !chat_visible(s) {
+                if s.hint is .Some(p) && p.trigger==trigger && p.node.text==label { return move cmds }
+                s.hint=.Some(kit.Popover { trigger,node:kit.tooltip("",label),transient:true })
+            }
+        }
         .Mcp(op,value) => mcp_action(mut s,op,value)
         .Act(i, action) => component_action(mut s, i, action, mut cmds)
         .Change(i,name,text,after) => {
@@ -376,6 +388,16 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .ClosePopover => close_popover(mut s,mut cmds)
         .FocusItem(id) => { cmds.focus(id) }
         .PickItem(index) => {
+            if !s.popovers.is_empty() && canvas_select(s.popovers[s.popovers.len()-1]) {
+                let n=s.popovers[s.popovers.len()-1].node
+                let zoom=n.kind=="dropdown"
+                let items=canvas_menu(s,zoom)
+                if index>=items.len() { return move cmds }
+                if !zoom && (index>=n.options.len() || items[index].0!=n.options[index]) { return move cmds }
+                let next=items[index].2.clone()
+                close_popover(mut s,mut cmds)
+                return on(mut s,move next,move cmds)
+            }
             if !s.popovers.is_empty() && theme_select(s.popovers[s.popovers.len()-1]) {
                 close_popover(mut s,mut cmds)
                 return on(mut s,.SetTheme(index),move cmds)
@@ -497,7 +519,17 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 s.copy_source = .Some(gallery_text(s,s.board.widgets[i],name))
             }
         }
-        .ThemeMenu(trigger,node) => {
+        .CanvasMenu(trigger) => {
+            let names:Vec<str>=[]
+            let icons:Vec<str>=[]
+            for item in canvas_menu(s,false) {
+                names.push(item.0.clone())
+                icons.push("lucide:${item.1}")
+            }
+            let node=kit.select("canvas",move names).icons(move icons).searchable(false)
+            s.popovers.push(kit.Popover { trigger,node:move node })
+        }
+        .WorkspaceMenu(trigger,node) => {
             if !s.popovers.is_empty() { close_popover(mut s,mut cmds) }
             s.popovers.push(kit.Popover { trigger,node:move node })
         }

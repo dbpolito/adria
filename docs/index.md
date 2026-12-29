@@ -40,7 +40,7 @@ offline guide. Run `./run.sh` again to rebuild when inputs change, or
 `./run.sh --rebuild` to force a fresh build. To open one page, run
 `./run.sh --page examples/projects.js`.
 
-Drag empty space to pan. Use the wheel, pinch or top bar to zoom. Drag a widget to move it or its lower-right corner to resize. ⌘G toggles a 20-point grid. Fit recenters the view. Click a widget to open it. Escape goes back through linked pages and then to the canvas.
+Drag empty space to pan. Use the wheel, pinch or top bar to zoom. Drag a widget to move it or its lower-right corner to resize. ⌘G toggles a 20-point grid. Click the zoom percentage and choose **Fit to canvas** to recenter the view. Click a widget to open it. Escape goes back through linked pages and then to the canvas.
 
 ## Connect a browser or desktop
 
@@ -85,12 +85,12 @@ Press ⌘L to switch appearance. To set the accent at launch:
 
 ## Group widgets on the canvas
 
-Choose **Group** in the bottom toolbar, click two or more widgets, then
+Choose **⋯ → Group apps** in the top bar, click two or more widgets, then
 choose **Group (2)** or the count shown. Give the constellation a name or
 leave it blank for an automatic name. Drag any member to move the whole
 group. You can still click a widget to open it or drag its corner to resize it.
 
-To edit a group, choose **Group** and click one of its members first.
+To edit a group, choose **⋯ → Group apps** and click one of its members first.
 Click widgets to add or remove them, rename the group, or choose **Ungroup**.
 Escape cancels the selection. Saved workspaces remember the groups.
 
@@ -121,7 +121,7 @@ export const defaults = {"used": 64}
 ```
 
 Reset shows an [in-app notification](scripting.md#psychoscript-custom-components-notifications). On desktop,
-open **MCP** to enable OS alerts or pause [background reads](scripting.md#psychoscript-custom-components-connected-pages-desktop).
+open **⋯ → MCP servers** to enable OS alerts or pause [background reads](scripting.md#psychoscript-custom-components-connected-pages-desktop).
 Use `./adria guide notifications` for examples offline.
 
 ## Ask AI

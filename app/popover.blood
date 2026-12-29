@@ -1,10 +1,32 @@
 namespace adria
 
+// Attach to the preceding control without replacing its click action.
+priv fn icon_hint(mut v:ui.View<Msg>,key:str,label:str) {
+    let trigger=v.scope_id().child(key)
+    let text=label.clone()
+    v.on_input { move ev =>
+        match ev.kind {
+            .Move => .Send(.Hint(trigger,text.clone()))
+            .Leave => .Send(.Hint(trigger,""))
+            _ => .Pass
+        }
+    }
+}
+
+priv fn workspace_icon(mut v:ui.View<Msg>,t:kit.Theme,key:str,name:str,label:str,active:bool,move action:Msg) {
+    kit.icon_action(mut v,t,key,name,label,active,move action)
+    icon_hint(mut v,key,label)
+}
+
 priv fn theme_select(p:kit.Popover) -> bool {
     let root=ui.key("root")
     p.trigger==root.child("detail").child("nav").child("appearance") ||
-        p.trigger==root.child("hud").child("head").child("appearance") ||
-        p.trigger==root.child("hud").child("tools").child("appearance")
+        p.trigger==root.child("hud").child("head").child("appearance")
+}
+
+priv fn canvas_select(p:kit.Popover) -> bool {
+    let head=ui.key("root").child("hud").child("head")
+    p.trigger==head.child("more") || p.trigger==head.child("zoom").child("buttons").index(0).child("n1")
 }
 
 priv fn chat_trigger(kind:str) -> ui.Id {
@@ -36,6 +58,18 @@ priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
     let changed = false
     let x = scene.eph.pointer_x
     let y = scene.eph.pointer_y
+    if s.hint is .Some(p) {
+        let rect=scene.rect_of(p.trigger) ?? ui.Rect.zero()
+        if x<rect.x || x>=rect.x+rect.w || y<rect.y || y>=rect.y+rect.h {
+            s.hint=.None
+            changed=true
+        } else if p.anchor!=.Some(rect) {
+            let next=p.clone()
+            next.anchor=.Some(rect)
+            s.hint=.Some(move next)
+            changed=true
+        }
+    }
     // A script can redraw the trigger while the pointer is still over it.
     if !s.hover_action.is_none() {
         let rect = scene.rect_of(s.hover_action) ?? ui.Rect.zero()

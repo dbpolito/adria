@@ -19,12 +19,16 @@ priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
         let panel = v.style(ui.Style { fade_enter:true,enter_dy:8.0,pad:ui.Insets.all(20.0),..kit.surface(kit.Theme {},14.0) })
         v.col("servers",ui.Box { w:.Fixed(std.num.min(670.0,width-32.0)),h:.Fixed(std.num.min(height-48.0,570.0)),gap:14.0,style:panel }) { mut v =>
             v.row("heading",ui.Box { align:.Center,gap:10.0 }) { mut v =>
-                if p.view != "list" { kit.toolbar_button(mut v,"back","←",false,.Back) }
+                if p.view != "list" {
+                    kit.toolbar_button(mut v,"back","←",false,.Back)
+                    icon_hint(mut v,"back","Back")
+                }
                 let title = if p.view == "list" { "MCP servers" } else if p.view == "new" { "Add MCP server" }
                     else if p.view == "apps" { "Choose an app" } else if p.view == "restrict" { "Select apps for ${p.form.name}" } else { p.form.name.clone() }
                 v.text_box("title",title,.Fill,.Hug,kit.font(mut v,20.0,kit.INK,true))
                 if p.view == "list" && p.form.op.is_empty() { kit.toolbar_button(mut v,"add","+  Add server",true,.Mcp("new","")) }
                 kit.toolbar_button(mut v,"close","×",false,.Mcp("close",""))
+                icon_hint(mut v,"close","Close")
             }
             if !p.notice.is_empty() {
                 v.text_box("notice",p.notice,.Fill,.Hug,kit.font(mut v,13.0,if p.error { kit.AMBER } else { kit.MINT },true))

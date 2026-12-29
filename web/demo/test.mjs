@@ -19,7 +19,8 @@ test('the shared canvas opens every example and retains edits across gallery nav
     'visible glass panels include the last canvas row')
   const find=text=>frame.runs.find(run=>run.text===text)
   function click(text){
-    const run=find(text)
+    const rect=(frame.controls.find(c=>c.overlay && c.name===text) ?? frame.controls.find(c=>c.name===text))?.rect
+    const run=rect ? {x:rect[0],y:rect[1],w:rect[2],h:rect[3]} : find(text)
     assert.ok(run,`Missing ${text}`)
     for(const kind of [EV.move,EV.down,EV.up,0]){
       frame=w.step(time+=32,kind,0,Math.round((run.x+run.w/2)*16),Math.round((run.y+run.h/2)*16))
@@ -70,11 +71,16 @@ test('the shared canvas opens every example and retains edits across gallery nav
   await run(request)
   assert.ok(find('●   Profile confirmed'))
   click('←  Canvas')
-  const zoom=()=>frame.runs.find(run=>/^\d+%$/.test(run.text)).text
+  const zoom=()=>frame.controls.find(c=>c.rect[1]<52 && c.rect[3]<=32 && /^\d+%$/.test(c.name)).name
   const initial=zoom()
-  click('+')
+  click(zoom())
+  click('Zoom in')
   const enlarged=zoom()
   assert.notEqual(initial,enlarged)
+  click('Zoom out')
+  assert.equal(zoom(),initial)
+  click('Zoom in')
+  assert.equal(zoom(),enlarged)
   frame=w.step(time+=32,EV.resize,0,1080*16,790*16)
   assert.equal(zoom(),enlarged)
   frame=w.step(time+=32,EV.resize,0,1040*16,760*16)
@@ -104,11 +110,16 @@ test('the shared canvas opens every example and retains edits across gallery nav
   click('←  Canvas')
   assert.equal(zoom(),enlarged)
   assert.ok(find('Accounts CRM'))
-  for(let i=0;i<9;i++) click('+')
+  for(let i=0;i<9;i++) click('Zoom in')
   assert.ok(parseInt(zoom())>280)
   frame=w.step(time+=32,EV.resize,0,390*16,844*16)
   assert.ok(parseInt(zoom())>280)
-  click('Fit')
+  click(zoom())
+  assert.ok(find('Zoom in') && find('Zoom out'))
+  click('Actual size')
+  assert.equal(zoom(),'100%')
+  click(zoom())
+  click('Fit to canvas')
   for(const {title} of widgets) assert.ok(find(title),`Missing narrow preview: ${title}`)
   click('Settings')
   click('General')
@@ -158,21 +169,24 @@ test('group controls move a constellation together and detach its members',async
   w.scene(':'+JSON.stringify({title:'Workspace',widgets}),false)
   let time=1,frame=w.step(time)
   function gesture(label,dx=0,dy=0){
-    const run=frame.runs.find(r=>r.text===label)
+    const rect=frame.controls.find(c=>c.name===label)?.rect
+    const run=rect ? {x:rect[0],y:rect[1],w:rect[2],h:rect[3]} : frame.runs.find(r=>r.text===label)
     assert.ok(run,`Missing ${label}: ${frame.runs.map(r=>r.text).join(' ')}`)
     const x=run.x+run.w/2,y=run.y+run.h/2
     for(const [kind,a,b] of [[EV.move,x,y],[EV.down,x,y],[EV.move,x+dx,y+dy],[EV.up,x+dx,y+dy],[0,0,0]]){
       frame=w.step(time+=32,kind,0,Math.round(a*16),Math.round(b*16))
     }
   }
-  gesture('Group')
+  gesture('Canvas options')
+  gesture('Group apps')
   gesture('Alpha')
   gesture('Beta')
   gesture('Group (2)')
   assert.deepEqual(frame.snapshot.layout.map(w=>w.group),['Group 1','Group 1',''])
   gesture('Beta',40,70)
   assert.deepEqual(frame.snapshot.layout.map(w=>w.position),[[-280,-30,.5],[40,-30,.5],[320,-100,.5]])
-  gesture('Group')
+  gesture('Canvas options')
+  gesture('Group apps')
   gesture('Alpha')
   gesture('Ungroup')
   assert.deepEqual(frame.snapshot.layout.map(w=>w.group),['','',''])

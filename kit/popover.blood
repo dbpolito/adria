@@ -113,6 +113,14 @@ pub fn select_option<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:b
     }
 }
 
+pub fn show_hint(t:Theme,p:Popover,width:f32,height:f32,mut v:ui.View<Msg>) {
+    let .Some(anchor)=p.anchor else { return }
+    let size=v.measure_text(p.node.text,ui.Font.sized(13.0,0))*1.2+24.0
+    anchored_panel("hint",t,anchor,width,height,size,34.0,8.0,0.0,.None,.None,true,mut v) { mut v,_ =>
+        v.text_box("tip",p.node.text,.Fill,.Fixed(18.0),font(mut v,13.0,t.text,false))
+    }
+}
+
 pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f32,mut v: ui.View<Msg>,top:bool = true) {
     let n = p.node
     // Declare the search field during the opening focus probe, before the
