@@ -10,7 +10,9 @@ for(const name of [...assets,'connected.js','index.html','Adria-Mark.svg','Adria
     .replace('Examples · Adria','Adria').replace('src="demo.js"','src="connected.js"')
     : name.endsWith('.svg') ? readFileSync(`docs/assets/brand/${name}`)
     : name.endsWith('.png') ? readFileSync(`deploy/${name}`)
-    : readFileSync(name==='connected.js'?'web/connected.js':`docs/assets/live/${name}`)
+    : name==='connected.js' ? readFileSync('web/connected.js','utf8')
+      .replace('/* Kit host styles */',()=>readFileSync('kit/host.css','utf8'))
+    : readFileSync(`docs/assets/live/${name}`)
   const data=gzipSync(source,{level:9})
   header+=`if(len==${name.length+1} && !memcmp(path,"/${name}",len)) {
     static const uint8_t bytes[]={

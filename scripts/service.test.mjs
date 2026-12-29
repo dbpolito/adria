@@ -261,7 +261,22 @@ test('embedded web client opens a paired workspace', {skip:!process.env.ADRIA_CH
   assert.equal((await (await action).json()).connected.widgets[0].state.count,1)
   assert.equal((await (await synced).json()).connected.widgets[0].state.count,1)
   await page.click('#server')
+  await page.waitForFunction(()=>document.body.style.getPropertyValue('--kit-primary'))
+  assert.ok(await page.locator('dialog').evaluate(el=>{
+    const style=getComputedStyle(el)
+    return parseFloat(style.borderRadius)===parseFloat(style.getPropertyValue('--kit-panel-radius')) &&
+      style.backgroundColor!=='rgba(0, 0, 0, 0)'
+  }))
+  await page.setViewportSize({width:375,height:610})
+  assert.ok(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth))
+  await page.setViewportSize({width:1080,height:790})
   assert.equal(await page.getByText('Pair',{exact:true}).count(),1)
+  await page.getByText('Pair',{exact:true}).click()
+  const pairing=page.getByRole('dialog',{name:/One-time link/})
+  await pairing.waitFor()
+  assert.ok((await pairing.locator('input').inputValue()).startsWith(link.origin+'/#'))
+  await page.keyboard.press('Escape')
+  await pairing.waitFor({state:'detached'})
   await page.getByText('Jobs',{exact:true}).click()
   await page.getByText('Pause',{exact:true}).click()
   await page.getByText('Resume',{exact:true}).waitFor()

@@ -19,6 +19,12 @@ web:
 	node web/embed.mjs
 	$(MAKE) rebuild
 
+ifneq ($(wildcard .adria-build/web.h),)
+.adria-build/web.h: web/embed.mjs web/connected.js kit/host.css web/demo/index.html docs/assets/live/surface.wasm
+	node web/embed.mjs
+adria: .adria-build/web.h
+endif
+
 rebuild: all
 
 deps: .adria-build/runtime/worker/main.blood

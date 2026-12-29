@@ -91,13 +91,21 @@ async function commit(change){
     refresh().catch(e=>notice(e.message))
   }
 }
+let kitSignature
 function update(frame){
+  if(frame.kit){
+    const signature=JSON.stringify(frame.kit)
+    if(kitSignature!==signature){
+      for(const [key,value] of Object.entries(frame.kit)) document.body.style.setProperty('--kit-'+key,value)
+      kitSignature=signature
+    }
+  }
   const {copySource,corner,groupHandle,panel,light}=frame
   document.body.classList.toggle('light',!!light)
   document.querySelector('#loading')?.remove()
   if(panel==='attachment') chooseAttachment(name=>load('+'+name,false))
   surface.style.cursor=corner?'nwse-resize':groupHandle?'grab':''
-  if(copySource) navigator.clipboard.writeText(copySource).catch(()=>prompt('Copy source',copySource))
+  if(copySource) navigator.clipboard.writeText(copySource).catch(()=>hostField('Copy source',copySource,true))
   if(selected!==frame.selected){ selected=frame.selected; schedule() }
   if(pending){ deferred=frame; return }
   changes(frame)
@@ -128,38 +136,62 @@ function changes(frame){
   }
 }
 
+// Use a separate trusted dialog for pairing links and access changes. Closing
+// the dialog (including Escape) must never submit an access change.
+function hostField(title,value,readOnly=false){
+  const dialog=document.createElement('dialog')
+  dialog.className='kit-panel'
+  dialog.setAttribute('aria-label',title)
+  const form=document.createElement('form')
+  form.method='dialog'
+  const label=document.createElement('label')
+  label.textContent=title
+  const input=document.createElement('input')
+  input.value=value
+  input.readOnly=readOnly
+  input.setAttribute('aria-label',title)
+  label.append(input)
+  const close=document.createElement('button')
+  close.type='button'
+  close.textContent=readOnly?'Close':'Cancel'
+  close.onclick=()=>dialog.close()
+  form.append(label,close)
+  if(!readOnly){
+    const save=document.createElement('button')
+    save.className='primary'
+    save.value='save'
+    save.textContent='Save selection'
+    form.append(save)
+  }
+  dialog.append(form)
+  document.body.append(dialog)
+  return new Promise(resolve=>{
+    dialog.onclose=()=>{
+      dialog.remove()
+      resolve(dialog.returnValue==='save'?input.value:null)
+    }
+    dialog.showModal()
+    input.select()
+  })
+}
+
 // Keep workspace administration outside the application sandbox.
 function controls(){
   const style=document.createElement('style')
-  style.textContent=`
+  style.textContent=`/* Kit host styles */
     #server {position:fixed;bottom:14px;right:14px}
-    #server,dialog button,dialog input,dialog select {color:inherit;background:#21243a;border:1px solid #464861;border-radius:9px;padding:9px 12px;font:inherit}
-    #server,dialog button {cursor:pointer}
-    dialog {color:#ececfa;background:#111424;border:1px solid #383953;border-radius:16px;width:min(510px,85vw);padding:20px}
-    dialog::backdrop {background:#03040b88}
-    dialog nav,dialog form,dialog section {display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
-    dialog input {flex:1;min-width:100px}
-    dialog p {white-space:pre-wrap;overflow-wrap:anywhere}
-    dialog article {max-height:48vh;overflow:auto}
-    dialog .user-message {margin-left:12%;background:#353051;padding:10px 14px;border-radius:12px}
-    dialog details {background:#39242c;padding:10px;border-radius:8px;margin:8px 0}
-    dialog summary {color:#ffa5af;cursor:pointer}
-    dialog .activity,dialog .call {background:transparent;padding:0;margin:12px 0}
-    dialog .activity>summary {color:#b8b7c1;font-size:13px}
-    dialog .activity .failed {color:#ffa5af}
-    dialog .calls {border-left:2px solid #373741;padding-left:12px;margin-left:5px}
-    dialog .call>summary {color:#ececfa;overflow-wrap:anywhere;font-size:13px}
-    dialog .call p {background:#202127;border:1px solid #353640;border-radius:8px;padding:10px;font:13px/1.5 monospace}
-    dialog select {max-width:100%}
-    dialog button:hover,#server:hover {background:#373451}
     #error {z-index:10;pointer-events:none}`
+  error.classList.add('kit-notice')
   const dialog=document.createElement('dialog')
+  dialog.className='kit-panel'
+  dialog.setAttribute('aria-label','Workspace administration')
   dialog.innerHTML=`<nav></nav><section></section><article></article><p role="status"></p><form></form>`
   const [nav,options,list,status,form]=dialog.children
-  function button(parent,label,run){
+  function button(parent,label,run,primary=false){
     const el=document.createElement('button')
     el.textContent=label
     el.type='button'
+    if(primary) el.className='primary'
     el.onclick=()=>Promise.resolve().then(run).catch(e=>status.textContent=e.message)
     parent.append(el)
     return el
@@ -285,7 +317,7 @@ function controls(){
       }
       if(data.permission){
         line(data.permission)
-        for(const allow of [true,false]) button(list,allow?'Allow once':'Deny',()=>send('session/permission',{allow}))
+        for(const allow of [true,false]) button(list,allow?'Allow once':'Deny',()=>send('session/permission',{allow}),allow)
       }
       if(data.busy) button(options,'Cancel',()=>send('session/cancel',{}))
       list.scrollTop=pinned?list.scrollHeight:top
@@ -294,10 +326,10 @@ function controls(){
       for(const row of data.report.rows){
         line(`${row.name} · ${row.kind} · ${row.access} · ${row.read.length+row.write.length} tools`)
         const ops=row.disabled?['enable']:['connect',row.signed?'logout':'login','scope','disable']
-        for(const op of ops) button(list,op,()=>{
+        for(const op of ops) button(list,op,async()=>{
           const body={op,name:row.name}
           if(op==='scope'){
-            const ids=prompt('Allowed app IDs, comma separated. Use * for all.',row.access==='all'?'*':row.selected.join(','))
+            const ids=await hostField('Allowed app IDs, comma separated. Use * for all.',row.access==='all'?'*':row.selected.join(','))
             if(ids===null) return
             body.access=ids==='*'?'all':'selected'
             body.selected=ids==='*'?[]:ids.split(',').map(id=>id.trim()).filter(Boolean)
@@ -314,12 +346,13 @@ function controls(){
   }
   async function open(name){
     follow=true
+    for(const el of nav.querySelectorAll('[data-tab]')) el.setAttribute('aria-pressed',String(el.dataset.tab===name))
     if(!dialog.open) dialog.showModal()
     form.replaceChildren()
     if(name==='session' || name==='connections'){
       const agent=name==='session'
-      form.innerHTML=agent?'<input required placeholder="Message the agent"><button>Send</button>':
-        '<input required placeholder="Server name"><input required type="url" placeholder="MCP URL"><button>Add</button>'
+      form.innerHTML=agent?'<input required placeholder="Message the agent"><button class="primary">Send</button>':
+        '<input required placeholder="Server name"><input required type="url" placeholder="MCP URL"><button class="primary">Add</button>'
       form.onsubmit=async event=>{
         event.preventDefault()
         try{
@@ -342,13 +375,15 @@ function controls(){
     }
     return show(name)
   }
-  for(const [label,name] of [['Genesis','session'],['MCP','connections'],['Jobs','jobs']]) button(nav,label,()=>open(name))
+  for(const [label,name] of [['Genesis','session'],['MCP','connections'],['Jobs','jobs']]) button(nav,label,()=>open(name)).dataset.tab=name
   button(nav,'Pair',async()=>{
     const {code}=await api('pairing',{})
-    prompt('One-time link for a trusted device (valid for five minutes)',`${location.origin}/#${code}`)
+    await hostField('One-time link for a trusted device (valid for five minutes)',`${location.origin}/#${code}`,true)
   })
   button(nav,'Close',()=>dialog.close())
-  button(document.body,'Server',()=>open('connections')).id='server'
+  const launcher=button(document.body,'Server',()=>open('connections'))
+  launcher.id='server'
+  launcher.className='kit-launcher'
   document.head.append(style)
   document.body.append(dialog)
 }
