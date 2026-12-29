@@ -393,14 +393,6 @@ priv fn theme_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
 }
 
 priv fn ask_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
-    // The launcher's smaller radius would peek through the rounded corner
-    // of the panel. Reserve its slot without painting a second glass rim.
-    if chat_visible(s) && s.ai.picker!="apps" && !s.inspect && !(std.os.target() is .Wasm) {
-        let side=kit.control_height("md")
-        v.rect("reserved",ui.Box { w:.Fixed(side),h:.Fixed(side) })
-        v.decorative()
-        return
-    }
     if s.busy && s.stage is .GenerateBoard {
         kit.nav_action(mut v,t,"stop","Stop   Esc",.Back)
     } else if !s.inspect && !(std.os.target() is .Wasm) {
@@ -588,12 +580,14 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     let shade = v.style(ui.Style { overlay:true })
     let inset=8.0f32
     let panel_width=std.num.min(460.0,width-2.0*inset)
-    let rect=ui.Rect.new(width-panel_width-inset,inset,panel_width,v.height()-2.0*inset)
+    // The live blur samples the canvas, not other controls on the overlay.
+    let top=s.header_height+1.0+inset
+    let rect=ui.Rect.new(width-panel_width-inset,top,panel_width,std.num.max(1.0,v.height()-top-inset))
     v.rect("scrim",ui.Box { w:.Fill,h:.Fill,style:v.style(ui.Style { overlay:true,blocks_input:false,bg:.Some(ui.Color.from_rgb(0x030413,if s.light { 0.16 } else { 0.34 })) }) })
     let t=workspace_theme(s)
     let material=kit.frosted_card(mut v,t,"chat-material",rect,s.wallpaper,s.quad_frost)
     let optical=!s.wallpaper.is_none()
-    v.row("shade", ui.Box { style: shade, h: .Fill,pad:ui.Insets { right:inset,top:inset,bottom:inset } }) { mut v =>
+    v.row("shade", ui.Box { style: shade, h: .Fill,align:.End,pad:ui.Insets { right:inset,bottom:inset } }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
         // Keep the dismiss target beside the panel so clicks on its empty
@@ -606,7 +600,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         let panel = v.style(ui.Style { overlay:true, blocks_input:false,
             pad: ui.Insets.all(20.0),
             ..material })
-        kit.card_frame(mut v,"palette", ui.Box { w: .Fixed(panel_width), h:.Fill,gap:12.0, style: panel },false) { mut v =>
+        kit.card_frame(mut v,"palette", ui.Box { w: .Fixed(panel_width), h:.Fixed(rect.h),gap:12.0, style: panel },false) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 if width>=440.0 { brand_mark(mut v,s.bloody) }
                 v.text("title","Genesis",kit.font(mut v,19.0,t.text,true))

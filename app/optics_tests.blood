@@ -138,15 +138,14 @@ test "Genesis clips the shared glass texture to its card without scaling the wal
         let card=root.child("chat-material").child("card")
         let .Some(rect)=scene.rect_of(card) else { assert false; return }
         assert scene.rect_of(root.child("shade").child("palette"))==.Some(rect)
-        assert rect.y==8.0 && rect.x+rect.w==width-8.0 && rect.h==774.0
+        assert rect.y==s.header_height+9.0 && rect.x+rect.w==width-8.0 && rect.y+rect.h==782.0
         assert scene.rect_of(card.child("origin").child("paper"))==.Some(ui.Rect.new(0.0,0.0,width,790.0))
         let visible=for p in scene.surfaces() { if p.visible && p.rect==rect && p.slot_id%8==1 { break true } } else { false }
         assert visible
         let panel=root.child("shade").child("palette")
         let head=root.child("hud").child("head")
-        assert scene.rect_of(head.child("ask")).is_none()
-        let .Some(slot_rect)=scene.rect_of(head.child("reserved")) else { assert false; return }
-        for p in scene.surfaces() { assert p.rect!=slot_rect }
+        let .Some(slot_rect)=scene.rect_of(head.child("ask")) else { assert false; return }
+        assert slot_rect.y+slot_rect.h<rect.y
         let actions=panel.child("actions")
         let send=actions.child("send")
         for id in [send,actions.child("access"),panel.child("prompt"),panel.child("heading").child("agent")] {
