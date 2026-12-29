@@ -51,6 +51,13 @@ worker_sources += package-lock.json $(wildcard tools/*.js tools/*.json) scripts/
 worker_sources += scripts/guide.mjs scripts/helpers.mjs scripts/catalog.mjs scripts/modifier-help.js scripts/page-source.mjs scripts/recipes.md
 ifeq ($(shell uname -s),Darwin)
 app_sources += .adria-build/icon.h
+# The app embeds Metal source as bytes. Compile it separately so a shader
+# error fails tests even on a macOS runner without a GPU.
+.PHONY: test-metal
+test: test-metal
+test-metal:
+	xcrun -sdk macosx metal -x metal -c glass/mac/glass.metal.inc -o /dev/null
+
 adria: .adria-build/icon.h
 .adria-build/icon.h: deploy/adria-1024.png
 	mkdir -p .adria-build

@@ -121,7 +121,6 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
                 body=mix(body,mix(c.key,c.accent,side),.055*shoulder*exp(-depth/4.));
             }
             float edge=(.08+.18*key)*bevel+(panel?.17:.08)*shoulder*exp(-depth/(panel?36.:9.));
-            body=mix(body,hue,exp(-depth/4.)*(.23+.11*local.y)+.09*shoulder*exp(-depth/18.));
             body=mix(body,float3(1.),saturate(edge*.48+(.55+.32*key)*line));
         }
         if(type==6) body=mix(rgb,body,.58);
