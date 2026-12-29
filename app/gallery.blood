@@ -33,6 +33,8 @@ priv fn switch_gallery(mut s:State,mut other:Option<State>) -> bool {
     s.open_gallery = false
     next.light = s.light
     next.bloody=s.bloody
+    next.inbox=std.mem.replace(mut s.inbox,[])
+    next.notice_id=s.notice_id
     next.accent = s.accent.clone()
     apply_theme(mut next)
     next.header_height = s.header_height

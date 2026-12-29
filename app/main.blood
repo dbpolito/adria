@@ -95,6 +95,8 @@ priv struct State {
     job_log: Vec<str> = []
     app_query: str = ""
     data_notice: str = ""
+    inbox:Vec<Notice>=[]
+    notice_id:u64=0
     next_alert: u64 = 0
     tool_catalog: str = ""
     executable: str = ""
@@ -288,7 +290,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
     if !s.popovers.is_empty() && !(msg is .ClosePopover) && !(msg is .Back) {
         let kind = s.popovers[s.popovers.len()-1].node.kind
         let menu_event = kind == "dropdown" && (msg is .HoverPopover || msg is .HoverAction || msg is .LeaveHover || msg is .OpenPopover)
-        if kit.one_of(kind,["select","dropdown"]) && !menu_event && !(msg is .PickItem) && !(msg is .SearchSelect) && !(msg is .FocusItem) { return move cmds }
+        if kit.one_of(kind,["select","dropdown","inbox"]) && !menu_event && !(msg is .PickItem) && !(msg is .SearchSelect) && !(msg is .FocusItem) { return move cmds }
         if kit.is_date_picker(kind) && !(msg is .Picker) { return move cmds }
         if msg is .CloseLayer { return move cmds }
     }
@@ -388,6 +390,16 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .ClosePopover => close_popover(mut s,mut cmds)
         .FocusItem(id) => { cmds.focus(id) }
         .PickItem(index) => {
+            if !s.popovers.is_empty() && inbox_panel(s.popovers[s.popovers.len()-1]) {
+                if index==0 {
+                    for item in mut s.inbox { item.read=true }
+                } else {
+                    for item in mut s.inbox {
+                        if item.id==index { item.read=!item.read; break }
+                    }
+                }
+                return move cmds
+            }
             if !s.popovers.is_empty() && canvas_select(s.popovers[s.popovers.len()-1]) {
                 let n=s.popovers[s.popovers.len()-1].node
                 let zoom=n.kind=="dropdown"

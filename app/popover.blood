@@ -13,9 +13,21 @@ priv fn icon_hint(mut v:ui.View<Msg>,key:str,label:str) {
     }
 }
 
-priv fn workspace_icon(mut v:ui.View<Msg>,t:kit.Theme,key:str,name:str,label:str,active:bool,move action:Msg) {
-    kit.icon_action(mut v,t,key,name,label,active,move action)
-    icon_hint(mut v,key,label)
+priv fn menu_open(s:State,id:ui.Id) -> bool {
+    !s.popovers.is_empty() && s.popovers[s.popovers.len()-1].trigger==id
+}
+
+priv fn workspace_icon(mut v:ui.View<Msg>,s:State,t:kit.Theme,key:str,name:str,label:str,active:bool,move action:Msg,badge:u64=0) {
+    let id=v.scope_id().child(key)
+    let hover=s.hint is .Some(p) && p.trigger==id
+    kit.icon_action(mut v,t,key,name,label,active || menu_open(s,id),move action,hover,badge)
+    icon_hint(mut v,key,if badge==0 { label.clone() } else { "$label: $badge" })
+}
+
+priv fn inbox_panel(p:kit.Popover) -> bool {
+    let root=ui.key("root")
+    p.trigger==root.child("detail").child("nav").child("notifications") ||
+        p.trigger==root.child("hud").child("head").child("notifications")
 }
 
 priv fn theme_select(p:kit.Popover) -> bool {
@@ -47,7 +59,11 @@ priv fn popover_id(preview: bool,depth: u64) -> ui.Id {
 priv fn close_popover(mut s: State,mut cmds: ui.Cmds<Msg>) {
     if !s.popovers.is_empty() {
         let top = s.popovers[s.popovers.len()-1]
-        if !top.transient { cmds.focus(top.trigger) }
+        // Restoring focus paints a pressed-looking highlight even after an
+        // outside click. Toolbar buttons derive their tint from the open menu.
+        if !top.transient && !theme_select(top) && !canvas_select(top) && !inbox_panel(top) {
+            cmds.focus(top.trigger)
+        }
         let _ = s.popovers.pop() catch { std.NotFound {} => return }
     }
 }

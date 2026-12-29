@@ -122,6 +122,17 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
 
 @export("load_scene")
 pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
+    // A server notification updates only this client's transient UI.
+    if bytes.len>1 && bytes[0]==126 {
+        let message=std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
+        let p=std.hot.box_take<Preview>(id)
+        if p.connected {
+            show_toast(mut p.app,kit.toast(message))
+            p.surface.win.invalidate()
+        }
+        std.hot.box_put(id,move p)
+        return 1
+    }
     // A card dialog belongs to the requesting view, never the shared scene.
     if bytes.len>1 && bytes[0]==33 {
         let p=std.hot.box_take<Preview>(id)

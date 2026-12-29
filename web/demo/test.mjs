@@ -160,6 +160,35 @@ test('one theme button opens an anchored select on the canvas and in an app',asy
   assert.ok(frame.snapshot.light)
 })
 
+test('connected notifications keep their read state across workspace updates',async t=>{
+  const w=await openWindow(readFileSync('site-demo/surface.wasm'),390,790,true)
+  t.after(()=>w.close())
+  const widgets=[{id:'Alpha',title:'Alpha',position:[0,0,0.5],preview:{text:'Alpha'},detail:{text:'Alpha'}}]
+  const scene=':'+JSON.stringify({title:'Workspace',widgets})
+  w.scene(scene,false)
+  let time=1,frame=w.step(time)
+  function click(name){
+    const button=frame.controls.find(c=>c.name===name)
+    assert.ok(button,`Missing ${name}: ${frame.controls.map(c=>c.name)}`)
+    const [x,y,width,height]=button.rect
+    for(const kind of [EV.move,EV.down,EV.up,0])
+      frame=w.step(time+=32,kind,0,Math.round((x+width/2)*16),Math.round((y+height/2)*16))
+  }
+  w.scene('~Alpha: Saved',false)
+  frame=w.step(time+=32)
+  click('Notifications · Unread: 1')
+  click('Mark read')
+  click('Mark unread')
+  click('Mark all read')
+  for(const kind of [EV.move,EV.down,EV.up,0])
+    frame=w.step(time+=32,kind,0,100*16,500*16)
+  assert.ok(!frame.controls.some(c=>c.name==='Mark unread'))
+  w.scene(scene,false)
+  frame=w.step(time+=32)
+  click('Notifications')
+  assert.ok(frame.controls.some(c=>c.name==='Mark unread'))
+})
+
 test('group controls move a constellation together and detach its members',async t=>{
   const w=await openWindow(readFileSync('site-demo/surface.wasm'),1080,790,true)
   t.after(()=>w.close())

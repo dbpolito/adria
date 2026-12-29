@@ -58,7 +58,7 @@ async function events(){
           const line=entry.split('\n').find(value=>value.startsWith('data: '))
           if(!line) continue
           const {revision,notice:message}=JSON.parse(line.slice(6))
-          if(message) notice(message)
+          if(message) load('~'+message,false)
           latest=Math.max(latest,revision)
           await refresh()
         }

@@ -290,9 +290,10 @@ priv fn zoom_controls(s:State,t:kit.Theme,tight:bool,mut v:ui.View<Msg>) {
     for item in canvas_menu(s,true) {
         choices.push(kit.button(item.0).icon("lucide:${item.1}"))
     }
+    let trigger=v.scope_id().child("zoom").child("buttons").index(0).child("n1")
     let group=kit.buttons([
         kit.icon_button("lucide:minus",kit.Action { kind:"out" }).label("Zoom out").on_hover(kit.Action { name:"Zoom out" }),
-        kit.dropdown(label,move choices),
+        kit.dropdown(label,move choices).variant(if menu_open(s,trigger) { "filled" } else { "outline" }),
         kit.icon_button("lucide:plus",kit.Action { kind:"in" }).label("Zoom in").on_hover(kit.Action { name:"Zoom in" })
     ])
     let widget=kit.mount(move group,[],t)
@@ -333,22 +334,18 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 return
             }
             if s.toolkit && s.alternate.is_some() {
-                if small { workspace_icon(mut v,t,"return","arrow-left","Return to canvas",false,.Toolkit) }
+                if small { workspace_icon(mut v,s,t,"return","arrow-left","Return to canvas",false,.Toolkit) }
                 else { kit.nav_action(mut v,t,"return","←  Canvas",.Toolkit) }
             }
             if !s.busy {
-                workspace_icon(mut v,t,"find","search","Find app",false,.FindApps)
+                workspace_icon(mut v,s,t,"find","search","Find app",s.palette && s.ai.picker=="apps",.FindApps)
             }
             zoom_controls(s,t,small,mut v)
             theme_button(s,t,mut v)
+            bell_button(s,t,mut v)
             let trigger=v.scope_id().child("more")
-            workspace_icon(mut v,t,"more","ellipsis","Canvas options",false,.CanvasMenu(trigger))
-            if s.busy && s.stage is .GenerateBoard {
-                kit.nav_action(mut v,t,"stop","Stop   Esc",.Back)
-            } else if !(std.os.target() is .Wasm) {
-                let key=if std.os.macos() { "⌘K" } else { "Ctrl+K" }
-                kit.nav_action(mut v,t,"ask",if compact { "Ask AI" } else { "Ask AI   $key" },.Palette)
-            }
+            workspace_icon(mut v,s,t,"more","ellipsis","Canvas options",false,.CanvasMenu(trigger))
+            ask_button(s,t,mut v)
         }
         if s.grouping.open {
             v.col("group-panel",ui.Box { w:.Hug,style:v.style(kit.surface(t,12.0)),gap:6.0,pad:ui.Insets.all(10.0) }) { mut v =>
@@ -409,7 +406,23 @@ priv fn theme_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
     let icon=icons[i].clone()
     for name in mut icons { name="lucide:$name" }
     let node=kit.select("appearance",move names).icons(move icons).searchable(false)
-    workspace_icon(mut v,t,"appearance",icon,label,false,.WorkspaceMenu(trigger,move node))
+    workspace_icon(mut v,s,t,"appearance",icon,label,false,.WorkspaceMenu(trigger,move node))
+}
+
+priv fn ask_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
+    if s.busy && s.stage is .GenerateBoard {
+        kit.nav_action(mut v,t,"stop","Stop   Esc",.Back)
+    } else if !s.inspect && !(std.os.target() is .Wasm) {
+        let key=if std.os.macos() { "⌘K" } else { "Ctrl+K" }
+        workspace_icon(mut v,s,t,"ask","sparkles","Ask AI   $key",s.palette && s.ai.picker.is_empty(),.Palette)
+    }
+}
+
+priv fn bell_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
+    let trigger=v.scope_id().child("notifications")
+    let count=unread_count(s)
+    let label=if count==0 { "Notifications" } else { "Notifications · Unread" }
+    workspace_icon(mut v,s,t,"notifications","bell",label,false,.WorkspaceMenu(trigger,kit.Node { kind:"inbox" }),count)
 }
 
 priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
@@ -429,7 +442,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
         let left = std.num.max(16.0,s.titlebar_left)
         let compact = width - left < 450.0
         let chrome=v.style(ui.Style { bg:.Some(ui.Color.from_rgb(t.surface,0.62)) })
-        v.row("nav", ui.Box { style:chrome,h:.Fixed(s.header_height),pad:ui.Insets { left,right:16.0 },align: .Center, gap: 10.0 }) { mut v =>
+        v.row("nav", ui.Box { style:chrome,h:.Fixed(s.header_height),pad:ui.Insets { left,right:if compact { 6.0 } else { 16.0 } },align: .Center, gap:if compact { 2.0 } else { 8.0 } }) { mut v =>
             if width>=900.0 && !s.inspect && s.gallery.is_empty() {
                 brand_mark(mut v,s.bloody)
                 v.text("name","Adria",kit.font(mut v,17.0,t.text,true))
@@ -448,9 +461,10 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                 } else { v.space() }
             }
             if width>=900.0 && !s.inspect && s.gallery.is_empty() && !s.busy {
-                workspace_icon(mut v,t,"find","search","Find app",false,.FindApps)
+                workspace_icon(mut v,s,t,"find","search","Find app",s.palette && s.ai.picker=="apps",.FindApps)
             }
             theme_button(s,t,mut v)
+            bell_button(s,t,mut v)
             if !s.inspect && !w.program.is_empty() {
                 kit.nav_action(mut v,t,"code","‹ ›",.Inspect)
                 icon_hint(mut v,"code","Inspect app")
@@ -462,12 +476,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                 }
                 kit.nav_action(mut v,t,"remix","Remix",.Remix)
             }
-            if s.busy && s.stage is .GenerateBoard {
-                kit.nav_action(mut v,t,"stop","Stop   Esc",.Back)
-            } else if !s.inspect && !(std.os.target() is .Wasm) {
-                let key = if std.os.macos() { "⌘K" } else { "Ctrl+K" }
-                kit.nav_action(mut v,t,"ask",if compact { key } else { "Ask AI   $key" },.Palette)
-            }
+            ask_button(s,t,mut v)
         }
         v.rect("rule",ui.Box { h:.Fixed(1.0),style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
         v.col("page", ui.Box { h:.Fill,pad:ui.Insets.xy(margin,24.0) }) { mut v =>

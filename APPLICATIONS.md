@@ -97,6 +97,11 @@ export const defaults = {"done":false}
 
 Messages are single-line strings up to 180 characters including `: ` between
 title and body. Adria shows the last message when the action succeeds.
+The workspace bell keeps the latest 50 messages and toasts for this
+session. Opening the panel leaves unread messages unchanged. Use **Mark read**,
+**Mark unread** or **Mark all read**. History and read status stay local
+to the window and disappear when it closes or reloads.
+
 Rendering a page cannot trigger a notification. Browser previews show
 in-app messages only. The desktop adds the app ID and can send the text
 to the operating system when **MCP → Desktop alerts** is on. Avoid sensitive

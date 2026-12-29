@@ -1,6 +1,28 @@
 namespace adria
 
+priv struct Notice {
+    id:u64
+    message:str
+    read:bool=false
+}
+
+// Keep only display text. Toast actions and undo handlers belong to the
+// originating page and must never run against a different app.
+priv fn remember_notice(mut s:State,message:str) {
+    if message.trim().is_empty() || s.preview { return }
+    if s.inbox.len()>=50 { let _=s.inbox.remove(0) ?? return }
+    s.notice_id+=1
+    s.inbox.push(Notice { id:s.notice_id,message:message.clone() })
+}
+
+priv fn unread_count(s:State) -> u64 {
+    let count=0u64
+    for item in s.inbox { if !item.read { count+=1 } }
+    count
+}
+
 priv fn show_toast(mut s:State,move toast:kit.Action) {
+    remember_notice(mut s,toast.name)
     if s.toasts.len()>=3 { let _=s.toasts.remove(0) ?? kit.Action {} }
     s.toasts.push(move toast)
 }
@@ -87,6 +109,8 @@ priv fn component_action(mut s: State, i: u64, a: kit.Action, mut cmds: ui.Cmds<
     }
     if a.kind == "notify" {
         s.feedback = kit.bound(a.name,s.board.widgets[i].state)
+        let message=s.feedback.clone()
+        remember_notice(mut s,message)
         return
     }
     if a.kind == "toast" {

@@ -182,7 +182,9 @@ Connected apps can refresh while you work elsewhere in the workspace.
 Use `{every:60, background:true, notify:true}` on a `query`, or set
 `{cron:"0 9 * * 1-5", notify:true}` for weekday mornings at 09:00 UTC.
 Use [`notify("Saved")`](APPLICATIONS.md#notifications) in a handler or
-query loader to show a custom message. Open **⋯ → MCP servers** to pause background
+query loader to show a custom message. The bell shows the unread count and
+opens the last 50 notifications in this window. Mark individual messages
+read or unread, or choose **Mark all read**. Open **⋯ → MCP servers** to pause background
 reads or enable desktop alerts for the session. In server mode schedules
 continue after the browser closes, until the server exits.
 

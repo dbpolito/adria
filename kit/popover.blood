@@ -218,7 +218,7 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
     }
 }
 
-priv fn anchored_panel(key:str,t:Theme,anchor:ui.Rect,width:f32,height:f32,preferred:f32,desired:f32,
+pub fn anchored_panel(key:str,t:Theme,anchor:ui.Rect,width:f32,height:f32,preferred:f32,desired:f32,
     pad:f32,gap:f32,search:Option<str>,first:Option<u64>,transient:bool,mut v:ui.View<Msg>,body: |mut ui.View<Msg>,f32| -> ()) {
     let size = std.num.min(preferred,std.num.max(1.0,width - 16.0))
     let x = std.num.clamp(anchor.x,0.0,std.num.max(0.0,width - size - 8.0))

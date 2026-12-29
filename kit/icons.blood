@@ -25,13 +25,28 @@ priv fn icon_point(data:str,index:u64,scale:f32) -> ui.canvas.Pt {
     pt((data.byte(index).to_f32()-41.0)*scale,(data.byte(index+1).to_f32()-41.0)*scale)
 }
 
-pub fn icon_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,name:str,label:str,active:bool,move action:Msg) {
-    let style=v.style(ui.Style { radius:10.0,bg:.Some(ui.Color.from_rgb(t.accent,if active { 0.18 } else { 0.0 })),
-        hover_bg:.Some(ui.Color.from_rgb(t.accent,0.23)),pressed_bg:.Some(ui.Color.from_rgb(t.accent,0.34)) })
+pub fn icon_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,name:str,label:str,active:bool,move action:Msg,hover:bool=false,badge:u64=0) {
+    let style=v.style(ui.Style { radius:10.0,bg:.Some(ui.Color.from_rgb(t.accent,if active { 0.24 } else if hover { 0.13 } else { 0.0 })),
+        pressed_bg:.Some(ui.Color.from_rgb(t.accent,0.30)) })
     v.row(key,ui.Box { w:.Fixed(34.0),h:.Fixed(34.0),style,align:.Center,justify:.Center }) { mut v =>
         v.on_click(move action)
         v.describe_click_label(label)
-        action_glyph(label,lucide("lucide:$name"),18.0,ink(if active { t.accent } else { t.text }),mut v)
+        let data=lucide("lucide:$name")
+        let color=ink(if active { t.accent } else { t.text })
+        if badge==0 { action_glyph(label,data,18.0,color,mut v) }
+        else {
+            v.stack("badged",ui.Box { w:.Fixed(34.0),h:.Fixed(34.0) }) { mut v =>
+                v.row("symbol",ui.Box { h:.Fill,align:.Center,justify:.Center }) { mut v =>
+                    action_glyph("$label:",data,18.0,color,mut v)
+                }
+                v.col("counter",ui.Box { align:.End }) { mut v =>
+                    let pill=v.style(ui.Style { radius:8.0,bg:.Some(ink(0xc72a50)) })
+                    v.row("badge",ui.Box { w:.Fixed(if badge<10 { 15.0 } else { 19.0 }),h:.Fixed(15.0),align:.Center,justify:.Center,style:pill }) { mut v =>
+                        v.text("count","$badge",font(mut v,10.0,0xffffff,true))
+                    }
+                }
+            }
+        }
     }
 }
 

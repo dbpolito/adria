@@ -218,13 +218,32 @@ test "canvas icon hints yield to clicks and stay within a narrow header" {
         scene.input_with(mut s,.Down { x,y },draw,on)
         scene.input_with(mut s,.Up { x,y },draw,on)
         assert s.hint.is_none() && s.popovers.len()==1
+        assert menu_open(s,head.child("more"))
         assert sync_popovers(mut s,scene)
         scene.invalidate()
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let items=root.child("options").child("menu").child("items")
         scene.input_with(mut s,.Activate { id:items.child("choice-0") },draw,on)
         assert s.snap_grid && s.popovers.is_empty()
+        assert !menu_open(s,head.child("more")) && s.hint.is_none()
     }
+}
+
+test "notification history outlives toasts and keeps the latest fifty messages" {
+    let s=State { board:demo_board() }
+    for i in 0..52 { show_toast(mut s,kit.toast("Notice $i")) }
+    assert s.toasts.len()==3 && unread_count(s)==50 && s.inbox[0].message=="Notice 2"
+    focus(mut s,0)
+    assert s.toasts.is_empty() && unread_count(s)==50
+    let id=ui.key("root").child("detail").child("nav").child("notifications")
+    let _=on(mut s,.WorkspaceMenu(id,kit.Node { kind:"inbox" }),ui.Cmds.new<Msg>())
+    let _=on(mut s,.PickItem(52),ui.Cmds.new<Msg>())
+    assert menu_open(s,id) && unread_count(s)==49 && s.inbox[49].read
+    let _=on(mut s,.PickItem(0),ui.Cmds.new<Msg>())
+    assert unread_count(s)==0
+    let _=on(mut s,.PickItem(52),ui.Cmds.new<Msg>())
+    let _=on(mut s,.ClosePopover,ui.Cmds.new<Msg>())
+    assert !menu_open(s,id) && unread_count(s)==1
 }
 
 test "workspace actions stay in the header and leave navigation to the app" {

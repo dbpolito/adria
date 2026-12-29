@@ -189,7 +189,7 @@ priv fn drop_widget(mut s: State,source: u64,x: f32,y: f32) -> bool {
 }
 
 priv fn camera_interactive(s:State) -> bool {
-    s.flight.is_none() && !chat_visible(s) && s.ai.permission.is_empty() && !s.mcp.open
+    s.flight.is_none() && s.popovers.is_empty() && !chat_visible(s) && s.ai.permission.is_empty() && !s.mcp.open
 }
 
 priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
