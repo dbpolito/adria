@@ -561,19 +561,23 @@ priv fn change_summary(text:str,t:kit.Theme,mut v:ui.View<Msg>) {
 priv fn panel_material(s:State,t:kit.Theme,key:str,rect:ui.Rect,mut v:ui.View<Msg>) -> ui.Style {
     let radius=kit.PANEL_RADIUS
     if s.wallpaper.is_none() { return kit.overlay_card(t,radius,s.quad_frost,1.0,0.42) }
-    // Sample the same blurred pane above canvas labels on both native hosts.
-    // Scene frost can be unavailable on the first drawable after opening.
+    // Metal can blur the live base layer. Keep a translucent optical pane
+    // above it for the two-color rim and the first drawable. Linux blurs
+    // the underlying panes in the compositor before drawing sharp labels.
     let layer=v.style(ui.Style { overlay:true,blocks_input:false })
     v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:rect.x,top:rect.y },style:layer }) { mut v =>
-        let clip=v.style(ui.Style { radius,clip_children:true,blocks_input:false })
-        kit.card_frame(mut v,"card",ui.Box { w:.Fixed(rect.w),h:.Fixed(rect.h),align:.End,justify:.End,style:clip },true) { mut v =>
+        let clip=v.style(ui.Style { radius,overlay:true,clip_children:true,blocks_input:false,
+            frost:if s.quad_frost { 1.0 } else { 0.0 } })
+        v.col("card",ui.Box { w:.Fixed(rect.w),h:.Fixed(rect.h),align:.End,justify:.End,style:clip }) { mut v =>
+            kit.glaze(mut v,if s.quad_frost { .Panel } else { .FrostedPanel })
             v.col("origin",ui.Box { w:.Fixed(rect.x+rect.w),h:.Fixed(rect.y+rect.h) }) { mut v =>
-                v.image("paper",ui.Size { w:v.width(),h:v.height() },s.wallpaper)
+                let reflection=v.style(ui.Style { opacity:if s.quad_frost { 0.46 } else { 1.0 } })
+                v.image_styled("paper",ui.Size { w:v.width(),h:v.height() },s.wallpaper,reflection)
                 v.decorative()
             }
         }
     }
-    ui.Style { radius }
+    ui.Style { radius,bg:.Some(ui.Color.from_rgb(t.surface,if s.quad_frost { 0.22 } else { 0.08 })) }
 }
 
 priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
@@ -581,7 +585,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     let inset=8.0f32
     let panel_width=std.num.min(460.0,width-2.0*inset)
     let rect=ui.Rect.new(width-panel_width-inset,inset,panel_width,v.height()-2.0*inset)
-    v.rect("scrim",ui.Box { w:.Fill,h:.Fill,style:v.style(ui.Style { overlay:true,blocks_input:false,bg:.Some(ui.Color.from_rgb(0x030413,0.54)) }) })
+    v.rect("scrim",ui.Box { w:.Fill,h:.Fill,style:v.style(ui.Style { overlay:true,blocks_input:false,bg:.Some(ui.Color.from_rgb(0x030413,if s.light { 0.16 } else { 0.34 })) }) })
     let t=workspace_theme(s)
     let material=panel_material(s,t,"chat-material",rect,mut v)
     v.row("shade", ui.Box { style: shade, h: .Fill,pad:ui.Insets { right:inset,top:inset,bottom:inset } }) { mut v =>

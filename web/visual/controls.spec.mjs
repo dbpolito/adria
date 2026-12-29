@@ -47,6 +47,33 @@ test('glass follows responsive controls and repaints in light mode',async ({page
   })).toBe(true)
 })
 
+test('notification blur covers the panel and clears on dismissal',async ({page})=>{
+  await page.setViewportSize({width:390,height:790})
+  await page.route('**/panel.html',route=>route.fulfill({contentType:'text/html',body:`
+    <body style="margin:0"><div id="surface" data-height="790">
+      <canvas id="back"></canvas><canvas id="labels"></canvas><div id="access"></div>
+    </div><script type="module">
+      import {start} from './host.js'
+      await start({ready(load){
+        const widgets=[{id:'Alpha',title:'Alpha',position:[0,0,0.5],preview:{text:'Alpha'},detail:{text:'Alpha'}}]
+        load(':'+JSON.stringify({title:'Workspace',widgets}),false)
+        load('~Alpha: Saved',false)
+      }})
+    </script>`}))
+  await page.goto('/assets/live/panel.html')
+  await activate(page,'Notifications · Unread: 1')
+  const frost=page.locator('#surface > div[style*="backdrop-filter"]')
+  await expect(frost).toBeVisible()
+  await expect(frost).toHaveCSS('backdrop-filter','blur(12px)')
+  await expect(frost).toHaveCSS('pointer-events','none')
+  const box=await frost.boundingBox()
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x+box.width).toBeLessThanOrEqual(390)
+  await activate(page,'Mark read')
+  await page.mouse.click(100,500)
+  await expect(frost).toBeHidden()
+})
+
 test('narrow planner keeps filters and the first virtual column usable',async ({page})=>{
   await page.setViewportSize({width:420,height:900})
   await page.goto('/assets/live/preview.html?recipe=planner')

@@ -29,7 +29,7 @@ pub fn has_glass<Msg>(v:ui.View<Msg>) -> bool {
 }
 
 @derive(Copy)
-pub enum Finish { Panel, Neutral, Primary, Field, Active, Inset, LitField }
+pub enum Finish { Panel, Neutral, Primary, Field, Active, Inset, LitField, FrostedPanel }
 
 pub const PANEL_RADIUS:f32=18.0
 
@@ -54,7 +54,9 @@ pub fn overlay_card(t:Theme,radius:f32,frost:bool,blur:f32=0.75,tint:f32=0.72) -
     move panel
 }
 
-priv fn glass_hover() -> ui.Color { ui.Color.from_rgb(0xc4baff,0.065) }
+priv fn glass_hover(t:Theme) -> ui.Color {
+    ui.Color.from_rgb(if t.light { t.accent } else { 0xc4baff },0.045)
+}
 
 // Wallpaper panes sit behind the app. Inside a popover, draw the reflection
 // on the row itself so the opaque panel doesn't hide it.
@@ -65,13 +67,12 @@ pub fn row_finish(t:Theme,hovered:bool,selected:bool,optical:bool=false) -> ui.S
         pressed_bg:.Some(ui.Color.from_rgb(t.accent,0.22))
     }
     if (hovered || selected) && !optical {
-        let tint=ui.Color.mix_srgb(ink(t.paper),ink(t.accent),if selected { 0.25 } else { 0.14 })
-        style.bg=.Some(tint)
+        style.bg=.Some(if selected { ui.Color.from_rgb(t.accent,0.22) } else { glass_hover(t) })
         style.glass=.Surface
         style.glass_rim=.Some(ui.GlassRim { width:1.0,prism:0.08,glow_spread:6.0,glow:0.10,
-            sheen:if selected { 0.96 } else { 0.48 },corner:0.9,wash:0.025 })
+            sheen:if selected { 0.96 } else { 0.32 },corner:0.9,wash:0.025 })
         style.border_w=1.0
-        style.border=.Some(ui.Color.from_rgb(if t.light { t.accent } else { 0xddd6ff },if selected { 0.55 } else { 0.25 }))
+        style.border=.Some(ui.Color.from_rgb(if t.light { t.accent } else { 0xddd6ff },if selected { 0.55 } else { 0.18 }))
     }
     move style
 }
@@ -86,6 +87,7 @@ priv fn row_glass<Msg>(mut v:ui.View<Msg>,hovered:bool,selected:bool) {
 pub fn glaze<Msg>(mut v:ui.View<Msg>,finish:Finish) {
     let node=(v.node_count()-1).to_u32()
     let kind:u32=match finish {
+        .FrostedPanel => 0
         .Panel => 1
         .Neutral => 2
         .Primary => 3

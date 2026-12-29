@@ -348,13 +348,38 @@ describe them in `scripts/modifier-help.js` and keep composed page helpers in
 `scripts/recipes.js`. The recipes guide is generated from `scripts/recipes.md`
 and the matching pages under `examples/`.
 
+## Liquid Glass design system
+
+Choose a material by the component's role. Kit owns the material, interaction
+states and radii. Apps supply content and semantic colors. Use `kit/material.blood`
+and `kit/design.blood` when adding a component so it inherits each appearance.
+
+| Role | Material and behavior |
+| --- | --- |
+| Canvas and page | Use one continuous galaxy. Keep the violet pool at lower left and mint at upper right. Light mixes the same pools into pale paper. Bloody uses its red palette. Keep stars clear of labels and retain fog behind each constellation. |
+| Widget, card, table | `card_frame` applies `.Panel`. Keep the center translucent. Let the renderer draw the thin rim, refraction and shadow once. The upper left catches the key color and the lower right catches the accent. |
+| Field, select, outline button | `.Field` keeps its bevel on hover. Use `glass_hover` for a 4.5% wash. Preserve focus and validation borders. |
+| Button and switch | `.Neutral` for ordinary controls, `.Primary` for the main action and `.Active` for an enabled switch. Keep the action label legible against its fill. |
+| Row or menu item | Use `row_finish` and `row_glass`. Hover uses `.Inset` at 36% strength without a shadow. Selection uses `.LitField` and persists after pointer exit. In overlays, Kit draws the reflection locally. |
+| Ask AI and Notifications | Share `panel_material` and `PANEL_RADIUS` (18 pt). Clip blur to the panel. Background shapes should remain visible while underlying words are unreadable. Keep the panel's own text sharp. |
+
+Metal blurs the base scene and adds a translucent wallpaper reflection.
+Linux blurs the glass panes below the panel before text is drawn. The browser
+blurs the base canvas and inputs under the overlay. Hosts without glass use
+`overlay_card` for legibility.
+
+Review the same canvas, Controls and table in all three themes at narrow and
+wide sizes. Check hover, pointer exit, keyboard focus, selection and open menus.
+Open both panels over text, resize, then dismiss them. Check the first frame
+on Metal and verify that the underlying controls still work after dismissal.
+
 ## Maintaining the docs
 
 Install the Blood toolchain described in [Run Adria](index.md), Clang with WebAssembly support and a compatible `wasm-ld` (tested with LLVM 22 and LLD 23). Set `BLOOD_CC` and `BLOOD_WASM_LD` to explicit executable paths if needed. The first build fetches the pinned packages and PsychoScript source.
 
 `glass/portable.c` implements the Adria Glass wallpaper and pane materials for Linux and the web. Linux renders glass at the window's physical resolution up to 4,194,304 pixels and uses the same renderer for software screenshots. At lower pixel densities it samples the rim four times per pixel. `web/build.mjs` compiles the compositor to WebAssembly and embeds it in `host.js`. A decorative canvas capped at 1600 × 1200 sits behind the WebGPU or Canvas 2D layers. Text and interactive elements retain their normal resolution. The Metal implementation lives in `glass/mac/`.
 
-The browser reserves slots `0x80000000` through `0x80000007` for the backdrop. The low bits carry the same theme as `glass.Settings`: 3 for Dark and 4 for Bloody across the canvas, pages and previews. Light uses Kit without a wallpaper texture. Higher slots identify panes. Keep material numbers in sync with `kit/material.blood` and the surface wire format in `web/surface.txt` when updating Blood.
+The browser reserves slots `0x80000000` through `0x80000007` for the backdrop. The low bits carry the same theme as `glass.Settings`: 3 for Dark, 4 for Bloody and 5 for Light. Higher slots identify panes, with the low three bits indicating the material (0 for a frosted overlay). Keep material numbers in sync with `kit/material.blood` and the surface wire format in `web/surface.txt` when updating Blood.
 
 ```sh
 npm run docs

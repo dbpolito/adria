@@ -9,6 +9,40 @@ test "Linux glass resolves the device scale within its pixel budget" {
     assert w*h<=4194304 && w>1920 && std.f32.abs(w.to_f32()/h.to_f32()-16.0/9.0)<0.002
 }
 
+test "Ask AI and Notifications blur the scene beneath their optical reflection" {
+    let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
+    for frost in [false,true] {
+        for chat in [false,true] {
+            let s=State { board:demo_board(),palette:chat,quad_frost:frost,wallpaper:ui.ImageId.external(slot) }
+            let scene=ui.Scene.new<Msg>(1080.0,790.0)
+            let shell=ui.Window.headless(.Dark)
+            if !chat {
+                let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
+                let bell=ui.key("root").child("hud").child("head").child("notifications")
+                scene.input_with(mut s,.Activate { id:bell },draw,on)
+                assert sync_popovers(mut s,scene)
+                scene.invalidate()
+            }
+            let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
+            let key=if chat { "chat-material" } else { "inbox-material" }
+            let .Some(rect)=scene.rect_of(ui.key("root").child(key).child("card")) else { assert false; return }
+            let blurred=for q in shell.core.fb.quads {
+                let box=std.simd.f32x4.to_array(q.rect)
+                if box[2]==rect.w && box[3]==rect.h && (q.flags & ui.engine.QUAD_FROST)!=0 { break true }
+            } else { false }
+            assert blurred==frost
+            let pane=for p in scene.surfaces() {
+                if p.visible && p.rect==rect && p.slot_id%8==(if frost { 1 } else { 0 }) { break true }
+            } else { false }
+            assert pane
+            let images=shell.core.fb.images
+            assert images.len()>=2
+            let alpha=std.simd.f16x4.to_array(images[images.len()-1].tint)[3].to_f32()
+            if frost { assert alpha>0.4 && alpha<0.5 } else { assert alpha==1.0 }
+        }
+    }
+}
+
 test "Ask AI clips the shared glass texture to its card without scaling the wallpaper" {
     let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
     for width in [390.0f32,1080.0] {

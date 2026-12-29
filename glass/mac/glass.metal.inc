@@ -25,20 +25,12 @@ kernel void backdrop(texture2d<float,access::write> out [[texture(0)]],
     col+=c.accent*(.24*exp(-abs(green-.015)*370.)+.095*exp(-abs(green-.025)*420.));
     col+=c.accent*.10*exp(-4.*length(uv-float2(.88,.88)));
     col*=1.-.55*smoothstep(.31,.52,abs(y-.5));
-    if(s.view.w==5.) {
-        float u=y-.32-.14*sin(5.6*x+1.2), v=y-.84-.09*sin(8.*x-.8);
-        float rose=exp(-3.*length(uv-float2(.14,0.)))+.56*exp(-4.*length(uv-float2(1.,.95)));
-        float blue=exp(-3.*length(uv-float2(.85,.27)));
-        float lilac=exp(-abs(u)*11.)*smoothstep(-.008,.012,u);
-        float cyan=exp(-abs(v)*14.)*smoothstep(-.008,.012,v);
-        float glint=.048*(exp(-abs(u)*90.)+exp(-abs(v)*110.));
-        col=c.base+float3(.066,-.036,-.023)*rose+float3(-.074,-.017,.019)*blue
-            +float3(-.037,-.055,0.)*lilac+float3(-.072,.015,0.)*cyan+glint;
-    } else if(s.view.w>=3.) {
+    if(s.view.w>=3.) {
         float a=.46*exp(-5.*length(uv-float2(0.,.84)))+.14*exp(-5.*length(uv-float2(.43,.22)));
         float b=.62*exp(-7.*length(uv-float2(.96,0.)))+.15*exp(-5.*length(uv-float2(.9,1.)));
         float strength=s.view.w==4.0 ? 0.45 : 1.0;
         col=.85*(c.base+c.key*a+c.accent*b*strength);
+        if(s.view.w==5.) col=mix(mix(c.base,c.key,.69*a),c.accent,.56*b);
     }
     if (s.options.w > .5) {
         float line=abs(fract(dot(uv,s.view.xy)/36.)-.5)*36.;
@@ -68,11 +60,11 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
         float r=max(.1,min(l.material.x,min(halfSize.x,halfSize.y)));
         float opacity=saturate(l.material.z);
         int type=int(l.material.y);
-        bool panel=type==1,primary=type==3,lit=type==7,field=type==4||lit,on=type==5;
+        bool panel=type==1||type==0,primary=type==3,lit=type==7,field=type==4||lit,on=type==5;
         float d=dist(p,halfSize,r);
         bool pale=s.view.w==5.;
         float shadow=dist(p-float2(0.,pale?(panel?5.:2.):(panel?9.:4.)),halfSize,r);
-        rgb*=1.-(pale?float3(.056,.056,.021):float3(.34))*opacity*exp(-max(shadow,0.)/(panel?9.:5.));
+        if(type!=6) rgb*=1.-(pale?float3(.056,.056,.021):float3(.34))*opacity*exp(-max(shadow,0.)/(panel?9.:5.));
         if(d>px.x) continue;
         float2 local=p/halfSize;
         float depth=max(-d,0.);
@@ -95,7 +87,8 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
         if(s.options.x>.5) under=mix(clear,soft.sample(smp,uv).rgb,.94*smoothstep(.09,.88,z));
         float side=smoothstep(-.45,.82,dot(local,float2(.48,.52)));
         float3 tint=on?c.accent:(primary?c.key:mix(c.base,c.key,field?.075:.12));
-        float3 rim=panel?mix(c.key,c.accent,side):mix(tint,float3(1),.55);
+        float3 hue=mix(c.key,c.accent,side);
+        float3 rim=panel?hue:mix(mix(tint,float3(1),.55),hue,(primary||on)?0.:.52);
         float3 body=mix(under,tint,on?.82:(primary?.70:(field?.49:.42)));
         float shoulder=pow(abs(dot(local,float2(.53,.47))),2.);
         float spec=pow(abs(dot(n,float2(.60,.80))),18.);
@@ -118,12 +111,12 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
             if(primary||on) body=mix(under,tint,.92+.06*local.y);
             else {
                 if(lit) body=mix(body,c.key,.085);
-                body=mix(body,mix(c.key,c.accent,side),.055*shoulder*exp(-depth/4.));
+                body=mix(body,hue,(.08+.22*key)*exp(-depth/2.8));
             }
             float edge=(.08+.18*key)*bevel+(panel?.17:.08)*shoulder*exp(-depth/(panel?36.:9.));
             body=mix(body,float3(1.),saturate(edge*.48+(.55+.32*key)*line));
         }
-        if(type==6) body=mix(rgb,body,.58);
+        if(type==6) body=mix(rgb,body,.36);
         if(s.options.y>.5) body=mix(c.base,tint,(on||primary)?.76:.36)+.043;
         rgb=mix(rgb,body,opacity*(1.-smoothstep(-.58*px.x,.58*px.x,d)));
     }

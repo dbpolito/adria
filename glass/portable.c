@@ -73,25 +73,6 @@ static void wallpaper(Glass *g) {
         float x = (i + .5f) / w, p = .42f + .275f * sinf(x * 5.85f + .92f);
         float m = .61f + .225f * sinf(x * 6.4f + 1.82079633f);
         float light = .25f + .75f * smooth(0, .95f, x);
-        if (g->theme == 5) {
-            // Broad folds in the paper carry the color. Keep the glass itself neutral.
-            float upper = .32f + .14f * sinf(5.6f * x + 1.2f);
-            float lower = .84f + .09f * sinf(8 * x - .8f);
-            for (int j = 0; j < h; j++) {
-                float y = (j + .5f) / h, u = y - upper, v = y - lower;
-                float rose = fall(3 * length2(x - .14f, y)) + .56f * fall(4 * length2(x - 1, y - .95f));
-                float blue = fall(3 * length2(x - .85f, y - .27f));
-                float lilac = fall(absf(u) * 11) * smooth(-.008f, .012f, u);
-                float cyan = fall(absf(v) * 14) * smooth(-.008f, .012f, v);
-                float glint = .048f * (fall(absf(u) * 90) + fall(absf(v) * 110));
-                Pixel *dst = &g->paper[j * w + i];
-                dst->c[0] = byte(c->base[0] + .066f * rose - .074f * blue - .037f * lilac - .072f * cyan + glint);
-                dst->c[1] = byte(c->base[1] - .036f * rose - .017f * blue - .055f * lilac + .015f * cyan + glint);
-                dst->c[2] = byte(c->base[2] - .023f * rose + .019f * blue + glint);
-                dst->c[3] = 255;
-            }
-            continue;
-        }
         for (int j = 0; j < h; j++) {
             float y = (j + .5f) / h, u = y - p, v = y - m;
             float a = .28f * fall(3.5f * length2(x - .22f, y - .16f)) +
@@ -107,6 +88,12 @@ static void wallpaper(Glass *g) {
             if (g->theme >= 3) {
                 a = .46f * fall(5 * length2(x, y - .84f)) + .14f * fall(5 * length2(x - .43f, y - .22f));
                 b = .62f * fall(7 * length2(x - .96f, y)) + .15f * fall(5 * length2(x - .9f, y - 1));
+                if (g->theme == 5) {
+                    for (int k = 0; k < 3; k++)
+                        dst->c[k] = byte(mix(mix(c->base[k], c->key[k], .69f * a), c->accent[k], .56f * b));
+                    dst->c[3] = 255;
+                    continue;
+                }
                 if (g->theme == 4) b *= .45f;
                 fade = .85f;
             }
@@ -199,7 +186,7 @@ static void sample_rim(float qx, float qy, float radius, float sx, float sy,
 static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bottomPx) {
     const Colors *c = colors(g);
     float sx = g->width / g->w, sy = g->height / g->h;
-    int panel = l.kind == 1, primary = l.kind == 3, on = l.kind == 5, lit = l.kind == 7;
+    int panel = l.kind == 1 || l.kind == 0, primary = l.kind == 3, on = l.kind == 5, lit = l.kind == 7;
     int pale = g->theme == 5;
     float hw = l.w * .5f, hh = l.h * .5f, r = maxf(.1f, minf(l.r, minf(hw, hh)));
     float span = minf(20, r * .91f), offset = panel ? 9 : 4;
@@ -217,6 +204,23 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
     int y0 = maxf(topPx, top / sy + .5f), y1 = minf(bottomPx, bottom / sy + .5f);
     if (x0 >= x1 || y0 >= y1)
         return;
+#ifndef __wasm__
+    // Native overlays have no foreground text in this pass. Blur the panes
+    // already drawn beneath the panel, before its own shadow or rim.
+    int cols = (x1 - x0 + 3) / 4, rows = (y1 - y0 + 3) / 4;
+    Pixel *frost = l.kind == 0 ? malloc(2 * cols * rows * sizeof(Pixel)) : NULL;
+    if (frost) {
+        Pixel *tmp = frost + cols * rows;
+        int radius = maxf(1, 3 / sx);
+        for (int j = 0; j < rows; j++)
+            for (int i = 0; i < cols; i++)
+                frost[j * cols + i] = g->out[(y0 + 4 * j) * g->w + x0 + 4 * i];
+        for (int pass = 0; pass < 2; pass++) {
+            blur(frost, tmp, cols, rows, 1, cols, radius);
+            blur(tmp, frost, rows, cols, cols, 1, radius);
+        }
+    }
+#endif
     float tint[3];
     for (int k = 0; k < 3; k++)
         tint[k] = on        ? c->accent[k]
@@ -232,7 +236,7 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
             if (d > -.6f * sx || l.alpha < 1 || l.kind == 6) {
                 float q = absf(y - offset) - hh + r;
                 float shadow = length2(ax, maxf(q, 0)) + minf(maxf(qx, q), 0) - r;
-                float shade = l.alpha * fall(maxf(shadow, 0) / (panel ? 9 : 5));
+                float shade = l.kind == 6 ? 0 : l.alpha * fall(maxf(shadow, 0) / (panel ? 9 : 5));
                 for (int k = 0; k < 3; k++)
                     out->c[k] *= 1 - (pale ? (k == 2 ? .021f : .056f) : .34f) * shade;
                 if (d > .6f * sx)
@@ -271,25 +275,31 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
 #endif
             float glaze = .94f * smooth(.09f, .88f, z), alpha = l.alpha * coverage;
             float inset = 1 - .13f * fall(absf(depth - 1.7f) * 2);
-            float pearl = pale ? fall(depth / 4) : 0;
+            float pearl = pale ? fall(depth / 2.8f) : 0;
+            if (l.kind == 6) alpha *= .36f;
             for (int k = 0; k < 3; k++) {
+                float hue = mix(c->key[k], c->accent[k], side);
                 float shift = 1 + (1 - k) * .035f;
                 int a = minf(g->w - 1, maxf(0, i + .5f - dx * shift)),
                     b = minf(g->h - 1, maxf(0, j + .5f - dy * shift));
                 int index = b * g->w + a;
                 float under = mix(g->paper[index].c[k], g->soft[index].c[k], glaze) / 255;
+#ifndef __wasm__
+                if (frost)
+                    under = mix(under, frost[(j-y0)/4 * cols + (i-x0)/4].c[k] / 255.f, glaze);
+#endif
                 if (pale) {
                     float body = mix(under, 1, panel ? .28f : .44f);
                     if (primary || on) body = mix(under, tint[k], .92f + .06f * v);
                     else {
                         if (lit) body = mix(body, c->key[k], .085f);
-                        body = mix(body, mix(c->key[k], c->accent[k], side), .055f * shoulder * pearl);
+                        body = mix(body, hue, (.08f + .22f * key) * pearl);
                     }
                     body = mix(body, 1, sat(.48f * edge + (.55f + .32f * key) * line));
-                    out->c[k] = byte(mix(out->c[k] / 255.f, body, alpha * (l.kind == 6 ? .58f : 1)));
+                    out->c[k] = byte(mix(out->c[k] / 255.f, body, alpha));
                     continue;
                 }
-                float rim = panel ? mix(c->key[k], c->accent[k], side) : mix(tint[k], 1, .55f);
+                float rim = panel ? hue : mix(mix(tint[k], 1, .55f), hue, primary || on ? 0 : .52f);
                 float body = mix(under, tint[k],
                                  on                   ? .82f
                                  : primary            ? .70f
@@ -300,10 +310,13 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
                 if (lit)
                     body = mix(body * 1.32f, 1,
                                sat(fall(depth / 4) * (.28f - .18f * v + .22f * shoulder) + .35f * line));
-                out->c[k] = byte(mix(out->c[k] / 255.f, body, alpha * (l.kind == 6 ? .58f : 1)));
+                out->c[k] = byte(mix(out->c[k] / 255.f, body, alpha));
             }
         }
     }
+#ifndef __wasm__
+    free(frost);
+#endif
 }
 static Pixel *render(Glass *g, int w, int h) {
     if (w < 1 || h < 1 || w > MAX_PIXELS / h || !(g->width > 0 && g->height > 0))
@@ -324,6 +337,9 @@ static Pixel *render(Glass *g, int w, int h) {
     g->previous = g->count;
     if (!g->dirty)
         return 0;
+    // A change below frost also changes neighboring blurred samples.
+    for (int i = 0; i < g->count; i++)
+        if (g->panes[i].kind == 0) damage(g, g->panes[i]);
     int x0 = 0, y0 = 0, x1 = w, y1 = h;
     if (g->dirty == 1) {
         x0 = maxf(0, g->left * w / g->width);

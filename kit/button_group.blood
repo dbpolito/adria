@@ -134,7 +134,7 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
             paint.bg=.Some(ui.Color.clear())
             paint.border=.Some(ui.Color.clear())
             paint.hover_border=.None
-            paint.hover_bg=if outline { .None } else { .Some(glass_hover()) }
+            paint.hover_bg=.Some(glass_hover(w.theme))
             paint.pressed_bg=.Some(ui.Color.from_rgb(0xc4baff,0.12))
         } else if n.variant=="danger" && w.theme.light {
             paint.color=.Some(ink(0xa61231))
@@ -156,8 +156,7 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
         else { ui.Box { w:if small { .Hug } else { .Fixed(width) },style } }
     v.col(key,box) { mut v =>
         if optical {
-            glaze(mut v,if violet { .Primary } else if !outline { .Neutral }
-                else if v.hover_within(v.scope_id()) { .LitField } else { .Field })
+            glaze(mut v,if violet { .Primary } else if outline { .Field } else { .Neutral })
         }
         if !optical && !w.theme.light && !grouped && !b.disabled && control_size(n.size) && (n.variant=="primary" || n.variant=="danger") {
             let span=if n.kind=="iconButton" { height } else { width }
