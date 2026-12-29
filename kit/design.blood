@@ -107,6 +107,12 @@ pub fn tone(t: Theme,value: str) -> u32 {
     palette(name)
 }
 
+// Text neutrals turn gray when composited over glass. Keep the foreground
+// independent and use the theme accent for otherwise neutral surfaces.
+priv fn surface_tint(t:Theme,color:u32) -> u32 {
+    if color==t.text || color==t.muted { t.accent } else { color }
+}
+
 pub fn hairline(t: Theme) -> ui.Color {
     ink(if t.light { 0xd8d9ee } else { 0x35394f })
 }

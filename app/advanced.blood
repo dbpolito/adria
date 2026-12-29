@@ -61,7 +61,7 @@ priv fn notification_list(s:State,anchor:ui.Rect,width:f32,height:f32,mut v:ui.V
     let t=workspace_theme(s)
     let desired=if s.inbox.is_empty() { 88.0f32 } else { std.num.min(410.0,72.0+88.0*s.inbox.len().to_f32()) }
     let rect=kit.panel_bounds(anchor,width,height,376.0,desired)
-    let material=panel_material(s,t,"inbox-material",rect,18.0,mut v)
+    let material=panel_material(s,t,"inbox-material",rect,mut v)
     v.scope("inbox",from_kit) { mut view =>
         let panel=view.style(ui.Style { shadow_blur:16.0,shadow_dy:5.0,shadow_alpha:0.22,..material })
         notification_rows(s,t,rect,panel,mut view)
@@ -83,8 +83,7 @@ priv fn notification_rows(s:State,t:kit.Theme,rect:ui.Rect,panel:ui.StyleId,mut 
         while j>0 {
             j-=1
             let item=s.inbox[j]
-            let style=v.style(ui.Style { radius:10.0,bg:.Some(ui.Color.from_rgb(t.accent,if item.read { 0.0 } else { 0.045 })),
-                border_w:1.0,border:.Some(ui.Color.from_rgb(t.accent,if item.read { 0.12 } else { 0.36 })) })
+            let style=v.style(kit.row_finish(t,v.hover_within(v.scope_id().child("notice-${item.id}")),!item.read))
             v.col("notice-${item.id}",ui.Box { style,pad:ui.Insets.xy(10.0,6.0),gap:3.0 }) { mut v =>
                 v.text_box("message",item.message,.Fill,.Hug,kit.font(mut v,13.0,if item.read { t.muted } else { t.text },!item.read))
                 v.row("actions",ui.Box { align:.Center,gap:6.0 }) { mut v =>

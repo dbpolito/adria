@@ -5,10 +5,8 @@ priv fn mcp_label(mut v:ui.View<Msg>,key:str,text:str) {
 }
 
 priv fn mcp_field(mut v:ui.View<Msg>,id:str,hint:str,value:str) {
-    let field = v.style(ui.Style { bg:.Some(kit.ink(0x1b1d21)),radius:8.0,
-        color:.Some(kit.field_ink(kit.Theme {},value)),pad:ui.Insets.xy(12.0,8.0) })
     let name = id.clone()
-    v.field(id,hint,value,ui.FieldSpec { style:field,h:.Fixed(40.0) },{ move text => .Mcp(name.clone(),move text) })
+    kit.text_entry(mut v,kit.Theme {},id,hint,value,ui.FieldSpec { h:.Fixed(40.0) },{ move text => .Mcp(name.clone(),move text) })
 }
 
 priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
@@ -16,7 +14,7 @@ priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
     let shade = v.style(ui.Style { overlay:true,bg:.Some(ui.Color.from_rgb(0x040713,0.68)) })
     v.col("mcp-overlay",ui.Box { style:shade,h:.Fill,justify:.Center,align:.Center }) { mut v =>
         v.key(.Escape,ui.Mods {},.Back)
-        let panel = v.style(ui.Style { fade_enter:true,enter_dy:8.0,pad:ui.Insets.all(20.0),..kit.surface(kit.Theme {},14.0) })
+        let panel = v.style(ui.Style { fade_enter:true,enter_dy:8.0,pad:ui.Insets.all(20.0),..kit.overlay_card(kit.Theme {},kit.PANEL_RADIUS,s.quad_frost) })
         v.col("servers",ui.Box { w:.Fixed(std.num.min(670.0,width-32.0)),h:.Fixed(std.num.min(height-48.0,570.0)),gap:14.0,style:panel }) { mut v =>
             v.row("heading",ui.Box { align:.Center,gap:10.0 }) { mut v =>
                 if p.view != "list" {
@@ -59,7 +57,7 @@ priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
                         mcp_label(mut v,"intro",if s.connected { "Add a remote MCP URL or configure a local command on the server." } else { "Add a remote MCP URL or a local command, then connect to discover tools." })
                     }
                     for server in p.report.rows {
-                        let box = v.style(ui.Style { bg:.Some(kit.ink(0x1b1d21)),radius:10.0,pad:ui.Insets.all(12.0) })
+                        let box = v.style(ui.Style { pad:ui.Insets.all(12.0),..kit.surface(kit.Theme {},10.0) })
                         v.row("server-${server.name}",ui.Box { align:.Center,gap:10.0,style:box }) { mut v =>
                             v.col("info",ui.Box { w:.Fill,gap:4.0 }) { mut v =>
                                 v.text_box("name",server.name,.Fill,.Hug,kit.font(mut v,15.0,kit.INK,true))

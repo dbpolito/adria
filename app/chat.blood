@@ -36,7 +36,7 @@ priv fn tool_tree(ai:Assistant,start:u64,mut v:ui.View<Msg>) {
     }
     let group="group-${ai.messages[start].serial}"
     let open=ai.disclosures.lookup(group).is_some()
-    let hover=v.style(ui.Style { radius:6.0,hover_bg:.Some(kit.ink(0x292a31)),pad:ui.Insets.xy(4.0,6.0) })
+    let hover=v.style(ui.Style { radius:6.0,hover_bg:.Some(ui.Color.from_rgb(kit.LILAC,0.07)),pad:ui.Insets.xy(4.0,6.0) })
     v.row(group,ui.Box { w:.Fill,align:.Center,gap:8.0,style:hover }) { mut v =>
         v.text_box("summary",tool_summary(ai,start,end),.Fill,.Hug,kit.font(mut v,13.0,kit.MUTED,false))
         if active>0 { v.text("active","$active running",kit.font(mut v,12.0,kit.LILAC,false)) }
@@ -46,7 +46,7 @@ priv fn tool_tree(ai:Assistant,start:u64,mut v:ui.View<Msg>) {
     v.on_click(.Disclosure(group.clone()))
     if !open { return }
     v.row("tree-$group",ui.Box { w:.Fill,gap:10.0,pad:ui.Insets { left:5.0 } }) { mut v =>
-        v.rect("rule",ui.Box { w:.Fixed(2.0),h:.Fill,style:v.style(ui.Style { bg:.Some(kit.ink(0x373741)) }) })
+        v.rect("rule",ui.Box { w:.Fixed(2.0),h:.Fill,style:v.style(ui.Style { bg:.Some(kit.hairline(kit.Theme {})) }) })
         v.col("calls",ui.Box { w:.Fill,gap:4.0 }) { mut v =>
             for j in start..end {
                 let line=ai.messages[j]
@@ -65,7 +65,7 @@ priv fn tool_tree(ai:Assistant,start:u64,mut v:ui.View<Msg>) {
                 }
                 v.on_click(.Disclosure(key.clone()))
                 if expanded {
-                    let box=v.style(ui.Style { radius:8.0,bg:.Some(kit.ink(0x202127)),border_w:1.0,border:.Some(kit.ink(0x353640)),pad:ui.Insets.all(10.0) })
+                    let box=v.style(ui.Style { pad:ui.Insets.all(10.0),..kit.surface(kit.Theme {},8.0) })
                     v.col("detail-$key",ui.Box { w:.Fill,gap:8.0,style:box }) { mut v =>
                         v.text_box("body",line.text,.Fill,.Hug,kit.font(mut v,13.0,if failed { 0xffa5af } else { kit.INK },false))
                         if failed { kit.toolbar_button(mut v,"error","View error  ›",false,.ShowError(j)) }

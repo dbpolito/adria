@@ -12,33 +12,36 @@ priv fn toggle_control(i: u64,n: Node,enabled: bool) -> Msg {
 
 priv fn choice_row(key: str, label: str, width: f32, scale: f32, theme: Theme, color: u32,
     radio: bool, selected: bool, live: bool, move msg: Msg, mut v: ui.View<Msg>) {
-    let side = 18.0 * scale
     v.row(key,ui.Box { w:.Fixed(width),align:.Center,gap:8.0 * scale,pad:ui.Insets.xy(0.0,3.0 * scale) }) { mut v =>
         if live { v.on_click(move msg) }
-        let edge=ink(if selected { color } else { theme.muted })
-        let hovered=live && v.hover_within(v.scope_id())
-        let frame = v.style(ui.Style {
-            radius:if radio { side * 0.5 } else { 3.0 * scale }
-            border:.Some(if hovered { ui.Color.mix_srgb(edge,ink(theme.text),0.35) } else { edge }),border_w:1.5 * scale
-            bg:if selected && !radio { .Some(ink(color)) } else { .Some(ink(theme.surface)) }
-        })
-        v.col("indicator",ui.Box { w:.Fixed(side),h:.Fixed(side),style:frame,
-            pad:ui.Insets.all(if radio { 4.0 * scale } else { 0.0 }) }) { mut v =>
-            if selected && radio {
-                v.rect("dot",ui.Box { w:.Fixed(10.0 * scale),h:.Fixed(10.0 * scale),
-                    style:v.style(ui.Style { bg:.Some(ink(color)),radius:5.0 * scale }) })
-            } else if selected {
-                // A custom accent can be light or dark in either theme.
-                let bright = (color >> 16) * 299 + ((color >> 8) & 255) * 587 + (color & 255) * 114 >= 140000
-                v.canvas_static("check",ui.Size { w:side,h:side }) { mut c =>
-                    let pen = stroke(if bright { 0x101114 } else { 0xffffff },1.0,2.2 * scale)
-                    let corner = pt(7.0 * scale,12.5 * scale)
-                    c.line(pt(4.0 * scale,9.0 * scale),corner,pen)
-                    c.line(corner,pt(14.0 * scale,5.5 * scale),pen)
-                }
+        choice_indicator(theme,surface_tint(theme,color),scale,radio,selected,live && v.hover_within(v.scope_id()),mut v)
+        v.text_box("label",label,.Fill,.Hug,font(mut v,14.0 * scale,theme.text,false))
+    }
+}
+
+priv fn choice_indicator(theme:Theme,color:u32,scale:f32,radio:bool,selected:bool,hovered:bool,mut v:ui.View<Msg>) {
+    let side=18.0 * scale
+    let edge=ink(if selected { color } else { theme.muted })
+    let frame = v.style(ui.Style {
+        radius:if radio { side * 0.5 } else { 3.0 * scale }
+        border:.Some(if hovered { ui.Color.mix_srgb(edge,ink(theme.text),0.35) } else { edge }),border_w:1.5 * scale
+        bg:if selected && !radio { .Some(ink(color)) } else { .Some(ink(theme.surface)) }
+    })
+    v.col("indicator",ui.Box { w:.Fixed(side),h:.Fixed(side),style:frame,
+        pad:ui.Insets.all(if radio { 4.0 * scale } else { 0.0 }) }) { mut v =>
+        if selected && radio {
+            v.rect("dot",ui.Box { w:.Fixed(10.0 * scale),h:.Fixed(10.0 * scale),
+                style:v.style(ui.Style { bg:.Some(ink(color)),radius:5.0 * scale }) })
+        } else if selected {
+            // A custom accent can be light or dark in either theme.
+            let bright = (color >> 16) * 299 + ((color >> 8) & 255) * 587 + (color & 255) * 114 >= 140000
+            v.canvas_static("check",ui.Size { w:side,h:side }) { mut c =>
+                let pen = stroke(if bright { 0x101114 } else { 0xffffff },1.0,2.2 * scale)
+                let corner = pt(7.0 * scale,12.5 * scale)
+                c.line(pt(4.0 * scale,9.0 * scale),corner,pen)
+                c.line(corner,pt(14.0 * scale,5.5 * scale),pen)
             }
         }
-        v.text_box("label",label,.Fill,.Hug,font(mut v,14.0 * scale,theme.text,false))
     }
 }
 
@@ -416,9 +419,10 @@ priv fn render_content(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,i
         choice_row(key,text,width,scale,w.theme,tone(w.theme,n.color),false,on,interactive,toggle_control(i,n,on),mut v)
     } else if k == "badge" {
         let b = decorated(n,ButtonState { label:label.clone(),loading:false,disabled:false,on:false })
+        let tint=surface_tint(w.theme,color)
         let pill = v.style(ui.Style {
-            bg: .Some(ui.Color.from_rgb(color, if w.theme.light { 0.09 } else { 0.065 })),
-            border_w:1.0,border:.Some(ui.Color.from_rgb(color,0.32)),
+            bg: .Some(ui.Color.from_rgb(tint, if w.theme.light { 0.09 } else { 0.065 })),
+            border_w:1.0,border:.Some(ui.Color.from_rgb(tint,0.32)),
             radius: 8.0*scale, pad: ui.Insets.all(6.0 * scale)
         })
         let size = badge_size(n,scale)

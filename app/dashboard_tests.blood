@@ -583,7 +583,7 @@ test "Ask AI replaces the sharp backdrop during prompts and streaming" {
             let found=false
             for q in shell.core.fb.quads {
                 let rect=std.simd.f32x4.to_array(q.rect)
-                if rect[2]!=460.0 || rect[3]!=790.0 { continue }
+                if rect[2]!=460.0 || rect[3]!=774.0 { continue }
                 assert (q.flags & ui.engine.QUAD_OVERLAY)!=0
                 assert ((q.flags & ui.engine.QUAD_FROST)!=0)==frost
                 let fill=std.simd.f16x4.to_array(q.fill)
@@ -607,7 +607,7 @@ test "Ask AI backdrop dismisses without opening a widget or cancelling work" {
         let shade=ui.key("root").child("shade")
         let .Some(backdrop)=scene.rect_of(shade.child("backdrop")) else { assert false; return }
         let .Some(panel)=scene.rect_of(shade.child("palette")) else { assert false; return }
-        assert backdrop.x==0.0 && backdrop.w==panel.x && backdrop.h==790.0 && panel.w==460.0
+        assert backdrop.x==0.0 && backdrop.w==panel.x && backdrop.h==774.0 && panel.w==460.0
         scene.input_with(mut s,.Down { x:panel.x+10.0,y:300.0 },draw,on)
         scene.input_with(mut s,.Up { x:panel.x+10.0,y:300.0 },draw,on)
         assert chat_visible(s)

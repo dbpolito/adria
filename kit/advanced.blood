@@ -47,7 +47,7 @@ pub fn show_panel(w: Widget,i: u64,overlay: Option<Node>,width: f32,height: f32,
     let panel_h = if drawer { height } else { std.num.min(n.height + chrome,height - 44.0) }
     v.col("layer",ui.Box { h:.Fill,pad:ui.Insets { left:inset },align:if drawer { .Start } else { .Center },justify:.Center,style:shade }) { mut v =>
         v.key(.Escape,ui.Mods {},.Back)
-        let panel=overlay_card(w.theme,if drawer { 0.0 } else { 18.0 },frost)
+        let panel=overlay_card(w.theme,if drawer { 0.0 } else { PANEL_RADIUS },frost)
         card_frame(mut v,"panel",ui.Box { w:.Fixed(size),min_w:size,h:.Fixed(panel_h),
             style:v.style(panel),
             pad:ui.Insets.all(20.0),gap:16.0 },false) { mut v =>
@@ -168,10 +168,11 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                 if tabs {
                     v.col("nav",ui.Box { w:.Fixed(left),gap:5.0 }) { mut v =>
                         for j in 0..n.options.len() {
-                            let st = v.style(ui.Style { radius:8.0,bg:.Some(ui.Color.from_rgb(color,if j == index { 0.12 } else { 0.0 })),
-                                hover_bg:.Some(ui.Color.from_rgb(color,0.08)) })
+                            let hovered=live && v.hover_within(v.scope_id().child("nav$j"))
+                            let optical=live && has_glass(v)
+                            let st=v.style(row_finish(w.theme,hovered,j==index,optical))
                             v.row("nav$j",ui.Box { style:st,pad:ui.Insets.all(11.0),gap:7.0,align:.Center }) { mut v =>
-                                if live && j==index && has_glass(v) { glaze(mut v,.Neutral) }
+                                if optical { row_glass(mut v,hovered,j==index) }
                                 if live { v.on_click(set_value(i,n.bind,j.to_i64())) }
                                 let icon = tab_icon(n,j)
                                 let fg = if j == index { color } else { MUTED }
@@ -204,7 +205,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
         let optical=live && has_glass(v)
         let field = v.style(ui.Style { hover_bg:.Some(if optical { glass_hover() } else { ink(w.theme.elevated) }),..if optical { field_surface(w.theme,"",true) } else { surface(w.theme,7.0) } })
         v.col(key,ui.Box { w:.Fixed(width),gap:6.0 * scale,style:field,pad:ui.Insets.xy(12.0 * scale,9.0 * scale) }) { mut v =>
-            if optical { glaze(mut v,.Field) }
+            if optical { field_glass(mut v,v.scope_id()) }
             if live { v.on_click(.Document(i,k.clone(),n.text.clone())) }
             v.row("choose",ui.Box { align:.Center,gap:8.0 * scale }) { mut v =>
                 v.text_box("label",title,.Fill,.Hug,font(mut v,14.0 * scale,color,true))
@@ -226,26 +227,26 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                     v.field("query",n.hint,current,ui.FieldSpec { style:v.style(ui.Style {
                         color:.Some(field_ink(w.theme,current)),pad:ui.Insets.xy(10.0,5.0),..field_surface(w.theme,error,has_glass(v))
                     }) },{ move text => .Input(i,n.text.clone(),move text) })
-                    if has_glass(v) { glaze(mut v,.Field) }
+                    if has_glass(v) { field_glass(mut v,v.scope_id().child("query")) }
                 }
                 for j in 0..n.options.len() {
                     let text = bound(n.options[j],w.state)
                     if !std.text.lower(text).contains(std.text.lower(current)) { continue }
                     let msg = if k == "command" { set_value(i,n.bind,j.to_i64()) } else { Msg.Input(i,n.text.clone(),text.clone()) }
-                    option_row("pick$j",text,width,scale,color,if k == "combo" { current == text } else { number(w.state,n.bind) == j.to_i64() },live,move msg,mut v)
+                    option_row("pick$j",text,width,scale,w.theme,color,if k == "combo" { current == text } else { number(w.state,n.bind) == j.to_i64() },live,move msg,mut v)
                 }
             } else if is_date_picker(k) {
                 let label = picker_label(n,current)
                 let optical=live && has_glass(v)
                 v.row("date",ui.Box { w:.Fixed(width),h:.Fixed(36.0),align:.Center,pad:ui.Insets.xy(10.0,0.0),
                     style:v.style(ui.Style { hover_bg:.Some(if optical { glass_hover() } else { ink(w.theme.elevated) }),..field_surface(w.theme,error,optical) }) }) { mut v =>
-                    if optical { glaze(mut v,.Field) }
+                    if optical { field_glass(mut v,v.scope_id()) }
                     if live { v.on_click(popover_msg(i,n,v.scope_id())) }
                     v.text_box("value",label,.Fill,.Hug,font(mut v,14.0,color,false))
                     mark("chevron.down",15.0,ink(w.theme.muted),mut v)
                 }
             } else if k == "timePicker" {
-                time_control(n,i,current,width,live,color,mut v)
+                time_control(n,i,current,width,live,w.theme,mut v)
             } else if k == "colorPicker" {
                 let colors = ["mint","blue","lilac","rose","amber","ink","muted"]
                 v.row("palette",ui.Box { gap:4.0 }) { mut v =>
@@ -283,7 +284,7 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
                                 if lanes == 1 {
                                     choice_row("pick$j",label,cell,scale,w.theme,color,false,active,live,move pick,mut v)
                                 } else {
-                                    option_row("pick$j",label,cell,scale,color,active,live,move pick,mut v)
+                                    option_row("pick$j",label,cell,scale,w.theme,color,active,live,move pick,mut v)
                                 }
                             }
                         }
@@ -313,13 +314,16 @@ priv fn advanced(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: b
     } else if k == "console" {
         let code = string_value(w,n.text)
         let output = string_value(w,n.bind)
-        v.col(key,ui.Box { w:.Fixed(width),gap:10.0,pad:ui.Insets.all(14.0),style:v.style(ui.Style {
-            radius:10.0,bg:.Some(ink(w.theme.surface)) }) }) { mut v =>
+        let optical=live && has_glass(v)
+        let panel=if optical { ui.Style { radius:12.0 } } else { surface(w.theme,12.0) }
+        card_frame(mut v,key,ui.Box { w:.Fixed(width),gap:10.0,pad:ui.Insets.all(14.0),style:v.style(panel) },optical) { mut v =>
             v.text("scope","PsychoScript   /   local expression",font(mut v,13.0,MINT,true))
             if live {
-                v.field("code","Enter JavaScript expression",code,ui.FieldSpec { style:v.style(ui.Style {
-                    font:ui.Font.sized(14.0,ui.FACE_MONO),color:.Some(field_ink(w.theme,code)),bg:.Some(ui.Color.from_rgb(INK,0.055))
-                }) },{ move text => .Input(i,n.text.clone(),move text) })
+                let entry=entry_style(w.theme,code,field_surface(w.theme,"",optical))
+                entry.font=ui.Font.sized(14.0,ui.FACE_MONO)
+                v.field("code","Enter JavaScript expression",code,ui.FieldSpec { style:v.style(entry),h:.Fixed(control_height("md")) },
+                    { move text => .Input(i,n.text.clone(),move text) })
+                if optical { field_glass(mut v,v.scope_id().child("code")) }
                 let action = Action { kind:"evaluate",name:n.text.clone(),text:.Some(n.bind.clone()) }
                 v.on_key(.Enter,ui.Mods {},.Act(i,action.clone()))
                 toolbar_button(mut v,"run","Evaluate   ↵",true,.Act(i,move action))
@@ -396,7 +400,8 @@ pub fn time_value(value: str,field: u64,amount: i64) -> str {
     "${two_digits((vals[0] + 24) % 24)}:${two_digits((vals[1] + 60) % 60)}"
 }
 
-priv fn time_control(n: Node,i: u64,current: str,width: f32,live: bool,color: u32,mut v: ui.View<Msg>) {
+priv fn time_control(n: Node,i: u64,current: str,width: f32,live: bool,t:Theme,mut v: ui.View<Msg>) {
+    let color=tone(t,n.color)
     let values = parts(time_value(current,0,0),58)
     let cell = std.num.min(56.0,(width - 18.0) * 0.5)
     v.row("values",ui.Box { gap:6.0,align:.Center }) { mut v =>
@@ -405,7 +410,7 @@ priv fn time_control(n: Node,i: u64,current: str,width: f32,live: bool,color: u3
             v.col("part$j",ui.Box { w:.Fixed(cell),gap:6.0 }) { mut v =>
                 for up in [true,false] {
                     if !up { v.text_box("value",values[j],.Fill,.Hug,centered(mut v,15.0,color)) }
-                    let st = v.style(ui.Style { radius:5.0,hover_bg:.Some(ui.Color.from_rgb(color,0.08)) })
+                    let st = v.style(ui.Style { radius:5.0,hover_bg:.Some(ui.Color.from_rgb(surface_tint(t,color),0.08)) })
                     v.row(if up { "up" } else { "down" },ui.Box { h:.Fixed(26.0),align:.Center,justify:.Center,style:st }) { mut v =>
                         if live { v.on_click(.Input(i,n.text.clone(),time_value(current,j,if up { 1 } else { -1 }))) }
                         mark(if up { "chevron.up" } else { "chevron.down" },16.0,ink(color),mut v)

@@ -56,6 +56,7 @@ pub fn button_style(t: Theme,n: Node,b: ButtonState,live: bool,placement: Placem
         else if violet { 0x6222b8 }
         else if n.variant=="primary" && n.color=="ink" { t.accent } else { tone(t,n.color) }
     let fill = ink(color)
+    let tint = surface_tint(t,color)
     let primary = n.variant == "primary" || n.variant == "danger"
     let filled = n.variant == "filled"
     let outline = n.variant == "outline"
@@ -64,23 +65,23 @@ pub fn button_style(t: Theme,n: Node,b: ButtonState,live: bool,placement: Placem
         color:.Some(foreground)
         bg:.Some(if !t.light && n.variant=="danger" { fill.with_alpha(0.66) }
             else if violet { fill.with_alpha(0.83) }
-            else if primary { fill } else if b.on { ui.Color.from_rgb(color,0.16) }
+            else if primary { fill } else if b.on { ui.Color.from_rgb(tint,0.16) }
             else if !t.light && outline { ui.Color.from_rgb(0x494666,0.24) }
             else if !t.light && filled && n.color=="ink" { ui.Color.from_rgb(0x625887,0.36) }
-            else if filled { ui.Color.mix_srgb(ink(t.surface),fill,0.10) }
+            else if filled { ui.Color.mix_srgb(ink(t.surface),ink(tint),0.10) }
             else if outline { ink(t.surface) } else { ui.Color.clear() })
         opacity:if b.disabled { 0.55 } else { 1.0 }
         clip_children:grouped
     }
     if live && !b.disabled {
         style.pressed_bg = .Some(if primary { ui.Color.mix_srgb(fill,button_ink(fill),0.04) }
-            else { ui.Color.mix_srgb(ink(t.surface),fill,if filled || b.on { 0.21 } else { 0.11 }) })
+            else { ui.Color.mix_srgb(ink(t.surface),ink(tint),if filled || b.on { 0.21 } else { 0.11 }) })
         style.hover_bg = .Some(if primary {
             let hover = ui.Color.mix_srgb(fill,foreground,0.08)
             if button_ink(hover) == foreground { hover }
             else { ui.Color.mix_srgb(fill,button_ink(hover),0.08) }
-        } else if b.on { ui.Color.from_rgb(color,0.22) }
-        else { ui.Color.mix_srgb(ink(t.surface),fill,if filled { 0.16 } else { 0.07 }) })
+        } else if b.on { ui.Color.from_rgb(tint,0.22) }
+        else { ui.Color.mix_srgb(ink(t.surface),ink(tint),if filled { 0.16 } else { 0.07 }) })
     }
     if !grouped {
         style.radius = CONTROL_RADIUS

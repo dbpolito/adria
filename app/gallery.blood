@@ -32,6 +32,7 @@ priv fn switch_gallery(mut s:State,mut other:Option<State>) -> bool {
     let .Some(next) = std.mem.replace(mut other,.None) else { return false }
     s.open_gallery = false
     next.light = s.light
+    next.quad_frost=s.quad_frost
     next.bloody=s.bloody
     next.inbox=std.mem.replace(mut s.inbox,[])
     next.notice_id=s.notice_id

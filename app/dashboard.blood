@@ -566,11 +566,11 @@ priv fn change_summary(text:str,mut v:ui.View<Msg>) {
     if !block.is_empty() { v.text_box("diff-$index",block,.Fill,.Hug,kit.font(mut v,12.0,color,false)) }
 }
 
-priv fn panel_material(s:State,t:kit.Theme,key:str,rect:ui.Rect,radius:f32,mut v:ui.View<Msg>) -> ui.Style {
-    let paper=!s.quad_frost && !s.wallpaper.is_none() && std.os.linux()
-    if !paper { return kit.overlay_card(t,radius,s.quad_frost,1.0,0.42) }
-    // Linux has no scene frost. Reuse the compositor's blurred card above
-    // the canvas labels, clipped to the same window coordinates.
+priv fn panel_material(s:State,t:kit.Theme,key:str,rect:ui.Rect,mut v:ui.View<Msg>) -> ui.Style {
+    let radius=kit.PANEL_RADIUS
+    if s.wallpaper.is_none() { return kit.overlay_card(t,radius,s.quad_frost,1.0,0.42) }
+    // Sample the same blurred pane above canvas labels on both native hosts.
+    // Scene frost can be unavailable on the first drawable after opening.
     let layer=v.style(ui.Style { overlay:true,blocks_input:false })
     v.col(key,ui.Box { h:.Fill,pad:ui.Insets { left:rect.x,top:rect.y },style:layer }) { mut v =>
         let clip=v.style(ui.Style { radius,clip_children:true,blocks_input:false })
@@ -586,20 +586,23 @@ priv fn panel_material(s:State,t:kit.Theme,key:str,rect:ui.Rect,radius:f32,mut v
 
 priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     let shade = v.style(ui.Style { overlay:true })
-    let panel_width=std.num.min(460.0,width)
-    let material=panel_material(s,kit.Theme {},"chat-material",ui.Rect.new(width-panel_width,0.0,panel_width,v.height()),23.0,mut v)
-    v.row("shade", ui.Box { style: shade, h: .Fill }) { mut v =>
+    let inset=8.0f32
+    let panel_width=std.num.min(460.0,width-2.0*inset)
+    let rect=ui.Rect.new(width-panel_width-inset,inset,panel_width,v.height()-2.0*inset)
+    v.rect("scrim",ui.Box { w:.Fill,h:.Fill,style:v.style(ui.Style { overlay:true,blocks_input:false,bg:.Some(ui.Color.from_rgb(0x030413,0.54)) }) })
+    let material=panel_material(s,kit.Theme {},"chat-material",rect,mut v)
+    v.row("shade", ui.Box { style: shade, h: .Fill,pad:ui.Insets { right:inset,top:inset,bottom:inset } }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette)
         // Keep the dismiss target beside the panel so clicks on its empty
         // space cannot close it. Back would cancel a running agent.
         if width>panel_width {
-            v.rect("backdrop",ui.Box { h:.Fill,style:v.style(ui.Style { bg:.Some(ui.Color.from_rgb(0x030413,0.54)) }) })
+            v.rect("backdrop",ui.Box { h:.Fill })
             v.on_click(.ToggleChat)
             v.describe_click_label(if s.busy { "Hide Ask AI" } else if s.ai.picker=="apps" { "Close Find app" } else { "Close Ask AI" })
         }
         let panel = v.style(ui.Style { overlay:true, blocks_input:false,
-            fade_enter: true, enter_dy: 8.0, pad: ui.Insets.all(20.0),
+            pad: ui.Insets.all(20.0),
             ..material })
         kit.card_frame(mut v,"palette", ui.Box { w: .Fixed(panel_width), h:.Fill,gap:12.0, style: panel },false) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>

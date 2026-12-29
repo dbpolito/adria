@@ -128,10 +128,8 @@ priv fn group_actions(s:State,mut v:ui.View<Msg>) {
 
 priv fn group_editor(s:State,width:f32,compact:bool,mut v:ui.View<Msg>) {
     let g=s.grouping
-    let field=v.style(ui.Style { bg:.Some(kit.ink(0x1b1d2c)),radius:10.0,
-        color:.Some(kit.field_ink(kit.Theme {},g.name)),pad:ui.Insets.xy(10.0,6.0) })
     v.col("group-controls",ui.Box { w:.Fixed(std.num.min(width-66.0,350.0)),gap:6.0 }) { mut v =>
-        v.field("group-name","Group name (optional)",g.name,ui.FieldSpec { style:field,h:.Fixed(34.0) },{ move text => .GroupName(move text) })
+        kit.text_entry(mut v,workspace_theme(s),"group-name","Group name (optional)",g.name,ui.FieldSpec { h:.Fixed(34.0) },{ move text => .GroupName(move text) })
         if compact {
             v.row("group-actions",ui.Box { gap:5.0,align:.Center }) { mut v => group_actions(s,mut v) }
         }

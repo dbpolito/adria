@@ -4,8 +4,8 @@ pub fn set_value(i: u64, name: str, value: i64) -> Msg {
     .Act(i, Action { kind: "set", name: name.clone(), amount: value })
 }
 
-priv fn chip(key: str, text: str, width: f32, color: u32, active: bool, live: bool, move msg: Msg, mut v: ui.View<Msg>,icon:str = "") {
-    let st = v.style(control(color,active))
+priv fn chip(key: str, text: str, width: f32, t:Theme,color: u32, active: bool, live: bool, move msg: Msg, mut v: ui.View<Msg>,icon:str = "") {
+    let st = v.style(control(surface_tint(t,color),active))
     v.row(key,ui.Box { w: .Fixed(width), style: st,align:.Center,gap:5.0 }) { mut v =>
         if live && has_glass(v) { glaze(mut v,.Neutral) }
         if live { v.on_click(move msg) }
@@ -16,19 +16,23 @@ priv fn chip(key: str, text: str, width: f32, color: u32, active: bool, live: bo
 
 priv fn disclosure(w: Widget,n: Node,i: u64,label: str,width: f32,scale: f32,open: bool,live: bool,mut v: ui.View<Msg>) {
     let color = tone(w.theme,n.color)
-    let hover: Option<ui.Color> = if live { .Some(ui.Color.from_rgb(w.theme.text,0.04)) } else { .None }
+    let hovered=live && v.hover_within(v.scope_id().child("header"))
+    let optical=hovered && has_glass(v)
     v.row("header",ui.Box { w:.Fixed(width),align:.Center,gap:10.0 * scale,
-        pad:ui.Insets.xy(0.0,14.0 * scale),style:v.style(ui.Style { hover_bg:hover,radius:4.0 * scale }) }) { mut v =>
+        pad:ui.Insets.xy(8.0 * scale,14.0 * scale),style:v.style(row_finish(w.theme,hovered,false,optical)) }) { mut v =>
+        if optical { row_glass(mut v,hovered,false) }
         if live { v.on_click(.Act(i,flip(n.bind))) }
         v.text_box("label",label,.Fill,.Hug,font(mut v,14.0 * scale,color,true))
         mark(if open { "chevron.up" } else { "chevron.down" },16.0 * scale,ink(w.theme.muted),mut v)
     }
 }
 
-priv fn option_row(key: str,label: str,width: f32,scale: f32,color: u32,active: bool,live: bool,move msg: Msg,mut v: ui.View<Msg>) {
-    let hover: Option<ui.Color> = if live { .Some(ui.Color.from_rgb(color,0.08)) } else { .None }
+priv fn option_row(key: str,label: str,width: f32,scale: f32,t:Theme,color: u32,active: bool,live: bool,move msg: Msg,mut v: ui.View<Msg>) {
+    let hovered=live && v.hover_within(v.scope_id().child(key))
+    let optical=live && (hovered || active) && has_glass(v)
     v.row(key,ui.Box { w:.Fixed(width),align:.Center,pad:ui.Insets.xy(9.0 * scale,7.0 * scale),
-        style:v.style(ui.Style { radius:6.0 * scale,hover_bg:hover,bg:.Some(ui.Color.from_rgb(color,if active { 0.06 } else { 0.0 })) }) }) { mut v =>
+        style:v.style(row_finish(t,hovered,active,optical)) }) { mut v =>
+        if optical { row_glass(mut v,hovered,active) }
         if live { v.on_click(move msg) }
         v.text_box("label",label,.Fill,.Hug,font(mut v,14.0 * scale,color,active))
         if active { mark("checkmark",16.0 * scale,ink(color),mut v) }
@@ -63,15 +67,16 @@ priv fn option_grid(w: Widget, n: Node, i: u64, key: str, name: str, width: f32,
                     let icon = tab_icon(n,j)
                     let title = tab_label(w,n,j,icon)
                     if n.kind == "tabs" {
-                        v.col("choice-$j",ui.Box { w:.Fixed(cell),gap:8.0,style:v.style(ui.Style { hover_bg:.Some(ui.Color.from_rgb(color,0.05)) }) }) { mut v =>
+                        let tint=surface_tint(w.theme,color)
+                        v.col("choice-$j",ui.Box { w:.Fixed(cell),gap:8.0,style:v.style(ui.Style { radius:6.0,hover_bg:.Some(ui.Color.from_rgb(tint,0.06)) }) }) { mut v =>
                             if live { v.on_click(move msg) }
                             v.row("title",ui.Box { align:.Center,gap:5.0 }) { mut v =>
                                 draw_icon("icon",icon,15.0,ink(color),mut v)
                                 v.text_box("name",title,.Fill,.Hug,centered(mut v,13.0,color))
                             }
-                            v.rect("line",ui.Box { h:.Fixed(2.0),style:v.style(ui.Style { bg:.Some(ui.Color.from_rgb(color,if selected == j { 1.0 } else { 0.12 })) }) })
+                            v.rect("line",ui.Box { h:.Fixed(2.0),style:v.style(ui.Style { bg:.Some(ui.Color.from_rgb(tint,if selected == j { 1.0 } else { 0.12 })) }) })
                         }
-                    } else { chip("choice-$j",title,cell,color,selected == j,live,move msg,mut v,icon) }
+                    } else { chip("choice-$j",title,cell,w.theme,color,selected == j,live,move msg,mut v,icon) }
                 }
             }
         }
@@ -81,6 +86,7 @@ priv fn option_grid(w: Widget, n: Node, i: u64, key: str, name: str, width: f32,
 priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f32, live: bool, mut v: ui.View<Msg>,virtual_item:bool) -> bool {
     let k = n.kind
     let color = tone(w.theme,n.color)
+    let tint=surface_tint(w.theme,color)
     let INK = w.theme.text
     let MUTED = w.theme.muted
     let label = bound(n.label,w.state)
@@ -107,10 +113,10 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
         let pad = if k == "section" { 0.0 } else { std.num.min(width * 0.12,n.pad * scale) }
         let optical=k=="card" && (live || virtual_item) && n.variant!="plain" && n.variant!="outline" && has_glass(v)
         let paint = if k == "section" { ui.Style {} } else if live || virtual_item { card_style(w.theme,n) }
-            else { ui.Style { bg:.Some(ui.Color.from_rgb(color,0.04)),radius:n.radius } }
+            else { ui.Style { bg:.Some(ui.Color.from_rgb(tint,0.04)),radius:n.radius } }
         if optical {
             if n.selected || n.variant=="tinted" {
-                paint.bg=.Some(ui.Color.from_rgb(if n.color=="ink" { w.theme.accent } else { color },if n.selected { 0.15 } else { 0.08 }))
+                paint.bg=.Some(ui.Color.from_rgb(tint,if n.selected { 0.15 } else { 0.08 }))
             } else {
                 paint.bg=.Some(ui.Color.clear())
                 paint.border=.Some(ui.Color.clear())
@@ -194,16 +200,16 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
         let side = std.num.min(width * 0.24,44.0)
         let pager = k == "pagination"
         v.row(key,ui.Box { w: .Fixed(width),align:.Center }) { mut v =>
-            chip("down",if pager { "‹" } else { "−" },side,color,false,live,control_value(i,n,std.num.clamp(value - n.step,n.min,n.max)),mut v)
+            chip("down",if pager { "‹" } else { "−" },side,w.theme,color,false,live,control_value(i,n,std.num.clamp(value - n.step,n.min,n.max)),mut v)
             v.text_box("value",if pager { "Page $value / ${n.max}" } else { "$label  $value" },.Fill,.Hug,centered(mut v,14.0,color))
-            chip("up",if pager { "›" } else { "+" },side,color,false,live,control_value(i,n,std.num.clamp(value + n.step,n.min,n.max)),mut v)
+            chip("up",if pager { "›" } else { "+" },side,w.theme,color,false,live,control_value(i,n,std.num.clamp(value + n.step,n.min,n.max)),mut v)
         }
     } else if k == "rating" {
         let side = std.num.min(32.0 * scale,width / 5.0)
         v.row(key,ui.Box { w:.Fixed(width) }) { mut v =>
             for j in 1..6u64 {
                 let active = value >= j.to_i64()
-                let st = v.style(ui.Style { radius:5.0,hover_bg:.Some(ui.Color.from_rgb(color,0.08)) })
+                let st = v.style(ui.Style { radius:5.0,hover_bg:.Some(ui.Color.from_rgb(tint,0.08)) })
                 v.col("star-$j",ui.Box { w:.Fixed(side),h:.Fixed(side),align:.Center,justify:.Center,style:st }) { mut v =>
                     if live { v.on_click(control_value(i,n,j.to_i64())) }
                     mark(if active { "star.fill" } else { "star" },side * 0.65,ink(if active { color } else { MUTED }),mut v)
@@ -239,7 +245,7 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
     } else if k == "skeleton" {
         v.col(key,ui.Box { w:.Fixed(width),gap:8.0 }) { mut v =>
             for j in 0..3u64 {
-                v.rect("bar-$j",ui.Box { w:.Fixed(width * (1.0 - j.to_f32() * 0.22)),h:.Fixed(10.0),style:v.style(ui.Style { radius:5.0,bg:.Some(ui.Color.from_rgb(color,0.14)) }) })
+                v.rect("bar-$j",ui.Box { w:.Fixed(width * (1.0 - j.to_f32() * 0.22)),h:.Fixed(10.0),style:v.style(ui.Style { radius:5.0,bg:.Some(ui.Color.from_rgb(tint,0.08)) }) })
             }
         }
     } else if k == "status" {
@@ -247,7 +253,7 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
     } else if k == "avatar" {
         let size = std.num.min(48.0 * scale,width)
         v.col(key,ui.Box { w:.Fixed(width),align:.Center }) { mut v =>
-            v.col("face",ui.Box { w:.Fixed(size),h:.Fixed(size),justify:.Center,style:v.style(ui.Style { radius:size * 0.5,bg:.Some(ui.Color.from_rgb(color,0.16)) }) }) { mut v =>
+            v.col("face",ui.Box { w:.Fixed(size),h:.Fixed(size),justify:.Center,style:v.style(ui.Style { radius:size * 0.5,bg:.Some(ui.Color.from_rgb(tint,0.10)) }) }) { mut v =>
                 v.text_box("initials",text,.Fill,.Hug,centered(mut v,16.0 * scale,color))
             }
             if !n.presence.is_empty() {
@@ -258,7 +264,7 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
         }
     } else if k == "callout" {
         let align: ui.TextAlign = if n.align == "center" { .Center } else if n.align == "end" { .Right } else { .Left }
-        let st = v.style(ui.Style { radius:12.0,bg:.Some(ui.Color.from_rgb(color,0.075)),border_w:1.0,border:.Some(ui.Color.from_rgb(color,0.16)) })
+        let st = v.style(ui.Style { radius:12.0,bg:.Some(ui.Color.from_rgb(tint,0.055)),border_w:1.0,border:.Some(ui.Color.from_rgb(tint,0.22)) })
         v.col(key,ui.Box { w:.Fixed(width),style:st,pad:ui.Insets.all(12.0 * scale),gap:5.0 }) { mut v =>
             if !label.is_empty() {
                 v.text_box("label",label,.Fill,.Hug,v.style(ui.Style { color:.Some(ink(color)),font:ui.Font.aligned(14.0 * scale,ui.FACE_SEMIBOLD,align) }))
@@ -352,7 +358,7 @@ priv fn calendar(n: Node,i: u64,value: i64,width: f32,key: str,live: bool,color:
                     let between = date > range_start && date < range_end
                     let tint = if (active || between) && n.color == "ink" { t.accent } else { color }
                     let st = v.style(ui.Style { radius:6.0,bg:.Some(ui.Color.from_rgb(tint,if active { 0.16 } else if between { 0.06 } else { 0.0 })),
-                        hover_bg:.Some(ui.Color.from_rgb(tint,if active { 0.2 } else { 0.07 })) })
+                        hover_bg:.Some(ui.Color.from_rgb(surface_tint(t,tint),if active { 0.2 } else { 0.07 })) })
                     v.col("d$day",ui.Box { w:.Fixed(cell),h:.Fixed(30.0),style:st,justify:.Center }) { mut v =>
                         if live { v.on_click(move msg) }
                         v.text_box("label","$day",.Fill,.Hug,centered(mut v,13.0,if between { color } else { tint }))
