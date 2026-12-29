@@ -249,6 +249,8 @@ priv fn zoom_event(move event:kit.Msg) -> Msg {
     }
 }
 
+priv const ZOOM_WIDTH:f32=156.0
+
 priv fn zoom_controls(s:State,t:kit.Theme,tight:bool,mut v:ui.View<Msg>) {
     let percent=std.f32.round(s.camera.zoom*100.0).to_u64()
     let label=if percent==0 { "<1%" } else { "$percent%" }
@@ -256,17 +258,19 @@ priv fn zoom_controls(s:State,t:kit.Theme,tight:bool,mut v:ui.View<Msg>) {
     for item in canvas_menu(s,true) {
         choices.push(kit.button(item.0).icon("lucide:${item.1}"))
     }
-    let trigger=v.scope_id().child("zoom").child("buttons").index(0).child("n1")
+    let trigger=v.scope_id().child("center").child("zoom").child("buttons").index(0).child("n1")
     let group=kit.buttons([
         kit.icon_button("lucide:minus",kit.Action { kind:"out" }).label("Zoom out").on_hover(kit.Action { name:"Zoom out" }),
         kit.dropdown(label,move choices).variant(if menu_open(s,trigger) { "filled" } else { "outline" }),
         kit.icon_button("lucide:plus",kit.Action { kind:"in" }).label("Zoom in").on_hover(kit.Action { name:"Zoom in" })
-    ])
+    ]).align("center")
     let widget=kit.mount(move group,[],t)
     let room=v.width()-std.num.max(16.0,s.titlebar_left)
     let scale=if !tight { 1.0f32 } else if room<400.0 { 0.72f32 } else { 0.84f32 }
-    v.scope("zoom",zoom_event) { mut view =>
-        kit.render(widget,widget.detail,0,"buttons",156.0*scale,scale,true,mut view)
+    v.row("center",ui.Box { w:.Fixed(ZOOM_WIDTH*scale),align:.Center,style:v.style(ui.Style { opacity:navigation_opacity(s) }) }) { mut v =>
+        v.scope("zoom",zoom_event) { mut view =>
+            kit.render(widget,widget.detail,0,"buttons",ZOOM_WIDTH*scale,scale,true,mut view)
+        }
     }
 }
 
@@ -289,15 +293,20 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
     let compact=width-left<760.0
     let small=width-left<550.0
     v.col("hud",ui.Box { align:.Center }) { mut v =>
-        kit.topbar(mut v,"head",s.header_height,left,navigation_opacity(s)) { mut v =>
-            workspace_identity(s,t,width-left>=430.0 || (!s.toolkit && width-left>=374.0),mut v)
-            if width-left>670.0 && !s.grouping.open {
-                v.rect("divider",ui.Box { w:.Fixed(1.0),h:.Fixed(22.0),style:v.style(ui.Style { bg:.Some(kit.hairline(t)) }) })
-                v.text_box("title", s.board.title, .Fill, .Hug, kit.font(mut v, 15.0,t.text, false))
-            } else { v.space() }
-            if width-left>1160.0 {
-                let temporary=s.showcase && kit.one_of(s.source,["Workspace","Saved","Updated by MCP","Undone"])
-                v.text("source",if temporary { "Temporary showcase" } else { s.source.clone() },kit.font(mut v,12.0,kit.tone(t,"mint"),true))
+        kit.topbar(mut v,"head",s.header_height,left) { mut v =>
+            let centered=width-left>670.0 && !s.grouping.open
+            kit.topbar_leading(mut v,left,if centered { ZOOM_WIDTH } else { 0.0 }) { mut v =>
+                workspace_identity(s,t,width-left>=430.0 || (!s.toolkit && width-left>=374.0),mut v)
+                if centered {
+                    kit.topbar_divider(mut v,t)
+                    v.row("context",ui.Box { align:.Center,style:v.style(ui.Style { opacity:navigation_opacity(s) }) }) { mut v =>
+                        v.text_box("title",s.board.title,.Fill,.Fixed(20.0),kit.font(mut v,15.0,t.text,false))
+                    }
+                }
+                if s.toolkit && s.alternate.is_some() {
+                    if small { workspace_icon(mut v,s,t,"return","arrow-left","Return to canvas",false,.Toolkit) }
+                    else { kit.nav_action(mut v,t,"return","Canvas",.Toolkit,true) }
+                }
             }
             if s.grouping.open {
                 if !compact {
@@ -306,14 +315,15 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 }
                 return
             }
-            if s.toolkit && s.alternate.is_some() {
-                if small { workspace_icon(mut v,s,t,"return","arrow-left","Return to canvas",false,.Toolkit) }
-                else { kit.nav_action(mut v,t,"return","←  Canvas",.Toolkit) }
+            zoom_controls(s,t,small,mut v)
+            if centered { v.space() }
+            if width-left>1160.0 {
+                let temporary=s.showcase && kit.one_of(s.source,["Workspace","Saved","Updated by MCP","Undone"])
+                v.text("source",if temporary { "Temporary showcase" } else { s.source.clone() },kit.font(mut v,12.0,kit.tone(t,"mint"),true))
             }
-            if !s.busy {
+            if !s.busy && (width-left>=324.0 || std.os.target() is .Wasm) {
                 find_button(s,t,mut v)
             }
-            zoom_controls(s,t,small,mut v)
             theme_button(s,t,mut v)
             bell_button(s,t,mut v)
             let trigger=v.scope_id().child("more")
@@ -352,11 +362,11 @@ priv fn page_trail(w:kit.Widget,i:u64,width:f32,mut v:ui.View<Msg>) {
         first -= 1
     }
     if first == last {
-        kit.nav_action(mut v,t,"parent","← Back",parent_page(i,last-1))
+        kit.nav_action(mut v,t,"parent","Back",parent_page(i,last-1),true)
         return
     }
     for j in first..last {
-        kit.nav_action(mut v,t,"crumb$j",path[j],parent_page(i,j))
+        kit.nav_action(mut v,t,"crumb$j",path[j],parent_page(i,j),true)
         v.text("sep$j","/",kit.font(mut v,13.0,t.muted,false))
     }
     v.text_box("current",path[last],.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
@@ -421,31 +431,37 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance)
         }
         let left = std.num.max(16.0,s.titlebar_left)
-        kit.topbar(mut v,"nav",s.header_height,left,navigation_opacity(s)) { mut v =>
-            if width>=900.0 && !s.inspect && s.gallery.is_empty() {
-                workspace_identity(s,t,true,mut v)
-            }
-            if !s.inspect && !w.detail.trail.is_empty() {
-                if width - left > 580.0 {
-                    kit.nav_action(mut v,t,"canvas","←  Canvas",.Canvas)
-                    v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
+        let room=width-left
+        kit.topbar(mut v,"nav",s.header_height,left) { mut v =>
+            kit.topbar_leading(mut v,left,0.0) { mut v =>
+                if room>670.0 || (room>=350.0 && !s.inspect) {
+                    workspace_identity(s,t,room>=430.0 || (!s.toolkit && room>=374.0),mut v)
+                    kit.topbar_divider(mut v,t)
                 }
-                page_trail(w,i,width - left - (if width>=900.0 { 540.0 } else if width - left > 580.0 { 382.0 } else { 240.0 }),mut v)
-            } else {
-                kit.nav_action(mut v,t,"back",if s.inspect { "←  Preview" } else if !s.history.is_empty() { "←  Back" } else { "←  Canvas" },.Back)
-                if width - left > 660.0 && !s.inspect {
-                    v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
-                    v.text_box("group",w.title,.Fill,.Fixed(18.0),kit.font(mut v,14.0,t.text,true))
-                } else { v.space() }
+                v.row("context",ui.Box { align:.Center,gap:5.0,style:v.style(ui.Style { opacity:navigation_opacity(s) }) }) { mut v =>
+                    if !s.inspect && !w.detail.trail.is_empty() {
+                        if room>580.0 {
+                            kit.nav_action(mut v,t,"canvas","Canvas",.Canvas,true)
+                            v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
+                        }
+                        page_trail(w,i,room-(if room>670.0 { 460.0 } else if room>580.0 { 360.0 } else { 240.0 }),mut v)
+                    } else {
+                        kit.nav_action(mut v,t,"back",if s.inspect { "Preview" } else if !s.history.is_empty() { "Back" } else { "Canvas" },.Back,true)
+                        if room>480.0 && !s.inspect {
+                            v.text("slash","/",kit.font(mut v,13.0,t.muted,false))
+                            v.text_box("group",w.title,.Fill,.Fixed(18.0),kit.font(mut v,14.0,t.text,true))
+                        }
+                    }
+                }
             }
-            if width>=900.0 && !s.inspect && s.gallery.is_empty() && !s.busy {
+            if !s.inspect && s.gallery.is_empty() && !s.busy && (room>=324.0 || std.os.target() is .Wasm) {
                 find_button(s,t,mut v)
             }
             theme_button(s,t,mut v)
             bell_button(s,t,mut v)
-            if !s.inspect && !w.program.is_empty() {
-                kit.nav_action(mut v,t,"code","‹ ›",.Inspect)
-                icon_hint(mut v,"code","Inspect app")
+            if !s.inspect {
+                if !w.program.is_empty() { workspace_icon(mut v,s,t,"code","code","Inspect app",false,.Inspect) }
+                else { v.spacer("reserved-code",.Fixed(kit.control_height("md")),.Hug) }
             }
             if !s.busy && s.inspect && !kit.one_of(s.code.part,["Database","Tools"]) && !(std.os.target() is .Wasm) {
                 if s.scripts && !s.connected {

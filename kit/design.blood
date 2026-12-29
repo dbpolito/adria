@@ -62,12 +62,14 @@ pub fn tab_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,active:bool,
     if optical { row_glass(mut v,hovered,active) }
 }
 
-pub fn nav_action<Msg>(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg: Msg) {
-    let (paint,finish)=action_surface(t,"button","filled",has_glass(v))
-    paint.pad=ui.Insets.xy(8.0,6.0)
-    paint.font=ui.Font.sized(CAPTION_SIZE,0)
+pub fn nav_action<Msg>(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg: Msg,crumb:bool=false) {
+    let (paint,finish)=action_surface(t,"button",if crumb { "ghost" } else { "filled" },has_glass(v))
+    let pad=if crumb { 4.0f32 } else { 8.0f32 }
+    paint.pad=ui.Insets.xy(pad,6.0)
+    paint.font=ui.Font.sized(if crumb { 14.0 } else { CAPTION_SIZE },0)
+    if crumb && !v.hover_within(v.scope_id().child(key)) { paint.color=.Some(ink(t.muted)) }
     let width: ui.Sizing = if std.os.target() is .Wasm {
-        .Fixed(16.0 + v.measure_text(label,paint.font) * 1.2)
+        .Fixed(2.0*pad + v.measure_text(label,paint.font) * 1.2)
     } else { .Hug }
     v.button_box(key,label,width,.Hug,v.style(paint),move msg)
     if finish is .Some(material) { control_glass(mut v,material) }

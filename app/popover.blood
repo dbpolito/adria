@@ -38,7 +38,7 @@ priv fn theme_select(p:kit.Popover) -> bool {
 
 priv fn canvas_select(p:kit.Popover) -> bool {
     let head=ui.key("root").child("hud").child("head")
-    p.trigger==head.child("more") || p.trigger==head.child("zoom").child("buttons").index(0).child("n1")
+    p.trigger==head.child("more") || p.trigger==head.child("center").child("zoom").child("buttons").index(0).child("n1")
 }
 
 priv fn chat_trigger(kind:str) -> ui.Id {
@@ -76,12 +76,13 @@ priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
     let y = scene.eph.pointer_y
     if s.hint is .Some(p) {
         let rect=scene.rect_of(p.trigger) ?? ui.Rect.zero()
+        let anchor=ui.Rect.new(rect.x,rect.y,rect.w,std.num.max(rect.h,s.header_height+1.0-rect.y))
         if x<rect.x || x>=rect.x+rect.w || y<rect.y || y>=rect.y+rect.h {
             s.hint=.None
             changed=true
-        } else if p.anchor!=.Some(rect) {
+        } else if p.anchor!=.Some(anchor) {
             let next=p.clone()
-            next.anchor=.Some(rect)
+            next.anchor=.Some(anchor)
             s.hint=.Some(move next)
             changed=true
         }

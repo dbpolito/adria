@@ -127,13 +127,29 @@ pub fn topbar_backdrop<Msg>(mut v:ui.View<Msg>,t:Theme,height:f32,wallpaper:ui.I
     }
 }
 
+priv fn bar_gap(room:f32) -> f32 {
+    if room<550.0 { 0.0 } else if room<760.0 { 3.0 } else { 7.0 }
+}
+
+// Reserve the leading space relative to the window center, including the
+// native titlebar inset. Trailing actions can change without moving the center.
 @inline
-pub fn topbar<Msg>(mut v:ui.View<Msg>,key:str,height:f32,left:f32,opacity:f32,body:|mut ui.View<Msg>| -> ()) {
+pub fn topbar_leading<Msg>(mut v:ui.View<Msg>,left:f32,center:f32,body:|mut ui.View<Msg>| -> ()) {
+    let gap=bar_gap(v.width()-left)
+    let w:ui.Sizing=if center>0.0 { .Fixed((v.width()-center)*0.5-left-gap) } else { .Fill }
+    v.row("leading",ui.Box { w,gap,align:.Center }) { mut v => body(mut v) }
+}
+
+pub fn topbar_divider<Msg>(mut v:ui.View<Msg>,t:Theme) {
+    v.rect("divider",ui.Box { w:.Fixed(1.0),h:.Fixed(22.0),style:v.style(ui.Style { bg:.Some(hairline(t)) }) })
+}
+
+@inline
+pub fn topbar<Msg>(mut v:ui.View<Msg>,key:str,height:f32,left:f32,body:|mut ui.View<Msg>| -> ()) {
     let room=v.width()-left
-    let tight=room<550.0
-    let style=v.style(ui.Style { opacity,overlay:true,blocks_input:false })
-    let pad=ui.Insets { left,right:if tight { 4.0 } else { 12.0 } }
-    v.row(key,ui.Box { h:.Fixed(height),pad,align:.Center,gap:if tight { 0.0 } else if room<760.0 { 3.0 } else { 7.0 },style }) { mut v =>
+    let style=v.style(ui.Style { overlay:true,blocks_input:false })
+    let pad=ui.Insets { left,right:if room<550.0 { 4.0 } else { 12.0 } }
+    v.row(key,ui.Box { h:.Fixed(height),pad,align:.Center,gap:bar_gap(room),style }) { mut v =>
         body(mut v)
     }
     if height>0.0 { v.rect("gap",ui.Box { h:.Fixed(1.0) }) }

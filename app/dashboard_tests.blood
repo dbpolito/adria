@@ -214,7 +214,7 @@ test "canvas icon hints yield to clicks and stay within a narrow header" {
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let hint=root.child("workspace").child("hint").child("items")
         let .Some(tip)=scene.rect_of(hint) else { assert false; return }
-        assert tip.x>=0.0 && tip.x+tip.w<=width && tip.y>=more.y+more.h
+        assert tip.x>=0.0 && tip.x+tip.w<=width && tip.y>s.header_height+1.0
         scene.input_with(mut s,.Down { x,y },draw,on)
         scene.input_with(mut s,.Up { x,y },draw,on)
         assert s.hint.is_none() && s.popovers.len()==1
@@ -288,6 +288,35 @@ test "workspace actions stay in the header and leave navigation to the app" {
     assert board_json(s.board)==saved
 }
 
+test "zoom centers in the window and common toolbar actions stay put across navigation" {
+    for inset in [16.0f32,96.0] {
+        let s=State { board:demo_board(),titlebar_left:inset }
+        let scene=ui.Scene.new<Msg>(1080.0,790.0)
+        let shell=ui.FakeShell {}
+        let root=ui.key("root")
+        let head=root.child("hud").child("head")
+        let nav=root.child("detail").child("nav")
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let .Some(zoom)=scene.rect_of(head.child("center").child("zoom").child("buttons").index(0)) else { assert false; return }
+        assert std.f32.abs(zoom.x+zoom.w*0.5-540.0)<=1.0
+        let keys:Vec<str>=["find","appearance","notifications","ask"]
+        let positions:Vec<ui.Rect>=[]
+        for key in keys {
+            let .Some(rect)=scene.rect_of(head.child(key)) else { assert false; return }
+            positions.push(rect)
+        }
+        let .Some(divider)=scene.rect_of(head.child("leading").child("divider")) else { assert false; return }
+        focus(mut s,0)
+        s.progress=1.0
+        scene.invalidate()
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert scene.rect_of(nav.child("leading").child("divider"))==.Some(divider)
+        for i in 0..keys.len() { assert scene.rect_of(nav.child(keys[i]))==.Some(positions[i]) }
+        scene.input_with(mut s,.Activate { id:nav.child("leading").child("context").child("back") },draw,on)
+        assert s.selected.is_none()
+    }
+}
+
 test "macOS window controls have room in both headers" {
     for width in [470.0f32,1080.0f32] {
         let s = State { board:demo_board(),titlebar_left:96.0 }
@@ -295,7 +324,7 @@ test "macOS window controls have room in both headers" {
         let shell = ui.FakeShell {}
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let head = ui.key("root").child("hud").child("head")
-        let identity=head.child("identity")
+        let identity=head.child("leading").child("identity")
         let .Some(mark) = scene.rect_of(identity.child("brand")) else { assert false; return }
         let .Some(name) = scene.rect_of(identity.child("name")) else { assert false; return }
         assert mark.x >= 96.0 && mark.w==24.0 && name.x>=mark.x+mark.w
@@ -305,14 +334,15 @@ test "macOS window controls have room in both headers" {
         scene.invalidate()
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let nav = ui.key("root").child("detail").child("nav")
-        let .Some(back) = scene.rect_of(nav.child("back")) else { assert false; return }
+        let leading=nav.child("leading")
+        let .Some(back) = scene.rect_of(leading.child("context").child("back")) else { assert false; return }
         let .Some(ask) = scene.rect_of(nav.child("ask")) else { assert false; return }
         assert back.x >= 96.0 && ask.x + ask.w <= width
         assert std.f32.abs(back.y + back.h * 0.5 - 26.0) <= 0.5
         s.titlebar_left = 0.0
         scene.invalidate()
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
-        let .Some(full) = scene.rect_of(if width>=900.0 { nav.child("identity").child("brand") } else { nav.child("back") }) else { assert false; return }
+        let .Some(full) = scene.rect_of(leading.child("identity").child("brand")) else { assert false; return }
         assert full.x == 16.0
     }
 }
