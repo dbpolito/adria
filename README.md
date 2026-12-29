@@ -323,7 +323,7 @@ Focus trends, Activity goals and Layout studio. In the showcase, choose
 
 Drag widgets to move them, drag the lower-right corner to resize, and press
 ⌘G to toggle a 20-point snap grid. Drag empty space or scroll with two fingers to pan.
-Use **−** and **+** to zoom, or click the percentage between them for **Fit to canvas**, **Actual size**, **Zoom in** and **Zoom out**.
+Use **−** and **+** to zoom, or click the percentage between them for **Fit to canvas** and **Actual size**.
 You can also use the wheel, pinch or ⌘-scroll. Hover over an icon to see its action.
 Click a widget to work with its controls. **Esc** goes back through linked
 pages, then returns to the canvas.

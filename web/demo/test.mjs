@@ -73,7 +73,6 @@ test('the shared canvas opens every example and retains edits across gallery nav
   click('←  Canvas')
   const zoom=()=>frame.controls.find(c=>c.rect[1]<52 && c.rect[3]<=32 && /^\d+%$/.test(c.name)).name
   const initial=zoom()
-  click(zoom())
   click('Zoom in')
   const enlarged=zoom()
   assert.notEqual(initial,enlarged)
@@ -115,7 +114,8 @@ test('the shared canvas opens every example and retains edits across gallery nav
   frame=w.step(time+=32,EV.resize,0,390*16,844*16)
   assert.ok(parseInt(zoom())>280)
   click(zoom())
-  assert.ok(find('Zoom in') && find('Zoom out'))
+  assert.ok(find('Fit to canvas') && find('Actual size'))
+  assert.ok(!frame.controls.some(c=>c.overlay && ['Zoom in','Zoom out'].includes(c.name)))
   click('Actual size')
   assert.equal(zoom(),'100%')
   click(zoom())

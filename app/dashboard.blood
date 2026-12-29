@@ -263,8 +263,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
 
 priv fn canvas_menu(s:State,zoom:bool) -> Vec<(str,str,Msg)> {
     if zoom {
-        return [("Fit to canvas","maximize",.Fit),("Actual size","scan",.Zoom(1.0/s.camera.zoom)),
-            ("Zoom in","plus",.Zoom(1.25)),("Zoom out","minus",.Zoom(0.8))]
+        return [("Fit to canvas","maximize",.Fit),("Actual size","scan",.Zoom(1.0/s.camera.zoom))]
     }
     let items:Vec<(str,str,Msg)>=[("Snap to grid","grid-3x3",.Grid)]
     if !s.toolkit && !s.busy {
