@@ -29,7 +29,8 @@ test "popover form over a dialog edits text, opens a select and saves without cl
     scene.invalidate()
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let .Some(panel) = scene.rect_of(items) else { assert false; return }
-    assert panel.x == anchor.x && panel.y >= anchor.y + anchor.h && panel.y <= anchor.y + anchor.h + 5.0
+    assert panel.x+panel.w*0.5 == anchor.x+anchor.w*0.5
+    assert panel.y >= anchor.y + anchor.h && panel.y <= anchor.y + anchor.h + 5.0
     let .Some(field) = scene.rect_of(items.child("n0").child("field")) else { assert false; return }
     scene.input_with(mut s,.Down { x:field.x+12.0,y:field.y+12.0 },draw,on)
     scene.input_with(mut s,.Up { x:field.x+12.0,y:field.y+12.0 },draw,on)
@@ -244,7 +245,8 @@ test "dropdown anchors to a dialog trigger and dismisses independently" {
         scene.invalidate()
         let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
         let .Some(b) = scene.rect_of(items) else { assert false; return }
-        assert b.x == a.x && b.y >= a.y + a.h && b.y <= a.y + a.h + 5.0 && b.w < 300.0
+        assert std.f32.abs((b.x+b.w*0.5)-(a.x+a.w*0.5))<0.01
+        assert b.y >= a.y + a.h && b.y <= a.y + a.h + 5.0 && b.w < 300.0
         if step == 0 {
             scene.input_with(mut state,.Key { key:.Escape },draw,on)
         } else if step == 1 {

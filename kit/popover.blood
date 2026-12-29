@@ -128,12 +128,20 @@ priv fn select_option(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:bool,
     }
 }
 
+priv fn tooltip_panel(key:str,t:Theme,anchor:ui.Rect,text:str,color:u32,width:f32,height:f32,
+    limit:f32,transient:bool,glass:PanelGlass,mut v:ui.View<Msg>) {
+    let natural=std.f32.ceil(v.measure_text(text,ui.Font.sized(13.0,0)))+16.0
+    let size=std.num.min(280.0,natural)
+    let wrap=natural>std.num.min(size,width-16.0) || text.contains("\n")
+    let desired=if wrap { std.num.min(limit,68.0) } else { 34.0f32 }
+    anchored_panel(key,t,anchor,width,height,size,desired,8.0,0.0,.None,.None,transient,glass,mut v) { mut v,_ =>
+        v.text_box("tip",text,.Fill,if wrap { .Hug } else { .Fixed(18.0) },font(mut v,13.0,color,false))
+    }
+}
+
 pub fn show_hint(t:Theme,p:Popover,width:f32,height:f32,mut v:ui.View<Msg>,glass:PanelGlass=PanelGlass {}) {
     let .Some(anchor)=p.anchor else { return }
-    let size=v.measure_text(p.node.text,ui.Font.sized(13.0,0))*1.2+24.0
-    anchored_panel("hint",t,anchor,width,height,size,34.0,8.0,0.0,.None,.None,true,glass,mut v) { mut v,_ =>
-        v.text_box("tip",p.node.text,.Fill,.Fixed(18.0),font(mut v,13.0,t.text,false))
-    }
+    tooltip_panel("hint",t,anchor,p.node.text,t.text,width,height,68.0,true,glass,mut v)
 }
 
 pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f32,mut v: ui.View<Msg>,top:bool = true,glass:PanelGlass=PanelGlass {}) {
@@ -153,11 +161,12 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
         }
         return
     }
+    if n.kind=="tooltip" {
+        tooltip_panel(key,w.theme,anchor,bound(n.text,w.state),w.theme.muted,width,height,n.height,p.transient,glass,mut v)
+        return
+    }
     if n.kind != "dropdown" && n.kind != "select" {
-        let tip = n.kind == "tooltip"
-        let desired = if tip { std.num.min(n.height,68.0) } else { n.height }
-        anchored_panel(key,w.theme,anchor,width,height,if tip { 280.0 } else { 360.0 },desired,12.0,n.gap,.None,.None,p.transient,glass,mut v) { mut v,inner =>
-            if n.kind == "tooltip" { v.text_box("tip",bound(n.text,w.state),.Fill,.Hug,font(mut v,13.0,w.theme.muted,false)) }
+        anchored_panel(key,w.theme,anchor,width,height,360.0,n.height,12.0,n.gap,.None,.None,p.transient,glass,mut v) { mut v,inner =>
             for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",std.num.max(1.0,inner-8.0),1.0,true,mut v) }
         }
         return
@@ -224,7 +233,8 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
 
 pub fn panel_bounds(anchor:ui.Rect,width:f32,height:f32,preferred:f32,desired:f32) -> ui.Rect {
     let size = std.num.min(preferred,std.num.max(1.0,width - 16.0))
-    let x = std.num.clamp(anchor.x,0.0,std.num.max(0.0,width - size - 8.0))
+    let margin=std.num.clamp((width-size)*0.5,0.0,8.0)
+    let x = std.num.clamp(anchor.x+(anchor.w-size)*0.5,margin,std.num.max(margin,width-size-margin))
     let below = anchor.y + anchor.h + 4.0
     let above = height - below - 8.0 < desired && anchor.y > height - below
     let h = std.num.min(desired,std.num.max(1.0,if above { anchor.y - 12.0 } else { height - below - 8.0 }))

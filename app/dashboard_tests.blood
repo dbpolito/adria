@@ -218,6 +218,7 @@ test "canvas icon hints yield to clicks and stay within a narrow header" {
         let .Some(tip)=scene.rect_of(hint) else { assert false; return }
         assert scene.rect_of(root.child("workspace").child("hint-material").child("card"))==.Some(tip)
         assert tip.x>=0.0 && tip.x+tip.w<=width && tip.y>s.header_height+1.0
+        assert tip.x==std.num.min(x-tip.w*0.5,width-tip.w-8.0)
         scene.input_with(mut s,.Down { x,y },draw,on)
         scene.input_with(mut s,.Up { x,y },draw,on)
         assert s.hint.is_none() && s.popovers.len()==1
@@ -227,6 +228,7 @@ test "canvas icon hints yield to clicks and stay within a narrow header" {
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let items=root.child("options").child("menu").child("items")
         let .Some(panel)=scene.rect_of(items) else { assert false; return }
+        assert panel.x==std.num.min(x-panel.w*0.5,width-panel.w-8.0)
         assert scene.rect_of(root.child("options").child("menu-material").child("card"))==.Some(panel)
         let choice=items.child("choice-0")
         let .Some(row)=scene.rect_of(choice) else { assert false; return }
