@@ -36,8 +36,8 @@ pub fn has_glass<Msg>(v:ui.View<Msg>) -> bool {
 
 // The frame clips descendants, not its own image. Keep the reflection
 // inside it so the wallpaper shadow cannot fill the rounded corners.
-priv fn filled_pane<Msg>(mut v:ui.View<Msg>,width:f32,height:f32) {
-    control_glass(mut v,.Neutral)
+priv fn control_pane<Msg>(mut v:ui.View<Msg>,finish:Finish,width:f32,height:f32) {
+    control_glass(mut v,finish)
     if !has_glass(v) && !(std.os.target() is .Wasm) {
         let image=v.decl.images[0].image
         v.image_styled("reflection",ui.Size { w:width,h:height },image,v.style(ui.Style { blocks_input:false }))

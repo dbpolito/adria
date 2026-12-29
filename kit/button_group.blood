@@ -171,12 +171,32 @@ priv fn ghost_action(t:Theme,kind:str,live:bool,hovered:bool,selected:bool=false
     (paint,finish)
 }
 
+// Both native messages and widget bindings belong to the frame. Attach them
+// before adding decorative children, which would otherwise take the route.
+@inline
+priv fn button_frame<Msg>(mut v:ui.View<Msg>,key:str,t:Theme,box:ui.Box,paint:ui.Style,finish:Option<Finish>,
+    move action:Option<Msg>,label:str,layer:Option<ui.Size>,danger:bool,body:|mut ui.View<Msg>| -> ()) {
+    let clip=paint.clip_children || (layer.is_some() && finish is .Some(.Primary))
+    let frame=ui.Box { style:v.style(ui.Style { clip_children:clip,..paint }),..box }
+    let group=if layer.is_some() { v.open_stack(key,frame) } else { v.open_col(key,frame) }
+    defer v.end(move group)
+    if v.is_probe && !ui.engine.probe_enter(v) { return }
+    if move action is .Some(msg) { v.on_click(move msg) }
+    if !label.is_empty() { v.describe_click_label(label) }
+    if finish is .Some(material) {
+        if material is .Inset && layer is .Some(size) { inset_rim(mut v,t,size.w,size.h) }
+        else if material is .Primary && layer is .Some(size) { control_pane(mut v,material,size.w,size.h) }
+        else if material is .Inset || danger { glaze(mut v,material) }
+        else { control_glass(mut v,material) }
+    }
+    body(mut v)
+}
+
 pub fn panel_button<Msg>(mut v:ui.View<Msg>,key:str,label:str,primary:bool,move action:Msg,t:Theme,optical:bool) {
     let (paint,finish)=action_surface(t,"button",if primary { "primary" } else { "outline" },optical)
     let color=paint.color
-    v.col(key,ui.Box { w:.Hug,h:.Fixed(control_height("sm")),align:.Center,justify:.Center,style:v.style(paint) }) { mut v =>
-        if finish is .Some(material) { control_glass(mut v,material) }
-        v.on_click(move action)
+    let box=ui.Box { w:.Hug,h:.Fixed(control_height("sm")),align:.Center,justify:.Center }
+    button_frame(mut v,key,t,box,paint,finish,.Some(move action),"",.None,false) { mut v =>
         button_label(mut v,"label",label,color,CAPTION_SIZE,true)
     }
 }
@@ -199,42 +219,33 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
     }
     let optical=finish.is_some()
     let color = paint.color
-    let style = v.style(paint)
     let height = control_height(n.size)
-    let box = if grouped { ui.Box { w:.Fixed(width),h:.Fixed(32.0 * scale),align:.Center,justify:.Center,style } }
+    let box = if grouped { ui.Box { w:.Fixed(width),h:.Fixed(32.0 * scale),align:.Center,justify:.Center } }
         else if control_size(n.size) { ui.Box { w:.Fixed(if n.kind == "iconButton" { height } else { width }),
-            h:.Fixed(height),align:.Center,justify:.Center,style } }
-        else { ui.Box { w:if small { .Hug } else { .Fixed(width) },style } }
-    v.col(key,box) { mut v =>
-        if finish is .Some(material) {
-            if material is .Inset { glaze(mut v,.Inset) }
-            else if n.variant=="danger" { glaze(mut v,.Neutral) }
-            else { control_glass(mut v,material) }
-        }
+            h:.Fixed(height),align:.Center,justify:.Center } }
+        else { ui.Box { w:if small { .Hug } else { .Fixed(width) } } }
+    let id=v.scope_id().child(key)
+    let action:Option<Msg>=if !enabled { .None }
+        else if popover { .Some(popover_msg(i,n,id)) }
+        else if panel {
+            let layer=n.clone()
+            layer.opener=id
+            .Some(.Layer(move layer))
+        } else if n.kind=="toggle" { .Some(toggle_control(i,n,b.on)) }
+        else { .Some(.Act(i,n.action.clone())) }
+    let action_name=if n.kind!="iconButton" || b.loading { "" }
+        else if n.label.is_empty() { n.text.replace("lucide:","").replace("-"," ") } else { bound(n.label,w.state) }
+    button_frame(mut v,key,w.theme,box,paint,finish,move action,action_name,.None,n.variant=="danger") { mut v =>
         if !optical && !w.theme.light && !grouped && !b.disabled && control_size(n.size) && (n.variant=="primary" || n.variant=="danger") {
             let span=if n.kind=="iconButton" { height } else { width }
             let edge=if n.variant=="danger" { 0xff446d } else if n.color=="ink" { w.theme.accent } else { tone(w.theme,n.color) }
             edge_light(0.0,0.0,span,height,CONTROL_RADIUS,1.0,9.0,edge,0.46,mut v)
             edge_light(span,height,span,height,CONTROL_RADIUS,-1.0,9.0,edge,0.50,mut v)
         }
-        if enabled {
-            if popover { v.on_click(popover_msg(i,n,v.scope_id())) }
-            else if panel {
-                let layer = n.clone()
-                layer.opener = v.scope_id()
-                v.on_click(.Layer(move layer))
-            }
-            else if n.kind == "toggle" { v.on_click(toggle_control(i,n,b.on)) }
-            else {
-                v.on_click(.Act(i,n.action.clone()))
-                if !n.shortcut.is_empty() {
-                    v.on_key(.Char { ch:n.shortcut.byte(0).to_u32() },ui.Mods {},.Act(i,n.action.clone()))
-                }
-            }
+        if enabled && !popover && !panel && n.kind!="toggle" && !n.shortcut.is_empty() {
+            v.on_key(.Char { ch:n.shortcut.byte(0).to_u32() },ui.Mods {},.Act(i,n.action.clone()))
         }
         if n.kind == "iconButton" && !b.loading {
-            let action_name = if n.label.is_empty() { n.text.replace("lucide:","").replace("-"," ") } else { bound(n.label,w.state) }
-            v.describe_click_label(action_name)
             let zoom = if grouped { scale } else { 1.0 }
             let icon = v.style(ui.Style { color,font:ui.Font.sized(16.0 * zoom,0) })
             let data = lucide(n.text)
@@ -280,7 +291,7 @@ priv fn group_row(mut v:ui.View<Msg>,row:u64,width:f32,height:f32,style:ui.Style
     let box=ui.Box { w:.Fixed(width),h:.Fixed(height),style,align:.Start }
     if filled {
         v.stack_ix(row,box) { mut v =>
-            if live && has_backdrop(v) { filled_pane(mut v,width,height) }
+            if live && has_backdrop(v) { control_pane(mut v,.Neutral,width,height) }
             v.row("items",ui.Box { w:.Fill,h:.Fill,align:.Start },body)
         }
     } else {

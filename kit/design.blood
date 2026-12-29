@@ -79,9 +79,8 @@ pub fn breadcrumb_segment<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,move
     let height=control_height("sm")
     let span=if live { v.measure_text(label,ui.Font.sized(BREADCRUMB_SIZE,0))+pad.left+pad.right } else { 0.0 }
     let width:ui.Sizing=if live { .Fixed(span) } else { .Fill }
-    v.stack(key,ui.Box { w:width,h:.Fixed(height),style:v.style(paint) }) { mut v =>
-        if move action is .Some(msg) { v.on_click(move msg) }
-        if finish is .Some(.Inset) { inset_rim(mut v,t,span,height) }
+    let box=ui.Box { w:width,h:.Fixed(height) }
+    button_frame(mut v,key,t,box,paint,finish,move action,"",.Some(ui.Size { w:span,h:height }),false) { mut v =>
         v.col("content",ui.Box { h:.Fill,justify:.Center,pad }) { mut v =>
             v.text_box("label",label,.Fill,.Fixed(18.0),breadcrumb_font(mut v,t))
         }
@@ -95,8 +94,11 @@ pub fn nav_action<Msg>(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg
     let width: ui.Sizing = if std.os.target() is .Wasm {
         .Fixed(16.0 + v.measure_text(label,paint.font) * 1.2)
     } else { .Hug }
-    v.button_box(key,label,width,.Hug,v.style(paint),move msg)
-    if finish is .Some(material) { control_glass(mut v,material) }
+    let box=ui.Box { w:width,h:.Hug,align:.Center,justify:.Center }
+    button_frame(mut v,key,t,box,paint,finish,.Some(move msg),label,.None,false) { mut v =>
+        v.text_box("label",label,if std.os.target() is .Wasm { .Fill } else { .Hug },.Hug,
+            v.style(ui.Style { font:paint.font,color:paint.color }))
+    }
 }
 
 pub const INK: u32 = 0xf5f4fc

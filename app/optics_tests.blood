@@ -253,12 +253,19 @@ test "desktop glass follows widget and Kit bounds without changing input routes"
         let .Some(icon)=scene.rect_of(ask) else { assert false; return }
         assert icon.w==kit.control_height("md") && icon.h==icon.w
         let .Some(box)=scene.rect_of(button) else { assert false; return }
-        let primary=for p in scene.surfaces() {
-            if p.visible && p.rect==box && p.slot_id%8==3 && p.radii.tl==kit.CONTROL_RADIUS { break true }
+        for rect in [box,icon] {
+            let primary=for p in scene.surfaces() {
+                if p.visible && p.rect==rect && p.slot_id%8==3 && p.radii.tl==kit.CONTROL_RADIUS { break true }
+            } else { false }
+            assert primary
+        }
+        assert scene.rect_of(ask.child("reflection"))==.Some(icon)
+        scene.input_with(mut s,.Move { x:icon.x+12.0,y:icon.y+12.0 },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let inset=for p in scene.surfaces() {
+            if p.visible && p.rect==icon && p.slot_id%8==6 { break true }
         } else { false }
-        assert primary
-        // Toolbar actions paint above the frost, outside the wallpaper pass.
-        for p in scene.surfaces() { assert p.rect!=icon }
+        assert inset
         for id in [field,body.child("key-panel"),button] {
             let rect=scene.rect_of(id) ?? ui.Rect.zero()
             assert rect.w>0.0
