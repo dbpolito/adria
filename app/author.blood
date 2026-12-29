@@ -133,7 +133,7 @@ priv fn guide_main(args:Vec<str>) -> u8 needs { std.sys.Stdio } {
     }
 }
 
-priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture } {
+priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,ui.MacUnsafeHost,glass.Optics,Capture } {
     let root = "Adria.workspace"
     let config = ""
     let readonly = false
@@ -166,7 +166,7 @@ priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdi
     }
 }
 
-priv fn author_stdio(move host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture }
+priv fn author_stdio(move host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,ui.MacUnsafeHost,glass.Optics,Capture }
     fails { mcp.Error,mcp.stdio.Error,std.json.Bad } {
     let specs = std.json.decode<Vec<AuthorTool>>(worker.author_tools())?
     let tools:Vec<mcp.Tool> = []
@@ -201,7 +201,7 @@ priv fn author_stdio(move host:AuthorHost) needs { std.sys.Fs,std.sys.Stdio,std.
 }
 
 priv fn author_dispatch(mut host:AuthorHost,specs:Vec<AuthorTool>,call:mcp.Tool.Call) -> mcp.Tool.Result
-    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture } {
+    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,ui.MacUnsafeHost,glass.Optics,Capture } {
     for spec in specs {
         if spec.name != call.name || (spec.write && host.readonly) || (host.agent && spec.destructive) { continue }
         let text = try {
@@ -539,7 +539,7 @@ priv fn preview_scroll(mut scene:ui.Scene<Msg>,offset:f32,s:State) {
 }
 
 priv fn author_screenshot(mut host:AuthorHost,args:std.json.Cursor,app:bool) -> str
-    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,Capture }
+    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,ui.MacUnsafeHost,glass.Optics,Capture }
     fails { std.sys.IoError,std.Malformed,std.json.Bad,bsqlite.Error,kit.InvalidBoard } {
     let (width,height)=viewport(args)?
     let s=State { board:Board { title:"",widgets:[] },save_path:host.root.clone(),revision:0,scripts:true,executable:host.exe.clone() }
@@ -573,11 +573,13 @@ priv fn author_screenshot(mut host:AuthorHost,args:std.json.Cursor,app:bool) -> 
         let window=ui.Window.open(width,height,"Adria",.Dark,.Headless { scale:.Scale1x })
         if !window.is_open() { fail kit.InvalidBoard { message:"Headless renderer unavailable." } }
         defer window.close()
+        let optics=optics_open(window)
+        defer optics_close(mut optics)
         if offset>0 {
             let _=scene.step_host_with(s,mut window,draw)
             preview_scroll(mut scene,offset.to_f32(),s)
         }
-        let frame=scene.step_host_with(s,mut window,draw)
+        let frame=desktop_frame(mut optics,mut s,mut scene,mut window)
         let _=window.present_offscreen(mut scene,frame,false)
         if window.pixel_size().byte_len()!=total || window.read_pixels(mut bytes)!=total { fail kit.InvalidBoard { message:"Could not read rendered pixels." } }
     } else {

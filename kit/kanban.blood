@@ -102,15 +102,18 @@ pub fn card_layout(lanes: Vec<Vec<u64>>,d: CardDrag) -> Vec<Vec<u64>> {
 }
 
 pub fn task_card<Msg>(key: str,title: str,description: str,width: f32,height: f32,t: Theme,lifted: bool,mut v: ui.View<Msg>) {
+    let optical=!lifted && has_glass(v)
     let style = v.style(ui.Style {
-        bg:.Some(ink(if lifted { t.elevated } else { t.surface })),hover_bg:.Some(ink(t.elevated)),
-        radius:10.0,border_w:1.0,border:.Some(if lifted { ink(t.accent) } else { field_line(t) }),
+        bg:.Some(if optical { ui.Color.from_rgb(t.surface,0.16) } else { ink(if lifted { t.elevated } else { t.surface }) }),
+        hover_bg:.Some(if optical { glass_hover() } else { ink(t.elevated) }),
+        radius:10.0,border_w:1.0,border:.Some(if lifted { ink(t.accent) } else if optical { ui.Color.clear() } else { field_line(t) }),
         hover_border:.Some(ink(t.accent)),
         shadow_blur:if lifted { 18.0 } else { 0.0 },shadow_dy:6.0,shadow_alpha:if lifted { 0.28 } else { 0.0 },
         clip_children:true
     })
     v.row(key,ui.Box { w:.Fixed(width),h:.Fixed(height),align:.Center,gap:6.0,
         pad:ui.Insets.xy(if width < 150.0 { 8.0 } else { 12.0 },6.0),style }) { mut v =>
+        if optical { glaze(mut v,.Neutral) }
         v.col("content",ui.Box { w:.Fill,gap:5.0 }) { mut v =>
             v.text_box("title",title,.Fill,.Hug,font(mut v,if width < 150.0 { 13.0 } else { 14.0 },t.text,true))
             if !description.is_empty() { v.text_box("description",description,.Fill,.Hug,font(mut v,12.0,t.muted,false)) }

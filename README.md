@@ -307,8 +307,10 @@ Open [Customers](examples/previews/customers.png), add a company and follow
 **Revenue report** to see the count change. Switch the reporting period in
 [Revenue overview](examples/previews/light-analytics.png), drag tasks in
 [Product roadmap](examples/previews/projects.png) or edit [Settings](examples/previews/settings.png).
-[The canvas](examples/previews/canvas.png) keeps its glass treatment.
-Focused pages use a neutral palette. Press **⌘L** to change appearance,
+On macOS with Metal, the canvas and dark pages use Adria Glass. Widgets,
+cards and controls refract a shared violet and mint wallpaper. Light pages,
+other platforms and windows without Metal use the standard Kit styles.
+Press **⌘L** on a page to change appearance,
 or launch with `./adria --light --accent '#6149bc' --showcase`.
 
 Run `./adria --apps` for the six application examples, `./adria --kit` for

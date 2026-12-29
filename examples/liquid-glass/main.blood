@@ -1,0 +1,368 @@
+namespace liquid_glass
+
+priv struct State {
+    name: str = "Name"
+    projects: Vec<str> = ["Aurora","Meridian","Atlas"]
+    query: str = ""
+    selected: str = ""
+    open: bool = false
+    checked: bool = true
+    second: bool = false
+    first: bool = true
+    lines: bool = false
+    month: bool = false
+    enabled: bool = true
+    image: ui.ImageId = ui.ImageId.none()
+    flat: bool = false
+    theme: u64 = 0
+    shifted: bool = false
+    result: str = ""
+    suggestion: u64 = 0
+}
+
+priv enum Msg { Create, Clear, Name(str), Toggle, Lines, Check, Second, Choose(bool), Search(str), Pick(str), Menu, Delete, Period(bool), Suggest, Reset }
+
+priv const VIOLET: u32 = 0xc797ff
+priv const SILVER: u32 = 0xc2b8e3
+priv const MINT: u32 = 0x83ffde
+priv const WHITE: u32 = 0xf7f2ff
+priv const MUTED: u32 = 0xbab0d0
+
+priv fn face() -> ui.Style {
+    ui.Style {
+        overlay:true,radius:18.0,bg:.Some(ui.Color.clear())
+        hover_bg:.Some(ui.Color.from_rgb(WHITE,0.075))
+        pressed_bg:.Some(ui.Color.from_rgb(0x09091b,0.23))
+        color: .Some(ui.Color.from_rgb(WHITE,1.0))
+        font: ui.Font.sized(22.0,0)
+    }
+}
+
+priv fn text(mut v: ui.View<Msg>, key: str, label: str, size: f32, rgb: u32, bold: bool) {
+    v.text_box(key,label,.Fill,.Hug,v.style(ui.Style {
+        overlay:true,color: .Some(ui.Color.from_rgb(rgb,1.0)),
+        font: ui.Font.sized(size,if bold { ui.FACE_SEMIBOLD } else { 0 })
+    }))
+}
+
+priv fn actions(width: f32, mut v: ui.View<Msg>) {
+    let icons = width >= 329.0
+    v.col("buttons",ui.Box { gap: 27.0 }) { mut v =>
+        text(mut v,"heading","Buttons",28.0,WHITE,true)
+        v.row("primary",ui.Box { gap: 30.0 }) { mut v =>
+            let primary = v.style(ui.Style {
+                pad: ui.Insets.xy(16.0,19.0),font: ui.Font.aligned(23.0,ui.FACE_SEMIBOLD,.Center)
+                ..face()
+            })
+            v.stack("create",ui.Box { h:.Fixed(68.0) }) { mut v =>
+                glass.pane(mut v,.Primary,18.0)
+                v.button_box("action","＋  Create",.Fill,.Fill,primary,.Create)
+            }
+            if icons { icon_button("Suggest name",.Suggest,mut v) }
+        }
+        let neutral = face()
+        let quiet = v.style(ui.Style {
+            pad: ui.Insets.xy(16.0,19.0),font: ui.Font.aligned(23.0,0,.Center),..neutral
+        })
+        v.row("secondary",ui.Box { gap: 30.0 }) { mut v =>
+            v.stack("clear",ui.Box { h:.Fixed(68.0) }) { mut v =>
+                glass.pane(mut v,.Neutral,18.0)
+                v.button_box("action","Cancel",.Fill,.Fill,quiet,.Clear)
+            }
+            if icons { icon_button("Show projects",.Menu,mut v) }
+        }
+        let danger = v.style(ui.Style {
+            pad: ui.Insets.xy(16.0,19.0),font: ui.Font.aligned(23.0,ui.FACE_SEMIBOLD,.Center)
+            color: .Some(ui.Color.from_rgb(0xff8794,1.0)),bg:.Some(ui.Color.from_rgb(0x96253a,0.22)),..neutral
+        })
+        v.row("danger",ui.Box { gap: 30.0 }) { mut v =>
+            v.stack("remove",ui.Box { h: .Fixed(68.0) }) { mut v =>
+                glass.pane(mut v,.Neutral,18.0)
+                v.button_box("delete","Delete",.Fill,.Fill,danger,.Delete)
+                v.canvas_static("trash",ui.Size { w: 68.0,h: 68.0 }) { mut c =>
+                    c.overlay = true
+                    trash(mut c)
+                }
+            }
+            if icons { icon_button("Reset controls",.Reset,mut v) }
+        }
+    }
+}
+
+priv fn fields(s: State, width: f32, mut v: ui.View<Msg>) {
+    v.col("inputs",ui.Box { gap: 27.0 }) { mut v =>
+        text(mut v,"heading","Inputs",28.0,WHITE,true)
+        let base = face()
+        v.stack("search",ui.Box { h: .Fixed(68.0) }) { mut v =>
+            glass.pane(mut v,.Field,18.0)
+            let search = v.style(ui.Style {
+                pad: ui.Insets { left: 68.0,right: 14.0,top: 16.0,bottom: 16.0 },..base
+            })
+            v.field("query","Search…",s.query,ui.FieldSpec { style: search,h: .Fill },{ move value => .Search(move value) })
+            v.canvas_static("lens",ui.Size { w: 64.0,h: 68.0 }) { mut c =>
+                c.overlay = true
+                let stroke = ui.canvas.StrokeStyle { width: 2.6,ink: ui.Color.from_rgb(0xd9d1ed,1.0),caps: ui.CAP_ROUND }
+                c.arc(ui.canvas.Pt.new(36.0,31.0),10.0,0.0,std.f32.TAU,stroke)
+                c.line(ui.canvas.Pt.new(43.0,38.0),ui.canvas.Pt.new(52.0,47.0),stroke)
+            }
+        }
+        let field = v.style(ui.Style {
+            pad: ui.Insets.xy(26.0,14.0)
+            ..base
+        })
+        v.stack("entry",ui.Box { h: .Fixed(68.0) }) { mut v =>
+            glass.pane(mut v,.Field,18.0)
+            v.field("name","Name",s.name,ui.FieldSpec { style: field,h: .Fill },
+                { move name => .Name(move name) })
+            v.on_key(.Enter,ui.Mods {},.Create)
+        }
+        let picker = ui.Style { pad: ui.Insets.xy(25.0,20.0),..base }
+        let menu = v.style(picker)
+        v.stack("picker",ui.Box { h: .Fixed(68.0) }) { mut v =>
+            glass.pane(mut v,.Neutral,18.0)
+            v.button_box("project",if s.selected.is_empty() { "Select project" } else { s.selected.clone() },.Fill,.Fill,menu,.Menu)
+            v.canvas_static("arrow",ui.Size { w: width,h: 68.0 }) { mut c =>
+                c.overlay = true
+                let pen = ui.canvas.StrokeStyle { width: 2.5,ink: ui.Color.from_rgb(WHITE,0.92),caps: ui.CAP_ROUND }
+                let dy: f32 = if s.open { -4.0 } else { 4.0 }
+                for dx in [-9.0f32,9.0] {
+                    c.line(ui.canvas.Pt.new(width - 36.0 + dx,34.0 - dy),ui.canvas.Pt.new(width - 36.0,34.0 + dy),pen)
+                }
+            }
+        }
+        if s.open {
+            v.col("options",ui.Box { gap: 6.0 }) { mut v =>
+                let count: u64 = 0
+                for project in s.projects {
+                    if !project.contains(s.query) { continue }
+                    v.stack("option-$count",ui.Box { h:.Fixed(62.0) }) { mut v =>
+                        glass.pane(mut v,.Neutral,18.0)
+                        v.button_box("action",project,.Fill,.Fill,menu,.Pick(project.clone()))
+                    }
+                    count += 1
+                }
+                if count == 0 { text(mut v,"empty","No matching projects",17.0,MUTED,false) }
+            }
+        }
+    }
+}
+
+priv fn toggle(key: str,label: str,on: bool,move msg: Msg,mut v: ui.View<Msg>) {
+            v.stack(key,ui.Box { w: .Fixed(98.0),h: .Fixed(52.0) }) { mut v =>
+                let owner = v.scope_id().child("toggle")
+                let action = v.style(ui.Style { bg: .Some(ui.Color.clear()),color: .Some(ui.Color.clear()) })
+                v.button_box("toggle",label,.Fill,.Fill,action,move msg)
+                v.describe_switch(on)
+                glass.pane(mut v,if on { .Active } else { .Neutral },26.0)
+                let track = v.style(ui.Style { corners: .Capsule,blocks_input:false,overlay:true,focus_for: owner })
+                v.row("track",ui.Box {
+                    h: .Fill,align: .Center,justify: if on { .End } else { .Start }
+                    pad: ui.Insets.xy(7.0,0.0),style: track
+                }) { mut v =>
+                    v.decorative()
+                    let thumb = v.style(ui.Style {
+                        overlay:true,corners: .Circle,border_w: 1.0,border: .Some(ui.Color.from_rgb(WHITE,0.8))
+                        gradient: .Some(ui.Gradient {
+                            from: ui.Color.from_rgb(WHITE,1.0)
+                            to: ui.Color.from_rgb(if on { 0xb7d9d8 } else { 0xaaa0c6 },1.0)
+                            vertical: true,rim_alpha: 0.9
+                        })
+                        shadow_blur: 5.0,shadow_dy: 2.0,shadow_alpha: 0.34
+                    })
+                    v.rect("thumb",ui.Box { w: .Fixed(39.0),h: .Fixed(39.0),style: thumb })
+                }
+            }
+}
+
+priv fn choice(label: str,on: bool,radio: bool,small: bool,move msg: Msg,mut v: ui.View<Msg>) {
+    v.stack(label,ui.Box { h: .Fixed(54.0) }) { mut v =>
+        let action = v.style(ui.Style {
+            bg: .Some(ui.Color.clear()),color: .Some(ui.Color.from_rgb(if on { WHITE } else { 0xd6cee7 },1.0))
+            pad: ui.Insets { left: if small { 45.0 } else { 59.0 },top: 14.0,right: 0.0,bottom: 0.0 }
+            font: ui.Font.sized(if small { 16.0 } else { 22.0 },0)
+        })
+        let caption = if radio { if on { "Selected" } else { "Unselected" } }
+            else if on { "Checked" } else { "Unchecked" }
+        v.button_box("action",caption,.Fill,.Fill,action,move msg)
+        if radio { v.describe_radio(on) } else { v.describe_switch(on) }
+        v.col("mark",ui.Box { w: .Fixed(40.0),h: .Fill,justify: .Center }) { mut v =>
+            v.decorative()
+            let tint: u32 = if on { MINT } else { SILVER }
+            let box = v.style(ui.Style {
+                radius: if radio { 20.0 } else { 8.0 },glass: .Surface
+                bg: .Some(ui.Color.from_rgb(if on && !radio { 0x58efcb } else { 0x201e37 },0.92))
+                border: .Some(ui.Color.from_rgb(tint,if on { 1.0 } else { 0.55 }))
+                glass_rim: .Some(ui.GlassRim { width: if on && radio { 3.0 } else { 1.6 },glow: 0.08 })
+            })
+            v.stack("box",ui.Box { h: .Fixed(40.0),style: box }) { mut v =>
+                if on {
+                    v.canvas_static("symbol",ui.Size { w: 40.0,h: 40.0 }) { mut c =>
+                        let pen = ui.canvas.StrokeStyle { width: 3.0,ink: ui.Color.from_rgb(0x07182b,1.0),caps: ui.CAP_ROUND }
+                        if radio {
+                            c.arc(ui.canvas.Pt.new(20.0,20.0),5.0,0.0,std.f32.TAU,
+                                ui.canvas.StrokeStyle { width: 10.0,ink: ui.Color.from_rgb(MINT,1.0) })
+                        } else {
+                            c.line(ui.canvas.Pt.new(11.0,20.0),ui.canvas.Pt.new(17.0,26.0),pen)
+                            c.line(ui.canvas.Pt.new(17.0,26.0),ui.canvas.Pt.new(29.0,13.0),pen)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn selection(s: State,width: f32,mut v: ui.View<Msg>) {
+    let small = width < 380.0
+    v.col("selection",ui.Box { gap: 27.0 }) { mut v =>
+        text(mut v,"heading","Selection",28.0,WHITE,true)
+        v.row("setting",ui.Box { h: .Fixed(68.0),gap: 40.0,align: .Center }) { mut v =>
+            toggle("switch","Backdrop blur",s.enabled,.Toggle,mut v)
+            toggle("lines","Show backdrop lines",s.lines,.Lines,mut v)
+        }
+        let row = ui.Box { h: .Fixed(68.0),align: .Center,gap: 10.0 }
+        v.row("checks",row) { mut v =>
+            choice("Checked",s.checked,false,small,.Check,mut v)
+            choice("Unchecked",s.second,false,small,.Second,mut v)
+        }
+        v.row("radios",row) { mut v =>
+            choice("Selected",s.first,true,small,.Choose(true),mut v)
+            choice("Unselected",!s.first,true,small,.Choose(false),mut v)
+        }
+    }
+}
+
+priv fn controls(s: State, width: f32, mut v: ui.View<Msg>) {
+    let narrow = v.width() < 980.0
+    let rule = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(SILVER,0.19)) })
+    actions(width,mut v)
+    if !narrow { v.rect("first",ui.Box { w: .Fixed(1.0),h: .Fixed(339.0),style: rule }) }
+    fields(s,width,mut v)
+    if !narrow { v.rect("second",ui.Box { w: .Fixed(1.0),h: .Fixed(339.0),style: rule }) }
+    selection(s,width,mut v)
+}
+
+priv fn draw(s: State, mut v: ui.View<Msg>) {
+    let w = v.width()
+    let h = v.height()
+    let narrow = w < 980.0
+    let pad: f32 = if narrow { 24.0 } else { 52.0 }
+    let gap: f32 = 36.0
+    let width = if narrow { w - 2.0 * pad } else { (w - 2.0 * pad - 4.0 * gap - 2.0) / 3.0 }
+    let background = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x0a091b,1.0)),clip_children: true })
+    let rule = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(SILVER,0.24)) })
+    v.stack("root",ui.Box { h: .Fill,style: background }) { mut v =>
+        v.image_styled("glass",ui.Size { w,h },s.image,v.style(ui.Style { blocks_input:false }))
+        v.decorative()
+        v.scroll("viewport",ui.Box { h: .Fill }) { mut v =>
+            v.col("page",ui.Box { pad: ui.Insets.xy(pad,32.0),gap: 32.0 }) { mut v =>
+                v.row("header",ui.Box { h: .Fixed(52.0),gap: 22.0,align: .Center }) { mut v =>
+                    v.text("brand","Adria",v.style(ui.Style { font: ui.Font.sized(33.0,ui.FACE_SEMIBOLD),color: .Some(ui.Color.from_rgb(WHITE,1.0)) }))
+                    v.rect("divider",ui.Box { w: .Fixed(1.0),h: .Fixed(36.0),style: rule })
+                    text(mut v,"title","UI Kit",27.0,WHITE,true)
+                    if !narrow {
+                        v.text("material","Liquid Glass",v.style(ui.Style { font: ui.Font.sized(19.0,0),color: .Some(ui.Color.from_rgb(MUTED,1.0)) }))
+                    }
+                }
+                v.rect("top-rule",ui.Box { h: .Fixed(1.0),style: rule })
+                if narrow {
+                    v.col("controls",ui.Box { gap }) { mut v => controls(s,width,mut v) }
+                } else {
+                    v.row("controls",ui.Box { gap }) { mut v => controls(s,width,mut v) }
+                }
+                v.rect("bottom-rule",ui.Box { h: .Fixed(1.0),style: rule })
+                if !s.result.is_empty() { text(mut v,"result",s.result,17.0,MINT,false) }
+                widget(s,w - 2.0 * pad,mut v)
+            }
+        }
+    }
+}
+
+priv fn update(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) {
+    match move msg {
+        .Create => {
+            let name = s.name.trim()
+            if name.is_empty() { s.result = "Enter a project name first." }
+            else if s.projects.contains(name) { s.result = "Project already exists." }
+            else {
+                s.projects.push(name.clone())
+                s.selected = name.clone()
+                s.result = "Created $name"
+                s.query = ""
+                s.open = false
+            }
+        }
+        .Clear => {
+            s.name = ""
+            s.query = ""
+            s.open = false
+            s.result = ""
+        }
+        .Name(name) => { s.name = move name }
+        .Toggle => { s.enabled = !s.enabled }
+        .Lines => { s.lines = !s.lines }
+        .Check => { s.checked = !s.checked }
+        .Second => { s.second = !s.second }
+        .Choose(first) => { s.first = first }
+        .Period(month) => { s.month = month }
+        .Suggest => {
+            s.suggestion += 1
+            s.name = "Prism ${s.suggestion}"
+            s.open = false
+            s.result = ""
+        }
+        .Reset => {
+            s.enabled = true
+            s.lines = false
+            s.first = true
+            s.checked = true
+            s.second = false
+            s.month = false
+            s.result = "Controls reset"
+        }
+        .Search(query) => {
+            s.query = move query
+            s.open = true
+        }
+        .Menu => { s.open = !s.open }
+        .Pick(name) => {
+            s.selected = name.clone()
+            s.name = move name
+            s.open = false
+            s.query = ""
+            s.result = ""
+        }
+        .Delete => {
+            if s.selected.is_empty() { s.result = "Select a project to delete." }
+            else {
+                s.result = "Deleted ${s.selected}"
+                s.projects = s.projects.filter { project => project != s.selected }
+                s.selected = ""
+                s.name = ""
+                s.open = false
+            }
+        }
+    }
+}
+
+priv fn dispatch(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    update(mut s,move msg,mut cmds)
+    move cmds
+}
+
+priv fn settings(s:State) -> glass.Settings {
+    glass.Settings { blur:s.enabled,lines:s.lines,shifted:s.lines!=s.shifted,theme:s.theme,flat:s.flat }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host,ui.WindowHost,ui.MacUnsafeHost,glass.Optics } {
+        let args = std.os.args()
+        let narrow=args.contains("--narrow")
+        let .Some(slot)=ui.ExternalSlot.new(1) else { return 3 }
+        let state=State { image:ui.ImageId.external(slot),enabled:!args.contains("--off"),flat:args.contains("--flat"),
+            lines:args.contains("--lines"),shifted:args.contains("--shift"),
+            theme:if args.contains("--blood") { 2 } else if args.contains("--smoke") { 1 } else { 0 } }
+        glass.run("Adria · Liquid Glass",if narrow { 400.0 } else { 1400.0 },if narrow { 1700.0 } else { 880.0 },
+            mut state,slot,settings,draw,dispatch)
+    }
+}

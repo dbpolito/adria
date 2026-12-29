@@ -168,11 +168,13 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
     let MINT = tone(w.theme,"mint")
     let color = tone(w.theme,n.color)
     let k = n.kind
+    let optical=live && k=="table" && has_glass(v)
     let frame = if k == "table" { v.style(ui.Style {
-        bg:.Some(ink(w.theme.surface)),border:.Some(ui.Color.from_rgb(INK,0.075)),
+        bg:.Some(ui.Color.from_rgb(w.theme.surface,if optical { 0.22 } else { 1.0 })),border:.Some(ui.Color.from_rgb(INK,0.075)),
         border_w:1.0,radius:12.0,clip_children:true
     }) } else { ui.StyleId.none() }
     v.col(key,ui.Box { w:.Fixed(width),style:frame,gap:if k == "table" { 0.0 } else { 7.0 * scale } }) { mut v =>
+        if optical { glaze(mut v,.Panel) }
         if k == "table" {
             let order = visible_rows(w,n)
             let cols = n.rows[0].len()
@@ -216,7 +218,7 @@ priv fn data_view(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,live: 
                 let margin = std.num.min(pad,widths[col] * 0.09)
                 insets.push(ui.Insets { left:margin,right:margin + extra })
             }
-            let heading = v.style(ui.Style { bg:.Some(ink(w.theme.elevated)) })
+            let heading = v.style(ui.Style { bg:.Some(ui.Color.from_rgb(w.theme.elevated,if optical { 0.52 } else { 1.0 })) })
             v.row("headers",ui.Box { style:heading,align:.Center }) { mut v =>
                 if bulk {
                     let all = !order.is_empty()

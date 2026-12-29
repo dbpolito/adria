@@ -1,0 +1,71 @@
+namespace liquid_glass
+
+// Sample activity, independent of the projects created in the playground.
+priv fn activity(month: bool, width: f32, mut v: ui.View<Msg>) {
+    let values: Vec<f32> = if month {
+        [24.0,37.0,30.0,55.0,48.0,63.0,54.0,46.0,67.0,75.0,60.0,72.0,93.0]
+    } else {
+        [22.0,30.0,27.0,43.0,37.0,64.0,56.0,74.0,51.0,62.0,81.0,72.0,89.0]
+    }
+    v.canvas_static("plot",ui.Size { w: width,h: 124.0 }) { mut c =>
+        c.overlay = true
+        let pen = ui.canvas.StrokeStyle { width: 3.0,ink: ui.Color.from_rgb(MINT,1.0),caps: ui.CAP_ROUND }
+        let tint = ui.Color.from_rgb(0x24f7c6,0.25)
+        let clear = tint.with_alpha(0.0)
+        let flags = ui.engine.TRI_SHARP_AB | ui.engine.TRI_SHARP_BC | ui.engine.TRI_SHARP_CA
+        let step = (width - 24.0) / (values.len() - 1).to_f32()
+        let last = ui.canvas.Pt.new(12.0,110.0 - values[0])
+        for i in 1..values.len() {
+            let next = ui.canvas.Pt.new(12.0 + step * i.to_f32(),110.0 - values[i])
+            let a = ui.canvas.Pt.new(last.x,120.0)
+            let b = ui.canvas.Pt.new(next.x,120.0)
+            c.tri(last,next,a,tint,tint,clear,flags)
+            c.tri(a,next,b,clear,tint,clear,flags)
+            c.line(last,next,ui.canvas.StrokeStyle { width: 10.0,ink: tint.with_alpha(0.045),caps: ui.CAP_ROUND })
+            c.line(last,next,pen)
+            last = next
+        }
+        c.arc(last,8.0,0.0,std.f32.TAU,ui.canvas.StrokeStyle { width: 10.0,ink: tint })
+        c.arc(last,4.0,0.0,std.f32.TAU,ui.canvas.StrokeStyle { width: 6.0,ink: ui.Color.from_rgb(WHITE,1.0) })
+    }
+}
+
+priv fn widget(s: State, width: f32, mut v: ui.View<Msg>) {
+    let height: f32 = if width < 720.0 { 404.0 } else { 286.0 }
+    v.stack("lens",ui.Box { h: .Fixed(height) }) { mut v =>
+        glass.pane(mut v,.Panel,32.0)
+        content(s,width,mut v)
+    }
+}
+
+priv fn content(s: State, width: f32, mut v: ui.View<Msg>) {
+    let compact = width < 680.0
+    let inset: f32 = if compact { 20.0 } else { 32.0 }
+    let inner = width - 2.0 * inset
+    let style = v.style(ui.Style { overlay: true,blocks_input: false })
+    v.col("activity",ui.Box { pad: ui.Insets.all(inset),gap: 18.0,style }) { mut v =>
+        v.row("bar",ui.Box { align: .Center,gap: 10.0 }) { mut v =>
+            text(mut v,"title",if compact { "Activity" } else { "Project activity" },if compact { 21.0 } else { 26.0 },WHITE,true)
+            for month in [false,true] {
+                let selected = month == s.month
+                let chip = v.style(ui.Style {
+                    radius: 13.0,pad: ui.Insets.xy(6.0,10.0)
+                    font: ui.Font.aligned(16.0,ui.FACE_SEMIBOLD,.Center),..face()
+                })
+                v.stack(if month { "month" } else { "week" },ui.Box { w:.Fixed(60.0),h:.Fixed(40.0) }) { mut v =>
+                    glass.pane(mut v,if selected { .Primary } else { .Inset },13.0)
+                    v.button_box("action",if month { "30D" } else { "7D" },.Fill,.Fill,chip,.Period(month))
+                }
+            }
+        }
+        v.row("summary",ui.Box { gap: 24.0,align: .Center }) { mut v =>
+            v.col("metric",ui.Box { w: .Fixed(if compact { inner } else { 252.0 }),gap: 7.0 }) { mut v =>
+                text(mut v,"total",if s.month { "4,816" } else { "1,284" },44.0,WHITE,true)
+                text(mut v,"label",if s.month { "Events this month" } else { "Events this week" },18.0,MUTED,false)
+                text(mut v,"change",if s.month { "↑  8.2% vs last month" } else { "↑  12.4% vs last week" },16.0,MINT,true)
+            }
+            if !compact { activity(s.month,inner - 276.0,mut v) }
+        }
+        if compact { activity(s.month,inner,mut v) }
+    }
+}

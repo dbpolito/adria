@@ -53,14 +53,16 @@ pub fn web_symbol(name:str) -> str {
 
 pub fn nav_action<Msg>(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg: Msg) {
     let ask=key=="ask"
+    let optical=has_glass(v)
     let style = v.style(ui.Style { bg:.Some(ui.Color.from_rgb(t.accent,if ask { 0.15 } else { 0.0 })),
-        hover_bg:.Some(if ask { ui.Color.from_rgb(t.accent,0.26) } else { ink(t.elevated) }),
+        hover_bg:.Some(if ask { ui.Color.from_rgb(t.accent,0.26) } else if optical { glass_hover() } else { ink(t.elevated) }),
         border_w:if ask { 1.0 } else { 0.0 },border:.Some(ui.Color.from_rgb(t.accent,0.5)),
         radius:CONTROL_RADIUS,pad:ui.Insets.xy(8.0,6.0),font:ui.Font.sized(13.0,if ask { ui.FACE_SEMIBOLD } else { 0 }),color:.Some(ink(t.text)) })
     let width: ui.Sizing = if std.os.target() is .Wasm {
         .Fixed(16.0 + v.measure_text(label,ui.Font.sized(13.0,0)) * 1.2)
     } else { .Hug }
     v.button_box(key,label,width,.Hug,style,move msg)
+    if optical { glaze(mut v,if ask { .Primary } else { .Neutral }) }
 }
 
 pub const INK: u32 = 0xf5f4fc
@@ -186,6 +188,16 @@ pub fn stroke(color: u32, alpha: f32, width: f32) -> ui.canvas.StrokeStyle {
 }
 
 pub fn toolbar_button<Msg>(mut v: ui.View<Msg>, key: str, label: str, primary: bool, move msg: Msg) {
+    if has_glass(v) {
+        let st=v.style(ui.Style {
+            radius:10.0,pad:ui.Insets.xy(11.0,7.0),bg:.Some(ui.Color.clear()),
+            hover_bg:.Some(glass_hover()),pressed_bg:.Some(ui.Color.from_rgb(0xc4baff,0.12)),
+            color:.Some(ink(INK)),font:ui.Font.sized(13.0,ui.FACE_SEMIBOLD)
+        })
+        v.button_styled(key,label,st,move msg)
+        glaze(mut v,if primary { .Primary } else { .Neutral })
+        return
+    }
     let st = v.style(ui.Style {
         pad: ui.Insets.xy(11.0, 7.0), radius: 10.0
         glass:if primary { .Surface } else { .Flat }

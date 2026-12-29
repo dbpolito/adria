@@ -1,4 +1,4 @@
-import {copyFileSync, globSync, mkdirSync, unlinkSync, readFileSync, writeFileSync} from 'node:fs'
+import {copyFileSync, cpSync, globSync, mkdirSync, unlinkSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 const root = join(import.meta.dirname, '..')
@@ -12,6 +12,7 @@ export function stageWorkspace(dir, {desktop = false} = {}) {
     unlinkSync(join(dir,file))
   }
   for (const file of sources) {
+    if (!desktop && file === 'app/optics.blood') continue
     if (!desktop && ['app/storage.blood','app/oauth.blood','app/query_cache.blood','app/tools.blood','app/author.blood','app/audit.blood','app/agent.blood','app/history.blood','app/service.blood','app/client.blood'].includes(file)) continue
     if (!desktop && file === 'app/main.blood') {
       // Filesystem access are confined to the native entry point.
@@ -25,6 +26,7 @@ export function stageWorkspace(dir, {desktop = false} = {}) {
     } else copyFileSync(join(root,file),join(dir,file))
   }
   if (desktop) {
+    cpSync(join(root,'glass'),join(dir,'glass'),{recursive:true})
     mkdirSync(join(dir,'examples/counter'),{recursive:true})
     for (const file of globSync('examples/counter/*.blood',{cwd:root})) {
       if (!file.endsWith('_tests.blood')) copyFileSync(join(root,file),join(dir,file))

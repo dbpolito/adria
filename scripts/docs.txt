@@ -1,5 +1,5 @@
 pub fn main() -> u8 {
-    provide { ui.WindowHost,std.sys.Host } {
+    provide { ui.WindowHost,ui.MacUnsafeHost,glass.Optics,std.sys.Host } {
         for path in std.os.args() {
             let s = State { board:demo_board(),scripts:true }
             let feed = Feed {}
@@ -10,7 +10,7 @@ pub fn main() -> u8 {
             if kit.one_of(key,["dialog","drawer"]) {
                 s.overlay = .Some(s.board.widgets[0].detail.clone())
             }
-            if !snap_width("${std.text.lower(key)}.ppm",s,800.0) { return 2 }
+            if !snap_width("${std.text.lower(key)}.ppm",mut s,800.0) { return 2 }
         }
     }
     0

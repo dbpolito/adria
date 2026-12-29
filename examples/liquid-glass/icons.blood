@@ -1,0 +1,55 @@
+namespace liquid_glass
+
+priv fn line(mut c: ui.canvas.Ctx, pen: ui.canvas.StrokeStyle, x: f32,y: f32,u: f32,v: f32) {
+    c.line(ui.canvas.Pt.new(x,y),ui.canvas.Pt.new(u,v),pen)
+}
+
+priv fn trash(mut c: ui.canvas.Ctx) {
+    let pen = ui.canvas.StrokeStyle { width: 2.4,ink: ui.Color.from_rgb(0xff8794,1.0),caps: ui.CAP_ROUND }
+    line(mut c,pen,34.0,24.0,60.0,24.0)
+    line(mut c,pen,43.0,20.0,51.0,20.0)
+    line(mut c,pen,38.0,25.0,39.0,46.0)
+    line(mut c,pen,56.0,25.0,55.0,46.0)
+    line(mut c,pen,39.0,46.0,55.0,46.0)
+    line(mut c,pen,44.0,30.0,44.0,40.0)
+    line(mut c,pen,50.0,30.0,50.0,40.0)
+}
+
+priv fn sparkle(mut c: ui.canvas.Ctx,x: f32,y: f32,r: f32,pen: ui.canvas.StrokeStyle) {
+    for dx in [-1.0f32,1.0] {
+        for dy in [-1.0f32,1.0] {
+            c.quad_bezier(ui.canvas.Pt.new(x + dx*r,y),ui.canvas.Pt.new(x,y),ui.canvas.Pt.new(x,y + dy*r),pen)
+        }
+    }
+}
+
+priv fn icon_button(label: str,move msg: Msg,mut v: ui.View<Msg>) {
+    let star = msg is .Suggest
+    let folder = msg is .Menu
+    let button = v.style(ui.Style { color: .Some(ui.Color.clear()),..face() })
+    v.stack("icon",ui.Box { w: .Fixed(70.0),h: .Fixed(68.0) }) { mut v =>
+        glass.pane(mut v,.Neutral,18.0)
+        v.button_box("action",label,.Fill,.Fill,button,move msg)
+        v.canvas_static("glyph",ui.Size { w: 70.0,h: 68.0 }) { mut c =>
+            c.overlay = true
+            let rgb: u32 = if star { VIOLET } else if folder { 0xc6f4ff } else { 0xd9d6ef }
+            let pen = ui.canvas.StrokeStyle { width: 2.4,ink: ui.Color.from_rgb(rgb,1.0),caps: ui.CAP_ROUND }
+            if star {
+                sparkle(mut c,40.0,30.0,12.0,pen)
+                sparkle(mut c,26.0,42.0,7.0,pen)
+            } else if folder {
+                line(mut c,pen,20.0,45.0,20.0,22.0)
+                line(mut c,pen,20.0,22.0,31.0,22.0)
+                line(mut c,pen,31.0,22.0,36.0,27.0)
+                line(mut c,pen,36.0,27.0,50.0,27.0)
+                line(mut c,pen,50.0,27.0,50.0,45.0)
+                line(mut c,pen,50.0,45.0,20.0,45.0)
+                line(mut c,pen,20.0,32.0,50.0,32.0)
+            } else {
+                c.arc(ui.canvas.Pt.new(35.0,34.0),13.0,-2.57,2.75,pen)
+                line(mut c,pen,24.0,18.0,24.0,28.0)
+                line(mut c,pen,24.0,28.0,34.0,28.0)
+            }
+        }
+    }
+}

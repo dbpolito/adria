@@ -1,0 +1,31 @@
+namespace liquid_glass
+
+test "nonblocking glass overlays preserve pointer and field input at both widths" {
+    for narrow in [true,false] {
+        let s = State {}
+        let window = ui.Window.headless(.Dark)
+        let scene = ui.Scene.new<Msg>(if narrow { 400.0 } else { 1400.0 },if narrow { 1650.0 } else { 880.0 })
+        let root = ui.key("root").child("viewport").child("page").child("controls")
+        let toggle = root.child("selection").child("setting").child("switch").child("toggle")
+        let field = root.child("inputs").child("entry").child("name")
+        let buttons = root.child("buttons")
+        let period = ui.key("root").child("viewport").child("page").child("lens").child("activity").child("bar").child("month")
+        for id in [buttons.child("secondary").child("clear"),field,buttons.child("primary").child("create"),toggle,period] {
+            let _ = scene.step_outline_with(s,mut window,ui.OutlineText {},draw)
+            assert scene.surfaces().len() > 12
+            let box = scene.rect_of(id) ?? ui.Rect.new(0.0,0.0,0.0,0.0)
+            assert box.w > 0.0 && box.h > 0.0
+            let x = box.x + box.w * 0.5
+            let y = box.y + box.h * 0.5
+            scene.input_with(mut s,.Down { x,y },draw,dispatch)
+            scene.input_with(mut s,.Up { x,y },draw,dispatch)
+            if id == field {
+                assert s.name.is_empty()
+                scene.input_with(mut s,.Commit { text: "Prism" },draw,dispatch)
+            }
+        }
+        assert s.result == "Created Prism"
+        assert !s.enabled
+        assert s.month
+    }
+}

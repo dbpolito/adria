@@ -1,0 +1,143 @@
+namespace glass
+
+// Only the host adapter needs native handles. Blood owns the layout and events.
+pub extern service Optics {
+    fn open() -> u64 = "adria_optics_open"
+    fn begin(handle:u64,w:f32,h:f32,phase:f32,theme:u64,blur:u64,flat:u64,lines:u64) = "adria_optics_begin"
+    fn pane(handle:u64,x:f32,y:f32,w:f32,h:f32,r:f32,kind:u64,cx:f32,cy:f32,cw:f32,ch:f32,opacity:f32) = "adria_optics_pane"
+    fn render(handle:u64,w:u64,h:u64,moving:u64) -> u64 = "adria_optics_render"
+    fn close(handle:u64) = "adria_optics_close"
+}
+
+@derive(Copy)
+pub struct Settings {
+    pub theme:u64 = 0
+    pub blur:bool = true
+    pub flat:bool = false
+    pub shifted:bool = false
+    pub lines:bool = false
+}
+
+@derive(Copy)
+pub enum Material { Panel, Neutral, Primary, Field, Active, Inset, LitField }
+
+// Reserve the high bit for decorative panes; leave ordinary native slots alone.
+priv const PANE_BASE:u32 = 0x80000000
+
+// Use a decorative surface leaf in a stack. Blood resolves its presentation
+// bounds and scroll clip alongside the interactive children of the same stack.
+pub fn pane<Msg>(mut v:ui.View<Msg>,material:Material,radius:f32) {
+    let kind:u32 = match material {
+        .Panel => 1
+        .Neutral => 2
+        .Primary => 3
+        .Field => 4
+        .Active => 5
+        .Inset => 6
+        .LitField => 7
+    }
+    let style = v.style(ui.Style { radius,blocks_input:false })
+    v.surface_styled("pane",PANE_BASE+v.node_count().to_u32()*8+kind,.Fill,.Fill,style)
+    v.decorative()
+}
+
+pub fn texture<Msg>(handle:u64,sh:ui.Window,scene:ui.Scene<Msg>,s:Settings,phase:f32,moving:bool) -> u64 needs { ui.WindowHost,Optics } {
+    let area = scene.vp()
+    let size = sh.pixel_size()
+    Optics.begin(handle,area.w,area.h,phase,s.theme,if s.blur { 1 } else { 0 },if s.flat { 1 } else { 0 },if s.lines { 1 } else { 0 })
+    for p in scene.surfaces() {
+        if !p.visible || p.slot_id<PANE_BASE { continue }
+        let r = p.rect
+        let c = p.clip
+        let node=(p.slot_id-PANE_BASE).to_u64()/8
+        let opacity=if node<scene.slab.shown.alpha.len() { scene.slab.shown.alpha[node] } else { 1.0 }
+        Optics.pane(handle,r.x,r.y,r.w,r.h,p.radii.tl,p.slot_id.to_u64()%8,c.x,c.y,c.w,c.h,opacity)
+    }
+    Optics.render(handle,size.w.to_u64(),size.h.to_u64(),if moving { 1 } else { 0 })
+}
+
+pub fn run<A,Msg:std.Clone + std.Storable>(title:str,w:f32,h:f32,mut state:A,slot:ui.ExternalSlot,
+    settings:|A| -> Settings,draw:|A,mut ui.View<Msg>| -> (),
+    dispatch:|mut A,move Msg,move ui.Cmds<Msg>| -> ui.Cmds<Msg>
+) -> u8 needs { ui.WindowHost,ui.MacUnsafeHost,Optics,std.sys.Clock,std.sys.Fs,std.sys.Env } {
+    let args = std.os.args()
+    let capture = args.len() >= 2 && args[0] == "--capture"
+    let handle = Optics.open()
+    if handle == 0 { return 3 }
+    defer Optics.close(handle)
+    let sh = ui.Window.open(w,h,title,.Dark,if capture { .Headless { scale:.Retina2x } } else { .Standard {} })
+    defer sh.close()
+    if !sh.is_open() || !sh.has_cap(ui.CAP_EXTERNAL_TEX) { return 2 }
+    if !capture { let _ = sh.set_min_size(370.0,420.0) }
+    let scene = ui.Scene.new<Msg>(w,h)
+    let ev:buf<ui.engine.HostEvent> = std.buf.filled<ui.engine.HostEvent>(64,ui.engine.HostEvent { kind:0u32,mods:0u32,a:0,b:0,t_ns:0u64 })
+    let phase:f32 = if settings(state).shifted { 1.0 } else { 0.0 }
+    let bound:u64 = 0
+    let sweep = capture && args.contains("--sweep")
+    let index:u64 = 0
+    let last = std.sys.Clock.now()
+    let alive = true
+    while alive {
+        let now = std.sys.Clock.now()
+        let config = settings(state)
+        let target:f32 = if config.shifted { 1.0 } else { 0.0 }
+        let moving = phase != target
+        if moving {
+            let dt = std.num.min<f32>((now-last).to_f32()*0.000000001,0.05)
+            phase += (target-phase)*(1.0-std.f32.exp(-6.0*dt))
+            if (phase-target)*(phase-target) < 0.000001 { phase=target }
+            scene.invalidate()
+        }
+        last=now
+        if sweep {
+            phase = 0.5-0.5*std.f32.cos(index.to_f32()*std.f32.TAU/96.0)
+            scene.invalidate()
+        }
+        let frame = scene.step_host_with(state,mut sh,draw)
+        let size=sh.pixel_size()
+        if size.w>0 && size.h>0 && (!(frame is .Idle) || sh.has_pending_submit()) {
+            let next = texture(handle,sh,scene,config,phase,!capture && phase!=target)
+            if next == 0 { return 4 }
+            if next != bound {
+                if !sh.bind_external(slot,.MetalTexture,next,false) { return 4 }
+                bound=next
+                // Re-encode after replacing the slot: the first plan references
+                // the previous texture generation (or an unbound slot).
+                scene.invalidate()
+                frame=scene.step_host_with(state,mut sh,draw)
+            }
+            if capture {
+                let _ = sh.present_offscreen(mut scene,frame,false)
+                if !sweep { return if sh.screenshot(args[1]) || save(sh,args[1]) { 0 } else { 5 } }
+                let path = "${args[1]}-$index.png"
+                if !sh.screenshot(path) && !save(sh,path) { return 5 }
+                index+=1
+                if index == 96 { return 0 }
+                continue
+            }
+            let _ = sh.present(mut scene,frame,moving || scene.wants_frame())
+        }
+        let into = std.buf.slice_mut<ui.engine.HostEvent>(mut ev,0u64,64u64)
+        alive=sh.poll_inputs_with(if moving || scene.wants_frame() { 4 } else { 20 },mut into,mut scene,mut state,ui.OutlineText {},draw,dispatch)
+    }
+    0
+}
+
+priv fn save(window:ui.Window,path:str) -> bool needs { ui.WindowHost,std.sys.Fs } {
+    let size = window.pixel_size()
+    let total = size.byte_len()
+    if total == 0 { return false }
+    let pixels: buf<u8> = std.buf.filled<u8>(total,0)
+    let bytes = std.buf.slice_u8_mut(mut pixels,0,total)
+    if window.read_pixels(mut bytes) != total { return false }
+    let rgba = std.bytes.Bytes.with_capacity(total)
+    for i in 0..total / 4 {
+        rgba.push_byte(bytes[i * 4 + 2])
+        rgba.push_byte(bytes[i * 4 + 1])
+        rgba.push_byte(bytes[i * 4])
+        rgba.push_byte(255)
+    }
+    let png = image.png_encode(image.Image { w: size.w,h: size.h,pixels: std.bytes.Bytes.into_vec(move rgba) }) ?? return false
+    std.sys.Fs.write(path,png) catch { std.sys.IoError { .. } => return false }
+    true
+}

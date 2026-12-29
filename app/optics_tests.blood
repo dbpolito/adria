@@ -1,0 +1,51 @@
+namespace adria
+
+test "desktop glass follows widget and Kit bounds without changing input routes" {
+    let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
+    for width in [470.0f32,1080.0] {
+        let s=State { board:updated(toolkit_board(),"""
+            {"update":"orders","detail":{"column":[
+                {"input":"query","key":"search"},
+                {"card":[{"text":"Orders"}],"key":"panel"},
+                {"button":"Next","key":"next","variant":"primary","onClick":{"set":"page","to":1}}
+            ]}}
+            """)? }
+        s.camera.width=width
+        fit(mut s)
+        let shell=ui.FakeShell {}
+        let scene=ui.Scene.new<Msg>(width,790.0)
+        let root=ui.key("root")
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert scene.surfaces().len()==0
+        s.wallpaper=ui.ImageId.external(slot)
+        scene.invalidate()
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let widget=scene.rect_of(root.child("slot-0").child("widget")) ?? ui.Rect.zero()
+        assert widget.w>0.0
+        let found=for p in scene.surfaces() { if p.rect==widget { break true } } else { false }
+        assert found
+        focus(mut s,0)
+        s.progress=1.0
+        scene.invalidate()
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let body=root.child("detail").child("page").child("body").child("kit").child("content")
+        let field=body.child("key-search").child("field")
+        let button=body.child("key-next")
+        for id in [field,body.child("key-panel"),button] {
+            let rect=scene.rect_of(id) ?? ui.Rect.zero()
+            assert rect.w>0.0
+            let visible=for p in scene.surfaces() { if p.rect==rect && p.visible { break true } } else { false }
+            assert visible
+        }
+        scene.input_with(mut s,.Focus { id:field },draw,on)
+        scene.input_with(mut s,.Commit { text:"Pine" },draw,on)
+        assert kit.string_value(s.board.widgets[0],"query")=="Pine"
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        scene.input_with(mut s,.Activate { id:button },draw,on)
+        assert kit.number(s.board.widgets[0].state,"page")==1
+        s.wallpaper=ui.ImageId.none()
+        scene.invalidate()
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        assert scene.surfaces().len()==0 && scene.rect_of(button).is_some()
+    }
+}

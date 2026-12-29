@@ -1,0 +1,54 @@
+namespace adria_glass
+
+test "glass tracks the current scroll layout and excludes hidden controls" {
+    let state=State {}
+    let window=ui.Window.headless(.Dark)
+    let scene=ui.Scene.new<Msg>(400.0,420.0)
+    let card=ui.key("root").child("viewport").child("page").child("split").child("widget")
+    let _=scene.step_outline_with(state,mut window,ui.OutlineText {},draw)
+    let before=scene.rect_of(card) ?? ui.Rect.zero()
+    assert scene.surfaces().len()==9
+    assert scene.surfaces()[1].rect==before
+    assert scene.surfaces()[1].clip.h==420.0
+    assert !scene.surfaces()[8].visible
+    scene.input_with(mut state,.Wheel { x:100.0,y:100.0,dy:180.0 },draw,dispatch)
+    let _=scene.step_outline_with(state,mut window,ui.OutlineText {},draw)
+    let after=scene.rect_of(card) ?? ui.Rect.zero()
+    assert after.y<before.y
+    assert scene.surfaces()[1].rect==after
+    assert !scene.surfaces()[0].visible
+}
+
+
+test "nonblocking glass overlays preserve pointer and field input at both widths" {
+    for narrow in [true,false] {
+        for flat in [false,true] {
+            let s = State { flat }
+            let window = ui.Window.headless(.Dark)
+            let scene = ui.Scene.new<Msg>(if narrow { 400.0 } else { 1000.0 },1150.0)
+            let root = ui.key("root").child("viewport").child("page").child("split").child("controls")
+            let toggle = root.child("selection").child("setting").child("switch").child("toggle")
+            let field = root.child("inputs").child("lens").child("name")
+            let buttons = root.child("buttons")
+            let range = ui.key("root").child("viewport").child("page").child("split").child("widget").child("body").child("title").child("range")
+            let footer = ui.key("root").child("viewport").child("page").child("footer")
+            for id in [footer.child("orbit"),footer.child("compare"),range,ui.key("root").child("viewport").child("page").child("bar").child("theme"),buttons.child("secondary").child("clear"),field,buttons.child("primary").child("create"),toggle] {
+                let _ = scene.step_outline_with(s,mut window,ui.OutlineText {},draw)
+                let box = scene.rect_of(id) ?? ui.Rect.new(0.0,0.0,0.0,0.0)
+                assert box.w > 0.0 && box.h > 0.0
+                let x = box.x + box.w * 0.5
+                let y = box.y + box.h * 0.5
+                scene.input_with(mut s,.Down { x,y },draw,dispatch)
+                scene.input_with(mut s,.Up { x,y },draw,dispatch)
+                if id == field {
+                    assert s.name.is_empty()
+                    scene.input_with(mut s,.Commit { text: "Glass" },draw,dispatch)
+                }
+            }
+            assert s.result == "Created Glass"
+            assert !s.enabled
+            assert s.theme == 1
+            assert s.week && s.flat != flat && !s.orbit
+        }
+    }
+}

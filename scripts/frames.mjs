@@ -7,7 +7,7 @@ import {stageWorkspace} from "./workspace.mjs"
 
 const root=join(import.meta.dirname,"..")
 const docs=process.argv.includes("--docs")
-const out=join(root,docs?"docs/assets/images":"examples/frames")
+const out=process.env.ADRIA_FRAMES_DIR || join(root,docs?"docs/assets/images":"examples/frames")
 const fullSize=new Set(["drawer","dialog","popover","contextmenu"])
 
 function cropArgs(frame) {
@@ -33,6 +33,7 @@ try {
   const source=join(tmp,"src")
   stageWorkspace(source,{desktop:true})
   cpSync(join(root,".adria-build/runtime"),join(source,".adria-build/runtime"),{recursive:true})
+  if(process.platform==="darwin") copyFileSync(join(root,".adria-build/icon.h"),join(source,".adria-build/icon.h"))
   for(const file of ["package.lock","app/pinch.m","app/linux.c","app/windows.c","app/capture.c"]) copyFileSync(join(root,file),join(source,file))
   const main=join(source,"app/main.blood")
   const body=readFileSync(main,"utf8").split("pub fn main()",1)[0]
@@ -41,7 +42,13 @@ try {
   execFileSync("blood",["build","adria.main","-o","frames"],{cwd:source,stdio:"inherit"})
   for(const folder of ["examples","adria"]) symlinkSync(join(root,folder),join(tmp,folder))
   const scenes=docs?globSync(join(root,"docs/assets/scenes/*.json")).sort():[]
-  execFileSync(join(source,"frames"),scenes,{cwd:tmp,timeout:180000,killSignal:"SIGKILL",stdio:"inherit"})
+  try {
+    execFileSync(join(source,"frames"),scenes,{cwd:tmp,timeout:180000,killSignal:"SIGKILL",stdio:"inherit"})
+  } catch(error) {
+    if(!process.env.ADRIA_FRAMES_DIR) throw error
+    console.error(error.message)
+    process.exitCode=error.status || 1
+  }
   for(const frame of globSync("*.ppm",{cwd:tmp})) {
     const stem=frame.slice(0,-4)
     const input=join(tmp,frame)

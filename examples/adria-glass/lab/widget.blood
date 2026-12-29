@@ -1,0 +1,117 @@
+namespace adria_glass
+
+// Samples are in thousands of dollars. The 7-day view zooms into the last week.
+priv fn revenue(u:f32,week:bool) -> f32 {
+    let data:[f32;16] = [17.2,18.4,20.6,20.1,21.2,24.3,23.6,22.1,23.3,24.8,24.2,24.6,26.7,26.4,28.6,29.48]
+    let t = if week { 12.0+u*3.0 } else { u*15.0 }
+    let i = std.num.min<u64>(14,t.to_u64())
+    let f = t-i.to_f32()
+    let a = data[if i == 0 { 0 } else { i-1 }]
+    let b = data[i]
+    let c = data[i+1]
+    let d = data[std.num.min<u64>(15,i+2)]
+    b+0.5*f*(c-a+f*(2.0*a-5.0*b+4.0*c-d+f*(3.0*(b-c)+d-a)))
+}
+
+priv fn plot(mut v:ui.View<Msg>,w:f32,week:bool,tint:u32) {
+    let style = v.style(ui.Style { overlay:true,blocks_input:false })
+    let h:f32 = 144.0
+    let col = ui.Color.from_rgb(tint,1.0)
+    v.canvas_static_styled("area",ui.Size { w,h },style) { mut c =>
+        let sharp = ui.engine.TRI_SHARP_AB | ui.engine.TRI_SHARP_BC | ui.engine.TRI_SHARP_CA
+        let clear = col.with_alpha(0.01)
+        let a = ui.canvas.Pt.new(0.0,0.0)
+        let b = a
+        for j in 0..5u64 {
+            let y = j.to_f32()*36.0
+            c.line(ui.canvas.Pt.new(0.0,y),ui.canvas.Pt.new(w-6.0,y),ui.canvas.StrokeStyle { ink:ui.Color.from_rgb(WHITE,0.12),width:0.7 })
+        }
+        for i in 0..65u64 {
+            let u = i.to_f32()/64.0
+            let value = revenue(u,week)
+            let y = if week { (30.0-value)*36.0 } else { (32.0-value)*9.0 }
+            let pt = ui.canvas.Pt.new(u*(w-6.0),y)
+            let base = ui.canvas.Pt.new(pt.x,h)
+            if i > 0 {
+                let top = col.with_alpha(0.25)
+                c.tri(a,pt,base,top,top,clear,sharp)
+                c.tri(a,base,b,top,clear,clear,sharp)
+                for j in 0..3u64 {
+                    let widths = [12.0f32,6.0f32,2.8f32]
+                    let opacity = [0.005f32,0.026f32,1.0f32]
+                    c.line(a,pt,ui.canvas.StrokeStyle { ink:col.with_alpha(opacity[j]),width:widths[j],caps:ui.CAP_ROUND })
+                }
+            }
+            a = pt
+            b = base
+        }
+        c.line(a,ui.canvas.Pt.new(a.x+0.05,a.y),ui.canvas.StrokeStyle { ink:ui.Color.from_rgb(WHITE,1.0),width:11.0,caps:ui.CAP_ROUND })
+        c.line(a,ui.canvas.Pt.new(a.x+0.05,a.y),ui.canvas.StrokeStyle { ink:col,width:7.0,caps:ui.CAP_ROUND })
+    }
+}
+
+priv fn label(mut v:ui.View<Msg>,key:str,title:str,size:f32,rgb:u32,bold:bool) {
+    v.text_box(key,title,.Hug,.Hug,v.style(ui.Style {
+        overlay:true,color:.Some(ui.Color.from_rgb(rgb,1.0))
+        font:ui.Font.sized(size,if bold { ui.FACE_SEMIBOLD } else { 0 })
+    }))
+}
+
+priv fn widget(s:State,mut v:ui.View<Msg>,w:f32) {
+    let p = palette(s)
+    let h:f32 = 362.0
+    let compact = w < 440.0
+    let pad:f32 = if compact { 18.0 } else { 28.0 }
+    let tint = if s.theme == 0 { 0x54ffda } else if s.theme == 1 { 0xcaa5ee } else { 0xff5269 }
+    v.stack("widget",ui.Box { w:.Fixed(w),h:.Fixed(h) }) { mut v =>
+        glass.pane(mut v,.Panel,32.0)
+        let st = v.style(ui.Style { overlay:true,blocks_input:false })
+        v.col("body",ui.Box { pad:ui.Insets.all(pad),gap:12.0 }) { mut v =>
+            v.row("title",ui.Box { align:.Center,gap:8.0 }) { mut v =>
+                if !compact {
+                    let tile = v.style(ui.Style { radius:9.0,overlay:true,bg:.Some(ui.Color.from_rgb(p.hi,0.48)),border:.Some(ui.Color.from_rgb(p.rim,0.5)),border_w:0.8 })
+                    v.stack("icon",ui.Box { w:.Fixed(32.0),h:.Fixed(32.0),style:tile }) { mut v =>
+                        v.canvas_static_styled("bars",ui.Size { w:32.0,h:32.0 },st) { mut c =>
+                            for j in 0..3u64 {
+                                let x = 10.0+6.0*j.to_f32()
+                                let heights = [8.0f32,16.0f32,12.0f32]
+                                c.line(ui.canvas.Pt.new(x,23.0),ui.canvas.Pt.new(x,23.0-heights[j]),ui.canvas.StrokeStyle { width:3.0,caps:ui.CAP_ROUND,ink:ui.Color.from_rgb(WHITE,0.91) })
+                            }
+                        }
+                    }
+                }
+                text(mut v,"sales","Sales analytics",if compact { 16.0 } else { 20.0 },WHITE,true)
+                let range = v.style(ui.Style { pad:ui.Insets.xy(6.0,7.0),font:ui.Font.aligned(13.0,0,.Center),..face() })
+                v.stack("range",ui.Box { w:.Fixed(96.0),h:.Fixed(32.0) }) { mut v =>
+                    glass.pane(mut v,.Inset,14.0)
+                    v.button_box("action",if s.week { "7 days   ⇄" } else { "30 days   ⇄" },.Fill,.Fill,range,.Range)
+                }
+            }
+            v.row("amount",ui.Box { align:.Center,gap:14.0 }) { mut v =>
+                label(mut v,"value","$29,480",if compact { 32.0 } else { 43.0 },WHITE,true)
+                let badge = v.style(ui.Style { overlay:true,radius:14.0,bg:.Some(ui.Color.from_rgb(0x32ffbe,0.09)),border:.Some(ui.Color.from_rgb(0x68f8bf,0.29)),border_w:0.8 })
+                v.row("badge",ui.Box { w:.Hug,pad:ui.Insets.xy(10.0,6.0),style:badge }) { mut v =>
+                    label(mut v,"change",if s.week { "↑ 10.4%" } else { "↑ 71.4%" },14.0,0x81ffce,true)
+                }
+            }
+            label(mut v,"caption","Revenue  ·  USD",14.0,0xe3dbfa,false)
+            v.row("chart",ui.Box { gap:10.0 }) { mut v =>
+                v.col("axis",ui.Box { w:.Fixed(31.0),gap:0.0 }) { mut v =>
+                    let ticks = if s.week { ["30K","29K","28K","27K","26K"] } else { ["32K","28K","24K","20K","16K"] }
+                    for i in 0..5u64 {
+                        v.row("tick-$i",ui.Box { h:.Fixed(if i == 4 { 16.0 } else { 36.0 }) }) { mut v =>
+                            label(mut v,"n",ticks[i],12.0,MUTED,false)
+                        }
+                    }
+                }
+                v.col("data",ui.Box { gap:9.0,pad:ui.Insets { top:7.0 } }) { mut v =>
+                    plot(mut v,w-2.0*pad-41.0,s.week,tint)
+                    v.row("dates",ui.Box { justify:.SpaceBetween }) { mut v =>
+                        let dates = if s.week { ["Mar 24","Mar 26","Mar 28","Mar 30"] } else { ["Mar 1","Mar 10","Mar 20","Mar 30"] }
+                        for i in 0..4u64 { label(mut v,"day-$i",dates[i],12.0,MUTED,false) }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -28,6 +28,7 @@ Package {
         Dep { name:"worker", caps:[.Stdio,.Clock] },
         Dep { name:"bsqlite", source:.Blood, caps:[.Clock,.Fs,.Stdio] },
         Dep { name: "kit" },
+        Dep { name: "glass", allow_ffi:true },
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
     ]
 }

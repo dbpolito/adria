@@ -55,6 +55,7 @@ priv struct State {
     preview: bool = false
     titlebar_left: f32 = 0.0
     quad_frost: bool = false
+    wallpaper:ui.ImageId = ui.ImageId.none()
     brand:ui.ImageId = ui.ImageId.none()
     header_height: f32 = 52.0
     light: bool = false
@@ -644,7 +645,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, std.sys.Host, std.sys.Threads.Live, Trackpad, Vault, Capture, WebAssets } {
+    provide { ui.WindowHost, ui.MacUnsafeHost, glass.Optics, std.sys.Host, std.sys.Threads.Live, Trackpad, Vault, Capture, WebAssets } {
         let args = std.os.args()
         if !args.is_empty() && args[0]=="guide" { return guide_main(args) }
         if !args.is_empty() && kit.one_of(args[0],["--checkpoint","--diff-checkpoint","--backup-workspace","--restore-workspace","--export-template","--export-bundle","--add-asset","--extract-asset"]) { return archive_command(args) }
@@ -781,6 +782,8 @@ pub fn main() -> u8 {
         let window = ui.Window.open(1080.0, 790.0, "Adria", .Dark, .Standard { unified_toolbar:true, min_w_pt: 470.0, min_h_pt: 480.0 })
         if !window.is_open() { return 2 }
         defer window.close()
+        let optics=optics_open(window)
+        defer optics_close(mut optics)
         state.quad_frost=window.has_cap(ui.CAP_QUAD_FROST)
         Trackpad.set_icon()
         let mark=brand_png()
@@ -884,7 +887,7 @@ pub fn main() -> u8 {
             }
             if state.inspect || !state.gallery.is_empty() { sync_source_scroll(mut state,mut scene) }
             if sync_popovers(mut state,scene) { scene.invalidate() }
-            let frame = scene.step_host_with(state, mut window, draw)
+            let frame = desktop_frame(mut optics,mut state,mut scene,mut window)
             sync_chat(mut state.ai,mut scene,mut chat_bottom,now)
             if !(frame is .Idle) || window.has_pending_submit() {
                 let _ = window.present(mut scene, frame, scene.wants_frame())

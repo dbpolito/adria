@@ -120,6 +120,26 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
     let panel = n.kind == "dialog" || n.kind == "drawer"
     let small = ((n.kind == "button" || popover || panel) && n.size == "small") || n.kind == "iconButton"
     let paint = button_style(w.theme,n,b,live,if grouped { .Grouped } else { .Standalone })
+    let optical=live && !grouped && !b.disabled && has_glass(v) &&
+        (b.on || one_of(n.variant,["primary","danger","outline","filled"]))
+    let violet=n.variant=="primary" && n.color=="ink" && w.theme.accent==LILAC
+    let outline=!b.on && n.variant=="outline"
+    if optical {
+        paint.glass=.Flat
+        paint.glass_rim=.None
+        // The optical pane supplies the edge. Keep it visible through hover.
+        if violet || outline || (!b.on && n.variant=="filled" && n.color=="ink") {
+            paint.bg=.Some(ui.Color.clear())
+            paint.border=.Some(ui.Color.clear())
+            paint.hover_border=.None
+            paint.hover_bg=if outline { .None } else { .Some(glass_hover()) }
+            paint.pressed_bg=.Some(ui.Color.from_rgb(0xc4baff,0.12))
+        } else if n.variant=="danger" {
+            paint.border=.Some(ui.Color.from_rgb(0xff879e,0.32))
+            paint.hover_border=.Some(ui.Color.from_rgb(0xff879e,0.46))
+            paint.hover_bg=.Some(ui.Color.from_rgb(0xa73754,0.68))
+        }
+    }
     let color = paint.color
     let style = v.style(paint)
     let height = control_height(n.size)
@@ -128,7 +148,11 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
             h:.Fixed(height),align:.Center,justify:.Center,style } }
         else { ui.Box { w:if small { .Hug } else { .Fixed(width) },style } }
     v.col(key,box) { mut v =>
-        if !w.theme.light && !grouped && !b.disabled && control_size(n.size) && (n.variant=="primary" || n.variant=="danger") {
+        if optical {
+            glaze(mut v,if violet { .Primary } else if !outline { .Neutral }
+                else if v.hover_within(v.scope_id()) { .LitField } else { .Field })
+        }
+        if !optical && !w.theme.light && !grouped && !b.disabled && control_size(n.size) && (n.variant=="primary" || n.variant=="danger") {
             let span=if n.kind=="iconButton" { height } else { width }
             let edge=if n.variant=="danger" { 0xff446d } else if n.color=="ink" { w.theme.accent } else { tone(w.theme,n.color) }
             edge_light(0.0,0.0,span,height,CONTROL_RADIUS,1.0,9.0,edge,0.46,mut v)
@@ -228,6 +252,7 @@ priv fn button_group(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,liv
                 end += 1
             }
             v.row_ix(row,ui.Box { w:.Fixed(used),style:if boxed { outlined } else { plain },align:.Start }) { mut v =>
+                if live && has_glass(v) { glaze(mut v,.Neutral) }
                 for slot in start..end {
                     let j = buttons[slot].index
                     let child = n.kids[j]

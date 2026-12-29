@@ -1,0 +1,211 @@
+namespace adria_glass
+
+priv struct State {
+    name: str = "Launch board"
+    orbit:bool = true
+    flat:bool = false
+    week:bool = false
+    theme:u64 = 0
+    enabled: bool = true
+    image:ui.ImageId = ui.ImageId.none()
+    result: str = ""
+}
+
+priv enum Msg { Orbit, Compare, Range, Theme, Create, Clear, Name(str), Toggle }
+
+
+priv const SILVER: u32 = 0xc2b8e3
+
+priv const WHITE: u32 = 0xf7f2ff
+priv const MUTED: u32 = 0xbab0d0
+
+
+priv struct Palette { title:str, hi:u32,rim:u32,bg:u32 }
+priv fn palette(s:State) -> Palette {
+    if s.theme == 1 { return Palette { title:"Smoke",hi:0x977eb2,rim:0xe1c5ff,bg:0x17141f } }
+    if s.theme == 2 { return Palette { title:"Blood",hi:0xa51636,rim:0xff6479,bg:0x0f0206 } }
+    Palette { title:"Aurora",hi:0x7624da,rim:0xd198ff,bg:0x09091b }
+}
+
+priv fn face() -> ui.Style {
+    ui.Style {
+        overlay:true,radius:14.0,bg:.Some(ui.Color.clear())
+        hover_bg:.Some(ui.Color.from_rgb(WHITE,0.075))
+        pressed_bg:.Some(ui.Color.from_rgb(0x09091b,0.23))
+        color:.Some(ui.Color.from_rgb(WHITE,1.0)),font:ui.Font.aligned(16.0,0,.Center)
+    }
+}
+
+priv fn span(vw:f32) -> f32 {
+    if vw < 830.0 { return vw-48.0 }
+    (vw-138.0)*0.38
+}
+
+priv fn text(mut v: ui.View<Msg>, key: str, label: str, size: f32, rgb: u32, bold: bool) {
+    v.text_box(key,label,.Fill,.Hug,v.style(ui.Style {
+        color: .Some(ui.Color.from_rgb(rgb,1.0)),
+        overlay:true,font: ui.Font.sized(size,if bold { ui.FACE_SEMIBOLD } else { 0 })
+    }))
+}
+
+priv fn actions(s: State, mut v: ui.View<Msg>) {
+    v.col("buttons",ui.Box { gap: 13.0 }) { mut v =>
+        text(mut v,"heading","Buttons",22.0,WHITE,true)
+        let w = span(v.width())
+        v.stack("primary",ui.Box { w:.Fixed(w),h:.Fixed(50.0) }) { mut v =>
+            glass.pane(mut v,.Primary,15.0)
+            let create = v.style(ui.Style { font:ui.Font.aligned(17.0,ui.FACE_SEMIBOLD,.Center),pad:ui.Insets.xy(16.0,14.0),..face() })
+            v.button_box("create","＋  Create",.Fill,.Fill,create,.Create)
+        }
+        v.stack("secondary",ui.Box { w:.Fixed(w),h:.Fixed(50.0) }) { mut v =>
+            glass.pane(mut v,.Neutral,15.0)
+            let quiet = v.style(ui.Style { pad:ui.Insets.xy(16.0,15.0),..face() })
+            v.button_box("clear","Clear",.Fill,.Fill,quiet,.Clear)
+        }
+    }
+}
+
+priv fn fields(s:State, mut v:ui.View<Msg>) {
+    v.col("inputs",ui.Box { gap:13.0 }) { mut v =>
+        text(mut v,"heading","Inputs",22.0,WHITE,true)
+        let w = span(v.width())
+        v.stack("lens",ui.Box { w:.Fixed(w),h:.Fixed(50.0) }) { mut v =>
+            glass.pane(mut v,.Field,15.0)
+            let field = v.style(ui.Style { pad:ui.Insets.xy(15.0,10.0),font:ui.Font.sized(16.0,0),..face() })
+            v.field("name","Name",s.name,ui.FieldSpec { style:field,h:.Fixed(50.0) },{ move name => .Name(move name) })
+            v.on_key(.Enter,ui.Mods {},.Create)
+        }
+        text(mut v,"hint","Enter a project name",13.0,MUTED,false)
+    }
+}
+
+priv fn selection(s: State, mut v: ui.View<Msg>) {
+    v.col("selection",ui.Box { gap: 13.0 }) { mut v =>
+        v.row("setting",ui.Box { h: .Fixed(50.0),gap: 12.0,align: .Center }) { mut v =>
+            v.stack("switch",ui.Box { w: .Fixed(72.0),h: .Fixed(39.0) }) { mut v =>
+                glass.pane(mut v,if s.enabled { .Active } else { .Neutral },19.5)
+                let owner = v.scope_id().child("toggle")
+                let action = v.style(ui.Style { bg: .Some(ui.Color.clear()),color: .Some(ui.Color.clear()) })
+                v.button_box("toggle","Backdrop blur",.Fill,.Fill,action,.Toggle)
+                v.describe_switch(s.enabled)
+                let track = v.style(ui.Style { blocks_input:false,corners:.Capsule,focus_for:owner,overlay:true })
+                v.row("track",ui.Box {
+                    h: .Fill,align: .Center,justify: if s.enabled { .End } else { .Start }
+                    pad: ui.Insets.xy(5.0,0.0),style: track
+                }) { mut v =>
+                    v.decorative()
+                    let thumb = v.style(ui.Style {
+                        overlay:true,corners: .Circle,border_w: 1.0,border: .Some(ui.Color.from_rgb(WHITE,0.8))
+                        gradient: .Some(ui.Gradient {
+                            from: ui.Color.from_rgb(WHITE,1.0)
+                            to: ui.Color.from_rgb(if s.enabled { 0xbadfda } else { 0xaaa0c6 },1.0)
+                            vertical: true,rim_alpha: 0.9
+                        })
+                        shadow_blur: 5.0,shadow_dy: 2.0,shadow_alpha: 0.34
+                    })
+                    v.rect("thumb",ui.Box { w: .Fixed(29.0),h: .Fixed(29.0),style: thumb })
+                }
+            }
+            text(mut v,"state","Backdrop blur",16.0,WHITE,false)
+        }
+    }
+}
+
+priv fn controls(s: State, mut v: ui.View<Msg>) {
+    actions(s,mut v)
+    fields(s,mut v)
+    selection(s,mut v)
+}
+
+priv fn split(s:State,mut v:ui.View<Msg>,w:f32) {
+    let cw = if w < 830.0 { w-48.0 } else { (w-138.0)*0.62 }
+    widget(s,mut v,cw)
+    v.col("controls",ui.Box { w:.Fixed(span(w)),gap:20.0 }) { mut v => controls(s,mut v) }
+}
+
+priv fn draw(s: State, mut v: ui.View<Msg>) {
+    let w = v.width()
+    let h = v.height()
+    let narrow = w < 830.0
+    let p = palette(s)
+    let background = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(p.bg,1.0)),clip_children: true })
+    let rule = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(SILVER,0.24)) })
+    v.stack("root",ui.Box { h: .Fill,style: background }) { mut v =>
+        let plain = v.style(ui.Style { blocks_input:false })
+        v.image_styled("glass",ui.Size { w,h },s.image,plain)
+        v.decorative()
+        v.scroll("viewport",ui.Box { h: .Fill }) { mut v =>
+            v.col("page",ui.Box { pad: ui.Insets.all(if narrow { 24.0 } else { 42.0 }),gap: 23.0 }) { mut v =>
+                v.row("bar",ui.Box { align:.Center,gap:12.0 }) { mut v =>
+                    v.col("header",ui.Box { gap:6.0 }) { mut v =>
+                        text(mut v,"brand","ADRIA   /   UI KIT",13.0,p.rim,true)
+                        text(mut v,"title","Glass",30.0,WHITE,true)
+                    }
+                    let theme = v.style(ui.Style { pad:ui.Insets.xy(8.0,10.0),..face() })
+                    glass_button(mut v,"theme","${p.title}   ⇄",132.0,40.0,theme,.Theme)
+                }
+                v.rect("top-rule",ui.Box { h: .Fixed(1.0),style: rule })
+                if narrow {
+                    v.col("split",ui.Box { gap:26.0 }) { mut v => split(s,mut v,w) }
+                } else {
+                    v.row("split",ui.Box { gap:54.0 }) { mut v => split(s,mut v,w) }
+                }
+                v.rect("bottom-rule",ui.Box { h: .Fixed(1.0),style: rule })
+                v.row("footer",ui.Box { align:.Center,gap:12.0 }) { mut v =>
+                    if !narrow { text(mut v,"result",if s.result.is_empty() { "Shift the light to see how the edges bend it." } else { s.result.clone() },13.0,MUTED,false) }
+                    let style = v.style(ui.Style { pad:ui.Insets.xy(6.0,8.0),font:ui.Font.aligned(14.0,0,.Center),..face() })
+                    glass_button(mut v,"orbit","Shift light",108.0,35.0,style,.Orbit)
+                    glass_button(mut v,"compare",if s.flat { "Enable glass" } else { "Disable glass" },148.0,35.0,style,.Compare)
+                }
+                if narrow { text(mut v,"status",s.result,13.0,MUTED,false) }
+            }
+        }
+    }
+}
+
+priv fn glass_button(mut v:ui.View<Msg>,key:str,label:str,w:f32,h:f32,style:ui.StyleId,move msg:Msg) {
+    v.stack(key,ui.Box { w:.Fixed(w),h:.Fixed(h) }) { mut v =>
+        glass.pane(mut v,.Neutral,14.0)
+        v.button_box("action",label,.Fill,.Fill,style,msg.clone())
+    }
+}
+
+priv fn settings(s:State) -> glass.Settings {
+    glass.Settings { theme:s.theme,blur:s.enabled,flat:s.flat,shifted:!s.orbit }
+}
+
+priv fn dispatch(mut s:State,move msg:Msg,move cmds:ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    update(mut s,move msg,mut cmds)
+    move cmds
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host,ui.WindowHost,ui.MacUnsafeHost,glass.Optics } {
+        let args=std.os.args()
+        let narrow=args.contains("--narrow")
+        let .Some(slot)=ui.ExternalSlot.new(1) else { return 3 }
+        let state=State { image:ui.ImageId.external(slot),theme:if args.contains("--blood") { 2 } else if args.contains("--smoke") { 1 } else { 0 },
+            orbit:!args.contains("--shift"),flat:args.contains("--flat"),enabled:!args.contains("--off"),week:args.contains("--week") }
+        glass.run("Adria Glass",if narrow { 400.0 } else { 1080.0 },if narrow { 1060.0 } else { 608.0 },
+            mut state,slot,settings,draw,dispatch)
+    }
+}
+
+priv fn update(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) {
+    match move msg {
+        .Orbit => { s.orbit = !s.orbit }
+        .Compare => { s.flat = !s.flat }
+        .Range => { s.week = !s.week }
+        .Theme => { s.theme = (s.theme+1)%3 }
+        .Create => {
+            let name = s.name.trim()
+            s.result = if name.is_empty() { "Enter a project name first." } else { "Created $name" }
+        }
+        .Clear => {
+            s.name = ""
+            s.result = ""
+        }
+        .Name(name) => { s.name = move name }
+        .Toggle => { s.enabled = !s.enabled }
+    }
+}

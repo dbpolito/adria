@@ -1,0 +1,46 @@
+namespace adria
+
+// GPU resources belong to the window, never to a saved or cloned board.
+@derive(Copy)
+priv struct Optics {
+    handle:u64 = 0
+    bound:u64 = 0
+}
+
+priv fn optics_open(window:ui.Window) -> Optics needs { glass.Optics } {
+    if std.os.macos() && window.has_cap(ui.CAP_EXTERNAL_TEX) {
+        return Optics { handle:glass.Optics.open() }
+    }
+    Optics {}
+}
+
+priv fn optics_close(mut o:Optics) needs { glass.Optics } {
+    if o.handle!=0 { glass.Optics.close(o.handle) }
+    o=Optics {}
+}
+
+priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut window:ui.Window) -> ui.engine.FrameKind
+    needs { ui.WindowHost,ui.MacUnsafeHost,glass.Optics } {
+    let .Some(slot)=ui.ExternalSlot.new(1) else { return scene.step_host_with(s,mut window,draw) }
+    let enabled=o.handle!=0 && (s.progress<0.5 || !s.light)
+    let image=if enabled { ui.ImageId.external(slot) } else { ui.ImageId.none() }
+    if s.wallpaper!=image {
+        s.wallpaper=image
+        scene.invalidate()
+    }
+    let frame=scene.step_host_with(s,mut window,draw)
+    if !enabled || frame is .Idle { return frame }
+    let size=window.pixel_size()
+    if size.w==0 || size.h==0 { return frame }
+    let next=glass.texture(o.handle,window,scene,glass.Settings {},0.0,false)
+    if next!=0 && next==o.bound { return frame }
+    if next!=0 && window.bind_external(slot,.MetalTexture,next,false) {
+        o.bound=next
+    } else {
+        window.clear_external(slot)
+        optics_close(mut o)
+        s.wallpaper=ui.ImageId.none()
+    }
+    scene.invalidate()
+    scene.step_host_with(s,mut window,draw)
+}

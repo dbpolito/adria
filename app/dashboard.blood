@@ -43,7 +43,12 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             if s.flight.is_none() && !s.grouping.open { v.key(.Char { ch:'f' },ui.Mods { cmd:true },.FindApps) }
             v.key(.Escape, ui.Mods {}, .Back)
         }
-        if s.progress < 0.8 {
+        if !s.wallpaper.is_none() {
+            kit.backdrop(mut v,s.wallpaper,width,height)
+            if s.progress<0.38 && s.busy {
+                v.canvas_static("activity",ui.Size { w:width,h:height }) { mut c => sky(s,cam,mut c) }
+            }
+        } else if s.progress < 0.8 {
             wash("dusk",kit.ink(0x0d0621),kit.ink(0x040f1a),false,mut v)
             wash("night",ui.Color.from_rgb(0x060515,0.42),kit.ink(0x050413),true,mut v)
             if !(std.os.target() is .Wasm) {
@@ -62,15 +67,18 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             v.rect("pan", ui.Box.fill())
             v.on_drag { ev => .Some(.Drag(.None, ev)) }
             let order = depth_order(s.board)
+            let painted:Vec<ui.Rect>=[]
             for i in order {
-                if s.front != .Some(i) { floating(s, i, cam, mut v) }
+                if s.front != .Some(i) { floating(s, i, cam, mut painted,mut v) }
             }
-            if s.front is .Some(i) { floating(s, i, cam, mut v) }
+            if s.front is .Some(i) { floating(s, i, cam,mut painted, mut v) }
             if s.flight.is_none() { hud(s, width, mut v) }
         } else if s.flight is .Some(i) {
             let fade=ease(std.num.clamp((s.progress-0.5)/0.3,0.0,1.0))
-            v.stack("backdrop",ui.Box { h:.Fill,style:v.style(ui.Style { opacity:fade,bg:.Some(kit.ink(s.board.widgets[i].theme.paper)) }) }) { mut v =>
-                page_light(s.board.widgets[i].theme,mut v)
+            if s.wallpaper.is_none() {
+                v.stack("backdrop",ui.Box { h:.Fill,style:v.style(ui.Style { opacity:fade,bg:.Some(kit.ink(s.board.widgets[i].theme.paper)) }) }) { mut v =>
+                    page_light(s.board.widgets[i].theme,mut v)
+                }
             }
             detail(s, i, width, mut v)
         }
@@ -126,7 +134,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
+priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: ui.View<Msg>) {
     let w = s.board.widgets[i]
     let p = project(cam, w)
     // The flight camera moves the window centers and liquid field. Keep the
@@ -156,8 +164,33 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
     // A shared light source across the workspace, with a cooler right side.
     let across=std.num.clamp(p.x/std.num.max(1.0,cam.width),0.0,1.0)
     let sky_color=ui.Color.mix_srgb(kit.ink(0x302548),kit.ink(0x192c41),across)
+    // The shared texture is behind all text. Give overlapping windows their
+    // own fill so lower labels cannot show through the top widget.
+    let optical=!s.wallpaper.is_none() && !dot
+    let overlaps=false
+    if optical {
+        for r in painted {
+            if right>r.x && bottom>r.y && right-cw<r.x+r.w && bottom-ch<r.y+r.h {
+                overlaps=true
+                break
+            }
+        }
+        painted.push(ui.Rect.new(right-cw,bottom-ch,cw,ch))
+    }
     let st = if dot {
         v.style(ui.Style { opacity, radius: 9.0, bg: .Some(kit.ink(tone)), hover_bg: .Some(kit.ink(kit.INK)) })
+    } else if optical {
+        // Tint the pane lightly so the violet and mint reflections remain
+        // visible at opposite corners, even on compact constellation cards.
+        let tint=if grouped { 0.016 } else { 0.0 }
+        let edge=if overlaps { 0.55 } else if grouped { 0.14 } else { 0.0 }
+        v.style(ui.Style {
+            opacity,clip_children:true,radius
+            bg:.Some(if overlaps { ui.Color.mix_srgb(sky_color,kit.ink(tone),0.08+light*0.08) }
+                else { ui.Color.from_rgb(tone,if picked { 0.14 } else { tint+light*0.055 }) })
+            border_w:if picked { 2.0 } else { 1.0 }
+            border:.Some(ui.Color.from_rgb(rim,if picked { 0.98 } else { edge+light*0.18 }))
+        })
     } else {
         v.style(ui.Style {
             opacity, clip_children: true
@@ -173,17 +206,20 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
     // End alignment permits negative origins while a window straddles the viewport.
     v.col("slot-$i", ui.Box { w: .Fixed(right), h: .Fixed(bottom), align: .End, justify: .End }) { mut v =>
         let pad = if dot { 0.0 } else if compact { 8.0 } else { 19.0 * scale }
-        if !dot && light>0.01 {
+        if !optical && !dot && light>0.01 {
             kit.edge_light(right-cw,bottom-ch,cw,ch,radius,1.0,5.0,0xa935ff,opacity*light*0.25,mut v)
             kit.edge_light(right,bottom,cw,ch,radius,-1.0,5.0,0x00e6bd,opacity*light*0.17,mut v)
         }
         v.col("widget", ui.Box { w: .Fixed(cw), h: .Fixed(ch), style: st, pad: ui.Insets.all(pad), gap: 9.0 * scale, justify: .Center }) { mut v =>
+            if optical { kit.glaze(mut v,.Panel) }
             v.on_click(.Open(i))
             if !s.grouping.open { v.on_drag { ev => .Some(.Drag(.Some(i), ev)) } }
             if !dot {
                 let power=if compact { 0.33 } else { 0.48 }
-                kit.edge_light(0.0,0.0,cw,ch,radius,1.0,-1.5,0xbc94ff,power*(1.0-across*0.5)+0.35*light,mut v)
-                kit.edge_light(cw,ch,cw,ch,radius,-1.0,-1.25,0x47e3d0,power*(0.28+across*0.65)+0.35*light,mut v)
+                if !optical {
+                    kit.edge_light(0.0,0.0,cw,ch,radius,1.0,-1.5,0xbc94ff,power*(1.0-across*0.5)+0.35*light,mut v)
+                    kit.edge_light(cw,ch,cw,ch,radius,-1.0,-1.25,0x47e3d0,power*(0.28+across*0.65)+0.35*light,mut v)
+                }
                 if compact {
                     render(w, w.compact, i, "compact", cw - 2.0 * pad, 0.9, false, mut v)
                 } else {
@@ -229,7 +265,9 @@ priv fn floating(s: State, i: u64, cam: Camera, mut v: ui.View<Msg>) {
 }
 
 priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
-    let bar = v.style(ui.Style { radius: 24.0, pad: ui.Insets.xy(7.0, 6.0), ..glass(kit.LILAC, 0.95) })
+    let optical=kit.has_glass(v)
+    let bar = v.style(if optical { ui.Style { radius:24.0,pad:ui.Insets.xy(7.0,6.0),bg:.Some(ui.Color.from_rgb(0x101025,0.32)) } }
+        else { ui.Style { radius: 24.0, pad: ui.Insets.xy(7.0, 6.0), ..glass(kit.LILAC, 0.95) } })
     v.col("hud", ui.Box { h: .Fill, pad: ui.Insets { left:22.0,right:22.0,bottom:22.0 } }) { mut v =>
         let inset = std.num.max(0.0,s.titlebar_left - 22.0)
         let shade=v.style(ui.Style { radius:14.0,bg:.Some(ui.Color.from_rgb(0x09091b,0.94)) })
@@ -269,6 +307,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                     v.text_box("notice", s.notice, .Fixed(310.0), .Hug, kit.font(mut v, 12.0, kit.AMBER, false))
                 }
                 v.row("dock", ui.Box { w: .Hug, style: bar, gap: 8.0, align: .Center }) { mut v =>
+                    if optical { kit.glaze(mut v,.Panel) }
                     if s.grouping.open { group_dock(s,width,mut v); return }
                     if width>630.0 && !s.busy { kit.toolbar_button(mut v,"find","Find app",false,.FindApps) }
                     kit.toolbar_button(mut v, "minus", "−", false, .Zoom(0.8))

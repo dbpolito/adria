@@ -7,6 +7,7 @@ pub fn set_value(i: u64, name: str, value: i64) -> Msg {
 priv fn chip(key: str, text: str, width: f32, color: u32, active: bool, live: bool, move msg: Msg, mut v: ui.View<Msg>,icon:str = "") {
     let st = v.style(control(color,active))
     v.row(key,ui.Box { w: .Fixed(width), style: st,align:.Center,gap:5.0 }) { mut v =>
+        if live && has_glass(v) { glaze(mut v,.Neutral) }
         if live { v.on_click(move msg) }
         draw_icon("icon",icon,15.0,ink(color),mut v)
         v.text_box("label",text,.Fill,.Hug,centered(mut v,13.0,color))
@@ -104,9 +105,20 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
         }
     } else if k == "card" || k == "section" {
         let pad = if k == "section" { 0.0 } else { std.num.min(width * 0.12,n.pad * scale) }
-        let st = v.style(if k == "section" { ui.Style {} } else if live || virtual_item { card_style(w.theme,n) }
-            else { ui.Style { bg:.Some(ui.Color.from_rgb(color,0.04)),radius:n.radius } })
+        let optical=k=="card" && (live || virtual_item) && n.variant!="plain" && n.variant!="outline" && has_glass(v)
+        let paint = if k == "section" { ui.Style {} } else if live || virtual_item { card_style(w.theme,n) }
+            else { ui.Style { bg:.Some(ui.Color.from_rgb(color,0.04)),radius:n.radius } }
+        if optical {
+            if n.selected || n.variant=="tinted" {
+                paint.bg=.Some(ui.Color.from_rgb(if n.color=="ink" { w.theme.accent } else { color },if n.selected { 0.15 } else { 0.08 }))
+            } else {
+                paint.bg=.Some(ui.Color.clear())
+                paint.border=.Some(ui.Color.clear())
+            }
+        }
+        let st=v.style(paint)
         v.col(key,ui.Box { w: .Fixed(width),pad:ui.Insets.all(pad),gap:n.gap * scale,style:st }) { mut v =>
+            if optical { glaze(mut v,.Panel) }
             if !label.is_empty() { v.text_box("label",label,.Fill,.Hug,font(mut v,17.0 * scale,color,true)) }
             for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",width - pad * 2.0,scale,live,mut v) }
         }
@@ -129,11 +141,14 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
         v.row(key,ui.Box { w:.Fixed(width),align:.Center }) { mut v =>
             if live { v.on_click(toggle_control(i,n,value > 0)) }
             v.text_box("name",label,.Fill,.Hug,font(mut v,15.0 * scale,INK,false))
-            v.canvas_static("switch",ui.Size { w:48.0,h:28.0 }) { mut c =>
-                c.line(pt(13.0,14.0),pt(35.0,14.0),stroke(color,if value > 0 { 0.68 } else { 0.15 },24.0))
+            let optical=live && has_glass(v)
+            let track=if optical { v.style(ui.Style { radius:14.0 }) } else { ui.StyleId.none() }
+            v.canvas_static_styled("switch",ui.Size { w:48.0,h:28.0 },track) { mut c =>
+                if !optical { c.line(pt(13.0,14.0),pt(35.0,14.0),stroke(color,if value > 0 { 0.68 } else { 0.15 },24.0)) }
                 let x: f32 = if value > 0 { 35.0 } else { 13.0 }
                 c.line(pt(x,14.0),pt(x + 0.1,14.0),stroke(INK,1.0,18.0))
             }
+            if optical { glaze(mut v,if value>0 { .Active } else { .Neutral }) }
         }
     } else if k == "input" || k == "number" {
         let current = if k == "number" { "$value" } else { string_value(w,n.text) }
@@ -153,10 +168,11 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
             if k == "select" {
                 let choice = if value.to_u64() < n.options.len() { bound(n.options[value.to_u64()],w.state) } else { "Choose…" }
                 let field = v.style(ui.Style {
-                    clip_children:true,pressed_border:.Some(ink(MUTED)),..field_surface(w.theme,error)
+                    clip_children:true,pressed_border:.Some(ink(MUTED)),..field_surface(w.theme,error,live && has_glass(v))
                 })
                 v.row("selected",ui.Box { w:.Fixed(width),h:.Fixed(control_height(n.size)),align:.Center,
                     pad:ui.Insets.xy(10.0,0.0),gap:CONTROL_GAP,style:field }) { mut v =>
+                    if live && has_glass(v) { glaze(mut v,.Field) }
                     if live { v.on_click(popover_msg(i,n,v.scope_id())) }
                     v.text_box("label",choice,.Fill,.Fixed(18.0),font(mut v,13.0,INK,false))
                     v.canvas_static("chevron",ui.Size { w:14.0,h:14.0 }) { mut c =>
