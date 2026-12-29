@@ -68,13 +68,26 @@ pub fn breadcrumb_font<Msg>(mut v:ui.View<Msg>,t:Theme) -> ui.StyleId {
     font(mut v,BREADCRUMB_SIZE,t.text,false)
 }
 
-pub fn nav_action<Msg>(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg: Msg,crumb:bool=false) {
-    let (paint,finish)=action_surface(t,"button",if crumb { "ghost" } else { "filled" },has_glass(v))
-    let pad=if crumb { 4.0f32 } else { 8.0f32 }
-    paint.pad=ui.Insets.xy(pad,6.0)
-    paint.font=ui.Font.sized(if crumb { BREADCRUMB_SIZE } else { CAPTION_SIZE },0)
+// Keep the label origin fixed when the current page becomes an ancestor.
+// The last segment takes the remaining space without a hover or focus target.
+pub fn breadcrumb_segment<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,move action:Option<Msg>) {
+    let live=action.is_some()
+    let hovered=live && v.hover_within(v.scope_id().child(key))
+    let (paint,finish)=action_surface(t,"button","ghost",has_glass(v),live,hovered)
+    let width:ui.Sizing=if live { .Hug } else { .Fill }
+    v.col(key,ui.Box { w:width,h:.Fixed(control_height("sm")),justify:.Center,style:v.style(paint) }) { mut v =>
+        if finish is .Some(material) { glaze(mut v,material) }
+        if move action is .Some(msg) { v.on_click(move msg) }
+        v.text_box("label",label,width,.Fixed(18.0),breadcrumb_font(mut v,t))
+    }
+}
+
+pub fn nav_action<Msg>(mut v: ui.View<Msg>,t: Theme,key: str,label: str,move msg: Msg) {
+    let (paint,finish)=action_surface(t,"button","filled",has_glass(v))
+    paint.pad=ui.Insets.xy(8.0,6.0)
+    paint.font=ui.Font.sized(CAPTION_SIZE,0)
     let width: ui.Sizing = if std.os.target() is .Wasm {
-        .Fixed(2.0*pad + v.measure_text(label,paint.font) * 1.2)
+        .Fixed(16.0 + v.measure_text(label,paint.font) * 1.2)
     } else { .Hug }
     v.button_box(key,label,width,.Hug,v.style(paint),move msg)
     if finish is .Some(material) { control_glass(mut v,material) }

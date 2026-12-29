@@ -305,7 +305,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 }
                 if s.toolkit && s.alternate.is_some() {
                     if small { workspace_icon(mut v,s,t,"return","arrow-left","Return to canvas",false,.Toolkit) }
-                    else { kit.nav_action(mut v,t,"return","Canvas",.Toolkit,true) }
+                    else { kit.breadcrumb_segment(mut v,t,"return","Canvas",.Some(.Toolkit)) }
                 }
             }
             if s.grouping.open {
@@ -362,14 +362,14 @@ priv fn page_trail(w:kit.Widget,i:u64,width:f32,mut v:ui.View<Msg>) {
         first -= 1
     }
     if first == last {
-        kit.nav_action(mut v,t,"parent","Back",parent_page(i,last-1),true)
+        kit.breadcrumb_segment(mut v,t,"parent","Back",.Some(parent_page(i,last-1)))
         return
     }
     for j in first..last {
-        kit.nav_action(mut v,t,"crumb$j",path[j],parent_page(i,j),true)
+        kit.breadcrumb_segment(mut v,t,"crumb$j",path[j],.Some(parent_page(i,j)))
         v.text("sep$j","/",kit.breadcrumb_font(mut v,t))
     }
-    v.text_box("current",path[last],.Fill,.Fixed(18.0),kit.breadcrumb_font(mut v,t))
+    kit.breadcrumb_segment(mut v,t,"crumb$last",path[last],.None)
 }
 
 priv fn detail_width(width:f32,maximum:f32) -> f32 {
@@ -438,18 +438,18 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                     workspace_identity(s,t,room>=430.0 || (!s.toolkit && room>=374.0),mut v)
                     kit.topbar_divider(mut v,t)
                 }
-                v.row("context",ui.Box { align:.Center,gap:5.0,style:v.style(ui.Style { opacity:navigation_opacity(s) }) }) { mut v =>
+                v.row("context",ui.Box { align:.Center,gap:4.0,style:v.style(ui.Style { opacity:navigation_opacity(s) }) }) { mut v =>
                     if !s.inspect && !w.detail.trail.is_empty() {
                         if room>580.0 {
-                            kit.nav_action(mut v,t,"canvas","Canvas",.Canvas,true)
+                            kit.breadcrumb_segment(mut v,t,"back","Canvas",.Some(.Canvas))
                             v.text("slash","/",kit.breadcrumb_font(mut v,t))
                         }
                         page_trail(w,i,room-(if room>670.0 { 460.0 } else if room>580.0 { 360.0 } else { 240.0 }),mut v)
                     } else {
-                        kit.nav_action(mut v,t,"back",if s.inspect { "Preview" } else if !s.history.is_empty() { "Back" } else { "Canvas" },.Back,true)
+                        kit.breadcrumb_segment(mut v,t,"back",if s.inspect { "Preview" } else if !s.history.is_empty() { "Back" } else { "Canvas" },.Some(.Back))
                         if room>480.0 && !s.inspect {
                             v.text("slash","/",kit.breadcrumb_font(mut v,t))
-                            v.text_box("group",w.title,.Fill,.Fixed(18.0),kit.breadcrumb_font(mut v,t))
+                            kit.breadcrumb_segment(mut v,t,"crumb0",w.title,.None)
                         }
                     }
                 }

@@ -157,6 +157,28 @@ test "Notification glass matches the anchored list and keeps the wallpaper align
     }
 }
 
+test "breadcrumb labels stay fixed when a page becomes a hovered ancestor" {
+    let s=State { board:demo_board() }
+    focus(mut s,0)
+    s.progress=1.0
+    let shell=ui.FakeShell {}
+    let scene=ui.Scene.new<Msg>(1080.0,790.0)
+    let context=ui.key("root").child("detail").child("nav").child("leading").child("context")
+    let label=context.child("crumb0").child("label")
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let .Some(before)=scene.rect_of(label) else { assert false; return }
+    s.board.widgets[0].detail.trail.push("New account")
+    scene.invalidate()
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Move { x:before.x+6.0,y:before.y+8.0 },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let .Some(after)=scene.rect_of(label) else { assert false; return }
+    assert before.x==after.x && before.y==after.y && before.h==after.h
+    let .Some(last)=scene.rect_of(context.child("crumb1")) else { assert false; return }
+    scene.input_with(mut s,.Move { x:last.x+18.0,y:last.y+12.0 },draw,on)
+    assert scene.hovered()!=context.child("crumb1")
+}
+
 test "desktop glass follows widget and Kit bounds without changing input routes" {
     let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
     for width in [470.0f32,1080.0] {
@@ -164,6 +186,7 @@ test "desktop glass follows widget and Kit bounds without changing input routes"
             {"update":"orders","detail":{"column":[
                 {"input":"query","key":"search"},
                 {"card":[{"text":"Orders"}],"key":"panel"},
+                {"button":"Ghost","key":"ghost","variant":"ghost","onClick":{"set":"page","to":2}},
                 {"button":"Next","key":"next","variant":"primary","onClick":{"set":"page","to":1}}
             ]}}
             """)? }
@@ -204,6 +227,14 @@ test "desktop glass follows widget and Kit bounds without changing input routes"
             let visible=for p in scene.surfaces() { if p.rect==rect && p.visible { break true } } else { false }
             assert visible
         }
+        let .Some(ghost)=scene.rect_of(body.child("key-ghost")) else { assert false; return }
+        for p in scene.surfaces() { assert p.rect!=ghost }
+        scene.input_with(mut s,.Move { x:ghost.x+12.0,y:ghost.y+12.0 },draw,on)
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let rim=for p in scene.surfaces() {
+            if p.visible && p.rect==ghost && p.slot_id%8==6 { break true }
+        } else { false }
+        assert rim
         scene.input_with(mut s,.Focus { id:field },draw,on)
         scene.input_with(mut s,.Commit { text:"Pine" },draw,on)
         assert kit.string_value(s.board.widgets[0],"query")=="Pine"

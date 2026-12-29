@@ -115,8 +115,14 @@ pub fn button_style(t: Theme,n: Node,b: ButtonState,live: bool,placement: Placem
     style
 }
 
-priv fn button_surface(t:Theme,n:Node,b:ButtonState,live:bool,grouped:bool,glass:bool) -> (ui.Style,Option<Finish>) {
+priv fn button_surface(t:Theme,n:Node,b:ButtonState,live:bool,grouped:bool,glass:bool,hovered:bool=false) -> (ui.Style,Option<Finish>) {
     let paint = button_style(t,n,b,live,if grouped { .Grouped } else { .Standalone })
+    if n.variant=="ghost" && !b.on && !b.disabled {
+        let active=live && hovered
+        let rim=row_finish(t,active,false,glass)
+        return (ui.Style { pad:paint.pad,color:paint.color,clip_children:grouped,..rim },
+            if active && glass { .Some(.Inset) } else { .None })
+    }
     let optical=live && !grouped && !b.disabled && glass &&
         (b.on || one_of(n.variant,["primary","danger","outline","filled"]))
     let violet=n.variant=="primary" && n.color=="ink" && t.accent==if t.light { LIGHT_ACCENT } else { LILAC }
@@ -147,10 +153,10 @@ priv fn button_surface(t:Theme,n:Node,b:ButtonState,live:bool,grouped:bool,glass
 }
 
 // Native actions have a typed message instead of a widget binding.
-priv fn action_surface(t:Theme,kind:str,variant:str,optical:bool) -> (ui.Style,Option<Finish>) {
+priv fn action_surface(t:Theme,kind:str,variant:str,optical:bool,live:bool=true,hovered:bool=false) -> (ui.Style,Option<Finish>) {
     let n=Node { kind:kind.clone(),variant:variant.clone(),size:"md",color:"ink" }
     let b=ButtonState { label:"",loading:false,disabled:false,on:false }
-    button_surface(t,n,b,true,false,optical)
+    button_surface(t,n,b,live,false,optical,hovered)
 }
 
 pub fn panel_button<Msg>(mut v:ui.View<Msg>,key:str,label:str,primary:bool,move action:Msg,t:Theme,optical:bool) {
@@ -174,7 +180,8 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
     let popover = n.kind == "dropdown" || n.kind == "popover"
     let panel = n.kind == "dialog" || n.kind == "drawer"
     let small = ((n.kind == "button" || popover || panel) && n.size == "small") || n.kind == "iconButton"
-    let (paint,finish)=button_surface(w.theme,n,b,live,grouped,live && has_glass(v))
+    let hovered=live && n.variant=="ghost" && v.hover_within(v.scope_id().child(key))
+    let (paint,finish)=button_surface(w.theme,n,b,live,grouped,live && has_glass(v),hovered)
     let optical=finish.is_some()
     let color = paint.color
     let style = v.style(paint)
@@ -185,7 +192,8 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
         else { ui.Box { w:if small { .Hug } else { .Fixed(width) },style } }
     v.col(key,box) { mut v =>
         if finish is .Some(material) {
-            if n.variant=="danger" { glaze(mut v,.Neutral) }
+            if material is .Inset { glaze(mut v,.Inset) }
+            else if n.variant=="danger" { glaze(mut v,.Neutral) }
             else { control_glass(mut v,material) }
         }
         if !optical && !w.theme.light && !grouped && !b.disabled && control_size(n.size) && (n.variant=="primary" || n.variant=="danger") {
