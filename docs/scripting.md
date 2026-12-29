@@ -440,8 +440,11 @@ Refresh waits while editing or another action is running. Results and errors are
 memory per app and source until refresh, eviction or worker restart. Keep
 SQLite operations outside loaders. Desktop opens with a deferred render;
 `--compile-page` and `--compile-workspace` wait for the initial queries.
-When a conditional query disappears, its pending result is ignored on the
-next foreground render. The underlying request may still finish. HTTP 429
+When a conditional query disappears on a foreground render, the page is
+replaced or `refresh()` supersedes a read, the host cancels outstanding
+loader HTTP requests and skips abandoned queued reads. Local MCP commands
+already running may still finish. Late replies are discarded. Cancellation
+does not undo work already performed by a remote service. HTTP 429
 pauses requests to that configured URL in the same worker thread for the
 numeric Retry-After interval (1–86400 seconds, default 60 for other values).
 Refresh after the cooldown or wait for the next scheduled read. Writes

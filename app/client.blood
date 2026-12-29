@@ -1,5 +1,17 @@
 namespace adria
 
+priv linear struct ToolPipe {
+    inbox:std.sync.Channel<str>
+    outbox:std.sync.Sink<str>
+}
+
+priv fn close_pipe(move pipe:ToolPipe) {
+    let ToolPipe { inbox,outbox } = move pipe
+    outbox.close()
+    std.sync.Sink.release(move outbox)
+    std.sync.Channel.release(move inbox)
+}
+
 // HTTP work runs off the window thread. At most one request is outstanding;
 // a lost action response always triggers a read, never a replay.
 priv struct Remote {

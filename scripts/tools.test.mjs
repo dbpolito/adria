@@ -299,6 +299,39 @@ test('queries compose async tools, discover paths and refresh explicitly',async 
   assert.deepEqual([...calls].sort(),[1,1,2,2])
 })
 
+for(const phase of ["headers","body","events"]) test(`abandoned reads close HTTP during ${phase} and skip queued loaders`,{timeout:9000},async t=>{
+  const started=Promise.withResolvers(),closed=Promise.withResolvers()
+  const calls=[]
+  const program=`export default function Sample({ui,query,tools,state}){
+    if(state.next) return ui.text(query("next",()=>tools.demo.next()).data??"Loading")
+    query("slow",()=>tools.demo.slow())
+    for(let i=0;i<7;i++) query("queued"+i,()=>tools.demo.queued())
+    return ui.text("Working")
+  }`
+  const run=await page(t,program,[
+    {path:"demo.slow",kind:"read",call:async(_,res)=>{
+      calls.push("slow")
+      if(phase==="body") res.write('{"name":')
+      if(phase==="events"){
+        res.writeHead(200,{"content-type":"text/event-stream"})
+        res.write(": waiting\n\n")
+      }
+      res.once("close",()=>closed.resolve())
+      started.resolve()
+      await closed.promise
+      return "Obsolete"
+    }},
+    {path:"demo.queued",kind:"read",call:()=>{calls.push("queued");return "Never"}},
+    {path:"demo.next",kind:"read",call:()=>{calls.push("next");return "Current"}}
+  ])
+  assert.match(await run({}),/Working/)
+  await started.promise
+  const result=await run({wait:true,widgets:[{id:"sample",state:{next:1},program:phase==="body"?program+" ":program}]})
+  await closed.promise
+  assert.match(result,/Current/)
+  assert.deepEqual(calls,["slow","next"])
+})
+
 test('an abandoned pending query cannot overwrite a replacement with the same key',{timeout:12000},async t=>{
   const started=Promise.withResolvers(),release=Promise.withResolvers()
   let calls=0

@@ -93,6 +93,12 @@ async function restore(page,id,allowed,out,now){
 }
 let ticket=0
 const jobs=new Map()
+async function cancelRead(page,key){
+  const ticket=page.pending.get(key)
+  if(ticket===undefined) return
+  page.pending.delete(key)
+  await io("cancel",String(ticket))
+}
 async function runLoader(line){
   const {id,source,inputJSON,cacheJSON,loadKey,ticket}=JSON.parse(line)
   try{
@@ -144,8 +150,12 @@ async function render(line){
   if(r.catalog) return "#"+JSON.stringify(await catalog(id))
   const program=r.widgets.find(w=>w.id===id).program
   check(program.trim().startsWith("export default function") && !r.resultField,"Expected a connected page")
-  if(pages.get(id)?.program!==program || pages.get(id)?.workspace!==r.cacheScope)
+  const prior=pages.get(id)
+  if(prior?.program!==program || prior?.workspace!==r.cacheScope){
+    // Cancel queued tickets before waking the running HTTP read.
+    if(prior) for(const key of [...prior.pending.keys()].reverse()) await cancelRead(prior,key)
     pages.set(id,{id,workspace:r.cacheScope,program,source:link(program),cache:new Map(),pending:new Map(),changed:new Set()})
+  }
   const p=pages.get(id)
   const action=r.action
   if(!r.answers?.length || !p.action){
@@ -175,17 +185,17 @@ async function render(line){
   const ttlByKey=new Map(out.lifetimes)
   // A conditional query can disappear while its host request is in flight.
   // Release its ticket so a late completion cannot populate the new view.
-  if(!r.background) for(const key of [...p.pending.keys()]){
+  if(!r.background) for(const key of [...p.pending.keys()].reverse()){
     if(!out.keys.includes(key)){
-      p.pending.delete(key)
+      await cancelRead(p,key)
       if(p.cache.get(key)?.refreshing) p.cache.delete(key)
     }
   }
-  if(!r.background) for(const key of out.refresh){
+  if(!r.background) for(const key of [...out.refresh].reverse()){
     const old=p.cache.get(key)
     if(ttlByKey.has(key) && old && own(old,"data")) old.refreshing=true
     else p.cache.delete(key)
-    p.pending.delete(key)
+    await cancelRead(p,key)
   }
   check(out.keys.length<=8,"Use at most eight queries per page")
   let loading=r.defer && out.searched
@@ -218,6 +228,7 @@ async function render(line){
     if(r.background && !background.has(key)) continue
     if(p.cache.has(key) && !p.cache.get(key).refreshing) continue
     loading=true
+    if(r.wait && jobs.size>=8 && !p.pending.has(key)) await collect(true)
     if(r.defer || action!=="mount" || p.pending.has(key) || jobs.size>=8) continue
     ticket++
     await io("enqueue",{ticket,id,source:p.source,inputJSON,loadKey:key,cacheJSON:JSON.stringify([...p.cache])})
