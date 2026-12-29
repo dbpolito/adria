@@ -37,10 +37,11 @@ priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut windo
     let frame=scene.step_host_with(s,mut window,draw)
     if image.is_none() || frame is .Idle { return frame }
     if std.os.linux() {
+        // Linux pixel_size() is headless-only. Use the window's own display
+        // so moving to a denser monitor also updates sub-point bevels.
+        let backing=if window.window_display() is .Some(display) { display.scale } else { 1.0 }
         let area=scene.vp()
-        let scale=std.num.min(1.0,std.num.min(1600.0/std.num.max(area.w,1.0),1200.0/std.num.max(area.h,1.0)))
-        let w=std.num.max(1u64,(area.w*scale).to_u64())
-        let h=std.num.max(1u64,(area.h*scale).to_u64())
+        let (w,h)=glass_size(area.w,area.h,backing*window.ui_scale())
         glass.prepare(o.handle,scene,glass.Settings {},0.0)
         if glass.Optics.render(o.handle,w,h,0)==0 { return frame }
         let data=std.buf.filled<u8>(w*h*4,0)
@@ -66,4 +67,13 @@ priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut windo
     }
     scene.invalidate()
     scene.step_host_with(s,mut window,draw)
+}
+
+// Bound the three RGBA buffers together to 48 MiB at any aspect ratio.
+priv fn glass_size(width:f32,height:f32,density:f32) -> (u64,u64) {
+    let w=std.num.max(1.0,std.f32.round(width*density))
+    let h=std.num.max(1.0,std.f32.round(height*density))
+    let scale=std.num.min(1.0,std.f32.sqrt(4194304.0/(w*h)))
+    let cols=std.num.clamp((w*scale).to_u64(),1u64,4194304u64)
+    (cols,std.num.clamp((h*scale).to_u64(),1u64,4194304u64/cols))
 }

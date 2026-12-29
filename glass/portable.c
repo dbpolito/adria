@@ -5,7 +5,12 @@
 #include <stdlib.h>
 #endif
 
-enum { MAX_PIXELS = 1920000, MAX_PANES = 1024 };
+#ifdef __wasm__
+enum { MAX_PIXELS = 1920000 };
+#else
+enum { MAX_PIXELS = 4194304 };
+#endif
+enum { MAX_PANES = 1024 };
 typedef struct {
     uint8_t c[4];
 } Pixel;
@@ -134,6 +139,27 @@ static void pane(Glass *g, float x, float y, float w, float h, float r, int kind
     }
     *old = next;
 }
+#ifndef __wasm__
+// Integrate the outer silhouette and the inner reflection separately. A
+// single center sample can skip the glint on a rounded, one-pixel rim.
+static void sample_rim(float qx, float qy, float radius, float sx, float sy,
+                       float *coverage, float *line) {
+    float area = 0, shine = 0;
+    for (int j = -1; j <= 1; j += 2) {
+        float y = qy + j * .25f * sy;
+        for (int i = -1; i <= 1; i += 2) {
+            float x = qx + i * .25f * sx;
+            float d = length2(maxf(x, 0), maxf(y, 0)) + minf(maxf(x, y), 0) - radius;
+            float weight = 1 - smooth(-.29f * sx, .29f * sx, d);
+            area += weight;
+            shine += weight * (1 - smooth(.48f, 1.32f, -d));
+        }
+    }
+    *coverage = area * .25f;
+    *line = area > 0 ? shine / area : 0;
+}
+#endif
+
 static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bottomPx) {
     float sx = g->width / g->w, sy = g->height / g->h;
     int panel = l.kind == 1, primary = l.kind == 3, on = l.kind == 5, lit = l.kind == 7;
@@ -199,8 +225,12 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
             float key = sat(.08f + .72f * shoulder + .68f * spec), line = 1 - smooth(.48f, 1.32f, depth);
             float edge = (.08f + .18f * key) * fall(depth / 3.1f) +
                          (panel ? .17f : .08f) * shoulder * fall(depth / (panel ? 36 : 9));
-            float glaze = .94f * smooth(.09f, .88f, z),
-                  alpha = l.alpha * (1 - smooth(-.58f * sx, .58f * sx, d));
+            float coverage = 1 - smooth(-.58f * sx, .58f * sx, d);
+#ifndef __wasm__
+            if (sx > .6f && d > -1.32f - .5f * sx)
+                sample_rim(qx, qy, r, sx, sy, &coverage, &line);
+#endif
+            float glaze = .94f * smooth(.09f, .88f, z), alpha = l.alpha * coverage;
             float inset = 1 - .13f * fall(absf(depth - 1.7f) * 2);
             for (int k = 0; k < 3; k++) {
                 float shift = 1 + (1 - k) * .035f;
