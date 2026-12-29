@@ -134,14 +134,14 @@ test "workspace search by group opens the app without editing chat" {
     assert !s.palette && s.prompt=="Draft" && s.selected==.Some(0)
 }
 
-test "model search filters case insensitively and preserves the draft" {
+test "Ask AI uses the Kit search popover for long ACP catalogs and keeps the draft" {
     let s=State { board:demo_board(),palette:true,prompt:"Keep this draft" }
-    s.ai.models=["first","provider/Second","other"]
+    for i in 0..30 { s.ai.models.push("provider/$i") }
     let _=on(mut s,.AgentPicker("model"),ui.Cmds.new<Msg>())
-    let _=on(mut s,.SearchModels(" SECon "),ui.Cmds.new<Msg>())
-    assert matching_models(s.ai)==[1u64]
-    let _=on(mut s,.PickModel(1),ui.Cmds.new<Msg>())
-    assert s.ai.model=="provider/Second" && s.ai.picker.is_empty() && s.prompt=="Keep this draft"
+    let _=on(mut s,.SearchSelect(" PROVIDER/29 "),ui.Cmds.new<Msg>())
+    assert s.popovers[0].node.searchable && s.popovers[0].query==" PROVIDER/29 "
+    let _=on(mut s,.PickItem(29),ui.Cmds.new<Msg>())
+    assert s.ai.model=="provider/29" && s.popovers.is_empty() && s.prompt=="Keep this draft"
 }
 
 test "diagnostics copy only the reviewed snapshot and accept prefixed UUID card keys" {

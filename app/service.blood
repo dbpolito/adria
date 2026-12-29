@@ -143,6 +143,14 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
         respond(mut p,409,"{\"error\":\"Workspace changed. Review the latest revision before retrying.\"}")
         return
     }
+    if path=="/api/v1/session/prepare" {
+        if s.session.is_empty() {
+            s.ai.setup_error=""
+            s.ai.preparing=true
+        }
+        respond(mut p,202,"{}")
+        return
+    }
     if path=="/api/v1/session/undo" {
         if s.ai.undo_revision!=s.revision { fail kit.InvalidBoard { message:"No matching checkpoint." } }
         undo_turn(mut s)
@@ -253,7 +261,7 @@ priv fn route(mut p:Peer,req:http.WireRequest,rx:[u8],mut server:Service,mut s:S
             for row in mut report.rows { row.target="" }
             respond(mut p,200,"{\"pending\":${!s.mcp.form.op.is_empty()},\"paused\":${s.jobs_paused},\"notice\":${std.json.encode(s.mcp.notice)},\"report\":${std.json.encode(report)}}")
         } else if path=="/api/v1/session" {
-            respond(mut p,200,"{\"busy\":${s.busy},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"agents\":${std.json.encode(s.ai.names)},\"readonly\":${s.ai.readonly},\"model\":${std.json.encode(s.ai.model)},\"models\":${std.json.encode(s.ai.models)},\"undo\":${s.ai.undo_revision},\"changes\":${std.json.encode(s.ai.changes)},\"permission\":${std.json.encode(s.ai.permission)},\"messages\":${std.json.encode(s.ai.messages)},\"status\":${std.json.encode(s.ai.status)}}")
+            respond(mut p,200,"{\"busy\":${s.busy},\"preparing\":${s.ai.preparing},\"setupError\":${std.json.encode(s.ai.setup_error)},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"agents\":${std.json.encode(s.ai.names)},\"readonly\":${s.ai.readonly},\"model\":${std.json.encode(s.ai.model)},\"models\":${std.json.encode(s.ai.models)},\"undo\":${s.ai.undo_revision},\"changes\":${std.json.encode(s.ai.changes)},\"permission\":${std.json.encode(s.ai.permission)},\"messages\":${std.json.encode(s.ai.messages)},\"status\":${std.json.encode(s.ai.status)}}")
         } else { respond(mut p,404,"{}") }
     } else { respond(mut p,405,"{}") }
 }
@@ -422,7 +430,7 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
                     break
                 }
             }
-        } else if s.busy {
+        } else if s.busy || s.ai.preparing {
             let _=poll_agent(mut s,mut agent,mut generation,mut server.feed)
             if !s.busy { s.palette=false }
         } else if !s.mcp.form.op.is_empty() {

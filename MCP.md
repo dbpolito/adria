@@ -88,11 +88,13 @@ the client setup above if you only use Ask AI.
    in `~/.adria/selected-agent`.
 3. Try “Add a linked settings page to this app and validate both pages.”
    The focused page tells the agent where to start. It can edit the whole workspace.
-4. Reopen Ask AI to continue the conversation. The model selector appears
-   after session setup if the agent advertises multiple models through ACP
-   config options. Selection applies to your next prompt.
+4. Opening Ask AI or switching agents starts ACP session setup. When the
+   agent advertises models through ACP config options, you can select one
+   before your first message. Setup sends no prompt. Reopen Ask AI to
+   continue the conversation.
 
-Click the current model to search the list. New messages appear at the bottom.
+Click the agent or model to search its dropdown. Switching agents starts a
+new chat and keeps your draft. New messages appear at the bottom.
 Scroll up to read earlier replies without following new messages. Choose **View
 error** on a failed call to review the error, then **Copy error** to share it.
 Check the text for private information first.

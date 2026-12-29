@@ -151,15 +151,17 @@ test('server renders through a local MCP worker and drives a persistent ACP sess
     const page=join(dir,'sample.js'),config=join(dir,'tools.json'),script=join(dir,'fixture.mjs')
     await writeFile(script,`
       import {createInterface} from 'node:readline'
+      let model='default'
       for await(const line of createInterface({input:process.stdin})){
         const {id,method,params}=JSON.parse(line)
         if(id==null) continue
         const result=method==='initialize'?{protocolVersion:params.protocolVersion,capabilities:{tools:{}},serverInfo:{name:'test',version:'1'}}:
-          method==='session/new'?{sessionId:'fixture'}:
+          method==='session/new'?{sessionId:'fixture',configOptions:[{id:'model',category:'model',type:'select',currentValue:model,options:[{value:'default'},{value:'chosen'}]}]}:
+          method==='session/set_config_option'?{value:model=params.value}:
           method==='session/prompt'?{stopReason:'end_turn'}:
           method==='tools/list'?{tools:[{name:'list',annotations:{readOnlyHint:true},inputSchema:{type:'object'}}]}:
           {content:[{type:'text',text:'[{"name":"Ada"}]'}]}
-        if(method==='session/prompt') console.log(JSON.stringify({jsonrpc:'2.0',method:'session/update',params:{sessionId:'fixture',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'Ready'}}}}))
+        if(method==='session/prompt') console.log(JSON.stringify({jsonrpc:'2.0',method:'session/update',params:{sessionId:'fixture',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:model==='chosen'?'Ready':'Wrong model'}}}}))
         console.log(JSON.stringify({jsonrpc:'2.0',id,result}))
       }`)
     await mkdir(join(dir,'.adria'))
@@ -177,8 +179,17 @@ test('server renders through a local MCP worker and drives a persistent ACP sess
   assert.equal(connected.widgets[0].detail.table[1][0],'Ada')
   assert.deepEqual((await call('jobs')).apps,['sample'])
   assert.equal(JSON.stringify(await call('connections')).includes('fixture.mjs'),false)
+  assert.equal((await request('session/prepare',token,{revision})).status,202)
+  let prepared
+  for(let i=0;i<300;i++){
+    prepared=await call('session')
+    if(!prepared.preparing) break
+  }
+  assert.deepEqual(prepared.models,['default','chosen'])
+  assert.equal(prepared.busy,false)
+  assert.deepEqual(prepared.messages,[])
   for(const prompt of ['hello','Long pasted example\n'.repeat(1024)]){
-    assert.equal((await request('session/prompt',token,{revision,prompt})).status,202)
+    assert.equal((await request('session/prompt',token,{revision,prompt,model:'chosen'})).status,202)
     let session
     for(let i=0;i<300;i++){
       session=await call('session')

@@ -5,6 +5,7 @@ namespace adria
 priv struct AgentRun {
     dir:str = ""
     started:u64 = 0
+    connecting:u64 = 0
     revision:i64 = 0
     backup:str = ""
     writer:str = ""
@@ -323,6 +324,13 @@ priv fn agent_event(mut s:State,mut run:AgentRun,line:str) fails { std.json.Bad 
         s.session=data.field("sessionId")?.as_str()?
         if s.session.is_empty() { run.error="Missing ACP session ID."; return }
         acp_models(mut s.ai,mut run,data)?
+        if s.ai.preparing {
+            run.method=""
+            run.connecting=0
+            s.ai.preparing=false
+            s.ai.status=""
+            return
+        }
         s.ai.status="${s.ai.names[s.ai.index]} is working…"
         acp_prompt(s,mut run)
     } else if run.method=="session/set_config_option" {
@@ -356,6 +364,16 @@ priv fn agent_output(mut s:State,mut run:AgentRun) {
 
 priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
     needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
+    if s.ai.preparing {
+        s.ai.preparing=false
+        s.ai.setup_error="Could not load models for ${s.ai.names[s.ai.index]}. Send to retry."
+        s.session=""
+        s.ai.models.clear()
+        s.ai.model=""
+        cleanup_agent(run)
+        run=AgentRun {}
+        return
+    }
     s.busy=false
     s.cancel_agent=false
     s.ai.permission=""
@@ -397,7 +415,10 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
     let notice=s.ai.status.clone()
     let activity=run.activity
     let permission=s.ai.permission.clone()
-    if run.started==0 {
+    let preparing=s.ai.preparing && !s.busy
+    if preparing {
+        if run.connecting==0 { run.connecting=now }
+    } else if run.started==0 {
         run.started=now
         record_event(mut s,"ACP turn started")
         run.revision=s.revision
@@ -423,7 +444,11 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
             chat(mut s.ai,"Error",s.ai.status)
             return true
         } } }
-        if pending.is_some() { acp_prompt(s,mut run) }
+        s.ai.preparing=false
+        s.ai.setup_error=""
+        // Send during discovery joins the outstanding handshake. Its
+        // session/new reply will dispatch the first prompt exactly once.
+        if pending.is_some() && !s.session.is_empty() { acp_prompt(s,mut run) }
     }
     let old=std.mem.replace(mut pending,.None)
     let child=match move old {
@@ -439,7 +464,9 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
         let allowed=!s.cancel_agent && s.ai.decision=="allow"
         acp_permission(mut s,mut run,allowed)
     }
-    if s.cancel_agent || now-run.started>600_000_000_000 {
+    if preparing && now-run.connecting>30_000_000_000 {
+        run.error="ACP session setup timed out."
+    } else if !preparing && (s.cancel_agent || now-run.started>600_000_000_000) {
         if run.method!="session/prompt" || (run.cancelling>0 && now-run.cancelling>2_000_000_000) {
             run.error="Agent stopped."
         } else if run.cancelling==0 {
@@ -468,6 +495,9 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
         let previous=std.mem.replace(mut pending,.Some(move child))
         if move previous is .Some(other) { std.sys.IoChild.abort(move other) }
     }
-    if run.done || !run.error.is_empty() { agent_done(mut s,mut feed,mut run) }
-    !s.busy || activity!=run.activity || notice!=s.ai.status || permission!=s.ai.permission
+    if run.done || !run.error.is_empty() {
+        if preparing { s.ai.preparing=true }
+        agent_done(mut s,mut feed,mut run)
+    }
+    (!s.busy && !s.ai.preparing) || activity!=run.activity || notice!=s.ai.status || permission!=s.ai.permission
 }

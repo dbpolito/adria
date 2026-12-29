@@ -1,5 +1,15 @@
 namespace adria
 
+priv fn chat_trigger(kind:str) -> ui.Id {
+    let panel=ui.key("root").child("shade").child("palette")
+    if kind=="agent" { panel.child("heading").child("agent") } else { panel.child("model") }
+}
+
+// Page popovers share the stack and may still be mounted under Ask AI.
+priv fn chat_select(p:kit.Popover) -> bool {
+    p.trigger==chat_trigger("agent") || p.trigger==chat_trigger("model")
+}
+
 priv fn popover_id(preview: bool,depth: u64) -> ui.Id {
     let root = if preview { ui.key("preview") } else { ui.key("root") }
     root.child("kit").child("popover-$depth")

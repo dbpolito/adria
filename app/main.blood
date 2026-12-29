@@ -10,9 +10,10 @@ priv struct Assistant {
     commands:Vec<Vec<str>> = [["opencode","acp"],["codex-acp"],["claude-agent-acp"],["gemini","--acp"]]
     index:u64 = 0
     picker:str = ""
-    model_query:str = ""
     follow_chat:bool = false
     reset:bool = false
+    preparing:bool = false
+    setup_error:str = ""
     models:Vec<str> = []
     model:str = ""
     permission:str = ""
@@ -184,7 +185,6 @@ priv enum Msg {
     AgentPicker(str)
     PickAgent(u64)
     PickModel(u64)
-    SearchModels(str)
     FindApps
     SearchApps(str)
     ChooseApp(u64)
@@ -216,10 +216,11 @@ priv enum Msg {
 
 priv fn reset_chat(mut s:State) {
     s.ai.reset=true
+    s.ai.preparing=false
+    s.ai.setup_error=""
     s.ai.status=""
     s.ai.hint=""
     s.ai.picker=""
-    s.ai.model_query=""
     s.ai.models.clear()
     s.ai.model=""
     s.ai.messages.clear()
@@ -372,6 +373,13 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .ClosePopover => close_popover(mut s,mut cmds)
         .FocusItem(id) => { cmds.focus(id) }
         .PickItem(index) => {
+            if s.palette && !s.popovers.is_empty() && chat_select(s.popovers[s.popovers.len()-1]) {
+                let n=s.popovers[s.popovers.len()-1].node
+                if index>=n.options.len() { return move cmds }
+                let next=if n.text=="agent" { Msg.PickAgent(index) } else { Msg.PickModel(index) }
+                close_popover(mut s,mut cmds)
+                return on(mut s,move next,move cmds)
+            }
             if !s.popovers.is_empty() && s.popovers[s.popovers.len()-1].transient { close_popover(mut s,mut cmds) }
             if !s.popovers.is_empty() && s.selected is .Some(i) {
                 let n = s.popovers[s.popovers.len()-1].node
@@ -502,9 +510,22 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .Permission(_) => ()
         .AgentPicker(kind) => {
-            if kind=="model" {
-                s.ai.model_query=""
-                cmds.focus(ui.key("root").child("shade").child("palette").child("model-search"))
+            if kind=="model" || kind=="agent" {
+                if !s.palette || s.busy { return move cmds }
+                let trigger=chat_trigger(kind)
+                let options=if kind=="agent" { s.ai.names.clone() } else { s.ai.models.clone() }
+                if options.is_empty() { return move cmds }
+                // ACP catalogs can exceed the fluent builder's 20-choice limit.
+                let node=kit.Node { kind:"select",text:kind.clone(),options:move options }.searchable(true)
+                if kind=="agent" {
+                    for i in 0..s.ai.names.len() {
+                        let command=if s.connected { "On server" } else { std.text.join(s.ai.commands[i]," ") }
+                        node.descriptions.push(if i==s.ai.index { command.clone() } else { "Starts a new chat · $command" })
+                    }
+                }
+                s.popovers.push(kit.Popover { trigger,node:move node })
+                cmds.focus(ui.key("root").child("chat-select").child("menu").child("search"))
+                return move cmds
             }
             if kind=="diagnostics" {
                 s.diagnostics.preview=diagnostic_report(s)
@@ -521,6 +542,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 s.ai.index=i
                 reset_chat(mut s)
             }
+            cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
         }
         .NewChat => reset_chat(mut s)
         .ToggleChat => { s.palette=false; s.ai.picker="" }
@@ -547,7 +569,6 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             if i<s.ai.models.len() { s.ai.model=s.ai.models[i].clone() }
             cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
         }
-        .SearchModels(query) => s.ai.model_query=move query
         .FindApps => {
             if !s.busy && !s.grouping.open && s.flight.is_none() {
                 s.palette=true
@@ -579,6 +600,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.selected = .None
         }
         .Back => {
+            if s.palette && !s.popovers.is_empty() && chat_select(s.popovers[s.popovers.len()-1]) { close_popover(mut s,mut cmds); return move cmds }
             if s.palette && s.ai.picker=="apps" { s.palette=false; s.ai.picker=""; return move cmds }
             if s.grouping.open { s.grouping=Grouping {}; return move cmds }
             if s.palette && !s.ai.picker.is_empty() { s.ai.picker=""; return move cmds }
@@ -970,7 +992,14 @@ pub fn main() -> u8 {
                 agent=AgentRun {}
                 save_agent(mut state)
             }
-            if state.busy && state.stage is .GenerateBoard {
+            if !state.busy && state.palette && state.ai.picker.is_empty() && !state.toolkit &&
+                !state.save_path.is_empty() && generation.is_none() && state.ai.setup_error.is_empty() && state.ai.messages.is_empty() {
+                state.ai.preparing=true
+                scene.invalidate()
+            }
+            if state.ai.preparing && !state.busy {
+                changed=poll_agent(mut state,mut agent,mut generation,mut feed)
+            } else if state.busy && state.stage is .GenerateBoard {
                 background=.None
                 // Drop any cached app context before the agent can edit it.
                 let old=std.mem.replace(mut pending,.None)

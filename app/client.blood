@@ -22,6 +22,7 @@ priv struct Remote {
     serial:u64 = 0
     fetch:bool = false
     prompting:bool = false
+    prepared:bool = false
     managing:bool = false
     dirty:bool = false
     saving:bool = false
@@ -207,6 +208,9 @@ priv fn remote_result(mut s:State,mut client:Remote,path:str,reply:str) fails { 
     } else if path=="POST jobs" {
         s.mcp.form.op=""
     } else if path=="session" {
+        if s.ai.reset || (s.busy && !client.prompting) { return }
+        s.ai.preparing=data.opt_bool("preparing")? ?? false
+        s.ai.setup_error=data.str_or("setupError","")?
         s.ai.names=data.field("agents")?.decode<Vec<str>>()?
         let name=data.field("agent")?.as_str()?
         s.ai.index=for i in 0..s.ai.names.len() { if s.ai.names[i]==name { break i } } else { fail kit.InvalidBoard {} }
@@ -220,7 +224,7 @@ priv fn remote_result(mut s:State,mut client:Remote,path:str,reply:str) fails { 
         s.ai.permission=data.str_or("permission","")?
         s.ai.status=data.str_or("status","")?
         s.busy=data.field("busy")?.as_bool()?
-        if !s.busy { client.prompting=false; s.palette=true; s.prompt=""; s.cancel_agent=false }
+        if !s.busy && client.prompting { client.prompting=false; s.palette=true; s.prompt=""; s.cancel_agent=false }
     } else if path=="connections" && !data.field("pending")?.as_bool()? {
         s.mcp.report=data.field("report")?.decode<McpReport>()?
         s.jobs_paused=data.field("paused")?.as_bool()?
@@ -241,6 +245,11 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
             std.json.Bad { .. } => .Some("Connection lost. Reloading from server.")
         }
         if error is .Some(message) {
+            if path=="POST session/prepare" || (path=="session" && s.ai.preparing && !client.prompting) {
+                s.ai.preparing=false
+                s.ai.setup_error="Could not load models. Send to retry."
+                return true
+            }
             s.busy=false
             s.source="Disconnected"
             if client.prompting {
@@ -270,6 +279,7 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
     }
     if s.ai.reset {
         s.ai.reset=false
+        client.prepared=false
         return remote_send(mut client,pipe,"session/new","{\"revision\":${s.revision},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"readonly\":${s.ai.readonly}}")
     }
     if !s.mcp.form.op.is_empty() {
@@ -296,6 +306,14 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
         }
         if now>=client.next { client.next=now+250_000_000; return remote_send(mut client,pipe,"session") }
         return false
+    }
+    if !s.busy && s.palette && s.ai.picker.is_empty() {
+        if !client.prepared {
+            client.prepared=true
+            s.ai.preparing=true
+            return remote_send(mut client,pipe,"session/prepare","{\"revision\":${s.revision}}")
+        }
+        if s.ai.preparing && now>=client.next { client.next=now+250_000_000; return remote_send(mut client,pipe,"session") }
     }
     if s.held.is_some() || s.mcp.open || s.palette { return false }
     if !s.busy && s.selected is .Some(i) && !s.inspect && s.overlay.is_none() && s.popovers.is_empty() &&

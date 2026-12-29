@@ -232,9 +232,14 @@ function controls(){
     status.textContent=name==='session' && data.messages.length ? '' : data.status||data.notice||''
     const send=async (path,body)=>{await api(path,body); await show(name)}
     if(name==='session'){
+      if(data.preparing) status.textContent='Loading models…'
+      else if(data.setupError) status.textContent=data.setupError
       model=data.model
       if(!data.busy){
-        const reset=values=>send('session/new',{revision:current.revision,...values})
+        const reset=async values=>{
+          await api('session/new',{revision:current.revision,...values})
+          await send('session/prepare',{revision:current.revision})
+        }
         for(const [values,value,change] of [
           [data.agents,data.agent,agent=>reset({agent})],
           [data.models,data.model,name=>{model=name}]
@@ -305,9 +310,9 @@ function controls(){
       line('Background jobs: '+(data.apps.join(', ')||'None scheduled'))
       button(list,data.paused?'Resume':'Pause',()=>send('jobs',{paused:!data.paused}))
     }
-    if(data.busy || data.pending) timeout=setTimeout(()=>show(name).catch(e=>status.textContent=e.message),500)
+    if(data.busy || data.pending || data.preparing) timeout=setTimeout(()=>show(name).catch(e=>status.textContent=e.message),500)
   }
-  function open(name){
+  async function open(name){
     follow=true
     if(!dialog.open) dialog.showModal()
     form.replaceChildren()
@@ -327,6 +332,13 @@ function controls(){
           await show(name)
         }catch(e){status.textContent=e.message}
       }
+    }
+    if(name==='session'){
+      tab=name
+      model=''
+      // A running conversation can be inspected even when setup is busy.
+      await api('session/prepare',{revision:current.revision}).catch(()=>{})
+      if(tab!==name || !dialog.open) return
     }
     return show(name)
   }

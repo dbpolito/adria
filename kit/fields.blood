@@ -18,9 +18,11 @@ priv fn entry_style(t:Theme,current:str,base:ui.Style) -> ui.Style {
     ui.Style { color:.Some(field_ink(t,current)),font:ui.Font.sized(14.0,0),pad:ui.Insets.xy(10.0,5.0),..base }
 }
 
-pub fn text_entry<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,hint:str,current:str,spec:ui.FieldSpec,send:|move str| -> Msg) {
+pub fn text_entry<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,hint:str,current:str,spec:ui.FieldSpec,send:|move str| -> Msg,opaque:bool=false) {
     let optical=has_glass(v)
-    let style=v.style(entry_style(t,current,field_surface(t,"",optical)))
+    let base=field_surface(t,"",optical)
+    if opaque { base.bg=.Some(ink(t.surface)) }
+    let style=v.style(entry_style(t,current,base))
     v.field(key,hint,current,ui.FieldSpec { style,..spec },send)
     if optical { glaze(mut v,.Field) }
 }

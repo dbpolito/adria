@@ -766,6 +766,12 @@
                     "busy": {
                       "type": "boolean"
                     },
+                    "preparing": {
+                      "type": "boolean"
+                    },
+                    "setupError": {
+                      "type": "string"
+                    },
                     "agent": {
                       "type": "string"
                     },
@@ -845,6 +851,59 @@
                   },
                   "required": []
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/prepare": {
+      "post": {
+        "operationId": "prepareSession",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "required": []
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "revision"
+                ]
               }
             }
           }

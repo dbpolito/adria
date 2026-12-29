@@ -105,6 +105,12 @@ Use `POST /api/v1/layout` for a group edit or move. Include `revision` and a
 commit together. Supply absolute positions for every moved widget.
 Leave database-bound table values out of `state`. Set `confirmed` only after
 the user approves a write. Clients must never retry writes automatically.
+`POST /api/v1/session/prepare` takes `{"revision": N}` and starts the selected
+ACP agent if needed, without sending a prompt or clearing the conversation.
+Read `GET /api/v1/session` until `preparing` is false. `models` lists the
+advertised choices; `setupError` describes a failed setup. A prompt can also
+join an in-progress setup.
+
 HTTP 202 indicates an asynchronous operation: read `session` or `connections`
 for the outcome. `events()` returns the raw streaming response.
 
