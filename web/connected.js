@@ -92,11 +92,11 @@ async function commit(change){
   }
 }
 function update(frame){
-  const {copySource,corner,panel,light}=frame
+  const {copySource,corner,groupHandle,panel,light}=frame
   document.body.classList.toggle('light',!!light)
   document.querySelector('#loading')?.remove()
   if(panel==='attachment') chooseAttachment(name=>load('+'+name,false))
-  surface.style.cursor=corner?'nwse-resize':''
+  surface.style.cursor=corner?'nwse-resize':groupHandle?'grab':''
   if(copySource) navigator.clipboard.writeText(copySource).catch(()=>prompt('Copy source',copySource))
   if(selected!==frame.selected){ selected=frame.selected; schedule() }
   if(pending){ deferred=frame; return }

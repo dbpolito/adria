@@ -73,7 +73,7 @@ priv fn galaxy(s:State,cam:Camera,mut v:ui.View<Msg>) {
         else if s.progress<0.38 {
             // Paint above the composited wallpaper. Batch the lobes to stay
             // within the per-canvas triangle budget on large workspaces.
-            let fog=pools(s,cam,true)
+            let fog=pools(s,cam,true,group_target(s,v.hovered()))
             let start=0u64
             while start<fog.len() {
                 let end=std.num.min(start+4,fog.len())

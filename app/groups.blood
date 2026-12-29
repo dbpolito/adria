@@ -2,6 +2,14 @@ namespace adria
 
 priv const GROUP_GAP:f32=12.0
 
+priv fn group_target(s:State,id:ui.Id) -> Option<u64> {
+    if s.grouping.open || s.flight.is_some() || chat_visible(s) { return .None }
+    for i in 0..s.board.widgets.len() {
+        if !s.board.widgets[i].group.is_empty() && id==ui.key("root").child("group-tag-$i").child("handle") { return .Some(i) }
+    }
+    .None
+}
+
 priv struct Grouping {
     open:bool = false
     members:Vec<str> = []

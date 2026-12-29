@@ -233,19 +233,11 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
             let handle=!s.grouping.open
             let face=ui.Font.sized(11.0,ui.FACE_SEMIBOLD)
             let span=v.measure_text(label,face)+4.0
-            let style=v.style(ui.Style { radius:7.0,hover_bg:if handle { .Some(ui.Color.from_rgb(tone,0.10)) } else { .None } })
-            v.row("handle",ui.Box { w:.Fixed(span+if handle { 22.0 } else { 0.0 }),h:.Fixed(22.0),align:.Center,justify:.Center,gap:5.0,style }) { mut v =>
-                if handle {
-                    v.on_drag { ev => .Some(.DragGroup(i,ev)) }
-                    v.canvas_static("grip",ui.Size { w:8.0,h:12.0 }) { mut c =>
-                        for j in 0..6u64 {
-                            let x=2.0+(j%2).to_f32()*4.0
-                            let y=2.0+(j/2).to_f32()*4.0
-                            c.line(kit.pt(x,y),kit.pt(x+0.2,y),kit.stroke(tone,0.8,1.8))
-                        }
-                    }
-                }
-                v.text_box("label",label,.Fixed(span),.Hug,v.style(ui.Style { color:.Some(kit.ink(tone)),font:face }))
+            v.row("handle",ui.Box { w:.Fixed(span+if handle { 22.0 } else { 0.0 }),h:.Fixed(22.0),align:.Center,justify:.Center }) { mut v =>
+                if handle { v.on_drag { ev => .Some(.DragGroup(i,ev)) } }
+                let ink=kit.ink(tone)
+                let color=if handle && v.hover_within(v.scope_id()) { ui.Color.mix_srgb(ink,kit.ink(w.theme.text),0.22) } else { ink }
+                v.text_box("label",label,.Fixed(span),.Hug,v.style(ui.Style { color:.Some(color),font:face }))
             }
         }
     }

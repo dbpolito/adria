@@ -17,7 +17,7 @@ priv fn drop(p: kit.Point, rx: f32, ry: f32, tint: u32, strength: f32, tilt: f32
     Drop { center: p, inv_x: 1.0 / rx, inv_y: 1.0 / ry, tint: kit.ink(tint), strength, tilt }
 }
 
-priv fn pools(s: State, cam: Camera,fog_only:bool=false) -> Vec<Drop> {
+priv fn pools(s: State, cam: Camera,fog_only:bool=false,heading:Option<u64> = .None) -> Vec<Drop> {
     let drops: Vec<Drop> = []
     let t = s.phase
     let z = cam.zoom
@@ -43,8 +43,8 @@ priv fn pools(s: State, cam: Camera,fog_only:bool=false) -> Vec<Drop> {
             if s.camera.zoom>=0.28 && s.flight.is_none() && !s.grouping.open && group_label(s.board,i) {
                 // Headings stay at a fixed text size as the canvas zooms.
                 let half=std.num.min(180.0,12.0+w.group.len().to_f32()*3.2)
-                let center=kit.Point { x:p.x+size.width*0.5-half,y:p.y-size.height*0.5-GROUP_GAP-7.0 }
-                let glow=drop(center,half+48.0,39.0,tint,1.2,0.0)
+                let center=kit.Point { x:p.x+size.width*0.5-half,y:p.y-size.height*0.5-GROUP_GAP-11.0 }
+                let glow=drop(center,half+48.0,39.0,tint,if heading==.Some(i) { 2.1 } else { 1.2 },0.0)
                 glow.fog=true
                 drops.push(glow)
             }
@@ -151,7 +151,7 @@ priv fn contour(mut v: ui.View<Msg>, a: Sample, b: Sample, c: Sample, phase: f32
 }
 
 priv fn liquid(s: State, cam: Camera, mut v: ui.View<Msg>) {
-    let drops = pools(s, cam)
+    let drops = pools(s,cam,false,group_target(s,v.hovered()))
     let motion = std.num.min(1.0, (std.f32.abs(s.wake.x) + std.f32.abs(s.wake.y)) / 45.0)
     // Bound tessellation by viewport size, independent of world extent.
     let step = std.num.max(13.0, std.num.max(cam.width / 78.0, cam.height / 58.0))

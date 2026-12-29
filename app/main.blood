@@ -917,6 +917,7 @@ pub fn main() -> u8 {
         let chat_bottom:Option<f32>=.None
         let page = ""
         let announced = ""
+        let over_group=false
         let running = true
         let last = std.perf.now_ns()
         let opened=last
@@ -990,6 +991,11 @@ pub fn main() -> u8 {
             if state.resize_hover != corner {
                 state.resize_hover = corner
                 scene.invalidate()
+            }
+            let heading=group_target(state,scene.hovered()).is_some()
+            if heading!=over_group {
+                let _=window.set_cursor(if heading { .Pointer } else { .Default })
+                over_group=heading
             }
             Trackpad.resize_cursor(if corner.is_some() { 1 } else { 0 })
             // The worker pipe cannot wake the platform event queue.

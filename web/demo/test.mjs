@@ -216,6 +216,7 @@ test('group controls move a constellation together and detach its members',async
     const x=run.x+run.w/2,y=run.y+run.h/2
     for(const [kind,a,b] of [[EV.move,x,y],[EV.down,x,y],[EV.move,x+dx,y+dy],[EV.up,x+dx,y+dy],[0,0,0]]){
       frame=w.step(time+=32,kind,0,Math.round(a*16),Math.round(b*16))
+      if(kind===EV.move && a===x) assert.equal(!!frame.snapshot.groupHandle,label==='Group 1')
     }
   }
   gesture('Canvas options')
