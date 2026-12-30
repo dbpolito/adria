@@ -1,0 +1,28 @@
+name: Bug report
+description: Report unexpected behavior with a reproducible example.
+body:
+  - type: markdown
+    attributes:
+      value: Remove credentials and personal data. [Report security issues privately](https://github.com/dbpolito/adria/security/advisories/new).
+  - type: input
+    id: environment
+    attributes:
+      label: Where did this happen?
+      description: Include your OS, version or commit, and browser if applicable.
+      placeholder: Ubuntu 24.04, Firefox 150, GitHub Pages demo
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from the showcase or a disposable workspace if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect, and what happened?
+      description: For visual problems, include window dimensions, zoom and a redacted screenshot.
+    validations:
+      required: true

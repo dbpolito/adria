@@ -50,3 +50,5 @@ Prefer to describe a change? Connect an [ACP agent](MCP.md#genesis), open **Gene
 - [Connect tools and agents](MCP.md) — MCP and Genesis
 - [Share a workspace](SERVER.md) or [embed Adria in your product](engine/README.md)
 - [Build native interfaces with Kit](kit/README.md)
+
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
