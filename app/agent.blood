@@ -461,7 +461,7 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
         run.answer=""
         run.cancelling=0
         run.prompt=agent_prompt(s)
-        if board_json(s.board)!=s.persistence.saved || !s.pending_db.is_empty() {
+        if unsaved_workspace(s) {
             s.busy=false
             run.started=0
             s.ai.status="Save local edits before starting the agent."

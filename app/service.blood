@@ -99,7 +99,7 @@ priv fn commit_action(mut s:State,mut job:State)
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,bsqlite.Error,std.Malformed } {
     if !job.feedback.is_empty() { fail kit.InvalidBoard { message:job.feedback.clone() } }
     let json=board_json(job.board)
-    if json!=s.persistence.saved || !job.pending_db.is_empty() {
+    if needs_commit(s.persistence,json,job.pending_db) {
         persist_workspace(mut job,move json)?
         publish_revision(job.persistence)
         s.persistence.saved=job.persistence.saved.clone()

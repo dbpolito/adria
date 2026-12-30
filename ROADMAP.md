@@ -141,14 +141,15 @@ Keep each extraction separate from feature work.
 
 ### 9. Centralize persistence and measure change tracking
 
-- [ ] Compare save, history, Genesis and connected-client checks for unsaved
+- [x] [Compare save, history, Genesis and connected-client checks](engineering/baseline/workspace-benchmark.md#save-boundaries) for unsaved
       work. Share equivalent checks while preserving how each treats drafts
       and pending SQLite writes.
-- [ ] Use the phase 1 measurements to decide whether tracking changed apps,
+- [x] Use the [phase 1 measurements](engineering/baseline/workspace-benchmark.md#baseline) to decide whether tracking changed apps,
       bindings and layout would materially reduce cloning or serialization.
-- [ ] If justified, compare incremental results against full snapshots through
+- [x] If justified, compare incremental results against full snapshots through
       edits, undo, imports, failed saves and reconnects. Require identical
       persisted data and revision behavior before removing any fallback.
+      Not applicable to the measured workload: full snapshots are retained.
 
 ### 10. Clarify session and interaction state
 

@@ -15,7 +15,7 @@ priv fn load_views(mut s:State) needs { std.sys.Fs } {
 
 priv fn duplicate_selected(s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock }
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
-    if !s.pending_db.is_empty() || board_json(s.board)!=s.persistence.saved { fail kit.InvalidBoard { message:"Save pending edits first." } }
+    if unsaved_workspace(s) { fail kit.InvalidBoard { message:"Save pending edits first." } }
     let i=find_widget(s.board,s.view_source) ?? fail kit.InvalidBoard {}
     let w=s.board.widgets[i]
     if !named_page_program(w.program) { fail kit.InvalidBoard { message:"Select a JavaScript app to duplicate." } }
@@ -130,7 +130,7 @@ priv fn backup_request(mut s:State,op:str) needs { std.sys.Fs }
     let history="${s.persistence.save_path}/.adria-history"
     require_directory(s.persistence.save_path)?
     if op=="create" {
-        if !s.pending_db.is_empty() || board_json(s.board)!=s.persistence.saved { fail kit.InvalidBoard { message:"Save pending edits before creating a checkpoint." } }
+        if unsaved_workspace(s) { fail kit.InvalidBoard { message:"Save pending edits before creating a checkpoint." } }
         let _=checkpoint(s)?
         s.backups.status="Saved revision ${s.persistence.revision}."
     }
@@ -248,7 +248,7 @@ priv fn verify_writer(s:State,previous:i64) needs { std.sys.Fs }
 
 priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock }
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
-    if s.ai.undo_revision!=s.persistence.revision || s.ai.writer.is_empty() || s.persistence.saved!=board_json(s.board) || !s.pending_db.is_empty() {
+    if s.ai.undo_revision!=s.persistence.revision || s.ai.writer.is_empty() || unsaved_workspace(s) {
         fail kit.InvalidBoard { message:"The workspace changed. Restore the checkpoint as a separate copy." }
     }
     let old=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:s.ai.backup.clone() },scripts:true,

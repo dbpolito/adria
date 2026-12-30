@@ -43,3 +43,19 @@ one action plus save at either size. Retain full snapshots as the reference.
 The extra 6 ms of save time at 32 pages deserves separate profiling before
 attributing it to serialization. These measurements do not bound the cost
 of a near-limit snapshot, repeated idle checks or a long-lived worker.
+
+## Save boundaries
+
+`needs_commit` compares the serialized board with the last saved snapshot
+and also checks for pending SQLite work. Autosave supplies its current board;
+the server compares a private job against the service's saved version.
+Checkpoint, restore and Genesis use `unsaved_workspace` on the live board.
+An unpublished draft alone does not count as a saved-data change. The
+workspace refresh guard separately blocks drafts and pending writes before
+checking the revision file.
+
+Connected clients have no local SQLite queue. They compare the board alone,
+send changed bindings or layout and also dispatch actions with no edits.
+Using the local save predicate there would change which requests are sent.
+No incremental tracker was introduced, so full snapshots remain the only
+persistence implementation.

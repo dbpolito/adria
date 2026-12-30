@@ -1,5 +1,20 @@
 namespace adria
 
+test "save and history distinguish a private draft from live edits and queued SQL" {
+    let s=State { board:demo_board() }
+    s.persistence.saved=board_json(s.board)
+    let draft=s.board.clone()
+    draft.title="Staged"
+    s.editing.draft=.Some((move draft,0))
+    assert !unsaved_workspace(s)
+    s.pending_db.push(DbChange { app:"orders",query:"fixture" })
+    assert unsaved_workspace(s)
+    s.pending_db.clear()
+    assert !unsaved_workspace(s)
+    s.board.title="Published"
+    assert unsaved_workspace(s)
+}
+
 test "local camera bookmarks and movement locks survive reopening without editing apps" {
     provide { std.sys.Host } {
         std.test.with_temp_dir("adria-views",{ dir =>

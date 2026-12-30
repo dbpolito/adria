@@ -290,10 +290,20 @@ priv fn publish_revision(saved:Persistence) needs { std.sys.Fs,std.sys.Stdio } {
     }
 }
 
+// A staged edit is not yet a live board change. Callers separately decide
+// whether an open editor, gesture or active request should block an operation.
+priv fn needs_commit(saved:Persistence,snapshot:str,pending:Vec<DbChange>) -> bool {
+    !pending.is_empty() || snapshot!=saved.saved
+}
+
+priv fn unsaved_workspace(s:State) -> bool {
+    needs_commit(s.persistence,board_json(s.board),s.pending_db)
+}
+
 priv fn save_workspace(mut s:State) -> bool needs { std.sys.Fs,std.sys.Stdio } {
     if s.toolkit || s.held.is_some() || s.busy { return false }
     let snapshot = board_json(s.board)
-    if snapshot == s.persistence.saved && s.pending_db.is_empty() { return false }
+    if !needs_commit(s.persistence,snapshot,s.pending_db) { return false }
     persist_workspace(mut s,move snapshot) catch {
         kit.InvalidBoard { message } => { s.source = if message.is_empty() { "Invalid workspace" } else { message }; s.feedback = s.source.clone(); return true }
         _ => {
