@@ -313,8 +313,8 @@ priv fn database_revision(mut db:bsqlite.Database) -> i64 needs { std.sys.Fs } f
 // commits; autosave replays validated writes alongside the UI state.
 priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error,std.Malformed,std.sys.IoError } {
-    let app = s.exchange.app.clone()
-    if s.exchange.answers.len() >= 32 || query.len() > 65536 { fail kit.InvalidBoard { message:"Database request budget exceeded." } }
+    let app = s.execution.exchange.app.clone()
+    if s.execution.exchange.answers.len() >= 32 || query.len() > 65536 { fail kit.InvalidBoard { message:"Database request budget exceeded." } }
     let path = "${s.save_path}/state.sqlite"
     if s.revision > 0 && std.sys.Fs.lstat(path)?.kind != .File { fail kit.InvalidBoard {} }
     let db = if s.revision > 0 { bsqlite.Database.open_rw(path)? } else { bsqlite.Database.open_memory_rw()? }
@@ -326,7 +326,7 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     for item in s.pending_db {
         let _ = db_query(mut db,item.app,item.query,mut ignored)?
     }
-    for item in s.exchange.changes { let _ = db_query(mut db,app,item.query,mut ignored)? }
+    for item in s.execution.exchange.changes { let _ = db_query(mut db,app,item.query,mut ignored)? }
     let changed = false
     let result = db_query(mut db,app,query,mut changed)?
     let bytes = std.bytes.of_str(query)
@@ -350,7 +350,7 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     } else if kit.one_of(op,["get","sum","count"]) && query.len() <= 1024 && q.get_field("search")? is .Some(search) && search.raw()?[0] == 110 {
         remember_read(mut s,app,query)
     }
-    if op == "bound" { s.exchange.bindings.push(q.field("name")?.as_str()?) }
+    if op == "bound" { s.execution.exchange.bindings.push(q.field("name")?.as_str()?) }
     else if changed && op != "migrate" && (s.draft.is_some() || s.request == "mount") {
         // A drag updates the widget before its mount callback. Only mirror
         // the host's existing binding; a render cannot invent new rows.
@@ -363,8 +363,8 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
         }
     }
     let _ = db.exec("ROLLBACK")?
-    if changed { s.exchange.changes.push(DbChange { app:app.clone(),query:query.clone() }) }
-    s.exchange.answers.push("{\"query\":$query,\"value\":$result$extra}")
+    if changed { s.execution.exchange.changes.push(DbChange { app:app.clone(),query:query.clone() }) }
+    s.execution.exchange.answers.push("{\"query\":$query,\"value\":$result$extra}")
 }
 
 priv fn remember_read(mut s:State,app:str,query:str) {

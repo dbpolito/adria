@@ -15,8 +15,9 @@ priv fn start_background(s:State,now:u64) -> Option<State> {
         }
     }
     if target.is_none() { return .None }
-    .Some(State { board:s.board.clone(),selected:target,request:"mount",busy:true,background_read:true,
-        tool_worker:true,tool_config:s.tool_config.clone(),mcp:s.mcp.clone(),executable:s.executable.clone(),
+    .Some(State { board:s.board.clone(),selected:target,request:"mount",busy:true,
+        execution:Execution { background_read:true,tool_worker:true },
+        tool_config:s.tool_config.clone(),mcp:s.mcp.clone(),executable:s.executable.clone(),
         save_path:s.save_path.clone(),revision:s.revision,bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone() })
 }
 

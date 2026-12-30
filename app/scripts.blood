@@ -16,6 +16,17 @@ priv struct BoundTable {
     name:str
 }
 
+// Worker selection and request policy survive individual protocol exchanges.
+priv struct Execution {
+    exchange: Exchange = Exchange {}
+    result_field: str = ""
+    tool_worker: bool = false
+    tool_wait: bool = false
+    query_fixtures: str = ""
+    tool_confirmed: bool = false
+    background_read: bool = false
+}
+
 priv struct Exchange {
     started: u64 = 0
     request: Vec<u8> = []
@@ -112,7 +123,7 @@ priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wait_n
         s.protect_draft_state = false
         s.typing = ""
         s.retype = false
-        s.tool_confirmed = false
+        s.execution.tool_confirmed = false
     }
     if !s.busy && s.draft.is_some() {
         s.draft = .None
@@ -127,7 +138,7 @@ priv fn script_result(s: State,reply: str) -> Board fails { kit.InvalidBoard,std
     let .Some((board,_)) = s.draft else {
         let next = updated(s.board,reply)?
         for table in s.bound_tables {
-            if table.app == s.exchange.app { continue }
+            if table.app == s.execution.exchange.app { continue }
             let i = find_widget(s.board,table.app) ?? continue
             let j = kit.state_index(s.board.widgets[i].state,table.name) ?? continue
             if next.widgets[i].state[j].json != s.board.widgets[i].state[j].json {
@@ -143,8 +154,8 @@ priv fn script_result(s: State,reply: str) -> Board fails { kit.InvalidBoard,std
             let i = find_widget(next,w.id) ?? fail kit.InvalidBoard {}
             let before = std.json.Value.parse(kit.state_json(w.state))?.encode()
             let fields = next.widgets[i].state.clone()
-            if w.id == s.exchange.app {
-                for key in s.exchange.bindings {
+            if w.id == s.execution.exchange.app {
+                for key in s.execution.exchange.bindings {
                     if kit.state_index(w.state,key).is_none() && kit.state_index(fields,key) is .Some(k) {
                         let _ = fields.remove(k) ?? fail kit.InvalidBoard {}
                     }
@@ -159,35 +170,39 @@ priv fn script_result(s: State,reply: str) -> Board fails { kit.InvalidBoard,std
     move next
 }
 
+priv fn tool_request(run:Execution,catalog:bool,initial:bool,live:bool,revision:i64,path:str) -> ToolRequest {
+    ToolRequest { confirmed:run.tool_confirmed,catalog,
+        cache_scope:if revision>0 && !path.is_empty() && run.query_fixtures.is_empty() { tool_hash(path) } else { "" },
+        wait:run.tool_wait,initial,background:run.background_read,live,fixtures:run.query_fixtures.clone() }
+}
+
 priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wait_ns:u64) -> bool needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
     let now = std.perf.now_ns()
-    if s.retype && s.exchange.sent == 0 {
-        s.exchange = Exchange {}
+    if s.retype && s.execution.exchange.sent == 0 {
+        s.execution.exchange = Exchange {}
         s.retype = false
     }
-    if s.exchange.request.is_empty() {
-        let options = ToolRequest { confirmed:s.tool_confirmed,catalog:s.inspect && s.code.part == "Tools",
-            cache_scope:if s.revision>0 && !s.save_path.is_empty() && s.query_fixtures.is_empty() { tool_hash(s.save_path) } else { "" },
-            wait:s.tool_wait,initial:s.draft.is_some(),background:s.background_read,live:s.connected,fixtures:s.query_fixtures.clone() }
+    if s.execution.exchange.request.is_empty() {
+        let options=tool_request(s.execution,s.inspect && s.code.part=="Tools",s.draft.is_some(),s.connected,s.revision,s.save_path)
         let bytes = if s.draft is .Some((board,index)) {
-                s.exchange.app = board.widgets[index].id.clone()
-                script_input(board,index,"mount","",s.exchange.answers,s.bound_tables,options)
+                s.execution.exchange.app = board.widgets[index].id.clone()
+                script_input(board,index,"mount","",s.execution.exchange.answers,s.bound_tables,options)
             }
             else if s.selected is .Some(i) {
-                s.exchange.app = s.board.widgets[i].id.clone()
-                script_input(s.board,i,s.request,s.result_field,s.exchange.answers,s.bound_tables,options)
+                s.execution.exchange.app = s.board.widgets[i].id.clone()
+                script_input(s.board,i,s.request,s.execution.result_field,s.execution.exchange.answers,s.bound_tables,options)
             }
             else { s.busy = false; return true }
-        if s.exchange.answers.is_empty() { s.exchange.started = now }
-        s.exchange.request = move bytes
+        if s.execution.exchange.answers.is_empty() { s.execution.exchange.started = now }
+        s.execution.exchange.request = move bytes
     }
     let page = if s.draft is .Some((draft,i)) { named_page_program(draft.widgets[i].program) }
         else if s.selected is .Some(i) { named_page_program(s.board.widgets[i].program) } else { false }
-    let connected = page && s.query_fixtures.is_empty() && s.result_field.is_empty() && tools_enabled(s,s.exchange.app)
-    if connected != s.tool_worker {
+    let connected = page && s.execution.query_fixtures.is_empty() && s.execution.result_field.is_empty() && tools_enabled(s,s.execution.exchange.app)
+    if connected != s.execution.tool_worker {
         let previous = std.mem.replace(mut worker,.None)
         if move previous is .Some(stale) { std.sys.IoChild.abort(move stale) }
-        s.tool_worker = connected
+        s.execution.tool_worker = connected
     }
     let old = std.mem.replace(mut worker,.None)
     let child = match move old {
@@ -195,41 +210,41 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
         .None => start_worker(s.executable,if connected { s.tool_config.clone() } else { "" }) catch { std.sys.IoError { .. } => {
             s.busy = false
             s.feedback = "Could not start Adria's PsychoScript worker."
-            let app=s.exchange.app.clone()
+            let app=s.execution.exchange.app.clone()
             let failure=Diagnostic { code:"worker.launch",category:"execution",message:s.feedback.clone() }
             report_failure(mut s,app,failure)
-            s.exchange = Exchange {}
+            s.execution.exchange = Exchange {}
             return true
         } }
     }
-    let expired = now - s.exchange.started >= (if connected { 60_000_000_000u64 } else { 3_000_000_000u64 })
+    let expired = now - s.execution.exchange.started >= (if connected { 60_000_000_000u64 } else { 3_000_000_000u64 })
     let failed = expired
     if !expired {
-        while s.exchange.sent < s.exchange.request.len() {
-            let n = child.write_some(s.exchange.request[s.exchange.sent..s.exchange.request.len()]) catch {
+        while s.execution.exchange.sent < s.execution.exchange.request.len() {
+            let n = child.write_some(s.execution.exchange.request[s.execution.exchange.sent..s.execution.exchange.request.len()]) catch {
                 std.sys.IoError { kind:.WouldBlock,.. } => 0
                 std.sys.IoError { .. } => { failed = true; 0 }
             }
             if n == 0 { break }
-            s.exchange.sent += n
+            s.execution.exchange.sent += n
         }
-        if s.exchange.sent == s.exchange.request.len() {
-            let n = child.read_stdout_within(mut s.exchange.response,read_wait_ns) catch {
+        if s.execution.exchange.sent == s.execution.exchange.request.len() {
+            let n = child.read_stdout_within(mut s.execution.exchange.response,read_wait_ns) catch {
                 std.sys.IoError { kind:.TimedOut,.. } => 1
                 std.sys.IoError { .. } => 0
             }
-            failed = n == 0 || s.exchange.response.len() > MAX_JSON + 1
+            failed = n == 0 || s.execution.exchange.response.len() > MAX_JSON + 1
         }
     }
     if failed {
         std.sys.IoChild.abort(move child)
-        let oversized = s.exchange.response.len() > MAX_JSON + 1
-        let app=s.exchange.app.clone()
+        let oversized = s.execution.exchange.response.len() > MAX_JSON + 1
+        let app=s.execution.exchange.app.clone()
         let failure=if expired { Diagnostic { code:"worker.timeout",category:"execution",message:"Timeout" } }
             else if oversized { Diagnostic { code:"worker.oversized",category:"execution",message:"Oversized worker reply" } }
             else { Diagnostic { code:"transport.disconnected",category:"transport",message:"Disconnected" } }
         report_failure(mut s,app,failure)
-        s.exchange = Exchange {}
+        s.execution.exchange = Exchange {}
         s.busy = false
         s.feedback = if connected { "Tools worker failed or timed out. Check the server and tool settings." }
             else if expired { "PsychoScript timed out after 3 seconds." }
@@ -239,21 +254,21 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
     }
     let prev = std.mem.replace(mut worker,.Some(move child))
     if move prev is .Some(other) { std.sys.IoChild.abort(move other) }
-    let len = s.exchange.response.len()
-    if len == 0 || s.exchange.response.view_of()[len - 1] != 10 { return false }
+    let len = s.execution.exchange.response.len()
+    if len == 0 || s.execution.exchange.response.view_of()[len - 1] != 10 { return false }
     // Drain the complete old reply before reusing the pipe. Discard
     // speculative writes and results derived from superseded input.
     if s.retype {
-        s.exchange = Exchange {}
+        s.execution.exchange = Exchange {}
         s.retype = false
         return false
     }
-    let reply = s.exchange.response.to_str() ?? ""
+    let reply = s.execution.exchange.response.to_str() ?? ""
     if connected && s.inspect && s.code.part == "Tools" && s.selected is .Some(i) {
         let text = reply.trim()
         s.tool_catalog = if text.starts_with("#") { std.json.format_pretty(text[1..text.len()]) ?? "Invalid tool catalog" } else { text.clone() }
         s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.tool_catalog)
-        s.exchange = Exchange {}
+        s.execution.exchange = Exchange {}
         s.busy = false
         return true
     }
@@ -261,20 +276,20 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
         s.feedback = ""
         let accepted = try { database_request(mut s,reply[1..reply.len()].trim())?; true } catch {
             kit.InvalidBoard { message } => { s.feedback = if message.is_empty() { "Invalid database request." } else { message }; false }
-            _ => { std.sys.Stdio.eprintln("Database request failed for ${s.exchange.app}."); false }
+            _ => { std.sys.Stdio.eprintln("Database request failed for ${s.execution.exchange.app}."); false }
         }
         if !accepted {
             if s.feedback.is_empty() { s.feedback = "Database query failed. Check columns, unique values and references." }
-            let app=s.exchange.app.clone()
+            let app=s.execution.exchange.app.clone()
             report_failure(mut s,app,Diagnostic { code:"database.failed",category:"storage",message:"Database error",
                 recovery:"Check columns, unique values and references." })
             s.busy = false
-            s.exchange = Exchange {}
+            s.execution.exchange = Exchange {}
             return true
         }
-        s.exchange.request.clear()
-        s.exchange.sent = 0
-        s.exchange.response.clear()
+        s.execution.exchange.request.clear()
+        s.execution.exchange.sent = 0
+        s.execution.exchange.response.clear()
         return false
     }
     let background=connected && reply.starts_with("*")
@@ -292,33 +307,33 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
     }
     let changed = finish_script(mut s,if loading { reply[1..reply.len()].clone() } else { reply.clone() })
     if s.feedback.is_empty() {
-        let app=s.exchange.app.clone()
+        let app=s.execution.exchange.app.clone()
         report_script(mut s,app,loading)
     }
     if connected {
         if s.feedback.is_empty() {
-            if background { s.schedule.background.insert(s.exchange.app.clone(),true) }
-            else { let _=s.schedule.background.remove(s.exchange.app) }
-            if notify && s.data_notice.is_empty() { s.data_notice="${s.exchange.app}: new data available" }
+            if background { s.schedule.background.insert(s.execution.exchange.app.clone(),true) }
+            else { let _=s.schedule.background.remove(s.execution.exchange.app) }
+            if notify && s.data_notice.is_empty() { s.data_notice="${s.execution.exchange.app}: new data available" }
         }
-        let _ = s.schedule.due.remove(s.exchange.app)
-        if loading && s.feedback.is_empty() { s.schedule.due.insert(s.exchange.app.clone(),now + 150_000_000) }
-        else if delay>0 && delay<=86400 && s.feedback.is_empty() { s.schedule.due.insert(s.exchange.app.clone(),now+delay*1_000_000_000) }
+        let _ = s.schedule.due.remove(s.execution.exchange.app)
+        if loading && s.feedback.is_empty() { s.schedule.due.insert(s.execution.exchange.app.clone(),now + 150_000_000) }
+        else if delay>0 && delay<=86400 && s.feedback.is_empty() { s.schedule.due.insert(s.execution.exchange.app.clone(),now+delay*1_000_000_000) }
     }
-    s.exchange = Exchange {}
+    s.execution.exchange = Exchange {}
     changed
 }
 
 // Validate transient UI against the resulting state before committing the batch.
 priv fn action_result(s:State,reply:str,mut notice:str,mut panel:Option<kit.Node>,mut dialog:str) -> Option<Board> fails { kit.InvalidBoard,std.json.Bad } {
     if !reply.contains("\"notification\":") && !reply.contains("\"cardDialog\":") {
-        if s.background_read { return .None }
+        if s.execution.background_read { return .None }
         return .Some(script_result(s,reply)?)
     }
     let bytes=std.bytes.of_str(reply)
     let result=std.json.Cursor.new(bytes.view_of())
     if result.opt_str("notification")? is .Some(text) {
-        if s.draft.is_some() || (s.request=="mount" && !s.tool_worker) || s.selected.is_none() || text.is_empty() || text.len()>720 {
+        if s.draft.is_some() || (s.request=="mount" && !s.execution.tool_worker) || s.selected.is_none() || text.is_empty() || text.len()>720 {
             fail kit.InvalidBoard {}
         }
         notice=move text
@@ -326,7 +341,7 @@ priv fn action_result(s:State,reply:str,mut notice:str,mut panel:Option<kit.Node
     let card=result.get_field("cardDialog")?
     if !notice.is_empty() || card.is_some() {
         keys(result,["patches","notification","cardDialog"])?
-        if s.background_read { return .None }
+        if s.execution.background_read { return .None }
         let next=script_result(s,"{\"patches\":${raw(result.field("patches")?)?}}")?
         if card is .Some(data) {
             if !(s.request.starts_with("onCardClick:") || s.request.starts_with("onItemClick:") || s.request.starts_with("onClick:")) || s.draft.is_some() { fail kit.InvalidBoard {} }
@@ -336,7 +351,7 @@ priv fn action_result(s:State,reply:str,mut notice:str,mut panel:Option<kit.Node
         }
         return .Some(move next)
     }
-    if s.background_read { return .None }
+    if s.execution.background_read { return .None }
     .Some(script_result(s,reply)?)
 }
 
@@ -344,7 +359,7 @@ priv fn action_result(s:State,reply:str,mut notice:str,mut panel:Option<kit.Node
 // the independently constructed diagnostic goes to Genesis and the report.
 priv fn reject_script(mut s:State,feedback:str,failure:Diagnostic) -> bool {
     s.feedback=feedback.clone()
-    let app=s.exchange.app.clone()
+    let app=s.execution.exchange.app.clone()
     report_failure(mut s,app,failure)
     true
 }
@@ -371,18 +386,18 @@ priv fn finish_script(mut s: State,reply:str) -> bool {
         }
     }
     let .Some(next)=move result else {
-        if !notice.is_empty() { s.data_notice="${s.exchange.app}: $notice" }
+        if !notice.is_empty() { s.data_notice="${s.execution.exchange.app}: $notice" }
         return true
     }
     s.draft = .None
-    for key in s.exchange.bindings {
+    for key in s.execution.exchange.bindings {
         let known = false
         for table in s.bound_tables {
-            if table.app == s.exchange.app && table.name == key { known = true; break }
+            if table.app == s.execution.exchange.app && table.name == key { known = true; break }
         }
-        if !known { s.bound_tables.push(BoundTable { app:s.exchange.app.clone(),name:key.clone() }) }
+        if !known { s.bound_tables.push(BoundTable { app:s.execution.exchange.app.clone(),name:key.clone() }) }
     }
-    for change in s.exchange.changes {
+    for change in s.execution.exchange.changes {
         s.pending_db.push(DbChange { app:change.app.clone(),query:change.query.clone() })
     }
     let hovered = s.hover_action

@@ -1,7 +1,7 @@
 namespace adria
 
 test "invalid input bindings preserve public feedback and give Genesis safe recovery" {
-    let s=State { board:toolkit_board(),request:"mount",exchange:Exchange { app:"orders" },palette:true }
+    let s=State { board:toolkit_board(),request:"mount",execution:Execution { exchange:Exchange { app:"orders" } },palette:true }
     chat(mut s.ai,"You","Check this page")
     let before=board_json(s.board)
     let _=finish_script(mut s,r#"{"update":"orders","detail":{"input":"privateRecord"}}"#)
@@ -24,7 +24,8 @@ test "invalid input bindings preserve public feedback and give Genesis safe reco
 }
 
 test "worker failure keeps the public Script prefix and excludes private text from both copies" {
-    let s=State { board:toolkit_board(),request:"onClick:save",exchange:Exchange { app:"orders" },palette:true,tool_worker:true }
+    let s=State { board:toolkit_board(),request:"onClick:save",palette:true,
+        execution:Execution { exchange:Exchange { app:"orders" },tool_worker:true } }
     s.ai.model="privateModel"
     chat(mut s.ai,"You","Check save")
     let _=finish_script(mut s,"!Bearer fakeToken: privateRecord database timeout\n")
@@ -46,7 +47,7 @@ test "worker failure keeps the public Script prefix and excludes private text fr
     for marker in ["fakeToken","privateRecord","privateModel"] {
         assert !copied.contains(marker) && !report.contains(marker)
     }
-    s.background_read=true
+    s.execution.background_read=true
     let _=finish_script(mut s,"!privateRecord")
     assert s.ai.messages.len()==2 && diagnostic_report(s).contains("tools background orders failed: Script error")
 }

@@ -86,7 +86,7 @@ priv fn component_action(mut s: State, i: u64, a: kit.Action, mut cmds: ui.Cmds<
         if !s.scripts { s.feedback = "Custom actions require --scripts from the trusted Adria project."; return }
         if board_json(s.board).len() > MAX_JSON { s.feedback = "Canvas too large to run."; return }
         s.request = a.name.clone()
-        s.result_field = if a.kind == "evaluate" { a.text.clone() ?? "" } else { "" }
+        s.execution.result_field = if a.kind == "evaluate" { a.text.clone() ?? "" } else { "" }
         s.stage = .Script
         s.busy = true
         return

@@ -61,8 +61,8 @@ priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.Invali
     let i=find_widget(s.board,id) ?? fail kit.InvalidBoard {}
     let action=args.str_or("action","")?
     let job=State { board:s.board.clone(),selected:.Some(i),scripts:true,stage:.Script,request:action.clone(),
-        result_field:args.str_or("resultField","")?,tool_confirmed:args.opt_bool("confirmed")? ?? false,
-        tool_wait:action=="mount",connected:true,tool_config:s.tool_config.clone(),mcp:s.mcp.clone(),
+        execution:Execution { result_field:args.str_or("resultField","")?,tool_confirmed:args.opt_bool("confirmed")? ?? false,
+            tool_wait:action=="mount" },connected:true,tool_config:s.tool_config.clone(),mcp:s.mcp.clone(),
         executable:s.executable.clone(),save_path:s.save_path.clone(),revision:s.revision,manifest:s.manifest.clone(),saved:s.saved.clone(),
         bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),schedule:s.schedule.clone() }
     let patch=std.json.Writer.new()
@@ -83,7 +83,7 @@ priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.Invali
     if !action.is_empty() {
         if action.len()>4096 || job.board.widgets[i].program.is_empty() { fail kit.InvalidBoard {} }
         job.busy=true
-        job.tool_worker=named_page_program(job.board.widgets[i].program) && job.result_field.is_empty() && tools_enabled(job,id)
+        job.execution.tool_worker=named_page_program(job.board.widgets[i].program) && job.execution.result_field.is_empty() && tools_enabled(job,id)
     }
     move job
 }
@@ -348,7 +348,7 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
     }
     init_mcp(mut s,scope)
     load_agents(mut s.ai)
-    s.tool_wait=true
+    s.execution.tool_wait=true
     s.connected=true
     let worker:Option<std.sys.IoChild>=.None
     defer { if move worker is .Some(child) { std.sys.IoChild.abort(move child) } }
@@ -410,7 +410,7 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
         } else if server.action.is_some() {
             let .Some(job)=std.mem.replace(mut server.action,.None) else { return 1 }
             if job.busy {
-                if job.tool_worker { let _=poll_script(mut job,mut worker) }
+                if job.execution.tool_worker { let _=poll_script(mut job,mut worker) }
                 else { let _=poll_script(mut job,mut local) }
             }
             if job.busy { server.action=.Some(move job) }

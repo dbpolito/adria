@@ -152,7 +152,7 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
         let p=std.hot.box_take<Preview>(id)
         if p.connected {
             p.app.busy=false
-            p.app.tool_confirmed=false
+            p.app.execution.tool_confirmed=false
             p.app.feedback=""
             p.app.typing=""
             install(mut p.app,move board,"Connected")
@@ -182,17 +182,17 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
         let p = std.hot.box_take<Preview>(id)
         if !p.app.preview && p.app.busy {
             if reply.starts_with("@") && p.app.selected is .Some(i) {
-                p.app.exchange.app = p.app.board.widgets[i].id.clone()
+                p.app.execution.exchange.app = p.app.board.widgets[i].id.clone()
                 provide { std.sys.Fs.Empty } {
                     database_request(mut p.app,reply[1..reply.len()].clone()) catch { _ => {
                         p.app.feedback = "Database request failed."
-                        p.app.exchange = Exchange {}
+                        p.app.execution.exchange = Exchange {}
                         p.app.busy = false
                     } }
                 }
             } else {
                 let _ = finish_script(mut p.app,reply)
-                p.app.exchange = Exchange {}
+                p.app.execution.exchange = Exchange {}
             }
             p.surface.win.invalidate()
         }
@@ -312,7 +312,7 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
             let w=p.app.board.widgets[i]
             json.field_str("selected",w.id)
             json.field_raw("bindings",kit.state_json(w.state)) ?? ()
-            if p.app.busy { json.field_bool("confirmed",p.app.tool_confirmed) }
+            if p.app.busy { json.field_bool("confirmed",p.app.execution.tool_confirmed) }
         } else if p.connected && p.app.held.is_none() {
             json.key("layout")
             json.begin_array()
@@ -327,7 +327,7 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
             }
             json.end_array()
         } else if p.app.busy && p.app.selected is .Some(i) {
-            let input = script_input(p.app.board,i,p.app.request,p.app.result_field,p.app.exchange.answers,p.app.bound_tables)
+            let input = script_input(p.app.board,i,p.app.request,p.app.execution.result_field,p.app.execution.exchange.answers,p.app.bound_tables)
             json.field_raw("request",std.text.from_utf8_slice(input.view_of()) ?? "{}") ?? ()
         }
     }
@@ -335,7 +335,7 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
     if p.app.copy_source is .Some(source) { json.field_str("copySource",source) }
     if p.app.busy {
         json.field_str("action",p.app.request)
-        json.field_str("resultField",p.app.result_field)
+        json.field_str("resultField",p.app.execution.result_field)
     }
     if p.app.document is .Some((i,kind,name)) {
         if kind == "attachment" { p.attachment = .Some((i,name.clone())) }

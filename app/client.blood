@@ -60,7 +60,7 @@ priv fn remote_board(mut s:State,data:std.json.Cursor,initial:bool) fails { std.
     } else {
         s.busy=false
         s.typing=""
-        s.tool_confirmed=false
+        s.execution.tool_confirmed=false
         install(mut s,move board,"Connected")
         if data.get_field("cardDialog")? is .Some(dialog) && s.selected is .Some(i) {
             let node=read_card_dialog(s.board,i,dialog)?
@@ -155,8 +155,8 @@ priv fn remote_change(s:State) -> str fails { std.json.Bad,kit.InvalidBoard } {
         output.field_str("id",w.id)
         if action {
             output.field_str("action",s.request)
-            output.field_str("resultField",s.result_field)
-            output.field_bool("confirmed",s.tool_confirmed)
+            output.field_str("resultField",s.execution.result_field)
+            output.field_bool("confirmed",s.execution.tool_confirmed)
         }
         let pos:Vec<f32>=[w.x,w.y,w.depth]
         output.field("position",pos)
@@ -321,7 +321,7 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
         s.stage=.Script
         s.busy=true
         s.request="mount"
-        s.result_field=""
+        s.execution.result_field=""
     }
     if client.dirty || s.busy {
         client.dirty=false

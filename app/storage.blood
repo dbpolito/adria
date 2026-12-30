@@ -325,7 +325,8 @@ priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
     // A failed local save must leave edits visible for recovery.
     if board_json(s.board)!=s.saved { return false }
     let next=State { board:Board { title:"",widgets:[] },save_path:s.save_path.clone(),
-        executable:s.executable.clone(),scripts:true,mcp:s.mcp.clone(),tool_config:s.tool_config.clone(),connected:s.connected,tool_wait:s.tool_wait }
+        executable:s.executable.clone(),scripts:true,mcp:s.mcp.clone(),tool_config:s.tool_config.clone(),connected:s.connected,
+        execution:Execution { tool_wait:s.execution.tool_wait } }
     read_workspace(mut next) ?? return false
     if next.revision!=revision { return false }
     let reuse:Vec<str>=[]

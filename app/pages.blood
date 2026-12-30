@@ -247,7 +247,7 @@ priv fn stage_mount(mut s: State,move draft: Board,target: u64) {
     s.protect_draft_state = false
     s.stage = .Script
     s.request = "mount"
-    s.result_field = ""
+    s.execution.result_field = ""
     s.feedback = ""
     s.busy = true
 }

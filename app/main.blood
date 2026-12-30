@@ -102,8 +102,7 @@ priv struct State {
     external: bool = false
     connected:bool = false
     scripts: bool = false
-    result_field: str = ""
-    exchange: Exchange = Exchange {}
+    execution:Execution = Execution {}
     pending_db: Vec<DbChange> = []
     viewer: TableView = TableView {}
     bound_tables: Vec<BoundTable> = []
@@ -112,12 +111,7 @@ priv struct State {
     retype: bool = false
     tool_config: str = ""
     mcp: McpPanel = McpPanel {}
-    tool_worker: bool = false
-    tool_wait: bool = false
-    query_fixtures:str = ""
-    tool_confirmed: bool = false
     schedule: RefreshSchedule = RefreshSchedule {}
-    background_read: bool = false
     jobs_paused: bool = false
     desktop_alerts: bool = false
     job_status: str = ""
@@ -380,7 +374,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                 let action = move a
                 action.confirm = ""
                 component_action(mut s, i, action, mut cmds)
-                s.tool_confirmed = s.busy && action.kind == "script"
+                s.execution.tool_confirmed = s.busy && action.kind == "script"
             }
         }
         .Dismiss => { s.feedback = ""; s.pending_action = .None }
@@ -560,7 +554,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                     s.tool_catalog = "Loading tools…"
                     s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.tool_catalog)
                     s.request = "mount"
-                    s.result_field = ""
+                    s.execution.result_field = ""
                     s.stage = .Script
                     s.busy = true
                 } else if part == "Database" {
@@ -909,7 +903,7 @@ pub fn main() -> u8 {
                 else { "@playground" }
             init_mcp(mut state,scope)
         }
-        state.tool_wait = !args.is_empty() && kit.one_of(args[0],["--compile-page","--compile-workspace"])
+        state.execution.tool_wait = !args.is_empty() && kit.one_of(args[0],["--compile-page","--compile-workspace"])
         if !args.is_empty() {
             if args[0] == "--scripts" {
                 state.scripts = true
@@ -1170,7 +1164,7 @@ pub fn main() -> u8 {
                 let _ = state.schedule.due.remove(state.board.widgets[i].id)
                 state.stage = .Script
                 state.request = "mount"
-                state.result_field = ""
+                state.execution.result_field = ""
                 state.busy = true
             }
             let changed = false
@@ -1218,9 +1212,9 @@ pub fn main() -> u8 {
                 let connected=if state.draft is .Some((board,i)) {
                     named_page_program(board.widgets[i].program) && tools_enabled(state,board.widgets[i].id)
                 } else if state.selected is .Some(i) {
-                    state.result_field.is_empty() && named_page_program(state.board.widgets[i].program) && tools_enabled(state,state.board.widgets[i].id)
+                    state.execution.result_field.is_empty() && named_page_program(state.board.widgets[i].program) && tools_enabled(state,state.board.widgets[i].id)
                 } else { false }
-                state.tool_worker=connected
+                state.execution.tool_worker=connected
                 if connected { changed=poll_script(mut state,mut pending) }
                 else { changed=poll_script(mut state,mut local) }
             } else if !state.jobs_paused && !state.mcp.open && !state.inspect && !state.palette &&

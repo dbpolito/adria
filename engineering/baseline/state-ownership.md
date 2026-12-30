@@ -10,6 +10,11 @@ call sites; Blood does not enforce these boundaries.
 Since this baseline, `State.appearance` owns the nine window fields listed
 under `titlebar_left` below. Each window or preview owns its image handles,
 theme selection and platform capabilities. They remain outside saved boards.
+`State.schedule` groups refresh deadlines and background opt-ins that travel
+with a staged render. Pause settings and job history stay on the host.
+`State.execution` owns the current worker exchange, result field, fixture
+input and tool flags. New runs start with confirmation off; staged mounts
+inherit only the wait flag.
 
 **Lifetime rule:** assume memory local to one `State` unless a row or transfer
 below says otherwise. `main` creates a desktop or service instance; a connected

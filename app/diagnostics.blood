@@ -94,16 +94,16 @@ priv fn error_summary(message:str,native:bool=false) -> str {
 }
 
 priv fn diagnostic_phase(s:State) -> str {
-    if s.background_read { "background" } else if s.request=="mount" || s.draft.is_some() { "mount" } else { "action" }
+    if s.execution.background_read { "background" } else if s.request=="mount" || s.draft.is_some() { "mount" } else { "action" }
 }
 
 priv fn report_failure(mut s:State,app:str,d:Diagnostic) {
     let failure=d.clone()
     failure.app=if identifier(app) { app.clone() } else { "app" }
     failure.phase=diagnostic_phase(s)
-    let worker=if s.tool_worker { "tools" } else { "local" }
+    let worker=if s.execution.tool_worker { "tools" } else { "local" }
     record_event(mut s,"$worker ${failure.phase} ${failure.app} failed: ${failure.message}")
-    if !s.background_read && !s.ai.messages.is_empty() {
+    if !s.execution.background_read && !s.ai.messages.is_empty() {
         let last=s.ai.messages[s.ai.messages.len()-1]
         let target=if failure.path.is_empty() { failure.app.clone() } else { "${failure.app} ${failure.path}" }
         let text="$target: ${diagnostic_text(failure)}"
@@ -119,7 +119,7 @@ priv fn report_script(mut s:State,app:str,loading:bool) {
         return
     }
     let phase=diagnostic_phase(s)
-    let worker=if s.tool_worker { "tools" } else { "local" }
+    let worker=if s.execution.tool_worker { "tools" } else { "local" }
     let outcome=if loading { "loading" } else { "accepted" }
     record_event(mut s,"$worker $phase $app $outcome")
 }

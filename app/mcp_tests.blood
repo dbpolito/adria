@@ -48,7 +48,7 @@ test "background scheduler respects selection, due time, grants and pause" {
     s.schedule.background.insert(id.clone(),true)
     assert start_background(s,29).is_none()
     let job=start_background(s,30) ?? fail kit.InvalidBoard {}
-    assert job.background_read && job.selected==.Some(0) && job.request=="mount" && !job.tool_confirmed
+    assert job.execution.background_read && job.selected==.Some(0) && job.request=="mount" && !job.execution.tool_confirmed
     assert s.selected==.Some(1) && !s.busy
     s.jobs_paused=true
     assert start_background(s,30).is_none()

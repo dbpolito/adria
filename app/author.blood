@@ -369,9 +369,9 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
             }
             return "{\"revision\":${s.revision},\"errors\":[${std.text.join(errors,",")}]}"
         }
-        s.query_fixtures=author_fixtures(args)?
+        s.execution.query_fixtures=author_fixtures(args)?
         let started=std.perf.now_ns()
-        if s.query_fixtures.is_empty() && !kit.one_of(op,["simulate_action","test_workflow","inspect_layout","audit_app","measure_app","inspect_component","preview_changes"]) { init_mcp(mut s,scope) }
+        if s.execution.query_fixtures.is_empty() && !kit.one_of(op,["simulate_action","test_workflow","inspect_layout","audit_app","measure_app","inspect_component","preview_changes"]) { init_mcp(mut s,scope) }
         if kit.one_of(op,["render_app","update_state","simulate_action","test_workflow","inspect_layout","audit_app","measure_app","inspect_component"]) {
             let i = index ?? fail kit.InvalidBoard {}
             if op=="update_state" || ((op=="simulate_action" || op=="render_app") && args.get_field("state")?.is_some()) {
@@ -552,7 +552,7 @@ priv fn author_screenshot(mut host:AuthorHost,args:std.json.Cursor,app:bool) -> 
     if offset<0 || offset>1000000 { fail kit.InvalidBoard { message:"Use scrollY from 0 to 1000000." } }
     if app {
         s.appearance.light=args.bool_or("light",false)?
-        s.query_fixtures=author_fixtures(args)?
+        s.execution.query_fixtures=author_fixtures(args)?
         let i=find_widget(s.board,args.field("id")?.as_str()?) ?? fail kit.InvalidBoard { message:"Unknown app." }
         if args.get_field("state")? is .Some(patch) {
             let id=std.json.encode(s.board.widgets[i].id)
@@ -735,9 +735,9 @@ priv fn author_render(mut s:State) needs { std.sys.Process,std.sys.Stdio,std.sys
     let app=if s.draft is .Some((draft,i)) && draft.widgets[i].program.contains("\n// @adria-page migrations/") {
         draft.widgets[i].id.clone()
     } else { "" }
-    if !app.is_empty() && s.exchange.answers.is_empty() && s.exchange.request.is_empty() {
-        s.exchange.app=move app
-        s.exchange.started=std.perf.now_ns()
+    if !app.is_empty() && s.execution.exchange.answers.is_empty() && s.execution.exchange.request.is_empty() {
+        s.execution.exchange.app=move app
+        s.execution.exchange.started=std.perf.now_ns()
         let now=std.sys.Clock.wall().ns / 1_000_000
         database_request(mut s,"{\"op\":\"catalog\",\"now\":$now}") catch {
             kit.InvalidBoard { message } => { fail kit.InvalidBoard { message } }
@@ -749,9 +749,9 @@ priv fn author_render(mut s:State) needs { std.sys.Process,std.sys.Stdio,std.sys
     while s.busy {
         // Author calls are synchronous. Wait for pipe readiness instead of
         // sleeping after every frame fragment or SQLite replay request.
-        let sent=s.exchange.sent
+        let sent=s.execution.exchange.sent
         let _ = poll_script(mut s,mut child,10_000_000)
-        if s.busy && sent==s.exchange.sent && sent<s.exchange.request.len() {
+        if s.busy && sent==s.execution.exchange.sent && sent<s.execution.exchange.request.len() {
             std.time.sleep(std.time.millis(1))
         }
     }

@@ -115,7 +115,7 @@ priv fn finish_database_action(mut s:State,mut worker:Option<std.sys.IoChild>) -
     let queries = 0u64
     while s.busy {
         let _ = poll_script(mut s,mut worker)
-        queries = std.num.max(queries,s.exchange.answers.len())
+        queries = std.num.max(queries,s.execution.exchange.answers.len())
         if s.busy { std.time.sleep(std.time.millis(1)) }
     }
     queries
