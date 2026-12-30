@@ -136,6 +136,70 @@ test('both browser modules have zero imports',()=>{
   for(const mod of [new WebAssembly.Module(ui),script])
     assert.deepEqual(WebAssembly.Module.imports(mod),[])
 })
+test('connected single app edits, resizes and refreshes without workspace navigation',async t=>{
+  const w=await openWindow(ui,390,790,true)
+  t.after(()=>w.close())
+  const scenario=scenarios.find(s=>s.id==='entry')
+  const widget=run(fixtureWidget(scenario))
+  const load=app=>w.scene(';'+JSON.stringify({title:'Workspace',widgets:[app]}),true)
+  let time=0,frame
+  function step(...args){
+    frame=w.step(++time,...args)
+    const {snapshot,controls}=frame
+    assert.equal(snapshot.selected,widget.id)
+    assert.equal(snapshot.light,true)
+    assert.ok(snapshot.kit)
+    for(const key of ['layout','state','request','canFindApps','findingApps','moving'])
+      assert.equal(snapshot[key],undefined,key)
+    assert.ok(!controls.some(c=>/Find app|Inspect app|Change theme|Notifications|Workspace/.test(c.name)))
+  }
+  function click(control){
+    const [x,y,b,h]=control.rect
+    for(const kind of [EV.down,EV.up]) step(kind,0,(x+b/2)*16,(y+h/2)*16)
+  }
+  load(widget)
+  step()
+  assert.deepEqual(frame.snapshot.bindings,scenario.initial)
+  step(EV.key,1,112,0)
+  step(EV.key,0,27,0)
+  const input=frame.controls[0]
+  click(input)
+  assert.ok(w.edit(++time,input.id,EDIT_OP.paste,0,0,scenario.edit.name))
+  step()
+  step(EV.resize,0,1080*16,790*16)
+  assert.deepEqual(frame.snapshot.bindings,{...scenario.initial,...scenario.edit})
+  click(frame.controls.find(c=>c.name==='Save'))
+  click(frame.controls.find(c=>c.name==='Confirm'))
+  assert.equal(frame.snapshot.action,scenario.action)
+  assert.equal(frame.snapshot.confirmed,true)
+  const saved=run({...widget,state:frame.snapshot.bindings},frame.snapshot.action)
+  load(saved)
+  step()
+  assert.equal(frame.snapshot.action,undefined)
+  assert.deepEqual(frame.snapshot.bindings,saved.state)
+  assert.ok(frame.runs.some(r=>r.text===scenario.delta.saved))
+})
+
+test('single-app scenes require exactly one widget and switch modes explicitly',async t=>{
+  const w=await openWindow(ui,640,790,true)
+  t.after(()=>w.close())
+  const app={...catalog.attachment.widgets[0],position:[0,0,0.5]}
+  const other={...app,id:'other',position:[650,0,0.5]}
+  let time=0
+  function load(prefix,widgets){
+    w.scene(prefix+JSON.stringify({title:'Workspace',widgets}),false)
+    return w.step(++time).snapshot
+  }
+  assert.equal(load(':',[app]).layout.length,1)
+  assert.equal(load(';',[app]).selected,app.id)
+  for(const widgets of [[],[app,other]]){
+    assert.throws(()=>load(';',widgets),/Invalid component/)
+    assert.equal(w.step(++time).snapshot.selected,app.id)
+  }
+  assert.equal(load(';',[other]).selected,other.id)
+  assert.equal(load(':',[other]).layout.length,1)
+})
+
 test('connected attachments follow the app ID and discard cancelled or removed targets',async t=>{
   const w=await openWindow(ui,640,790,true)
   t.after(()=>w.close())

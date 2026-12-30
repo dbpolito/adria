@@ -180,16 +180,16 @@ MCP tools without another model call.
 
 ### First milestone: one app in Kool.dev
 
-- [ ] Embed the existing Canvas/WASM client in a test host. Open a single app
+- [x] Embed the existing Canvas/WASM client in a [test host](scripts/kool-host.mjs). Open a single app
       directly inside the host's navigation without showing the desktop workspace.
       Reuse the HTTP API and TypeScript client where possible.
-- [ ] Use a fixture for Kool's AI provider and a read-only Kool MCP fixture to
+- [x] Use a [fixture for Kool's AI provider](scripts/kool-fixture.test.mjs) and a read-only Kool MCP fixture to
       generate a project cost dashboard. Save it, change the fixture data and
       reopen it. Verify that costs refresh without another model call.
-- [ ] Test resizing, keyboard focus and reconnects inside the host. Switch teams
+- [x] [Test resizing, keyboard focus and reconnects](scripts/kool-host.test.mjs) inside the host. Switch teams
       and verify that the prior view clears and unauthorized projects remain
       inaccessible, including through direct API requests.
-- [ ] Document which host hooks the prototype actually needed. Use those
+- [x] [Document which host hooks](engineering/kool-embedding.md) the prototype actually needed. Use those
       findings to scope the reusable integration API and SDK.
 
 ### Reusable host integration
@@ -218,7 +218,7 @@ MCP tools without another model call.
 
 - [ ] Let hosts embed a single app, Genesis or an app collection independently.
       Support host branding, theme tokens, navigation and notifications.
-- [ ] Compare packaging the Canvas client for embedding with direct Blood
+- [x] [Compare packaging the Canvas client](engineering/kool-embedding.md#packaging-decision) for embedding with direct Blood
       library integration. Evaluate a stable C ABI and language bindings only
       if a host needs them.
 

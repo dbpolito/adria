@@ -33,17 +33,26 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
         v.key(.Escape,ui.Mods {},.Back)
         let component = gallery_component(s,w)
         let margin = std.num.max(if width < 700.0 { 18.0 } else { 40.0 },(width - 880.0) * 0.5)
-        let page = if component.is_some() {
+        let body_width=std.num.max(1.0,detail_width(width,1120.0))
+        let page = if s.connected {
+            ui.Box { h:.Fill,pad:ui.Insets.xy((width-body_width)*0.5,24.0),gap:10.0 }
+        } else if component.is_some() {
             ui.Box { h:.Fill,pad:ui.Insets.xy(margin,24.0) }
         } else { ui.Box { pad:ui.Insets.all(16.0),gap:10.0 } }
         v.col(if component.is_some() { "page" } else { "content" },page) { mut v =>
             if !s.navigation.history.is_empty() { kit.toolbar_button(mut v,"back","← Back",false,.Back,t) }
             if !w.detail.trail.is_empty() {
                 v.row("trail",ui.Box { gap:6.0,align:.Center }) { mut v =>
-                    page_trail(w,i,width-32.0,mut v)
+                    page_trail(w,i,if s.connected { body_width } else { width-32.0 },mut v)
                 }
             }
-            if component is .Some(name) {
+            if s.connected {
+                v.scroll("body",ui.Box { h:.Fill,gap:18.0 }) { mut v =>
+                    let path=w.detail.trail
+                    v.text_box("title",if path.is_empty() { w.title.clone() } else { path[path.len()-1].clone() },.Fill,.Hug,kit.font(mut v,26.0,t.text,true))
+                    render(w,w.detail,i,"content",std.num.max(1.0,body_width-8.0),1.0,true,mut v)
+                }
+            } else if component is .Some(name) {
                 gallery_view(s,w,i,name,std.num.max(1.0,width - margin * 2.0),mut v)
             } else {
                 render(w,w.detail,i,"example",std.num.max(1.0,width - 32.0),1.0,true,mut v)
@@ -78,8 +87,13 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
 
 priv fn preview_on(mut s:State, move msg:Msg, move cmds:ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     if !s.preview { return on(mut s,move msg,move cmds) }
-    if msg is .Back && s.popovers.is_empty() && s.board.widgets[s.selected ?? 0].card_drag.is_none() && s.overlay.is_none() && s.pending_action.is_none() && s.navigation.history.is_empty() { return move cmds }
-    on(mut s,move msg,move cmds)
+    if msg is .Back && s.popovers.is_empty() && s.board.widgets[s.selected ?? 0].card_drag.is_none() && s.overlay.is_none() && s.pending_action.is_none() && s.navigation.history.is_empty() {
+        if !s.connected || s.board.widgets[0].detail.trail.is_empty() { return move cmds }
+    }
+    let result=on(mut s,move msg,move cmds)
+    // An app's ask action has no workspace palette to receive focus here.
+    if s.connected { s.palette=false }
+    move result
 }
 
 @export("open_surface")
@@ -146,14 +160,19 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
         std.hot.box_put(id,move p)
         return if ok { 1 } else { 0 }
     }
-    if bytes.len>0 && bytes[0]==58 {
+    // ':' connects a workspace. ';' connects a single app using the same
+    // full board format and host protocol, with the chrome-free preview root.
+    if bytes.len>0 && (bytes[0]==58 || bytes[0]==59) {
+        let single=bytes[0]==59
         let text=std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
         let board=parse_board(text,true) ?? return 0
+        if single && board.widgets.len()!=1 { return 0 }
         let p=std.hot.box_take<Preview>(id)
-        if p.attachment is .Some((app,_)) && (!p.connected || find_widget(board,app).is_none()) {
+        let refresh=p.connected && p.app.preview==single && (!single || p.app.board.widgets[0].id==board.widgets[0].id)
+        if p.attachment is .Some((app,_)) && (!refresh || find_widget(board,app).is_none()) {
             p.attachment=.None
         }
-        if p.connected {
+        if refresh {
             p.app.busy=false
             p.app.execution.tool_confirmed=false
             p.app.feedback=""
@@ -161,9 +180,13 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
             install(mut p.app,move board,"Connected")
         } else {
             p.connected=true
-            p.app=State { board:move board,appearance:WindowAppearance { light:light!=0 },scripts:true,external:true,connected:true,source:"Connected" }
+            p.other=.None
+            p.app=State { board:move board,appearance:WindowAppearance { light:light!=0 },scripts:true,external:true,connected:true,preview:single,source:"Connected" }
             apply_theme(mut p.app)
-            fit(mut p.app)
+            if single {
+                focus(mut p.app,0)
+                p.app.progress=1.0
+            } else { fit(mut p.app) }
         }
         p.surface.win.invalidate()
         std.hot.box_put(id,move p)
@@ -210,6 +233,7 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
     let other: Option<State> = .None
     let app = preview_state(bytes,light!=0,mut other) catch { _ => return 0 }
     let p = std.hot.box_take<Preview>(id)
+    p.connected = false
     p.other = move other
     p.attachment = .None
     let hovered = p.app.hover_action
@@ -307,9 +331,9 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
         else { field_hints(w,w.detail,mut json) }
         json.end_array()
     }
-    if p.app.preview { json.field_raw("state",kit.state_json(p.app.board.widgets[0].state)) ?? () }
+    if p.app.preview && !p.connected { json.field_raw("state",kit.state_json(p.app.board.widgets[0].state)) ?? () }
     else {
-        if can_find_apps(p.app) && !p.app.palette && p.app.pending_action.is_none() { json.field_bool("canFindApps",true) }
+        if !p.app.preview && can_find_apps(p.app) && !p.app.palette && p.app.pending_action.is_none() { json.field_bool("canFindApps",true) }
         if p.app.palette && p.app.ai.picker=="apps" { json.field_bool("findingApps",true) }
         if (p.app.selected.is_none() || p.app.progress < 1.0) && (!p.reduced || p.app.flight.is_some()) { json.field_bool("moving",true) }
         if p.app.resize_hover.is_some() { json.field_bool("corner",true) }

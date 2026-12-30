@@ -1,9 +1,18 @@
 import {start} from './host.js'
 import {chooseAttachment} from './attachment.js'
 
-const code=location.hash.slice(1)
-history.replaceState(null,'','/')
-let token=sessionStorage.getItem('adria'),load,current,pending=false,latest=0,draft,timer,selected,wakeup,deferred
+// A single-app host owns authentication and serves a scoped API alongside
+// the frame. Never forward a workspace pairing token to that host.
+const embedded=document.documentElement.hasAttribute('data-adria-app')
+const code=embedded?'':location.hash.slice(1)
+if(!embedded) history.replaceState(null,'','/')
+let token=embedded?null:sessionStorage.getItem('adria'),load,current,pending=false,latest=0,draft,timer,selected,wakeup,deferred
+const endpoint=embedded?'./api/v1/':'/api/v1/'
+const authorization=auth=>embedded?{}:{Authorization:'Bearer '+auth}
+function expired(){
+  if(embedded) location.replace('about:blank')
+  else notice('Session expired. Open a new pairing link.')
+}
 const surface=document.querySelector('#surface')
 const error=document.querySelector('#error')
 let hide
@@ -14,10 +23,11 @@ function notice(text){
   hide=setTimeout(()=>error.hidden=true,6000)
 }
 async function api(path,body,auth=token){
-  const response=await fetch('/api/v1/'+path,{
-    headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json'},
+  const response=await fetch(endpoint+path,{
+    headers:{...authorization(auth),'Content-Type':'application/json'},
     method:body===undefined?'GET':'POST',body:JSON.stringify(body),redirect:'error'
   })
+  if(embedded && [401,403].includes(response.status)) expired()
   const data=await response.json()
   if(!response.ok) throw Error(data.error||`Request failed (${response.status})`)
   return data
@@ -26,7 +36,7 @@ function install(next){
   if(current && next.revision<current.revision) return
   const {cardDialog,...workspace}=next
   current=workspace
-  load(':'+JSON.stringify(next.connected),false)
+  load((embedded?';':':')+JSON.stringify(next.connected),false)
   if(cardDialog) load('!'+JSON.stringify(cardDialog),false)
   schedule()
 }
@@ -46,8 +56,8 @@ async function refresh(){
 async function events(){
   for(;;){
     try{
-      const response=await fetch('/api/v1/events',{headers:{Authorization:'Bearer '+token},redirect:'error'})
-      if(response.status===401){ notice('Session expired. Open a new pairing link.'); return }
+      const response=await fetch(endpoint+'events',{headers:authorization(token),redirect:'error'})
+      if(response.status===401 || response.status===403){ expired(); return }
       if(!response.ok) throw Error('Connection lost')
       let buffer=''
       for await(const chunk of response.body.pipeThrough(new TextDecoderStream())){
@@ -395,7 +405,7 @@ try{
   }
   const initial=await api('workspace')
   await start({captureScroll:true,ready(scene){load=scene;install(initial)},update})
-  controls()
+  if(!embedded) controls()
   events()
 }catch(e){
   document.querySelector('#loading')?.remove()
