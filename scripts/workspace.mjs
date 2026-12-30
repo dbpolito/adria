@@ -2,13 +2,15 @@ import {copyFileSync, cpSync, globSync, mkdirSync, unlinkSync, readFileSync, wri
 import {join} from 'node:path'
 
 const root = join(import.meta.dirname, '..')
-export const sources = ['workspace.blood', ...globSync(['app/*.blood','kit/*.blood'], {cwd: root})
+const members=['app','kit','kitmodel']
+const patterns=members.map(member=>`${member}/*.blood`)
+export const sources = ['workspace.blood', ...globSync(patterns, {cwd: root})
   .filter(name => !name.endsWith('_tests.blood')).map(name=>name.replaceAll('\\','/'))]
 
-// Both headless Metal and WebAssembly compile the same two workspace members.
+// Headless Metal and WebAssembly use the same app, renderer and portable model.
 export function stageWorkspace(dir, {desktop = false} = {}) {
-  for (const member of ['app','kit']) mkdirSync(join(dir,member), {recursive:true})
-  for (const file of globSync(['*.blood','app/*.blood','kit/*.blood'], {cwd:dir})) {
+  for (const member of members) mkdirSync(join(dir,member), {recursive:true})
+  for (const file of globSync(['*.blood',...patterns], {cwd:dir})) {
     unlinkSync(join(dir,file))
   }
   for (const file of sources) {
@@ -22,7 +24,7 @@ export function stageWorkspace(dir, {desktop = false} = {}) {
     if (file === 'workspace.blood' && !desktop) {
       // Omit the standalone desktop example from the staged targets.
       const workspace = readFileSync(join(root,file),'utf8')
-      writeFileSync(join(dir,file),workspace.replace(/grants:[\s\S]*?members:/,'members:').replace(/members:\s*\[[^\]]*\]/,'members: ["app", "kit"]'))
+      writeFileSync(join(dir,file),workspace.replace(/grants:[\s\S]*?members:/,'members:').replace(/members:\s*\[[^\]]*\]/,`members: ${JSON.stringify(members)}`))
     } else copyFileSync(join(root,file),join(dir,file))
   }
   if (desktop) {

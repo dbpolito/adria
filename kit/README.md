@@ -1,6 +1,10 @@
 # Kit for Blood UI
 
-Kit provides fluent constructors for the 113 components Adria renders on desktop and in WebAssembly. Its only direct dependency is Blood's `ui` package. The library has no application entry point and runs without Node, PsychoScript or OpenCode.
+Kit provides fluent constructors for the 113 components Adria renders on desktop and in WebAssembly. The renderer depends on `ui`, `motion` and the local `kitmodel` package. The library has no application entry point and runs without Node, PsychoScript or OpenCode.
+
+Both packages contribute to `namespace kit`. Declare `kitmodel` directly
+when using `kit.Binding`, `kit.Action`, `kit.apply` or `kit.edit`. Scalar
+edits, validation and template interpolation have no UI dependency.
 
 ## Try the counter
 

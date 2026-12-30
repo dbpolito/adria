@@ -1,0 +1,143 @@
+namespace kit
+
+pub struct InvalidBoard { message: str = "", path: str = "" }
+
+pub struct Binding {
+    ceiling: i64 = 100
+    json: str = ""
+    name: str
+    value: i64 = 0
+    text: Option<str> = .None
+}
+
+pub struct Action {
+    dismiss_layer: bool = false
+    keep_parent: bool = false
+    kind: str = ""
+    name: str = ""
+    amount: i64 = 0
+    text: Option<str> = .None
+    confirm: str = ""
+    required: Vec<str> = []
+    sequence: Vec<Action> = []
+    undo: Vec<Action> = []
+    progress: str = ""
+}
+
+pub fn one_of(value: str, choices: Vec<str>) -> bool {
+    for item in choices { if value == item { return true } }
+    false
+}
+
+pub fn state_index(state: Vec<Binding>, name: str) -> Option<u64> {
+    for i in 0..state.len() { if state[i].name == name { return .Some(i) } }
+    .None
+}
+
+// Only scalar control values can be bound to native inputs.
+pub fn binding(state: Vec<Binding>, name: str) -> Option<u64> {
+    if state_index(state,name) is .Some(i) && state[i].json.is_empty() { return .Some(i) }
+    .None
+}
+
+pub fn numeric(state: Vec<Binding>, name: str) -> bool {
+    let .Some(i) = binding(state, name) else { return false }
+    state[i].text.is_none()
+}
+
+pub fn number(state: Vec<Binding>, name: str) -> i64 {
+    let .Some(i) = binding(state, name) else { return 0 }
+    state[i].value
+}
+
+pub fn parts(s: str, separator: u8) -> Vec<str> {
+    let items: Vec<str> = []
+    let start: u64 = 0
+    for j in 0..s.len() {
+        if s.byte(j) == separator {
+            items.push(s[start..j].clone())
+            start = j + 1
+        }
+    }
+    items.push(s[start..s.len()].clone())
+    move items
+}
+
+// A small set of total integer operations, with no interpreter or recursion.
+priv fn expression(token: str,state: Vec<Binding>) -> str fails { InvalidBoard } {
+    if binding(state,token) is .Some(j) {
+        let b = state[j]
+        if b.text is .Some(value) { return value.clone() }
+        return "${b.value}"
+    }
+    let expr = parts(token,58)
+    if expr.len() != 2 { fail InvalidBoard {} }
+    let args = parts(expr[1],44)
+    if args.len() < 2 || args.len() > 20 { fail InvalidBoard {} }
+    if expr[0] == "pick" {
+        if !numeric(state,args[0]) { fail InvalidBoard {} }
+        let at = number(state,args[0]).to_u64() + 1
+        if at >= args.len() { return "—" }
+        return args[at].clone()
+    }
+    let values: Vec<i64> = []
+    let sum: i64 = 0
+    for arg in args {
+        let value = if numeric(state,arg) { number(state,arg) } else { std.num.parse_i64(arg) ?? -1 }
+        if value < 0 || value > 100000 { fail InvalidBoard {} }
+        sum += value
+        values.push(value)
+    }
+    if expr[0] == "sum" { return "$sum" }
+    if expr[0] == "average" { return "${sum / values.len().to_i64()}" }
+    if args.len() != 2 { fail InvalidBoard {} }
+    if expr[0] == "mul" { return "${values[0] * values[1]}" }
+    if expr[0] == "sub" { return "${values[0] - values[1]}" }
+    if expr[0] == "percent" {
+        if values[1] == 0 { return "0" }
+        return "${values[0] * 100 / values[1]}"
+    }
+    fail InvalidBoard {}
+}
+
+// Resolve each placeholder once. User-entered braces stay literal, even in
+// callback prompts; no evaluation or interpolation of injected expressions.
+pub fn interpolate(text: str, state: Vec<Binding>) -> str fails { InvalidBoard } {
+    let start: u64 = 0
+    let out = ""
+    let i: u64 = 0
+    while i < text.len() {
+        if text.byte(i) == 125 { fail InvalidBoard {} }
+        if text.byte(i) != 123 { i += 1; continue }
+        out.push(text[start..i])
+        let from = i + 1
+        i = from
+        while i < text.len() && text.byte(i) != 125 { i += 1 }
+        if i == text.len() { fail InvalidBoard {} }
+        out.push(expression(text[from..i],state)?)
+        i += 1
+        start = i
+        if out.len() > 4096 { fail InvalidBoard {} }
+    }
+    out.push(text[start..text.len()])
+    move out
+}
+
+pub fn bound(text: str, state: Vec<Binding>) -> str {
+    if !text.contains("{") { return text.clone() }
+    interpolate(text, state) ?? text.clone()
+}
+
+@derive(Copy)
+pub struct Point { x: f32 = 0.0, y: f32 = 0.0 }
+
+pub fn state_json(state: Vec<Binding>) -> str {
+    let out = std.json.Writer.new()
+    out.begin_object()
+    for b in state {
+        if !b.json.is_empty() { out.field_raw(b.name,b.json) ?? () }
+        else if b.text is .Some(text) { out.field_str(b.name, text) } else { out.field_i64(b.name, b.value) }
+    }
+    out.end_object()
+    std.json.Writer.finish(move out)
+}
