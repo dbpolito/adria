@@ -50,7 +50,7 @@ Keep each extraction separate from feature work.
 
 - [ ] Give internal errors a code, category and message. Attach the app ID,
       component path, source location and recovery guidance when known.
-- [ ] Trace an invalid binding and a failed callback through validation,
+- [x] [Trace an invalid binding and a failed callback](engineering/baseline/diagnostic-paths.md) through validation,
       execution and Genesis. Preserve existing public error formats and test
       that credentials and private integration data stay out of diagnostics.
 

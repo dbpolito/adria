@@ -1,10 +1,27 @@
 namespace adria
 
+// Only safe, host-built text belongs here. A worker failure can occur before,
+// during or after a callback; the action phase alone cannot distinguish them.
+priv struct Diagnostic {
+    code:str
+    category:str
+    message:str
+    recovery:str = ""
+    app:str = ""
+    phase:str = ""
+    component:str = ""
+    depth:Option<u64> = .None
+    path:str = ""
+    source_line:Option<u64> = .None
+    source_column:Option<u64> = .None
+}
+
 // Process-local, bounded and opt-in to share. Never collect worker payloads,
 // agent prompts, generated source, MCP arguments, tool results or app state.
 priv struct Diagnostics {
     elapsed:u64 = 0
     events:Vec<str> = []
+    latest:Option<Diagnostic> = .None
     preview:str = ""
     status:str = ""
 }
@@ -14,38 +31,101 @@ priv fn record_event(mut s:State,event:str) {
     s.diagnostics.events.push("+${s.diagnostics.elapsed}ms r${s.revision} $event")
 }
 
-// Preserve the native validator's structural errors. Arbitrary script and
-// provider messages may echo private issue text, filenames or credentials.
-priv fn error_summary(message:str,native:bool=false) -> str {
-    if native {
-        for prefix in ["Kanban:","Invalid component properties","Missing or mistyped component","Component text exceeds","Component key must use",
-            "Component depth exceeds","Page exceeds ","Page state exceeds ","Canvas or update is ","Page source is "] {
-            if message.starts_with(prefix) && message.len()<220 && !message.contains("\n") { return message.clone() }
+priv fn diagnostic_text(d:Diagnostic) -> str {
+    if d.recovery.is_empty() { d.message.clone() } else { "${d.message} ${d.recovery}" }
+}
+
+priv fn script_diagnostic() -> Diagnostic {
+    Diagnostic { code:"script.failed",category:"execution",message:"Script error",
+        recovery:"Check the page render and action with synthetic fixtures." }
+}
+
+// Compatibility adapter for read_component/read_node's string-only errors.
+// Reconstruct known templates; even a matching prefix may have a private tail.
+priv fn classify_diagnostic(message:str,native:bool=false) -> Diagnostic {
+    if message.starts_with("Script:") { return script_diagnostic() }
+    if message.starts_with("ui.") && message.len()<160 {
+        for kind in ["input","stepper","rating","radio","select","segmented","pagination","calendar","number","switch"] {
+            let expected=if kind=="input" { "string" } else { "numeric" }
+            let summary="ui.$kind needs a $expected binding."
+            let missing="Initialize the named field in defaults."
+            let wrong="Check the live state and defaults."
+            if message=="$summary $missing" || message=="$summary $wrong" {
+                return Diagnostic { code:if message=="$summary $missing" { "binding.missing" } else { "binding.type" },
+                    category:"validation",component:kind.clone(),message:summary.clone(),
+                    recovery:if message=="$summary $missing" { missing.clone() } else { wrong.clone() } }
+            }
         }
     }
+    if native && message.starts_with("Invalid component properties or state bindings: ") && message.len()<220 {
+        let words=message.split(" ")
+        if words.len()>=10 && kit.one_of(words[6],kit.component_keys()) {
+            let kind=words[6]
+            for depth in 0..10u64 {
+                if words[9]!="$depth." { continue }
+                let summary="Invalid component properties or state bindings: $kind at depth $depth."
+                let hint="Check describe_component for ui.$kind and initialize bindings in defaults."
+                if message==summary || message=="$summary $hint" {
+                    return Diagnostic { code:"component.invalid",category:"validation",component:kind.clone(),
+                        depth:.Some(depth),message:move summary,recovery:move hint }
+                }
+            }
+        }
+    }
+    if message.is_empty() { return Diagnostic { code:"error.empty",category:"unknown",message:"No error details returned" } }
+    if message.len()>8000 { return Diagnostic { code:"error.oversized",category:"unknown",message:"Error details omitted" } }
     let text=std.text.lower(message)
-    if text.contains("unknown component") || text.contains("unknown name:") { return "Unknown component or example name" }
-    if text.contains("timed out") || text.contains("timeout") { return "Timeout" }
-    if text.contains("permission") || text.contains("denied") { return "Permission error" }
-    if text.contains("revision") { return "Revision conflict" }
-    if text.contains("database") { return "Database error" }
-    if text.contains("disconnected") { return "Disconnected" }
-    if text.contains("invalid json") { return "Invalid JSON or tool arguments" }
-    if text.starts_with("script:") { return "Script error" }
-    if message.is_empty() { return "No error details returned" }
-    "Other error (details omitted)"
+    if text.contains("unknown component") || text.contains("unknown name:") {
+        return Diagnostic { code:"catalog.unknown",category:"validation",message:"Unknown component or example name" }
+    }
+    if text.contains("timed out") || text.contains("timeout") { return Diagnostic { code:"worker.timeout",category:"execution",message:"Timeout" } }
+    if text.contains("permission") || text.contains("denied") { return Diagnostic { code:"access.denied",category:"permission",message:"Permission error" } }
+    if text.contains("revision") { return Diagnostic { code:"revision.conflict",category:"storage",message:"Revision conflict" } }
+    if text.contains("database") { return Diagnostic { code:"database.failed",category:"storage",message:"Database error" } }
+    if text.contains("disconnected") { return Diagnostic { code:"transport.disconnected",category:"transport",message:"Disconnected" } }
+    if text.contains("invalid json") { return Diagnostic { code:"json.invalid",category:"validation",message:"Invalid JSON or tool arguments" } }
+    if native { return Diagnostic { code:"result.invalid",category:"validation",message:"Invalid page result.",recovery:"Check component properties and state bindings." } }
+    Diagnostic { code:"error.unknown",category:"unknown",message:"Other error (details omitted)" }
+}
+
+priv fn error_summary(message:str,native:bool=false) -> str {
+    let d=classify_diagnostic(message,native)
+    d.message.clone()
+}
+
+priv fn diagnostic_phase(s:State) -> str {
+    if s.background_read { "background" } else if s.request=="mount" || s.draft.is_some() { "mount" } else { "action" }
+}
+
+priv fn report_failure(mut s:State,app:str,d:Diagnostic) {
+    let failure=d.clone()
+    failure.app=if identifier(app) { app.clone() } else { "app" }
+    failure.phase=diagnostic_phase(s)
+    let worker=if s.tool_worker { "tools" } else { "local" }
+    record_event(mut s,"$worker ${failure.phase} ${failure.app} failed: ${failure.message}")
+    if !s.background_read && !s.ai.messages.is_empty() {
+        let last=s.ai.messages[s.ai.messages.len()-1]
+        let text="${failure.app}: ${diagnostic_text(failure)}"
+        if last.role!="App error" || last.text!=text { chat(mut s.ai,"App error",text) }
+    }
+    s.diagnostics.latest=.Some(move failure)
 }
 
 priv fn report_script(mut s:State,app:str,loading:bool) {
-    let phase=if s.background_read { "background" } else if s.request=="mount" || s.draft.is_some() { "mount" } else { "action" }
-    let worker=if s.tool_worker { "tools" } else { "local" }
-    let outcome=if !s.feedback.is_empty() { "failed: ${error_summary(s.feedback,true)}" } else if loading { "loading" } else { "accepted" }
-    record_event(mut s,"$worker $phase $app $outcome")
-    if !s.background_read && !s.feedback.is_empty() && !s.ai.messages.is_empty() {
-        let last=s.ai.messages[s.ai.messages.len()-1]
-        let text="$app: ${s.feedback}"
-        if last.role!="App error" || last.text!=text { chat(mut s.ai,"App error",text) }
+    if !s.feedback.is_empty() {
+        let failure=classify_diagnostic(s.feedback,true)
+        report_failure(mut s,app,failure)
+        return
     }
+    let phase=diagnostic_phase(s)
+    let worker=if s.tool_worker { "tools" } else { "local" }
+    let outcome=if loading { "loading" } else { "accepted" }
+    record_event(mut s,"$worker $phase $app $outcome")
+}
+
+priv fn diagnostic_agent(ai:Assistant) -> str {
+    let name=ai.names[ai.index]
+    if kit.one_of(name,["OpenCode","Codex","Claude Code","Gemini"]) { name.clone() } else { "custom" }
 }
 
 priv fn diagnostic_report(s:State) -> str {
@@ -53,5 +133,7 @@ priv fn diagnostic_report(s:State) -> str {
     let mode=if s.showcase { "showcase" } else if s.connected { "connected" } else if s.save_path.is_empty() { "preview" } else { "workspace" }
     let selected=if s.selected is .Some(i) { s.board.widgets[i].id.clone() } else { "canvas" }
     let lines=std.text.join(s.diagnostics.events,"\n")
-    "Adria diagnostics v1 · $os · $mode\nRevision ${s.revision} · ${s.board.widgets.len()} widgets · $selected\nAgent: ${s.ai.names[s.ai.index]} · Model: ${s.ai.model} · Read only: ${s.ai.readonly}\nRecent events (elapsed time, revision):\n$lines"
+    let agent=diagnostic_agent(s.ai)
+    let model=if s.ai.model.is_empty() { "default" } else { "selected" }
+    "Adria diagnostics v1 · $os · $mode\nRevision ${s.revision} · ${s.board.widgets.len()} widgets · $selected\nAgent: $agent · Model: $model · Read only: ${s.ai.readonly}\nRecent events (elapsed time, revision):\n$lines"
 }

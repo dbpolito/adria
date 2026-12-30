@@ -116,7 +116,9 @@ priv fn poll_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wait_n
     }
     if !s.busy && s.draft.is_some() {
         s.draft = .None
-        if s.palette { s.notice = s.feedback.clone() }
+        if s.palette && !s.feedback.is_empty() {
+            s.notice=if s.diagnostics.latest is .Some(d) { diagnostic_text(d) } else { "Page mount failed." }
+        }
     }
     changed
 }
@@ -192,9 +194,11 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
         .Some(c) => move c
         .None => start_worker(s.executable,if connected { s.tool_config.clone() } else { "" }) catch { std.sys.IoError { .. } => {
             s.busy = false
-            s.exchange = Exchange {}
             s.feedback = "Could not start Adria's PsychoScript worker."
-            record_event(mut s,"Worker launch failed")
+            let app=s.exchange.app.clone()
+            let failure=Diagnostic { code:"worker.launch",category:"execution",message:s.feedback.clone() }
+            report_failure(mut s,app,failure)
+            s.exchange = Exchange {}
             return true
         } }
     }
@@ -220,8 +224,11 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
     if failed {
         std.sys.IoChild.abort(move child)
         let oversized = s.exchange.response.len() > MAX_JSON + 1
-        let reason=if expired { "timeout" } else if oversized { "oversized reply" } else { "disconnected" }
-        record_event(mut s,"Worker ${s.exchange.app} failed: $reason")
+        let app=s.exchange.app.clone()
+        let failure=if expired { Diagnostic { code:"worker.timeout",category:"execution",message:"Timeout" } }
+            else if oversized { Diagnostic { code:"worker.oversized",category:"execution",message:"Oversized worker reply" } }
+            else { Diagnostic { code:"transport.disconnected",category:"transport",message:"Disconnected" } }
+        report_failure(mut s,app,failure)
         s.exchange = Exchange {}
         s.busy = false
         s.feedback = if connected { "Tools worker failed or timed out. Check the server and tool settings." }
@@ -258,7 +265,9 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
         }
         if !accepted {
             if s.feedback.is_empty() { s.feedback = "Database query failed. Check columns, unique values and references." }
-            record_event(mut s,"Database ${s.exchange.app} failed")
+            let app=s.exchange.app.clone()
+            report_failure(mut s,app,Diagnostic { code:"database.failed",category:"storage",message:"Database error",
+                recovery:"Check columns, unique values and references." })
             s.busy = false
             s.exchange = Exchange {}
             return true
@@ -282,8 +291,10 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
         }
     }
     let changed = finish_script(mut s,if loading { reply[1..reply.len()].clone() } else { reply.clone() })
-    let app=s.exchange.app.clone()
-    report_script(mut s,app,loading)
+    if s.feedback.is_empty() {
+        let app=s.exchange.app.clone()
+        report_script(mut s,app,loading)
+    }
     if connected {
         if s.feedback.is_empty() {
             if background { s.background_apps.insert(s.exchange.app.clone(),true) }
@@ -329,21 +340,32 @@ priv fn action_result(s:State,reply:str,mut notice:str,mut panel:Option<kit.Node
     .Some(script_result(s,reply)?)
 }
 
+// Preserve the public feedback string for author and service callers. Only
+// the independently constructed diagnostic goes to Genesis and the report.
+priv fn reject_script(mut s:State,feedback:str,failure:Diagnostic) -> bool {
+    s.feedback=feedback.clone()
+    let app=s.exchange.app.clone()
+    report_failure(mut s,app,failure)
+    true
+}
+
 priv fn finish_script(mut s: State,reply:str) -> bool {
     s.busy = false
-    if reply.starts_with("!") { s.feedback = "Script: ${reply[1..reply.len()].trim()}"; return true }
+    if reply.starts_with("!") {
+        return reject_script(mut s,"Script: ${reply[1..reply.len()].trim()}",script_diagnostic())
+    }
     // Background results stay in the connected worker until the next foreground render.
     let notice=""
     let panel:Option<kit.Node>=.None
     let dialog=""
     let result = action_result(s,reply.trim(),mut notice,mut panel,mut dialog) catch {
         kit.InvalidBoard { message } => {
-            s.feedback = if message.is_empty() { "Invalid component properties or state bindings. Nothing changed." } else { message }
-            return true
+            let feedback=if message.is_empty() { "Invalid component properties or state bindings. Nothing changed." } else { message }
+            return reject_script(mut s,feedback,classify_diagnostic(feedback,true))
         }
         std.json.Bad { .. } => {
-            s.feedback = "Missing or mistyped component data. Nothing changed."
-            return true
+            let feedback="Missing or mistyped component data. Nothing changed."
+            return reject_script(mut s,feedback,Diagnostic { code:"component.data",category:"validation",message:feedback.clone() })
         }
     }
     let .Some(next)=move result else {

@@ -1,0 +1,96 @@
+namespace adria
+
+test "invalid input bindings preserve public feedback and give Genesis safe recovery" {
+    let s=State { board:toolkit_board(),request:"mount",exchange:Exchange { app:"orders" },palette:true }
+    chat(mut s.ai,"You","Check this page")
+    let before=board_json(s.board)
+    let _=finish_script(mut s,r#"{"update":"orders","detail":{"input":"privateRecord"}}"#)
+    let .Some(missing)=s.diagnostics.latest else { assert false; return }
+    assert missing.code=="binding.missing" && missing.category=="validation"
+    assert missing.component=="input" && missing.app=="orders" && missing.phase=="mount"
+    assert s.feedback=="ui.input needs a string binding. Initialize the named field in defaults."
+    assert s.ai.messages[1].role=="App error" && s.ai.messages[1].text=="orders: ${s.feedback}"
+    let _=finish_script(mut s,r#"{"update":"orders","state":{"privateRecord":1},"detail":{"input":"privateRecord"}}"#)
+    let .Some(wrong)=s.diagnostics.latest else { assert false; return }
+    assert wrong.code=="binding.type" && wrong.recovery=="Check the live state and defaults."
+    assert board_json(s.board)==before
+    assert diagnostic_report(s).contains("local mount orders failed: ui.input needs a string binding.")
+    assert !diagnostic_report(s).contains("privateRecord") && !std.json.encode(s.ai.messages).contains("privateRecord")
+}
+
+test "worker failure keeps the public Script prefix and excludes private text from both copies" {
+    let s=State { board:toolkit_board(),request:"onClick:save",exchange:Exchange { app:"orders" },palette:true,tool_worker:true }
+    s.ai.model="privateModel"
+    chat(mut s.ai,"You","Check save")
+    let _=finish_script(mut s,"!Bearer fakeToken: privateRecord database timeout\n")
+    assert s.feedback=="Script: Bearer fakeToken: privateRecord database timeout"
+    let .Some(failure)=s.diagnostics.latest.clone() else { assert false; return }
+    assert failure.code=="script.failed" && failure.category=="execution" && failure.phase=="action"
+    assert failure.path.is_empty() && failure.source_line.is_none()
+    let _=finish_script(mut s,"!privateRecord")
+    assert s.ai.messages.len()==2 && s.ai.messages[1].role=="App error"
+    let _=on(mut s,.ShowError(1),ui.Cmds.new<Msg>())
+    let _=on(mut s,.CopyDiagnostics,ui.Cmds.new<Msg>())
+    let copied=s.copy_source.clone() ?? ""
+    assert copied=="orders: ${diagnostic_text(failure)}"
+    let _=on(mut s,.Back,ui.Cmds.new<Msg>())
+    let _=on(mut s,.AgentPicker("diagnostics"),ui.Cmds.new<Msg>())
+    let _=on(mut s,.CopyDiagnostics,ui.Cmds.new<Msg>())
+    let report=s.copy_source ?? ""
+    assert report.contains("tools action orders failed: Script error")
+    for marker in ["fakeToken","privateRecord","privateModel"] {
+        assert !copied.contains(marker) && !report.contains(marker)
+    }
+    s.background_read=true
+    let _=finish_script(mut s,"!privateRecord")
+    assert s.ai.messages.len()==2 && diagnostic_report(s).contains("tools background orders failed: Script error")
+}
+
+test "ACP failure content, fallback and tool titles cannot inject private diagnostics" {
+    let s=State { board:demo_board(),session:"abc" }
+    let run=AgentRun { method:"session/prompt",seq:1 }
+    for event in [
+        r#"{"sessionUpdate":"tool_call","toolCallId":"a","title":"adria_validate_app"}"#,
+        r#"{"sessionUpdate":"tool_call","toolCallId":"b","title":"adria_privateRecord"}"#,
+        r#"{"sessionUpdate":"tool_call_update","toolCallId":"a","status":"failed","content":[{"type":"content","content":{"type":"text","text":"ui.input needs a string binding. Initialize the named field in defaults."}}]}"#,
+        r#"{"sessionUpdate":"tool_call_update","toolCallId":"b","status":"failed","rawOutput":{"error":{"message":"Script: Bearer fakeToken privateRecord"}}}"#,
+        r#"{"sessionUpdate":"tool_call","toolCallId":"c","title":"adria_simulate_action","status":"failed","content":[{"type":"content","content":{"type":"text","text":"Script: privateRecord"}}]}"#
+    ] {
+        let bytes=std.bytes.of_str(event)
+        acp_update(mut s,mut run,std.json.Cursor.new(bytes.view_of()))?
+    }
+    assert s.ai.messages.len()==3 && s.ai.messages[0].text.contains("Initialize the named field")
+    assert s.ai.messages[1].role=="Tool failed" && s.ai.messages[1].text.contains("Script error")
+    assert s.ai.messages[2].text.contains("adria_simulate_action: Script error")
+    agent_event(mut s,mut run,r#"{"jsonrpc":"2.0","id":1,"error":{"code":-1,"message":"Bearer fakeToken privateRecord"}}"#)?
+    assert !run.error.is_empty()
+    for marker in ["fakeToken","privateRecord"] {
+        assert !std.json.encode(s.ai.messages).contains(marker) && !s.ai.status.contains(marker)
+        assert !diagnostic_report(s).contains(marker) && !run.error.contains(marker)
+    }
+    assert !error_summary("Invalid component properties or state bindings: grid at depth 4. privateRecord",true).contains("privateRecord")
+}
+
+test "a real throwing callback reaches Genesis only after simulation" {
+    provide { std.sys.Host } {
+        if !std.sys.Fs.exists(worker_path())? { return }
+        let s=State { board:Board { title:"Test",widgets:[] },scripts:true }
+        chat(mut s.ai,"You","Check save")
+        stage_page(mut s,"""
+            export default function Orders({ui,state}) {
+              return ui.button("Save").key("save").onClick(()=>{throw Error(state.issue)})
+            }
+            """,.None,r#"{"state":{"issue":"Bearer fakeToken privateRecord"}}"#)?
+        author_render(mut s)?
+        assert s.ai.messages.len()==1
+        let before=board_json(s.board)
+        simulate_script(mut s,0,"onClick:save") catch {
+            kit.InvalidBoard { message } => { assert message.starts_with("Script:") && message.contains("privateRecord") }
+        }
+        assert board_json(s.board)==before && s.ai.messages.len()==2
+        assert s.ai.messages[1].role=="App error" && s.ai.messages[1].text.contains("Script error")
+        for marker in ["fakeToken","privateRecord"] {
+            assert !std.json.encode(s.ai.messages).contains(marker) && !diagnostic_report(s).contains(marker)
+        }
+    }
+}
