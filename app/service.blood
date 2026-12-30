@@ -61,16 +61,33 @@ priv fn action_persistence(saved:Persistence) -> Persistence {
         manifest:saved.manifest.clone(),saved:saved.saved.clone() }
 }
 
+// Recheck rendered SDK buttons against the submitted state. A transient
+// dialog can supply a callback outside these roots; the SDK resolves it.
+priv fn validate_click(n:kit.Node,state:Vec<kit.Binding>,action:str,confirmed:bool) fails { kit.InvalidBoard } {
+    if n.action.kind=="script" && n.action.name==action {
+        match kit.action_gate(state,n.action,confirmed) {
+            .Invalid => fail kit.InvalidBoard {}
+            .Required(name) => fail kit.InvalidBoard { message:"Required: $name" }
+            .Confirm => fail kit.InvalidBoard { message:"Confirm this action first." }
+            .Ready => {}
+        }
+    }
+    for child in n.kids { validate_click(child,state,action,confirmed)? }
+    for child in n.footer { validate_click(child,state,action,confirmed)? }
+    for child in n.headers { validate_click(child,state,action,confirmed)? }
+    for child in n.hover_panel { validate_click(child,state,action,confirmed)? }
+    for col in n.column_defs {
+        for cell in col.cells { validate_click(cell,state,action,confirmed)? }
+    }
+}
+
 priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.InvalidBoard,std.json.Bad } {
     keys(args,["id","action","revision","state","confirmed","resultField","position","dimensions"])?
     let id=args.field("id")?.as_str()?
     let i=find_widget(s.board,id) ?? fail kit.InvalidBoard {}
     let action=args.str_or("action","")?
-    let job=State { board:s.board.clone(),selected:.Some(i),scripts:true,stage:.Script,request:action.clone(),
-        execution:Execution { result_field:args.str_or("resultField","")?,tool_confirmed:args.opt_bool("confirmed")? ?? false,
-            tool_wait:action=="mount" },connected:true,mcp:execution_access(s.mcp),
-        executable:s.executable.clone(),persistence:action_persistence(s.persistence),
-        data:staged_data(s.data),schedule:s.schedule.clone() }
+    let run=Execution { result_field:args.str_or("resultField","")?,tool_confirmed:args.opt_bool("confirmed")? ?? false,
+        tool_wait:action=="mount" }
     let patch=std.json.Writer.new()
     patch.begin_object()
     patch.field_str("update",id)
@@ -85,7 +102,17 @@ priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.Invali
         }
     }
     patch.end_object()
-    job.board=updated(s.board,std.json.Writer.finish(move patch))?
+    let board=updated(s.board,std.json.Writer.finish(move patch))?
+    if action.starts_with("onClick:") && named_page_program(board.widgets[i].program) {
+        let w=board.widgets[i]
+        validate_click(w.compact,w.state,action,run.tool_confirmed)?
+        validate_click(w.preview,w.state,action,run.tool_confirmed)?
+        validate_click(w.detail,w.state,action,run.tool_confirmed)?
+    }
+    let job=State { board:move board,selected:.Some(i),scripts:true,stage:.Script,request:action.clone(),
+        execution:move run,connected:true,mcp:execution_access(s.mcp),
+        executable:s.executable.clone(),persistence:action_persistence(s.persistence),
+        data:staged_data(s.data),schedule:s.schedule.clone() }
     if !action.is_empty() {
         if action.len()>4096 || job.board.widgets[i].program.is_empty() { fail kit.InvalidBoard {} }
         job.busy=true

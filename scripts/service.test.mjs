@@ -50,6 +50,11 @@ test('connected actions match native fixtures across stale requests and disk rou
     const body={id,action,state:edit,revision:current.revision,confirmed:id==='entry'}
     if(id==='entry'){
       assert.equal((await request('actions',token,{...body,state:{name:{invalid:true}}})).status,422)
+      for(const [override,message] of [[{state:{name:'  '}},'Required: name'],[{},'Confirm this action first.']]){
+        const denied=await request('actions',token,{...body,confirmed:false,...override})
+        assert.equal(denied.status,422)
+        assert.equal((await denied.json()).error,message)
+      }
       assert.deepEqual(await read(),current)
     }
     const reply=await request('actions',token,body)

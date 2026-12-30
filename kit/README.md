@@ -62,6 +62,7 @@ Dialogs and drawers close when the user clicks the backdrop. Chain `.dismissible
 Use `ui.View<kit.Msg>` directly or wrap the view with `v.scope("settings",wrap)` to translate messages to your app's enum. The scope adds a segment to control IDs. The optional final index in `w.view(width,mut v,index)` identifies the widget in events.
 
 - `.Act(index,action)`: `kit.apply(mut w.state,action)` performs local set, increment, clear and toggle actions. It returns false for missing requirements, pending confirmations and unsupported actions.
+- `kit.action_gate(w.state,action,confirmed)` checks required bindings before confirmation. It returns `.Invalid` for a missing binding, `.Required(name)` for a blank or zero value, `.Confirm` for a pending prompt or `.Ready`. Pass `true` only after approval. The check does not modify the action or state.
 - `.Input(index,name,value)`: `kit.edit(mut w.state,name,move value)` updates a text field.
 - `.Change(index,name,value,after)`: call `kit.edit(mut w.state,name,move value,true)` to allow numeric fields too. Dispatch `after` only if the edit succeeds.
 

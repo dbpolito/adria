@@ -25,6 +25,7 @@ add('get','status','status',object({...revision,serial:integer,notice:string}))
 add('get','events','events').responses[200].content={'text/event-stream':{schema:string}}
 add('post','layout','layout',workspace,object({...revision,widgets:array(object({id:string,group:string,position:array({type:'number'}),dimensions:array({type:'number'})},['id']))},['revision','widgets']))
 add('post','actions','action',{...workspace,properties:{...workspace.properties,cardDialog:object()}},{...object({...revision,id:string,action:string,resultField:string,confirmed:boolean,state:object(),position:array({type:'number'}),dimensions:array({type:'number'})},['revision','id']),additionalProperties:false})
+paths['/actions'].post.description='Send changed bindings and the rendered callback name. For rendered SDK buttons the server checks required values before confirmation (422). Set confirmed only after user approval. Never retry writes automatically.'
 add('get','jobs','jobs',object({apps:array(string),paused:boolean,status:string}))
 add('post','jobs','pause',object(),object({paused:boolean},['paused']))
 add('get','connections','connections',object({pending:boolean,paused:boolean,notice:string,report:object()}))

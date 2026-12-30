@@ -112,9 +112,10 @@ The snapshot protects edits; it does not prove that a late notice is current.
    state/position/dimensions. A nonempty action needs a program and at most
    4,096 bytes. An empty action can commit the patch without a render.
    `/layout` checks distinct IDs and calls `author_layout`.
-4. **Trust boundary.** The service uses server-held program text. It accepts
-   the authenticated client's `confirmed` boolean and does not reconstruct
-   the Kit action, repeat `required` checks or verify a displayed prompt.
+4. **Trust boundary.** The service uses server-held program text. It applies
+   the same `kit.action_gate` as desktop to matching SDK buttons in the
+   compiled roots. It accepts the authenticated client's `confirmed` boolean
+   and cannot verify a displayed prompt or inspect a transient dialog.
    SDK handler lookup below checks callback existence. It cannot establish
    user consent. `/session/cancel` targets the agent; it does not cancel
    `server.action`. `service_io` leaves a waiting peer alone while the job

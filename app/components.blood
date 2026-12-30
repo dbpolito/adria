@@ -59,16 +59,12 @@ priv fn render(w: kit.Widget,n: kit.Node,i: u64,key: str,width: f32,scale: f32,l
 
 priv fn component_action(mut s: State, i: u64, a: kit.Action, mut cmds: ui.Cmds<Msg>) {
     if s.busy || s.palette || s.inspect || s.pending_action.is_some() || s.selected != .Some(i) || i >= s.board.widgets.len() { return }
-    for name in a.required {
-        let .Some(j) = kit.binding(s.board.widgets[i].state,name) else { return }
-        let b = s.board.widgets[i].state[j]
-        let missing = match b.text { .Some(t) => t.trim().is_empty(), .None => b.value == 0 }
-        if missing {
-            s.feedback = "Required: $name"
-            return
-        }
+    match kit.action_gate(s.board.widgets[i].state,a) {
+        .Invalid => return
+        .Required(name) => { s.feedback="Required: $name"; return }
+        .Confirm => { s.pending_action=.Some(a.clone()); return }
+        .Ready => {}
     }
-    if !a.confirm.is_empty() { s.pending_action = .Some(a.clone()); return }
     if a.kind == "copy" { s.copy_source = .Some(a.name.clone()); return }
     // Successful scripts install a fresh view. Keep the form open on errors.
     if a.kind == "discard" {

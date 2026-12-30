@@ -85,7 +85,7 @@ Keep each extraction separate from feature work.
 - [x] [Trace desktop and server actions](engineering/baseline/execution-hosts.md#from-input-to-dispatch) from input validation through permission
       checks, confirmation, execution, result validation, local commit and
       revision publication. Document where simulation must stop.
-- [ ] Share the common steps. Keep binding resolution, validation and
+- [x] [Share the common steps](engineering/baseline/execution-hosts.md#from-input-to-dispatch). Keep binding resolution, validation and
       deterministic action handling independent of drawing.
 - [x] Test cancellation, [failed commits, stale revisions](app/commit_baseline_tests.blood) and [lost responses](scripts/service.test.mjs).
       Publish revisions only after a successful local commit. Never replay an

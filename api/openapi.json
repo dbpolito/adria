@@ -511,7 +511,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Send changed bindings and the rendered callback name. For rendered SDK buttons the server checks required values before confirmation (422). Set confirmed only after user approval. Never retry writes automatically."
       }
     },
     "/jobs": {

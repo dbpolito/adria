@@ -105,6 +105,11 @@ Use `POST /api/v1/layout` for a group edit or move. Include `revision` and a
 commit together. Supply absolute positions for every moved widget.
 Leave database-bound table values out of `state`. Set `confirmed` only after
 the user approves a write. Clients must never retry writes automatically.
+For SDK `onClick` callbacks found in the saved component tree, the server
+checks required bindings against the submitted values before checking
+confirmation. A missing value or confirmation returns HTTP 422 without
+running the callback or saving the submitted values. Clients still own the
+confirmation prompt, including controls inside transient dialogs.
 `POST /api/v1/session/prepare` takes `{"revision": N}` and starts the selected
 ACP agent if needed, without sending a prompt or clearing the conversation.
 Read `GET /api/v1/session` until `preparing` is false. `models` lists the

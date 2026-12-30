@@ -1,12 +1,28 @@
 namespace kit
 
+pub enum ActionGate {
+    Ready
+    Invalid
+    Required(str)
+    Confirm
+}
+
+/// Validate required scalar bindings before asking for confirmation.
+pub fn action_gate(state:Vec<Binding>,a:Action,confirmed:bool=false) -> ActionGate {
+    for name in a.required {
+        let .Some(index)=binding(state,name) else { return .Invalid }
+        if match state[index].text { .Some(t) => t.trim().is_empty(), .None => state[index].value==0 } {
+            return .Required(name.clone())
+        }
+    }
+    if !confirmed && !a.confirm.is_empty() { return .Confirm }
+    .Ready
+}
+
 /// Apply a local scalar action. The host handles confirmation and external effects.
 pub fn apply(mut state: Vec<Binding>,a: Action) -> bool {
-    if !a.confirm.is_empty() || !one_of(a.kind,["increment","set","clear","toggle"]) { return false }
-    for name in a.required {
-        let .Some(index) = binding(state,name) else { return false }
-        if match state[index].text { .Some(t) => t.trim().is_empty(), .None => state[index].value == 0 } { return false }
-    }
+    if !one_of(a.kind,["increment","set","clear","toggle"]) { return false }
+    let .Ready=action_gate(state,a) else { return false }
     let .Some(j) = binding(state,a.name) else { return false }
     if state[j].text.is_some() {
         if a.kind != "clear" && a.text.is_none() { return false }
