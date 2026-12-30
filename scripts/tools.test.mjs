@@ -505,6 +505,62 @@ function Up(){}
   assert.equal(count,1)
 })
 
+test('expired remote MCP sessions retry a verified read once and never replay writes',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'adria-session-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  let sessions=0,mode='recover'
+  const calls=[]
+  const server=createServer(async(req,res)=>{
+    let body=''
+    for await(const chunk of req) body+=chunk
+    const {id,method,params}=JSON.parse(body)
+    if(!id){res.writeHead(202);return res.end()}
+    let result
+    if(method==='initialize'){
+      res.setHeader('Mcp-Session-Id',String(++sessions))
+      result={protocolVersion:params.protocolVersion,capabilities:{tools:{}}}
+    }else if(method==='tools/list'){
+      result={tools:['list','send'].map(name=>({name,inputSchema:{type:'object'},
+        annotations:{readOnlyHint:name==='list' && !(mode==='changed' && sessions===2)}}))}
+    }else{
+      calls.push([params.name,req.headers['mcp-session-id']])
+      if(mode!=='recover' || sessions===1){res.writeHead(404);return res.end()}
+      result={structuredContent:{name:'Recovered'}}
+    }
+    res.setHeader('Content-Type','application/json')
+    res.end(JSON.stringify({jsonrpc:'2.0',id,result}))
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const file=join(dir,'tools.json')
+  await writeFile(file,JSON.stringify({
+    mcp:{servers:{demo:{type:'remote',url:`http://127.0.0.1:${server.address().port}/mcp`,oauth:false}}},
+    apps:{sample:{read:['demo.list'],write:['demo.send']}}
+  }))
+  const read=`export default function Sample({ui,tools,query}){
+    const rows=query("list",()=>tools.demo.list({}))
+    return ui.text(rows.error??rows.data?.name??"Loading")
+  }`
+  const send=`export default function Sample({ui,tools}){
+    return ui.button("Send").key("send").confirm("Send?").onClick(async()=>{await tools.demo.send({})})
+  }`
+  const run=(program=read,options={})=>worker(t,file)({id:'sample',action:'mount',wait:true,
+    widgets:[{id:'sample',program,state:{}}],...options})
+  assert.match(await run(),/Recovered/)
+  assert.deepEqual(calls.splice(0),[['list','1'],['list','2']])
+  sessions=0
+  mode='changed'
+  assert.match(await run(),/needs a write grant/)
+  assert.deepEqual(calls.splice(0),[['list','1']])
+  sessions=0
+  mode='expired'
+  assert.match(await run(),/session expired/)
+  assert.deepEqual(calls.splice(0),[['list','1'],['list','2']])
+  await assert.rejects(run(send,{action:'onClick:send',confirmed:true}),/session expired/)
+  assert.deepEqual(calls,[['send','3']])
+})
+
 test('desktop compiles a page through a real stdio MCP transport',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'adria-mcp-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))

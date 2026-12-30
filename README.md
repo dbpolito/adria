@@ -5,7 +5,7 @@ and Windows (experimental Direct3D 12 support). Each glass
 widget opens into a scrollable page. Write a page as a PsychoScript function
 or have an ACP agent generate one. Blood validates and renders its output.
 
-[Live demo](https://adria-demo.dbpolito.dev/) · [Documentation](https://adria.dbpolito.dev/) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md)
+[Live demo](https://adria-demo.dbpolito.dev/) · [Documentation](https://adria.dbpolito.dev/) · [Component reference](docs/components/index.md) · [Scene schema](docs/schema.md) · [Roadmap](ROADMAP.md)
 
 After `make` and `npm ci`, run `npm run demo:build` and serve `site-demo/` over HTTP.
 The browser and desktop demos open the same canvas of 30 examples. Changes
@@ -205,6 +205,11 @@ opens the last 50 notifications in this window. Mark individual messages
 read or unread, or choose **Mark all read**. Open **⋯ → MCP servers** to pause background
 reads or enable desktop alerts for the session. In server mode schedules
 continue after the browser closes, until the server exits.
+
+When a remote MCP server returns HTTP 404 for an established session,
+Adria reconnects and retries a read once if both sessions mark the tool
+read-only and the arguments still match. Writes are never retried
+automatically. Check the remote result before submitting again.
 
 For saved workspaces, `ADRIA_QUERY_CACHE=1` allows queries with an explicit
 `cacheFor` lifetime to reuse successful REST and remote MCP reads after a

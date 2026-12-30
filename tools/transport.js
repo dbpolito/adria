@@ -56,11 +56,14 @@ async function rest(e,args){
     body=JSON.stringify(args)
   }
   const response=await limited(e.url,()=>http(url,method,headers,body))
+  check(response.status!==401,"HTTP 401: check the connection credentials and refresh.")
+  check(response.status!==403,"HTTP 403: check the account’s access to this resource.")
   check(response.status>=200 && response.status<300,"HTTP "+response.status)
   return response.body?JSON.parse(response.body):null
 }
 
 const connections=new Map()
+class SessionExpired extends Error {}
 async function connect(name,login=false){
   if(connections.has(name)) return connections.get(name)
   const s=servers[name]
@@ -88,8 +91,15 @@ async function connect(name,login=false){
       if(token) headers.Authorization="Bearer "+(await accessToken(name,token))
       const send=()=>limited(s.url,()=>http(s.url,"POST",headers,text,id))
       let response=await send()
+      if(response.status===404 && headers["Mcp-Session-Id"]){
+        connections.delete(name)
+        catalogs.clear()
+        throw new SessionExpired("MCP session expired. Check the result before trying again.")
+      }
       if([401,403].includes(response.status) && oauth(s)){
-        check(login && !token,"Sign in required")
+        connections.delete(name)
+        catalogs.clear()
+        check(login && !token && method==="initialize","Sign in required. Open MCP servers and sign in again.")
         token=await authorize(name,response.challenge)
         headers.Authorization="Bearer "+token.access_token
         response=await send()
@@ -145,7 +155,18 @@ async function callTool(item,args){
   const [ns,name]=item.names
   const e=api[ns]?.[name]
   if(e) return await rest(e,args)
-  const result=await connections.get(ns).rpc("tools/call",{name,arguments:args})
+  const retryable=item.kind==="read" && connections.get(ns).tools[name].annotations?.readOnlyHint===true
+  const invoke=()=>connections.get(ns).rpc("tools/call",{name,arguments:args})
+  let result
+  try{result=await invoke()}catch(error){
+    if(!(error instanceof SessionExpired) || !retryable) throw error
+    // A fresh session can expose a different tool definition.
+    await resolveTool(item)
+    check(connections.get(ns).tools[name].annotations?.readOnlyHint===true,
+      "MCP session changed. Refresh to verify tool access.")
+    check(new schema.Validator(item.input,"2020-12").validate(args).valid,"Invalid arguments for "+item.path)
+    result=await invoke()
+  }
   check(!result.isError,"MCP call failed")
   if(result.structuredContent!=null) return result.structuredContent
   const text=result.content.filter(c=>c.type==="text").map(c=>c.text).join("\n")
