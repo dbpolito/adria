@@ -62,6 +62,7 @@ priv struct State {
     quad_frost: bool = false
     wallpaper:ui.ImageId = ui.ImageId.none()
     brand:ui.ImageId = ui.ImageId.none()
+    brand_lit:ui.ImageId = ui.ImageId.none()
     header_height: f32 = 52.0
     light: bool = false
     bloody:bool = false
@@ -907,8 +908,19 @@ pub fn main() -> u8 {
         let mark=brand_png()
         if (try image.png_decode(mark.view_of(),image.Caps.default(),.Libpng)) is .Ok(icon) {
             state.brand=window.upload_image(icon.pixels.view_of(),icon.w.to_u64(),icon.h.to_u64())
+            // Keep the original Retina alpha mask when the mark catches light.
+            let width=icon.w.to_u64()
+            for i in 0..icon.pixels.len()/4 {
+                let light=brand_light((i%width).to_f32()*0.5,(i/width).to_f32()*0.5)
+                for j in 0..3u64 {
+                    let channel=icon.pixels[4*i+j].to_f32()
+                    icon.pixels[4*i+j]=std.f32.round(channel+(255.0-channel)*light).to_u8()
+                }
+            }
+            state.brand_lit=window.upload_image(icon.pixels.view_of(),width,icon.h.to_u64())
         }
         defer window.release_image(state.brand)
+        defer window.release_image(state.brand_lit)
         let incoming=std.sync.Channel.new<str>(2)
         let outgoing=std.sync.Channel.new<str>(2)
         let send=incoming.sink()

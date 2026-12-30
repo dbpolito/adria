@@ -59,7 +59,12 @@ priv fn brand_png() -> Vec<u8> {
     ]
 }
 
-priv fn brand_mark(mut v:ui.View<Msg>,bloody:bool=false) {
+priv fn brand_ink(ink:ui.Color,p:ui.canvas.Pt,shine:bool) -> ui.Color {
+    if !shine { return ink }
+    ui.Color.mix_srgb(ink,kit.ink(0xffffff),brand_light(p.x,p.y))
+}
+
+priv fn brand_mark(mut v:ui.View<Msg>,bloody:bool=false,shine:bool=false) {
     v.canvas_static("brand",ui.Size { w:24.0,h:24.0 }) { mut c =>
         let points:Vec<f32>=[
             270.8,388.9,273.5,449.0,235.5,416.8,270.8,388.9,235.5,416.8,213.3,376.4,270.8,388.9,213.3,376.4,205.4,330.2,
@@ -98,9 +103,10 @@ priv fn brand_mark(mut v:ui.View<Msg>,bloody:bool=false) {
         let ink=kit.ink(if bloody { 0xef1848 } else { 0x7D4DFB })
         for i in 0..points.len()/6 {
             let j=i*6
-            c.tri_solid(kit.pt(points[j]/32.0,points[j+1]/32.0),
-                kit.pt(points[j+2]/32.0,points[j+3]/32.0),
-                kit.pt(points[j+4]/32.0,points[j+5]/32.0),ink,0)
+            let a=kit.pt(points[j]/32.0,points[j+1]/32.0)
+            let b=kit.pt(points[j+2]/32.0,points[j+3]/32.0)
+            let d=kit.pt(points[j+4]/32.0,points[j+5]/32.0)
+            c.tri(a,b,d,brand_ink(ink,a,shine),brand_ink(ink,b,shine),brand_ink(ink,d,shine),0)
         }
     }
 }

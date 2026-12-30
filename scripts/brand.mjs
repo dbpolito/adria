@@ -48,17 +48,23 @@ ${bytes.map(line=>'        '+line).join(',\n')}
     ]
 }
 
-priv fn brand_mark(mut v:ui.View<Msg>) {
+priv fn brand_ink(ink:ui.Color,p:ui.canvas.Pt,shine:bool) -> ui.Color {
+    if !shine { return ink }
+    ui.Color.mix_srgb(ink,kit.ink(0xffffff),brand_light(p.x,p.y))
+}
+
+priv fn brand_mark(mut v:ui.View<Msg>,bloody:bool=false,shine:bool=false) {
     v.canvas_static("brand",ui.Size { w:24.0,h:24.0 }) { mut c =>
         let points:Vec<f32>=[
 ${lines.map(line=>'            '+line).join(',\n')}
         ]
-        let ink=kit.ink(0x${svg.match(/fill="#(\w+)"/)[1]})
+        let ink=kit.ink(if bloody { 0xef1848 } else { 0x${svg.match(/fill="#(\w+)"/)[1]} })
         for i in 0..points.len()/6 {
             let j=i*6
-            c.tri_solid(kit.pt(points[j]/32.0,points[j+1]/32.0),
-                kit.pt(points[j+2]/32.0,points[j+3]/32.0),
-                kit.pt(points[j+4]/32.0,points[j+5]/32.0),ink,0)
+            let a=kit.pt(points[j]/32.0,points[j+1]/32.0)
+            let b=kit.pt(points[j+2]/32.0,points[j+3]/32.0)
+            let d=kit.pt(points[j+4]/32.0,points[j+5]/32.0)
+            c.tri(a,b,d,brand_ink(ink,a,shine),brand_ink(ink,b,shine),brand_ink(ink,d,shine),0)
         }
     }
 }

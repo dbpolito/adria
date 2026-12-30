@@ -197,13 +197,13 @@ priv fn button_frame<Msg>(mut v:ui.View<Msg>,key:str,t:Theme,box:ui.Box,paint:ui
     body(mut v)
 }
 
-// A toolbar action whose width follows its custom content.
-pub fn topbar_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,move action:Msg,body:|mut ui.View<Msg>| -> ()) {
-    let paint=row_finish(t,v.hover_within(v.scope_id().child(key)),false)
+// Frameless toolbar actions highlight their content within a stable hit area.
+pub fn topbar_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,move action:Msg,body:|bool,mut ui.View<Msg>| -> ()) {
+    let hover=v.hover_within(v.scope_id().child(key))
     let box=ui.Box { w:.Hug,h:.Fixed(control_height("md")),justify:.Center }
-    button_frame(mut v,key,t,box,paint,.None,.Some(move action),label,.None,false) { mut v =>
+    button_frame(mut v,key,t,box,ui.Style {},.None,.Some(move action),label,.None,false) { mut v =>
         v.describe_label(label)
-        body(mut v)
+        body(hover,mut v)
     }
 }
 

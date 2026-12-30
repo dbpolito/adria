@@ -271,12 +271,17 @@ priv fn zoom_controls(s:State,t:kit.Theme,tight:bool,mut v:ui.View<Msg>) {
     }
 }
 
-priv fn workspace_identity(s:State,t:kit.Theme,room:f32,mut v:ui.View<Msg>) {
+priv fn brand_light(x:f32,y:f32) -> f32 {
+    std.num.clamp(1.12-(x+2.0*y)/60.0,0.08,0.85)
+}
+
+priv fn workspace_identity(s:State,t:kit.Theme,room:f32,shine:bool,mut v:ui.View<Msg>) {
     let show_name=room>=430.0 || (!s.toolkit && room>=390.0)
     v.row("identity",ui.Box { w:.Hug,gap:6.0,align:.Center,pad:ui.Insets.xy(5.0,0.0) }) { mut v =>
-        if s.brand.is_none() || s.bloody { brand_mark(mut v,s.bloody) }
-        else { v.image("brand",ui.Size { w:24.0,h:24.0 },s.brand) }
-        if show_name { v.text("name","Adria",kit.font(mut v,17.0,t.text,true)) }
+        let mark=if shine { s.brand_lit } else { s.brand }
+        if mark.is_none() || s.bloody { brand_mark(mut v,s.bloody,shine) }
+        else { v.image("brand",ui.Size { w:24.0,h:24.0 },mark) }
+        if show_name { v.text("name","Adria",kit.font(mut v,17.0,if shine { t.accent } else { t.text },true)) }
     }
 }
 
@@ -295,10 +300,10 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
             let centered=width-left>670.0 && !s.grouping.open
             kit.topbar_leading(mut v,left,if centered { ZOOM_WIDTH } else { 0.0 }) { mut v =>
                 if s.toolkit && s.alternate.is_some() {
-                    kit.topbar_action(mut v,t,"return","Return to canvas",.Toolkit) { mut v =>
-                        workspace_identity(s,t,width-left,mut v)
+                    kit.topbar_action(mut v,t,"return","Return to canvas",.Toolkit) { shine,mut v =>
+                        workspace_identity(s,t,width-left,shine,mut v)
                     }
-                } else { workspace_identity(s,t,width-left,mut v) }
+                } else { workspace_identity(s,t,width-left,false,mut v) }
                 if centered {
                     kit.topbar_divider(mut v,t)
                     v.row("context",ui.Box { align:.Center,style:v.style(ui.Style { opacity:navigation_opacity(s) }) }) { mut v =>
@@ -425,8 +430,8 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
         kit.topbar(mut v,"nav",s.header_height,left) { mut v =>
             kit.topbar_leading(mut v,left,0.0) { mut v =>
                 if room>670.0 || !s.inspect {
-                    kit.topbar_action(mut v,t,"home","Return to canvas",.Canvas) { mut v =>
-                        workspace_identity(s,t,room,mut v)
+                    kit.topbar_action(mut v,t,"home","Return to canvas",.Canvas) { shine,mut v =>
+                        workspace_identity(s,t,room,shine,mut v)
                     }
                     if room>=350.0 { kit.topbar_divider(mut v,t) }
                 }
