@@ -36,7 +36,7 @@ Keep each extraction separate from feature work.
 
 ### 2. Consolidate component metadata
 
-- [ ] Trace one component from `scripts/catalog.mjs` through the SDK, parser,
+- [x] [Trace one component](docs/development/component-metadata.md) from `scripts/catalog.mjs` through the SDK, parser,
       modifiers, editor completions, documentation, gallery and MCP discovery.
       Identify properties or defaults maintained in more than one place.
 - [ ] Use the existing catalog to define shared properties, defaults, bindings,
@@ -56,7 +56,7 @@ Keep each extraction separate from feature work.
 
 ### 4. Split application state by responsibility
 
-- [ ] Map which parts of `State` in `app/main.blood` each subsystem reads,
+- [x] [Map which parts of `State`](docs/development/state-ownership.md) in `app/main.blood` each subsystem reads,
       changes and persists. Identify fields shared across subsystem boundaries.
 - [ ] Extract cohesive groups for workspace data, persistence, execution,
       integrations, jobs, Genesis, navigation, editing and window state.
@@ -68,7 +68,7 @@ Keep each extraction separate from feature work.
 
 ### 5. Give each execution an explicit context
 
-- [ ] Compare the temporary `State` values in `app/service.blood`,
+- [x] [Compare the temporary `State` values](docs/development/execution-hosts.md) in `app/service.blood`,
       `app/tools.blood` and `app/author.blood`. Document the inputs and allowed
       effects for interactive, server, background, preview, validation and
       simulation runs.
@@ -81,7 +81,7 @@ Keep each extraction separate from feature work.
 
 ### 6. Share the action lifecycle
 
-- [ ] Trace desktop and server actions from input validation through permission
+- [x] [Trace desktop and server actions](docs/development/execution-hosts.md#from-input-to-dispatch) from input validation through permission
       checks, confirmation, execution, result validation, local commit and
       revision publication. Document where simulation must stop.
 - [ ] Share the common steps. Keep binding resolution, validation and
@@ -150,7 +150,7 @@ Keep each extraction separate from feature work.
 
 ### 10. Clarify session and interaction state
 
-- [ ] Document the lifetime and owner of persistent data, client session state,
+- [x] [Document the lifetime and owner](docs/development/state-ownership.md) of persistent data, client session state,
       drafts, renderer interactions and derived values. Preserve existing
       app-defined bindings and sharing behavior.
 - [ ] Exercise two connected clients against one temporary workspace. Verify
