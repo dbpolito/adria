@@ -1,0 +1,247 @@
+# Adria roadmap
+
+Adria is a local-first, embeddable platform for generative apps. The first
+embedding milestone is a Kool.dev proof of concept using Adria's existing
+Canvas/WASM client. A new renderer is outside the scope of that milestone.
+
+## P0 — Foundations
+
+**Goal:** Make it possible to change how Adria runs, saves or renders an app
+independently. A key milestone is evaluating an existing app, resolving its
+bindings and testing its actions without loading Blood UI or opening a window.
+Preserve desktop and WebAssembly behavior, public APIs and saved workspaces
+throughout.
+
+Work through P0 and P1 in small changes that build and pass the checks below.
+Keep each extraction separate from feature work.
+
+### 1. Capture current behavior
+
+- [ ] Trace one page from PsychoScript through `app/board.blood`, `kit/model.blood`
+      and Kit rendering, then trace an input edit and a callback back to state.
+      Record where desktop, connected and standalone WASM execution differ.
+- [ ] Use existing tests and synthetic fixtures to capture the component tree,
+      changed bindings and resulting state for a counter, a form and a table.
+      Cover invalid input, cancelled confirmation and a stale server revision.
+- [ ] Record baseline screenshots and interaction results at narrow and wide
+      sizes for the workspace and an example app on desktop and WASM. Use
+      `./run.sh --showcase` or a temporary workspace.
+- [ ] Reuse the fixtures across desktop, server, WASM and headless tests as
+      each path becomes available. Cover navigation, permission denial,
+      transaction rollback and snapshot round trips where supported.
+- [ ] Measure board cloning, serialization, action latency and save time on
+      small and large synthetic workspaces. Record inputs and repeatable commands.
+- [ ] Restore a backup into a temporary workspace and verify records after an
+      interrupted save. Keep older SDK examples and sandbox denial cases in CI.
+
+### 2. Consolidate component metadata
+
+- [ ] Trace one component from `scripts/catalog.mjs` through the SDK, parser,
+      modifiers, editor completions, documentation, gallery and MCP discovery.
+      Identify properties or defaults maintained in more than one place.
+- [ ] Use the existing catalog to define shared properties, defaults, bindings,
+      event payloads and examples once. Generate consumers where practical and
+      add consistency tests for handwritten validation and rendering.
+- [ ] Verify that an example returned by MCP discovery validates and its
+      supported callbacks run through `simulate_action`. Extend coverage by
+      component family.
+
+### 3. Standardize diagnostics
+
+- [ ] Give internal errors a code, category and message. Attach the app ID,
+      component path, source location and recovery guidance when known.
+- [ ] Trace an invalid binding and a failed callback through validation,
+      execution and Genesis. Preserve existing public error formats and test
+      that credentials and private integration data stay out of diagnostics.
+
+### 4. Split application state by responsibility
+
+- [ ] Map which parts of `State` in `app/main.blood` each subsystem reads,
+      changes and persists. Identify fields shared across subsystem boundaries.
+- [ ] Extract cohesive groups for workspace data, persistence, execution,
+      integrations, jobs, Genesis, navigation, editing and window state.
+      Migrate one group at a time and narrow function inputs as callers move.
+- [ ] Verify that opening an overlay, cancelling a draft and switching pages
+      preserve the same selection, history and saved data as before.
+
+## P1 — Adria Engine
+
+### 5. Give each execution an explicit context
+
+- [ ] Compare the temporary `State` values in `app/service.blood`,
+      `app/tools.blood` and `app/author.blood`. Document the inputs and allowed
+      effects for interactive, server, background, preview, validation and
+      simulation runs.
+- [ ] Pass only the required app data, bindings, execution limits and permitted
+      host operations. Return an explicit result describing the updated tree,
+      binding changes, pending writes, notifications and diagnostics.
+- [ ] Verify that validation, simulation and previews leave the live workspace
+      untouched. Check that a background refresh finishing after navigation
+      cannot replace the user's focus, drafts or pending database edits.
+
+### 6. Share the action lifecycle
+
+- [ ] Trace desktop and server actions from input validation through permission
+      checks, confirmation, execution, result validation, local commit and
+      revision publication. Document where simulation must stop.
+- [ ] Share the common steps. Keep binding resolution, validation and
+      deterministic action handling independent of drawing.
+- [ ] Test cancellation, failed commits, stale revisions and lost responses.
+      Publish revisions only after a successful local commit. Never replay an
+      external write automatically when its outcome is unknown.
+
+### 7. Separate the engine from rendering
+
+#### Extract the portable Kit model
+
+- [ ] Identify which fields in `Node`, `Widget`, `Binding`, `Action` and their
+      dependent types describe application data, and which hold drawing or
+      interaction state.
+- [ ] Extract the portable types into a Blood package that builds without
+      Blood UI. Keep existing `kit.*` constructors and public types usable
+      by callers, including the [standalone counter](examples/counter/main.blood).
+- [ ] Separate scene decoding and validation from renderer initialization.
+      Test existing snapshots, defaults, opaque IDs and custom fields against
+      the baseline. Preserve the saved scene format.
+- [ ] Add a build check that exercises the portable model on native and WASM
+      targets without pulling in Blood UI.
+
+#### Separate application behavior from UI events
+
+- [ ] Translate Kit events into action inputs. Keep focus, selection, scrolling,
+      pointer tracking, layout measurement and animation in the renderer.
+- [ ] Keep PsychoScript evaluation sandboxed. Preserve host ownership of SQLite
+      transactions, credentials, integration grants and external write confirmation.
+- [ ] Exercise an edit and a callback without a window. Compare the resulting
+      tree, changed bindings and persisted state with the phase 1 fixtures.
+      Verify that rendering alone never triggers a write or callback.
+
+#### Connect the existing clients
+
+- [ ] Use the shared model and behavior in desktop and WASM Kit rendering.
+      Keep drawing, control styling and platform fallbacks in Kit.
+- [ ] Verify that connected clients still send only changed bindings and
+      preserve revision checks, cancellation and recovery after a lost response.
+- [ ] Remove superseded implementations once the corresponding regression
+      checks pass. Document package dependencies and where to add a component,
+      an action or a platform-specific interaction.
+
+### 8. Define host capabilities and isolate browser build changes
+
+- [ ] Document which hosts provide database access, integrations, scheduling,
+      notifications, attachments, clipboard and navigation. Route requests
+      through explicit host operations with permission and confirmation checks.
+- [ ] Test denied and unavailable operations with fixtures. Verify that
+      credentials and integration execution remain on the host.
+- [ ] Isolate the upstream `ui.web` source edits in `web/build.mjs`. Retain
+      version checks, test the affected browser behavior and replace individual
+      edits with supported upstream hooks as they become available.
+
+### 9. Centralize persistence and measure change tracking
+
+- [ ] Compare save, history, Genesis and connected-client checks for unsaved
+      work. Share equivalent checks while preserving how each treats drafts
+      and pending SQLite writes.
+- [ ] Use the phase 1 measurements to decide whether tracking changed apps,
+      bindings and layout would materially reduce cloning or serialization.
+- [ ] If justified, compare incremental results against full snapshots through
+      edits, undo, imports, failed saves and reconnects. Require identical
+      persisted data and revision behavior before removing any fallback.
+
+### 10. Clarify session and interaction state
+
+- [ ] Document the lifetime and owner of persistent data, client session state,
+      drafts, renderer interactions and derived values. Preserve existing
+      app-defined bindings and sharing behavior.
+- [ ] Exercise two connected clients against one temporary workspace. Verify
+      shared revisions and independent focus, scrolling and unsubmitted drafts.
+      Record any proposed changes to sharing semantics for separate review.
+
+## P2 — Generative apps
+
+After P1, application verification and the P3 embedding prototype can proceed
+in parallel.
+
+- [ ] Run reusable app scenarios against isolated data and integration fixtures.
+      Assert rendered values, callback results and database changes.
+- [ ] Let Genesis run those scenarios, diagnose failures and verify corrections
+      before presenting a change. Report what was tested and what remains unverified.
+- [ ] Preview source, permission and schema changes. Test upgrades and recovery
+      against a copy of existing data before introducing app-level version history.
+
+## P3 — Adria Embedded: Kool.dev proof of concept
+
+**Goal:** Let a product such as Kool.dev offer app creation and execution inside
+its own interface. A team member could ask Genesis for a project cost dashboard
+using Kool's AI model, then reopen it later to fetch current costs through Kool's
+MCP tools without another model call.
+
+### First milestone: one app in Kool.dev
+
+- [ ] Embed the existing Canvas/WASM client in a test host. Open a single app
+      directly inside the host's navigation without showing the desktop workspace.
+      Reuse the HTTP API and TypeScript client where possible.
+- [ ] Use a fixture for Kool's AI provider and a read-only Kool MCP fixture to
+      generate a project cost dashboard. Save it, change the fixture data and
+      reopen it. Verify that costs refresh without another model call.
+- [ ] Test resizing, keyboard focus and reconnects inside the host. Switch teams
+      and verify that the prior view clears and unauthorized projects remain
+      inaccessible, including through direct API requests.
+- [ ] Document which host hooks the prototype actually needed. Use those
+      findings to scope the reusable integration API and SDK.
+
+### Reusable host integration
+
+- [ ] Build on phases 5, 7 and 8 to expose a headless Adria Engine package.
+      Define how a host creates, validates, saves, loads and runs an app
+      independently of the desktop workspace.
+- [ ] Define a versioned host API for identity, authorization, storage, AI
+      providers and MCP integrations. Keep standalone defaults available.
+- [ ] Let hosts configure which tools Genesis can discover and which tools
+      each app can invoke. Recheck host permissions and app grants on every
+      call. Keep credentials on the host and require explicit confirmation
+      for external writes.
+
+### Tenant isolation and ownership
+
+- [ ] Derive the user and team from the authenticated host session. Define who
+      can create, run, edit and share each app, including after access changes.
+- [ ] Isolate app data, Genesis conversations, credentials, caches, jobs and
+      event streams by tenant. Test two teams with overlapping resource IDs,
+      revoked access and a background job queued before revocation.
+- [ ] Set per-tenant execution limits and track usage and audit events without
+      logging private payloads or credentials.
+
+### Embedded experience and delivery
+
+- [ ] Let hosts embed a single app, Genesis or an app collection independently.
+      Support host branding, theme tokens, navigation and notifications.
+- [ ] Compare packaging the Canvas client for embedding with direct Blood
+      library integration. Evaluate a stable C ABI and language bindings only
+      if a host needs them.
+
+## P4 — Production and distribution
+
+- [ ] Rehearse backup restoration, interrupted saves, upgrades and rollback
+      on disposable workspaces. Verify data integrity across supported releases.
+- [ ] Measure concurrent use, background job reliability and resource consumption
+      before moving beyond the isolated embedding prototype.
+- [ ] Automate release builds and smoke tests for desktop and self-hosted
+      deployments. Document health checks and recovery procedures.
+
+## Checks for each implementation change
+
+- [ ] Run Blood builds and tests sequentially: `make`, `make test`, `make web`
+      and `npm run demo:build`. Build and run the standalone Kit counter.
+- [ ] Compare desktop and WASM against the baseline at both sizes. Check
+      typing, focus, scrolling, dialogs, keyboard navigation and drag interactions.
+      Investigate visual differences before updating any reference images.
+- [ ] Open and save a disposable copy of an existing workspace. Verify that
+      apps, snapshots, record IDs and custom fields survive the round trip.
+- [ ] Confirm compatibility with the JavaScript SDK, Kit callers, Genesis,
+      MCP and the server API. Run `git diff --check` and review `git status`.
+
+## Deferred: semantic HTML
+
+Revisit Blood Web, server-rendered HTML updates and WASM hydration only if
+the Canvas prototype reveals a concrete host requirement for a DOM renderer.
