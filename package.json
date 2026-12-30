@@ -8,7 +8,7 @@
   "scripts": {
     "icons": "node scripts/lucide.mjs",
     "studio": "node scripts/studio.mjs",
-    "demo:build": "node web/build.mjs --if-needed && node web/demo/build.mjs && node --test web/demo/test.mjs",
+    "demo:build": "node web/build.mjs --if-needed && rm -rf site-demo && node web/demo/build.mjs && node --test web/demo/test.mjs",
     "build:windows": "node scripts/build-worker.mjs && blood pkg fetch && blood build adria.main -o adria.exe && node scripts/windows-icon.mjs",
     "test:windows": "npm run build:windows && blood build counter.main -o counter.exe && blood test && blood check && blood lint && npm test && adria.exe --validate examples/apps.json && adria.exe --validate examples/schedule.json",
     "docs:editor": "esbuild web/code.mjs --bundle --format=esm --minify --outfile=docs/assets/live/code.js",
@@ -17,7 +17,7 @@
     "docs:build": "npm run docs:editor && node web/build.mjs --if-needed && rm -rf site-web/components site/components && DOCMD_PROJECT_OUT=site-web docmd build --strict && docmd build --offline --strict && node web/offline.mjs && node scripts/check-docs.mjs",
     "demos": "node scripts/docs.mjs --validate",
     "docs:refresh": "npm run demos && npm run docs:wasm && npm run docs:build",
-    "docs:pages": "rm -rf site-pages && DOCMD_PROJECT_OUT=site-pages docmd build --config docmd.pages.mjs --strict && node scripts/check-docs.mjs --pages",
+    "docs:pages": "rm -rf site-pages && DOCMD_PROJECT_OUT=site-pages docmd build --config docmd.pages.mjs --strict && node scripts/check-docs.mjs --pages && npm run demo:build && cp -R site-demo site-pages/demo",
     "test": "node --test scripts/*.test.mjs",
     "test:visual": "playwright test --config web/visual.config.mjs",
     "bench:fluent": "node scripts/benchmark-fluent.mjs",

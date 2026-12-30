@@ -348,13 +348,15 @@ warnings across twelve views. This is one run per model.
 GitHub Actions builds Linux, macOS and Windows. After the Linux and macOS
 jobs pass on `main`, **Native and web** publishes the [documentation](https://dbpolito.github.io/adria/)
 to GitHub Pages. To check the project path locally, run `npm run docs:refresh`
-then `npm run docs:pages`. Only `site-pages/` is uploaded to Pages.
+then `npm run docs:pages`. This builds and tests the standalone canvas,
+then copies it to `site-pages/demo/`. GitHub Pages serves the [demo](https://dbpolito.github.io/adria/demo/)
+and documentation from the same static artifact. No Adria server is required.
 
 To enable separate Cloudflare publishing on pushes
 to `main`, configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID`
 and a scoped `CLOUDFLARE_API_TOKEN`, and set the repository variable
 `ADRIA_DEPLOY` to `true`. The publishing job uses the tested Linux artifacts
-and deploys the `adria` and `adria-demo` Workers. Windows runs separately.
+and deploys only the `adria` documentation Worker. Windows runs separately.
 
 Keep released constructors and modifier names working. When replacing an API,
 document the replacement, add a compatibility test and retain the old method

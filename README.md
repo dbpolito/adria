@@ -7,7 +7,7 @@
 
 <p align="center">
   A native desktop canvas for JavaScript apps and dashboards.<br>
-  <a href="https://adria-demo.dbpolito.dev/"><strong>Try the demo</strong></a> ·
+  <a href="https://dbpolito.github.io/adria/demo/"><strong>Try the demo</strong></a> ·
   <a href="https://dbpolito.github.io/adria/">Documentation</a> ·
   <a href="#run">Quick start</a> ·
   <a href="examples/">Examples</a> ·

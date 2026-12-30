@@ -46,15 +46,13 @@ jobs:
         run: |
           node scripts/check-kitmodel.mjs
           npm run docs:refresh
-          npm run demo:build
+          npm run docs:pages
           git diff --exit-code -- docs examples docmd.config.json
           npx playwright install --with-deps chromium
           npm run test:visual
           node web/embed.mjs
           make rebuild
           ADRIA_CHROMIUM="$(node -p "require('@playwright/test').chromium.executablePath()")" node --test scripts/service.test.mjs scripts/kool-host.test.mjs
-      - if: runner.os == 'Linux'
-        run: npm run docs:pages
       - if: runner.os == 'Linux' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
@@ -68,9 +66,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sites
-          path: |
-            site-web
-            site-demo
+          path: site-web
   pages:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -95,10 +91,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: sites
+          path: site-web
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: |
-            deploy --name adria --assets ./site-web
-            deploy --name adria-demo --assets ./site-demo
+          command: deploy --name adria --assets ./site-web

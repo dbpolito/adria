@@ -1,5 +1,7 @@
 # Adria
 
+**[Open the interactive demo](https://dbpolito.github.io/adria/demo/)** to try 30 apps on one canvas. Press ⌘P or Ctrl+P to find an app. Changes reset when you reload the demo.
+
 Adria is a native client for building dashboards and small applications on macOS, Linux and Windows (experimental). A scene describes the entire canvas. Each widget has a short preview and a focused page where you can edit values, explore data or run a script.
 
 Drag a task between columns, then open **State** to see what changed. Edit the page in **PsychoScript** and press **Run** to try your changes. **Reset** restores the original example.
@@ -65,7 +67,7 @@ Open **Genesis** to edit an example, try a new app or undo a turn. Closing
 the window discards local edits and data. Agent settings and connections
 persist, and actions on external services still take effect.
 
-Run `./adria --showcase` or open the [browser demo](https://adria-demo.dbpolito.dev/) to explore the same 30 widgets. Try Accounts CRM, Project planner or Microsoft Learn. Press Escape to return to the canvas. Zoom in to see live previews.
+Run `./adria --showcase` or open the [browser demo](https://dbpolito.github.io/adria/demo/) to explore the same 30 widgets. Try Accounts CRM, Project planner or Microsoft Learn. Press Escape to return to the canvas. Zoom in to see live previews.
 
 Press ⌘P or Ctrl+P to open **Find app** from the canvas or an app. Type a title, app ID or group, use ↑ and ↓ to select a match, then press Enter. On the showcase canvas you can also search for Component kit or Gallery. The desktop showcase has a **Gallery** tile in **Getting started**.
 
