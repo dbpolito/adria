@@ -416,7 +416,7 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
                 let completed=0u64
                 while steps.next_elem()? is .Some(step) {
                     if completed>=16 { fail kit.InvalidBoard { message:"Use at most 16 workflow steps." } }
-                    keys(step,["action","state","expectText"])?
+                    keys(step,["action","state","expectText","expectState","expectCounts"])?
                     if step.get_field("state")? is .Some(patch) {
                         s.board=updated(s.board,"{\"update\":${std.json.encode(id)},\"state\":${raw(patch)?}}")?
                         // Conditional actions must be checked against the tree
@@ -429,9 +429,7 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
                     }
                     completed+=1
                     simulate_script(mut s,i,step.field("action")?.as_str()?)?
-                    if step.opt_str("expectText")? is .Some(expected) && !s.board.widgets[i].sources[2].contains(expected) {
-                        fail kit.InvalidBoard { message:"Workflow step $completed: expected text missing from detail." }
-                    }
+                    check_workflow(s,i,step,completed)?
                 }
                 if completed==0 { fail kit.InvalidBoard { message:"Supply at least one workflow step." } }
                 return "{\"revision\":${s.persistence.revision},\"completed\":$completed,\"widget\":${widget_json(s.board.widgets[i])}}"

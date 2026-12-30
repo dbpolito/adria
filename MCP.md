@@ -227,7 +227,13 @@ stay deferred. Additional checks run with external tools disabled:
   field such as `"count: Total: 10"`. Simulation never sends a desktop alert.
 - `test_workflow({id,steps,fixtures})` runs 1–16 `simulate_action` callbacks
   against one temporary snapshot. Each step takes `action`, optional `state`
-  and an optional literal `expectText` substring of the resulting detail JSON.
+  and optional assertions on the result. `expectText` matches a literal
+  substring in detail JSON. `expectState` checks the listed top-level
+  bindings against JSON values (object key order matters). `expectCounts`
+  checks row counts for up to 16 of the app's own SQLite tables. For example,
+  use `{action:"onClick:add",state:{draft:"Sample"},expectText:"Count 1",
+  expectState:{draft:""},expectCounts:{notes:1}}` on an empty notes fixture.
+  A mismatch reports the step and failed check without printing the values.
   A step with a `state` patch renders the patched bindings before checking
   whether its action is available, including conditionally rendered buttons.
   SQLite writes are visible to later steps. Failure aborts the run. Success

@@ -1,5 +1,41 @@
 namespace adria
 
+// Never include actual values in failures: workflow output can reach an agent.
+priv fn check_workflow(s:State,i:u64,step:std.json.Cursor,n:u64) needs { std.sys.Fs }
+    fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error,std.Malformed,std.sys.IoError } {
+    let w=s.board.widgets[i]
+    if step.opt_str("expectText")? is .Some(expected) && !w.sources[2].contains(expected) {
+        fail kit.InvalidBoard { message:"Workflow step $n: expected text missing from detail." }
+    }
+    if step.get_field("expectState")? is .Some(expected) {
+        let fields=expected
+        let bytes=std.text.into_bytes(kit.state_json(w.state))
+        while fields.next_field()? is .Some(f) {
+            let key=f.key_str()?
+            let value=std.json.Cursor.new(bytes.view_of()).get_field(key)?
+            if !(value is .Some(actual) && std.json.Value.parse_bytes(actual.raw()?)?.encode()==std.json.Value.parse_bytes(f.value.raw()?)?.encode()) {
+                fail kit.InvalidBoard { message:"Workflow step $n: binding mismatch for $key." }
+            }
+        }
+    }
+    if step.get_field("expectCounts")? is .Some(counts) {
+        let tables=counts
+        let db=speculative_database(s)?
+        defer bsqlite.Database.close(move db)
+        let checked=0u64
+        while tables.next_field()? is .Some(f) {
+            let name=f.key_str()?
+            let expected=f.value.as_i64()?
+            if expected<0 || checked>=16 || !identifier(name) { fail kit.InvalidBoard { message:"Workflow step $n: use up to 16 table names with nonnegative counts." } }
+            let changed=false
+            let actual=db_query(mut db,w.id,"{\"op\":\"count\",\"name\":${std.json.encode(name)},\"where\":{}}",mut changed)?
+            if actual!="$expected" { fail kit.InvalidBoard { message:"Workflow step $n: row count mismatch for $name." } }
+            checked+=1
+        }
+        let _=db.exec("ROLLBACK")?
+    }
+}
+
 priv fn simulate_script(mut s:State,i:u64,action:str) needs { std.sys.Process,std.sys.Stdio,std.sys.Fs,std.sys.Clock } fails { kit.InvalidBoard } {
     let parts=action.split(":")
     let event=parts[0]

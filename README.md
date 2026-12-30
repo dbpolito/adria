@@ -235,6 +235,8 @@ The executable includes a guide you can read offline, even outside a workspace:
 
 Use `./adria guide skill` to see the instructions available to agents.
 The [MCP guide tools](MCP.md#embedded-reference) use the same catalog.
+Use [`test_workflow`](MCP.md) to check rendered values, bindings and
+SQLite row counts across callbacks in a temporary copy of app state.
 
 ### Checkpoints and portable workspaces
 

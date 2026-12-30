@@ -164,7 +164,7 @@ Keep each extraction separate from feature work.
 After P1, application verification and the P3 embedding prototype can proceed
 in parallel.
 
-- [ ] Run reusable app scenarios against isolated data and integration fixtures.
+- [x] Run [reusable app scenarios](scripts/author.test.mjs) against isolated data and integration fixtures.
       Assert rendered values, callback results and database changes.
 - [ ] Let Genesis run those scenarios, diagnose failures and verify corrections
       before presenting a change. Report what was tested and what remains unverified.

@@ -150,11 +150,21 @@ export const defaults = {"draft":""}`
   }`}]
   const {id,revision}=await call("create_app",{source,files,revision:1})
   const reader=(await client(t,root,'--read-only')).call
-  const steps=["First","Second"].map((draft,i)=>({state:{draft},action:"onClick:add",expectText:"Count "+(i+1)}))
+  const steps=["First","Second"].map((draft,i)=>({state:{draft},action:"onClick:add",expectText:"Count "+(i+1),
+    expectState:{draft:""},expectCounts:{notes:i+1}}))
   const result=await reader("test_workflow",{id,steps})
   assert.equal(result.completed,2)
   assert.equal(result.widget.state.draft,"")
   await assert.rejects(reader("test_workflow",{id,steps:[steps[1]]}),/step 1/)
+  for(const [expectation,reason] of [[{expectState:{draft:"secret"}},/binding mismatch for draft/],
+    [{expectState:{missing:null}},/binding mismatch for missing/],[{expectCounts:{notes:1}},/row count mismatch for notes/]]){
+    await assert.rejects(reader("test_workflow",{id,steps:[steps[0],{...steps[1],...expectation}]}),error=>{
+      assert.match(error.message,/step 2/)
+      assert.match(error.message,reason)
+      assert.doesNotMatch(error.message,/secret|First|Second/)
+      return true
+    })
+  }
   await assert.rejects(reader("test_workflow",{id,steps:[]}))
   await assert.rejects(reader("test_workflow",{id,steps:[{action:"onClick:add",confirmed:true}]}))
   assert.equal((await reader("render_app",{id})).widget.detail.column[2].text,"Count 0")
@@ -328,6 +338,8 @@ export const defaults = {"selected":""}`
   const result=await call('simulate_action',{id,fixtures,action:'onItemClick:inbox:0:0'})
   assert.equal(result.widget.state.selected,'α / 9')
   assert.equal(result.cardDialog.drawer[0].text,'Test ticket')
+  const scenario={id,fixtures,steps:[{action:'onItemClick:inbox:0:0',expectText:'Test ticket',expectState:{selected:'α / 9'}}]}
+  for(let run=0;run<2;run++) assert.equal((await call('test_workflow',scenario)).completed,1)
   await assert.rejects(call('simulate_action',{id,fixtures,action:'onClick:write'}),/Offline fixtures/)
   assert.equal((await call('get_state',{id})).state.selected,'')
   assert.equal((await call('render_app',{id})).widget.detail.text,'Disconnected')

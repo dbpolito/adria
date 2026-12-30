@@ -40,7 +40,11 @@ const fixtures={type:"object",additionalProperties:false,required:["queries"],
 tool("validate_app","Test a proposed create or update in memory. Omit id for a new page. Returns the rendered widget without saving.",{id,source,files,fixtures})
 tool("render_app","Mount a saved app and inspect its component tree and state. Supply temporary state bindings without saving. External queries are deferred. Use fixtures for populated, empty or failed reads.",{id,fixtures,state:object},["id"])
 const viewport={width:{type:"integer",minimum:360,maximum:1600},height:{type:"integer",minimum:360,maximum:1200}}
-tool("test_workflow","Simulate 1–16 script actions with temporary state and SQLite changes. Each state patch renders before checking the action. Optional expectText checks each resulting detail JSON. Same action syntax as simulate_action. Returns the final widget. No saves, external tools or confirmed writes.",{id,fixtures,steps:{type:"array",minItems:1,maxItems:16,items:{type:"object",additionalProperties:false,required:["action"],properties:{action:string,state:object,expectText:string}}}},["id","steps"])
+const workflowStep={type:"object",additionalProperties:false,required:["action"],properties:{
+  action:string,state:object,expectText:string,expectState:object,
+  expectCounts:{type:"object",maxProperties:16,additionalProperties:{type:"integer",minimum:0}}
+}}
+tool("test_workflow","Simulate 1–16 script actions with temporary state and SQLite changes. Each state patch renders before checking the action. Check resulting detail JSON with expectText, individual binding values with expectState and app table row counts with expectCounts. Same action syntax as simulate_action. Returns the final widget. No saves, external tools or confirmed writes.",{id,fixtures,steps:{type:"array",minItems:1,maxItems:16,items:workflowStep}},["id","steps"])
 tool("audit_app","Mount offline, check layout, input labels and repeated headings, measure detail tree and snapshot, and report declared interactions. Use test_workflow to exercise them.",{id,fixtures,...viewport},["id"])
 tool("measure_app","Measure one offline mount in microseconds, serialized widget bytes, detail nodes and depth. Includes worker startup.",{id,fixtures},["id"])
 tool("inspect_component","Inspect a rendered detail node by its exact key, including bindings and callbacks. Omit key to inspect the root.",{id,key:string,fixtures},["id"])

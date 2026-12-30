@@ -116,7 +116,9 @@ Preview temporary bindings with render_app({id,state}) or screenshot_app({id,sta
 Find examples with get_patterns and suggest_components. Review edits with
 preview_changes. Use inspect_component, test_workflow, audit_app and measure_app
 for offline checks. Audit at 390×844 and 1280×900. Test the changed workflow
-and a previously working path. Repair confirmed regressions and repeat the checks.
+and a previously working path. Workflow steps can check detail JSON with
+expectText, bindings with expectState and SQLite row counts with expectCounts.
+Repair confirmed regressions and repeat the checks.
 See skill for arguments.
 For connected apps, see integrations for offline query fixtures. Check populated
 and empty states, simulate actions and inspect narrow and wide layouts.

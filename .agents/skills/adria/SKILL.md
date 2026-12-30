@@ -44,6 +44,9 @@ For a sequence, prefer `test_workflow({id,steps:[{action:"onClick:add",
 state:{draft:"Sample"},expectText:"Sample"},{action:"onClick:clear"}]})`.
 Use actual rendered scripts. Up to 16 steps share temporary bindings and
 SQLite changes. A failed assertion aborts the sequence. Nothing is saved.
+Use `expectState:{draft:""}` for resulting bindings and `expectCounts:{notes:1}`
+for resulting table sizes when the starting data is known. On failure, check
+the reported step, correct the app or fixture and rerun the same sequence.
 After editing, replay the changed workflow and a previously working path.
 If a hint places the first collection below the viewport, check whether
 the records should come earlier. Repair confirmed regressions within scope,
