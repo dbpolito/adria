@@ -68,7 +68,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                 if s.front is .Some(i) { floating(s,i,cam,mut painted,mut v) }
                 alignment_guides(s,cam,mut v)
             }
-            if s.board.widgets.is_empty() && !s.busy && !chat_visible(s) && !s.save_path.is_empty() {
+            if s.board.widgets.is_empty() && !s.busy && !chat_visible(s) && !s.persistence.save_path.is_empty() {
                 empty_canvas(s,mut v)
             }
         }
@@ -796,7 +796,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                     if s.busy { kit.panel_button(mut v,"stop","Stop",false,.Back,t,optical) }
                     else {
                         kit.panel_button(mut v,"retry","Retry",false,.RetryTurn,t,optical)
-                        if s.ai.undo_revision>0 && s.ai.undo_revision==s.revision { kit.panel_button(mut v,"undo","Undo turn",false,.UndoTurn,t,optical) }
+                        if s.ai.undo_revision>0 && s.ai.undo_revision==s.persistence.revision { kit.panel_button(mut v,"undo","Undo turn",false,.UndoTurn,t,optical) }
                     }
                 }
             }

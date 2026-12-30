@@ -75,9 +75,9 @@ priv fn mount_workspace(mut s: State,reuse:Vec<str> = []) -> Option<u8> needs { 
 // Local pages use a separate process so they cannot evict the query cache.
 priv fn mount_with_tools(mut s:State,reuse:Vec<str>,mut tools:Option<std.sys.IoChild>) -> Option<u8>
     needs { std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Fs } {
-    if !s.scripts || s.save_path.is_empty() { return .None }
+    if !s.scripts || s.persistence.save_path.is_empty() { return .None }
     // Keep all renders private until the last page succeeds.
-    let staging = State { board:s.board.clone(),executable:s.executable.clone(),scripts:true,save_path:s.save_path.clone(),revision:s.revision,
+    let staging = State { board:s.board.clone(),executable:s.executable.clone(),scripts:true,persistence:Persistence { save_path:s.persistence.save_path.clone(),revision:s.persistence.revision },
         tool_config:s.tool_config.clone(),execution:Execution { tool_wait:s.execution.tool_wait },mcp:s.mcp.clone(),connected:s.connected,
         schedule:s.schedule.clone(),bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone() }
     let worker: Option<std.sys.IoChild> = .None
@@ -89,7 +89,7 @@ priv fn mount_with_tools(mut s:State,reuse:Vec<str>,mut tools:Option<std.sys.IoC
         if !named_page_program(w.program) || reuse.contains(w.id) { continue }
         stage_page(mut staging,w.program,.Some(i),"{}",true) catch {
             kit.InvalidBoard {} | std.json.Bad { .. } => {
-                std.sys.Stdio.eprintln("${s.save_path}: cannot stage page ${w.id}.")
+                std.sys.Stdio.eprintln("${s.persistence.save_path}: cannot stage page ${w.id}.")
                 return .Some(2)
             }
         }
@@ -100,7 +100,7 @@ priv fn mount_with_tools(mut s:State,reuse:Vec<str>,mut tools:Option<std.sys.IoC
             if staging.busy { std.time.sleep(std.time.millis(2)) }
         }
         if !staging.feedback.is_empty() {
-            std.sys.Stdio.eprintln("${s.save_path}: ${w.id}: ${staging.feedback}")
+            std.sys.Stdio.eprintln("${s.persistence.save_path}: ${w.id}: ${staging.feedback}")
             return .Some(2)
         }
         staging.board.widgets[i].x = w.x

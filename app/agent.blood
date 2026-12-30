@@ -110,7 +110,7 @@ priv fn acp_request(mut run:AgentRun,method:str,params:str) {
 priv fn start_agent(s:State,mut run:AgentRun) -> std.sys.IoChild
     needs { std.sys.Process,std.sys.Fs,std.sys.Env,std.sys.Random }
     fails { std.sys.IoError,std.os.Errno,std.json.Bad } {
-    let args:Vec<str>=["--mcp","--agent","--workspace",std.sys.Fs.resolve(s.save_path)?]
+    let args:Vec<str>=["--mcp","--agent","--workspace",std.sys.Fs.resolve(s.persistence.save_path)?]
     run.writer=std.Uuid.v4()?.text()
     args.push("--writer")
     args.push(run.writer.clone())
@@ -414,7 +414,7 @@ priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
     s.ai.decision=""
     feed.workspace_next=0
     let _=refresh_author(mut feed,mut s,std.perf.now_ns())
-    let saved=s.revision>run.revision
+    let saved=s.persistence.revision>run.revision
     for j in 0..s.ai.messages.len() {
         if s.ai.messages[j].role=="Tool" && kit.one_of(s.ai.messages[j].status,["pending","in_progress"]) {
             s.ai.messages[j].status=if run.error.is_empty() { "finished" } else { "interrupted" }
@@ -422,11 +422,11 @@ priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
     }
     let outcome=if !run.error.is_empty() { "failed: ${error_summary(run.error)}" } else if saved { "saved" } else { "no changes" }
     record_event(mut s,"ACP turn $outcome")
-    s.ai.status=if saved { "Saved revision ${s.revision}" } else { "No changes saved." }
+    s.ai.status=if saved { "Saved revision ${s.persistence.revision}" } else { "No changes saved." }
     if saved && !run.backup.is_empty() {
         s.ai.backup=run.backup.clone()
         s.ai.writer=run.writer.clone()
-        s.ai.undo_revision=s.revision
+        s.ai.undo_revision=s.persistence.revision
         s.ai.changes=turn_changes(s,run.backup) ?? "See the checkpoint for the previous workspace."
     }
     if !run.error.is_empty() { chat(mut s.ai,"Error",run.error) }
@@ -455,13 +455,13 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
     } else if run.started==0 {
         run.started=now
         record_event(mut s,"ACP turn started")
-        run.revision=s.revision
+        run.revision=s.persistence.revision
         run.tools=Map.new()
         run.done=false
         run.answer=""
         run.cancelling=0
         run.prompt=agent_prompt(s)
-        if board_json(s.board)!=s.saved || !s.pending_db.is_empty() {
+        if board_json(s.board)!=s.persistence.saved || !s.pending_db.is_empty() {
             s.busy=false
             run.started=0
             s.ai.status="Save local edits before starting the agent."

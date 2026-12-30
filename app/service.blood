@@ -41,13 +41,13 @@ priv fn refresh_delays(schedule:RefreshSchedule,now:u64) -> Map<str,u64> {
 priv fn snapshot(s:State,dialog:str="") -> str {
     let delays=refresh_delays(s.schedule,std.perf.now_ns())
     let extra=if dialog.is_empty() { "" } else { ",\"cardDialog\":$dialog" }
-    "{\"revision\":${s.revision},\"refresh\":${std.json.encode(delays)},\"connected\":${s.saved}$extra}"
+    "{\"revision\":${s.persistence.revision},\"refresh\":${std.json.encode(delays)},\"connected\":${s.persistence.saved}$extra}"
 }
 
 priv fn service_event(mut p:Peer,server:Service,s:State,now:u64) {
     if p.serial!=server.serial {
         let message=if p.serial==0 { "" } else { server.message.clone() }
-        p.output.push_str("id: ${server.serial}\ndata: {\"revision\":${s.revision},\"notice\":${std.json.encode(message)}}\n\n")
+        p.output.push_str("id: ${server.serial}\ndata: {\"revision\":${s.persistence.revision},\"notice\":${std.json.encode(message)}}\n\n")
         p.serial=server.serial
     } else { p.output.push_str(": heartbeat\n\n") }
     p.deadline=now+15_000_000_000
@@ -55,6 +55,12 @@ priv fn service_event(mut p:Peer,server:Service,s:State,now:u64) {
 
 // Run against a private copy. Never accept program text, worker answers,
 // migration plans or other applications' bindings from a client.
+// An action can commit against this revision but does not own source watchers.
+priv fn action_persistence(saved:Persistence) -> Persistence {
+    Persistence { save_path:saved.save_path.clone(),revision:saved.revision,
+        manifest:saved.manifest.clone(),saved:saved.saved.clone() }
+}
+
 priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.InvalidBoard,std.json.Bad } {
     keys(args,["id","action","revision","state","confirmed","resultField","position","dimensions"])?
     let id=args.field("id")?.as_str()?
@@ -63,7 +69,7 @@ priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.Invali
     let job=State { board:s.board.clone(),selected:.Some(i),scripts:true,stage:.Script,request:action.clone(),
         execution:Execution { result_field:args.str_or("resultField","")?,tool_confirmed:args.opt_bool("confirmed")? ?? false,
             tool_wait:action=="mount" },connected:true,tool_config:s.tool_config.clone(),mcp:s.mcp.clone(),
-        executable:s.executable.clone(),save_path:s.save_path.clone(),revision:s.revision,manifest:s.manifest.clone(),saved:s.saved.clone(),
+        executable:s.executable.clone(),persistence:action_persistence(s.persistence),
         bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),schedule:s.schedule.clone() }
     let patch=std.json.Writer.new()
     patch.begin_object()
@@ -93,12 +99,12 @@ priv fn commit_action(mut s:State,mut job:State)
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,bsqlite.Error,std.Malformed } {
     if !job.feedback.is_empty() { fail kit.InvalidBoard { message:job.feedback.clone() } }
     let json=board_json(job.board)
-    if json!=s.saved || !job.pending_db.is_empty() {
+    if json!=s.persistence.saved || !job.pending_db.is_empty() {
         persist_workspace(mut job,move json)?
-        publish_revision(job)
-        s.saved=job.saved.clone()
-        s.manifest=job.manifest.clone()
-        s.revision=job.revision
+        publish_revision(job.persistence)
+        s.persistence.saved=job.persistence.saved.clone()
+        s.persistence.manifest=job.persistence.manifest.clone()
+        s.persistence.revision=job.persistence.revision
         s.board=std.mem.replace(mut job.board,Board { title:"",widgets:[] })
     }
     s.bound_tables=job.bound_tables.clone()
@@ -141,7 +147,7 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
         respond(mut p,202,"{}")
         return
     }
-    if args.field("revision")?.as_i64()?!=s.revision || (std.text.parse_i64(load_document("${s.save_path}/.adria-revision") ?? "") ?? s.revision)>s.revision {
+    if args.field("revision")?.as_i64()?!=s.persistence.revision || (std.text.parse_i64(load_document("${s.persistence.save_path}/.adria-revision") ?? "") ?? s.persistence.revision)>s.persistence.revision {
         respond(mut p,409,"{\"error\":\"Workspace changed. Review the latest revision before retrying.\"}")
         return
     }
@@ -154,7 +160,7 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
         return
     }
     if path=="/api/v1/session/undo" {
-        if s.ai.undo_revision!=s.revision { fail kit.InvalidBoard { message:"No matching checkpoint." } }
+        if s.ai.undo_revision!=s.persistence.revision { fail kit.InvalidBoard { message:"No matching checkpoint." } }
         undo_turn(mut s)
         s.palette=false
         server.serial+=1
@@ -191,7 +197,7 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
     if path=="/api/v1/layout" {
         keys(args,["revision","widgets"])?
         let widgets=args.field("widgets")?
-        let job=State { board:s.board.clone(),save_path:s.save_path.clone(),revision:s.revision,manifest:s.manifest.clone(),saved:s.saved.clone(),
+        let job=State { board:s.board.clone(),persistence:action_persistence(s.persistence),
             bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),schedule:s.schedule.clone() }
         let ids:Vec<str>=[]
         while widgets.next_elem()? is .Some(item) {
@@ -249,7 +255,7 @@ priv fn route(mut p:Peer,req:http.WireRequest,rx:[u8],mut server:Service,mut s:S
     } else if req.head.method is .Get {
         if path=="/api/v1/workspace" { respond(mut p,200,snapshot(s)) }
         else if path=="/api/v1/status" {
-            respond(mut p,200,"{\"revision\":${s.revision},\"serial\":${server.serial},\"notice\":${std.json.encode(server.message)}}")
+            respond(mut p,200,"{\"revision\":${s.persistence.revision},\"serial\":${server.serial},\"notice\":${std.json.encode(server.message)}}")
         }
         else if path=="/api/v1/events" {
             p.events=true
@@ -397,7 +403,7 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
             sockets.push(move fd)
             peers.push(Peer { deadline:now+5_000_000_000 })
         }
-        let revision=s.revision
+        let revision=s.persistence.revision
         if s.ai.reset {
             s.ai.reset=false
             let old=std.mem.replace(mut generation,.None)
@@ -438,7 +444,7 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
             let _=refresh_author(mut server.feed,mut s,now)
             background=start_background(s,now)
         }
-        if revision!=s.revision || !s.data_notice.is_empty() {
+        if revision!=s.persistence.revision || !s.data_notice.is_empty() {
             server.serial+=1
             server.message=std.mem.replace(mut s.data_notice,"")
         }

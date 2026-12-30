@@ -28,7 +28,7 @@ priv struct Diagnostics {
 
 priv fn record_event(mut s:State,event:str) {
     if s.diagnostics.events.len()>=100 { let _=s.diagnostics.events.remove(0) ?? "" }
-    s.diagnostics.events.push("+${s.diagnostics.elapsed}ms r${s.revision} $event")
+    s.diagnostics.events.push("+${s.diagnostics.elapsed}ms r${s.persistence.revision} $event")
 }
 
 priv fn diagnostic_text(d:Diagnostic) -> str {
@@ -131,10 +131,10 @@ priv fn diagnostic_agent(ai:Assistant) -> str {
 
 priv fn diagnostic_report(s:State) -> str {
     let os=if std.os.macos() { "macOS" } else if std.os.windows() { "Windows" } else { "Linux" }
-    let mode=if s.showcase { "showcase" } else if s.connected { "connected" } else if s.save_path.is_empty() { "preview" } else { "workspace" }
+    let mode=if s.showcase { "showcase" } else if s.connected { "connected" } else if s.persistence.save_path.is_empty() { "preview" } else { "workspace" }
     let selected=if s.selected is .Some(i) { s.board.widgets[i].id.clone() } else { "canvas" }
     let lines=std.text.join(s.diagnostics.events,"\n")
     let agent=diagnostic_agent(s.ai)
     let model=if s.ai.model.is_empty() { "default" } else { "selected" }
-    "Adria diagnostics v1 · $os · $mode\nRevision ${s.revision} · ${s.board.widgets.len()} widgets · $selected\nAgent: $agent · Model: $model · Read only: ${s.ai.readonly}\nRecent events (elapsed time, revision):\n$lines"
+    "Adria diagnostics v1 · $os · $mode\nRevision ${s.persistence.revision} · ${s.board.widgets.len()} widgets · $selected\nAgent: $agent · Model: $model · Read only: ${s.ai.readonly}\nRecent events (elapsed time, revision):\n$lines"
 }

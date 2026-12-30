@@ -23,11 +23,11 @@ priv fn refresh_table(mut s:State) -> bool needs { std.sys.Fs } {
 // Read a single page. Never expose arbitrary SQL, internal metadata or other apps.
 priv fn read_table(s:State,w:kit.Widget,move view:TableView) -> TableView needs { std.sys.Fs }
     fails { bsqlite.Error,kit.InvalidBoard,std.json.Bad,std.Malformed } {
-    let db = if s.revision > 0 { bsqlite.Database.open("${s.save_path}/state.sqlite")? }
+    let db = if s.persistence.revision > 0 { bsqlite.Database.open("${s.persistence.save_path}/state.sqlite")? }
         else { bsqlite.Database.open_memory_rw()? }
     defer bsqlite.Database.close(move db)
     let _ = db.exec("BEGIN")?
-    if s.revision == 0 {
+    if s.persistence.revision == 0 {
         db_catalog(mut db)?
         let changed = false
         for item in s.pending_db {

@@ -101,19 +101,19 @@ priv fn read_live(path:str,mut revision:i64) -> Map<str,str> needs { std.sys.Fs 
 
 priv fn read_workspace(mut s:State) needs { std.sys.Fs }
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
-    let root = s.save_path.clone()
+    let root = s.persistence.save_path.clone()
     require_directory(root)?
     require_directory("$root/apps")?
     recover_workspace(root)?
-    s.manifest = workspace_file("$root/workspace.json")?
-    let bytes = std.bytes.of_str(s.manifest)
+    s.persistence.manifest = workspace_file("$root/workspace.json")?
+    let bytes = std.bytes.of_str(s.persistence.manifest)
     let docs = std.json.Cursor.new(bytes.view_of())
     let .Some(doc) = docs.next_doc()? else { fail kit.InvalidBoard {} }
     keys(doc,["title","widgets"])?
     let title = doc.field("title")?.as_str()?
     if title.trim().is_empty() || title.len() > 64 { fail kit.InvalidBoard {} }
     let board = Board { title:move title,widgets:[] }
-    let data = read_live("$root/state.sqlite",mut s.revision)?
+    let data = read_live("$root/state.sqlite",mut s.persistence.revision)?
     let items = doc.field("widgets")?
     while items.next_elem()? is .Some(item) {
         keys(item,["id","title","group","position","dimensions","wide","color","schema","drop","source","compact","preview","detail"])?
@@ -156,7 +156,7 @@ priv fn read_workspace(mut s:State) needs { std.sys.Fs }
     }
     if docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
     check_canvas(board_json(board))?
-    if std.sys.Fs.exists("$root/.adria-pending")? || s.manifest!=workspace_file("$root/workspace.json")? {
+    if std.sys.Fs.exists("$root/.adria-pending")? || s.persistence.manifest!=workspace_file("$root/workspace.json")? {
         fail kit.InvalidBoard { message:"Workspace changed during load. Retry." }
     }
     s.board = move board
@@ -165,35 +165,35 @@ priv fn read_workspace(mut s:State) needs { std.sys.Fs }
 priv fn persist_workspace(mut s:State,move snapshot:str,writer:str="") needs { std.sys.Fs }
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
     check_canvas(snapshot)?
-    let root = s.save_path.clone()
+    let root = s.persistence.save_path.clone()
     require_directory(root)?
     require_directory("$root/apps")?
     let layout = board_json(s.board,true)
-    let previous = if s.saved.is_empty() {
+    let previous = if s.persistence.saved.is_empty() {
         Board { title:"",widgets:[] }
-    } else { parse_board(s.saved,true)? }
-    let changed = s.manifest.is_empty() || layout != board_json(previous,true)
-    if changed && !s.manifest.is_empty() && workspace_file("$root/workspace.json")? != s.manifest {
+    } else { parse_board(s.persistence.saved,true)? }
+    let changed = s.persistence.manifest.is_empty() || layout != board_json(previous,true)
+    if changed && !s.persistence.manifest.is_empty() && workspace_file("$root/workspace.json")? != s.persistence.manifest {
         fail kit.InvalidBoard { message:"Workspace layout changed on disk." }
     }
     let path = "$root/state.sqlite"
-    if s.revision > 0 && !std.sys.Fs.exists(path)? { fail kit.InvalidBoard { message:"State database was moved. Reopen this workspace." } }
+    if s.persistence.revision > 0 && !std.sys.Fs.exists(path)? { fail kit.InvalidBoard { message:"State database was moved. Reopen this workspace." } }
     if std.sys.Fs.exists(path)? && std.sys.Fs.lstat(path)?.kind != .File { fail kit.InvalidBoard {} }
     let db = bsqlite.Database.open_rw(path)?
     defer bsqlite.Database.close(move db)
     let _ = db.exec("PRAGMA foreign_keys=ON; BEGIN IMMEDIATE")?
     let writes:Vec<Publication>=[]
     if std.sys.Fs.exists("$root/.adria-pending")? { fail kit.InvalidBoard { message:"Reopen the workspace to finish a pending save." } }
-    if s.revision == 0 {
+    if s.persistence.revision == 0 {
         let _ = db.exec("CREATE TABLE workspace(revision INTEGER NOT NULL); INSERT INTO workspace VALUES(1); CREATE TABLE app_state(id TEXT PRIMARY KEY, state TEXT NOT NULL)")?
     } else {
-        if database_revision(mut db)? != s.revision { fail kit.InvalidBoard { message:"Another window saved this workspace. Reopen it." } }
+        if database_revision(mut db)? != s.persistence.revision { fail kit.InvalidBoard { message:"Another window saved this workspace. Reopen it." } }
         let _ = db.exec("UPDATE workspace SET revision = revision + 1")?
     }
     db_catalog(mut db)?
     if !writer.is_empty() {
         let _=db.exec("CREATE TABLE IF NOT EXISTS adria_turn(revision INTEGER PRIMARY KEY,writer TEXT NOT NULL)")?
-        let _=db.exec_params("INSERT INTO adria_turn VALUES(${s.revision+1},?)",[db_text(writer)])?
+        let _=db.exec_params("INSERT INTO adria_turn VALUES(${s.persistence.revision+1},?)",[db_text(writer)])?
     }
     for item in s.pending_db {
         let changed_db = false
@@ -209,7 +209,7 @@ priv fn persist_workspace(mut s:State,move snapshot:str,writer:str="") needs { s
             let before = previous.widgets[j]
             code_changed = before.program != w.program
             defaults_changed = before.initial_state != w.initial_state
-            if s.revision > 0 && !code_changed && !defaults_changed && live == kit.state_json(before.state) { continue }
+            if s.persistence.revision > 0 && !code_changed && !defaults_changed && live == kit.state_json(before.state) { continue }
             if code_changed || defaults_changed {
                 require_directory(dir)?
                 if !before.program.is_empty() {
@@ -263,10 +263,10 @@ priv fn persist_workspace(mut s:State,move snapshot:str,writer:str="") needs { s
             let _ = db.exec_params("DELETE FROM app_state WHERE id=?",params.view_of())?
         }
     }
-    if changed { writes.push(Publication { app:"",name:"workspace.json",before:s.manifest.clone(),after:layout.clone() }) }
+    if changed { writes.push(Publication { app:"",name:"workspace.json",before:s.persistence.manifest.clone(),after:layout.clone() }) }
     let publishing=!writes.is_empty()
     if publishing {
-        let intent=std.json.encode(SaveIntent { revision:s.revision+1,files:move writes })
+        let intent=std.json.encode(SaveIntent { revision:s.persistence.revision+1,files:move writes })
         if intent.len()>8*MAX_JSON { fail kit.InvalidBoard { message:"Save exceeds recovery limit." } }
         write_document("$root/.adria-pending",intent)?
     }
@@ -277,15 +277,15 @@ priv fn persist_workspace(mut s:State,move snapshot:str,writer:str="") needs { s
         let _=db.exec("COMMIT")?
     }
     s.pending_db.clear()
-    s.revision += 1
+    s.persistence.revision += 1
     if changed {
-        s.manifest = move layout
+        s.persistence.manifest = move layout
     }
-    s.saved = move snapshot
+    s.persistence.saved = move snapshot
 }
 
-priv fn publish_revision(s:State) needs { std.sys.Fs,std.sys.Stdio } {
-    write_document("${s.save_path}/.adria-revision","${s.revision}") catch {
+priv fn publish_revision(saved:Persistence) needs { std.sys.Fs,std.sys.Stdio } {
+    write_document("${saved.save_path}/.adria-revision","${saved.revision}") catch {
         std.sys.IoError { .. } => std.sys.Stdio.eprintln("Saved, but could not signal other workspace clients.")
     }
 }
@@ -293,17 +293,17 @@ priv fn publish_revision(s:State) needs { std.sys.Fs,std.sys.Stdio } {
 priv fn save_workspace(mut s:State) -> bool needs { std.sys.Fs,std.sys.Stdio } {
     if s.toolkit || s.held.is_some() || s.busy { return false }
     let snapshot = board_json(s.board)
-    if snapshot == s.saved && s.pending_db.is_empty() { return false }
+    if snapshot == s.persistence.saved && s.pending_db.is_empty() { return false }
     persist_workspace(mut s,move snapshot) catch {
         kit.InvalidBoard { message } => { s.source = if message.is_empty() { "Invalid workspace" } else { message }; s.feedback = s.source.clone(); return true }
         _ => {
-            std.sys.Stdio.eprintln("Cannot save ${s.save_path}. Check file permissions and SQLite locks.")
+            std.sys.Stdio.eprintln("Cannot save ${s.persistence.save_path}. Check file permissions and SQLite locks.")
             s.source = "Workspace save failed"
             s.feedback = s.source.clone()
             return true
         }
     }
-    publish_revision(s)
+    publish_revision(s.persistence)
     s.source = "Saved"
     true
 }
@@ -312,23 +312,23 @@ priv fn save_workspace(mut s:State) -> bool needs { std.sys.Fs,std.sys.Stdio } {
 // never a path or serialized command supplied by another process.
 priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
     needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
-    if s.save_path.is_empty() || s.toolkit || now<feed.workspace_next { return false }
+    if s.persistence.save_path.is_empty() || s.toolkit || now<feed.workspace_next { return false }
     feed.workspace_next=now+200_000_000
     if (s.busy && s.stage is .Script) || s.held.is_some() || (s.flight.is_some() && s.progress!=1.0) || s.mcp.open || s.palette ||
         s.pending_action.is_some() || s.overlay.is_some() || !s.popovers.is_empty() ||
         s.editing.draft.is_some() || !s.pending_db.is_empty() || s.document.is_some() { return false }
-    let marker = "${s.save_path}/.adria-revision"
+    let marker = "${s.persistence.save_path}/.adria-revision"
     let stat=std.sys.Fs.lstat(marker) ?? return false
     if stat.kind!=.File || stat.len>24 || stat.modified.ns==feed.workspace_seen { return false }
     let revision=std.text.parse_i64(load_document(marker) ?? return false) ?? return false
-    if revision<=s.revision { feed.workspace_seen=stat.modified.ns; return false }
+    if revision<=s.persistence.revision { feed.workspace_seen=stat.modified.ns; return false }
     // A failed local save must leave edits visible for recovery.
-    if board_json(s.board)!=s.saved { return false }
-    let next=State { board:Board { title:"",widgets:[] },save_path:s.save_path.clone(),
+    if board_json(s.board)!=s.persistence.saved { return false }
+    let next=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:s.persistence.save_path.clone() },
         executable:s.executable.clone(),scripts:true,mcp:s.mcp.clone(),tool_config:s.tool_config.clone(),connected:s.connected,
         execution:Execution { tool_wait:s.execution.tool_wait } }
     read_workspace(mut next) ?? return false
-    if next.revision!=revision { return false }
+    if next.persistence.revision!=revision { return false }
     let reuse:Vec<str>=[]
     for w in mut next.board.widgets {
         let i = find_widget(s.board,w.id) ?? continue
@@ -362,12 +362,12 @@ priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
         s.code=source_code(s.board.widgets[i],if part=="Tools" { "Script" } else { part.clone() })
     }
     if !s.camera.manual { fit(mut s) }
-    s.revision=next.revision
-    s.manifest=next.manifest.clone()
+    s.persistence.revision=next.persistence.revision
+    s.persistence.manifest=next.persistence.manifest.clone()
     s.schedule=next.schedule.clone()
     s.read_plan=next.read_plan.clone()
     s.bound_tables=next.bound_tables.clone()
-    s.saved=board_json(s.board)
+    s.persistence.saved=board_json(s.board)
     feed.workspace_seen=stat.modified.ns
     true
 }
@@ -388,7 +388,7 @@ priv fn open_workspace(args:Vec<str>,mut s:State,mut tools:Option<std.sys.IoChil
     let importing = mode == "--import-workspace"
     let emit = mode == "--compile-workspace"
     if root.is_empty() || (importing && args.len() != 3) || ((!init || examples) && !importing && args.len() != 2) { return .Some(2) }
-    s.save_path = root.clone()
+    s.persistence.save_path = root.clone()
     s.external = true
     s.scripts = true
     let exists = std.sys.Fs.exists(root) catch { std.sys.IoError { .. } => return .Some(2) }
@@ -406,17 +406,17 @@ priv fn open_workspace(args:Vec<str>,mut s:State,mut tools:Option<std.sys.IoChil
             enable_learn_example(mut s,source)
         }
         if mount_with_tools(mut s,[],mut tools) is .Some(status) { return .Some(status) }
-        s.saved = board_json(s.board)
-        if s.revision > 0 && !s.pending_db.is_empty() {
-            let snapshot = s.saved.clone()
+        s.persistence.saved = board_json(s.board)
+        if s.persistence.revision > 0 && !s.pending_db.is_empty() {
+            let snapshot = s.persistence.saved.clone()
             persist_workspace(mut s,move snapshot) catch { _ => { std.sys.Stdio.eprintln("Cannot migrate $root/state.sqlite."); return .Some(2) } }
         }
         if emit {
             std.sys.Stdio.write_out("${board_json(s.board)}\n") catch { std.sys.IoError { .. } => return .Some(1) }
             return .Some(0)
         }
-        if s.revision == 0 {
-            let snapshot = s.saved.clone()
+        if s.persistence.revision == 0 {
+            let snapshot = s.persistence.saved.clone()
             persist_workspace(mut s,move snapshot) catch { _ => { std.sys.Stdio.eprintln("Cannot initialize $root/state.sqlite."); return .Some(2) } }
         }
     } else {

@@ -47,7 +47,7 @@ priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
                 if !s.job_status.is_empty() { mcp_label(t,mut v,"job-status",s.job_status) }
                 if s.connected { kit.toolbar_button(mut v,"pair","Copy pairing link",false,.Mcp("pair",""),t) }
                 mcp_label(t,mut v,"alert-info","Desktop alerts can show app messages on your lock screen.")
-                mcp_label(t,mut v,"scope",if s.save_path.is_empty() { "Connections for this canvas" } else { "Connections for ${s.save_path}" })
+                mcp_label(t,mut v,"scope",if s.persistence.save_path.is_empty() { "Connections for this canvas" } else { "Connections for ${s.persistence.save_path}" })
                 v.scroll("list",ui.Box { h:.Fill,gap:10.0 }) { mut v =>
                     if !s.job_log.is_empty() {
                         v.text("recent","Recent background checks",kit.font(mut v,14.0,t.text,true))

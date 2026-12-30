@@ -3,7 +3,7 @@ namespace adria
 test "local camera bookmarks and movement locks survive reopening without editing apps" {
     provide { std.sys.Host } {
         std.test.with_temp_dir("adria-views",{ dir =>
-            let s=State { board:demo_board(),save_path:dir.clone() }
+            let s=State { board:demo_board(),persistence:Persistence { save_path:dir.clone() } }
             let feed=Feed {}
             let before=board_json(s.board)
             s.camera.pan.x=88.0
@@ -30,7 +30,7 @@ test "desktop backup panel compares and restores a separate workspace" {
             let root="$dir/Team"
             let s=State { board:Board { title:"",widgets:[] } }
             assert workspace_command(["--init-workspace",root.clone()],mut s)==.Some(0)
-            s.saved=board_json(s.board)
+            s.persistence.saved=board_json(s.board)
             let _=on(mut s,.Backup("list",""),ui.Cmds.new<Msg>())
             process_backup(mut s)
             assert s.backups.entries.is_empty() && s.ai.picker=="backups"
@@ -47,7 +47,7 @@ test "desktop backup panel compares and restores a separate workspace" {
             let _=on(mut s,.Backup("restore",""),ui.Cmds.new<Msg>())
             process_backup(mut s)
             assert s.backups.restored.starts_with("$root-restored-")
-            let copy=State { board:Board { title:"",widgets:[] },save_path:s.backups.restored.clone() }
+            let copy=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:s.backups.restored.clone() } }
             read_workspace(mut copy)?
             assert copy.board.title=="Adria" && s.board.title=="Later"
             let _=on(mut s,.Back,ui.Cmds.new<Msg>())
@@ -72,15 +72,15 @@ test "undo restores two changes from one writer and rejects mixed revisions" {
                 let snapshot=board_json(s.board)
                 persist_workspace(mut s,move snapshot,"test")?
             }
-            s.ai.undo_revision=s.revision
+            s.ai.undo_revision=s.persistence.revision
             assert turn_changes(s,s.ai.backup)?.contains("Two")
             restore_turn(mut s)?
-            assert s.board.title=="Adria" && s.revision==4
+            assert s.board.title=="Adria" && s.persistence.revision==4
             s.ai.backup=checkpoint(s)?
             s.board.title="Other"
             let snapshot=board_json(s.board)
             persist_workspace(mut s,move snapshot,"other")?
-            s.ai.undo_revision=s.revision
+            s.ai.undo_revision=s.persistence.revision
             undo_turn(mut s)
             assert s.ai.status.contains("Another writer") && s.notice.is_empty() && s.board.title=="Other"
         })?
@@ -95,7 +95,7 @@ test "backups restore separately and interrupted publication follows the committ
             assert workspace_command(["--init-workspace",root.clone()],mut s)==.Some(0)
             let backup=checkpoint(s)?
             copy_workspace(backup,"$dir/restored",1)?
-            let file=Publication { app:"",name:"workspace.json",before:s.manifest.clone(),after:"{\"title\":\"After\",\"widgets\":[]}" }
+            let file=Publication { app:"",name:"workspace.json",before:s.persistence.manifest.clone(),after:"{\"title\":\"After\",\"widgets\":[]}" }
             let journal="$root/.adria-pending"
             write_document(journal,std.json.encode(SaveIntent { revision:2,files:[file.clone()] }))?
             read_workspace(mut s)?
@@ -103,7 +103,7 @@ test "backups restore separately and interrupted publication follows the committ
             write_document(journal,std.json.encode(SaveIntent { revision:1,files:[file.clone()] }))?
             read_workspace(mut s)?
             assert s.board.title=="After" && !std.sys.Fs.exists(journal)?
-            let original=State { board:Board { title:"",widgets:[] },save_path:"$dir/restored" }
+            let original=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:"$dir/restored" } }
             read_workspace(mut original)?
             assert original.board.title=="Adria"
         })?
@@ -257,14 +257,14 @@ test "workspace queries commit with UI state and discard writes on render errors
         assert s.feedback.is_empty() && save_workspace(mut s) && s.source == "Saved"
         database_action(mut s,"onClick:fail")
         assert s.feedback.contains("stop") && s.pending_db.is_empty()
-        let opened = State { board:s.board.clone(),save_path:root.clone(),scripts:true }
+        let opened = State { board:s.board.clone(),persistence:Persistence { save_path:root.clone() },scripts:true }
         read_workspace(mut opened)?
         assert mount_workspace(mut opened).is_none()
         assert opened.board.widgets[0].sources[2].contains("1:7")
         assert kit.number(opened.board.widgets[0].state,"saved") == 1
         let view = read_table(opened,opened.board.widgets[0],TableView {})?
         assert view.count == 1 && view.rows[1].contains("O'Brien") && view.rows[1].contains("7")
-        opened.saved = board_json(opened.board)
+        opened.persistence.saved = board_json(opened.board)
         database_action(mut opened,"onClick:remove")
         assert opened.feedback.is_empty() && save_workspace(mut opened) && opened.source == "Saved"
         assert opened.board.widgets[0].sources[2].contains("0:0")
@@ -287,14 +287,14 @@ test "agent pages keep defaults in source, live state in SQLite and detect confl
         assert workspace_file(page)?.trim() == page_source(code,"{\"goal\":40}")
         assert !std.sys.Fs.exists("$root/apps/savings/index.state.json")?
         assert !workspace_file("$root/workspace.json")?.contains("goal")
-        let stale = State { board:s.board.clone(),save_path:root.clone() }
+        let stale = State { board:s.board.clone(),persistence:Persistence { save_path:root.clone() } }
         read_workspace(mut stale)?
-        stale.saved = board_json(stale.board)
+        stale.persistence.saved = board_json(stale.board)
         s.board = updated(s.board,"{\"update\":\"savings\",\"state\":{\"goal\":71}}")?
         assert save_workspace(mut s) && s.source == "Saved"
         stale.board = updated(stale.board,"{\"update\":\"savings\",\"state\":{\"goal\":10}}")?
         assert save_workspace(mut stale) && stale.source.contains("Another window")
-        let opened = State { board:s.board.clone(),save_path:root.clone() }
+        let opened = State { board:s.board.clone(),persistence:Persistence { save_path:root.clone() } }
         read_workspace(mut opened)?
         assert kit.number(opened.board.widgets[0].state,"goal") == 71
         assert kit.number(page_state(opened.board.widgets[0].initial_state)?,"goal") == 40

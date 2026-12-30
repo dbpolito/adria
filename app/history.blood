@@ -1,7 +1,7 @@
 namespace adria
 
 priv fn load_views(mut s:State) needs { std.sys.Fs } {
-    let path="${s.save_path}/.adria-views.json"
+    let path="${s.persistence.save_path}/.adria-views.json"
     if !(std.sys.Fs.exists(path) ?? false) { return }
     let data=workspace_file(path) ?? return
     let views=std.json.decode<CanvasViews>(data) ?? return
@@ -15,7 +15,7 @@ priv fn load_views(mut s:State) needs { std.sys.Fs } {
 
 priv fn duplicate_selected(s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock }
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
-    if !s.pending_db.is_empty() || board_json(s.board)!=s.saved { fail kit.InvalidBoard { message:"Save pending edits first." } }
+    if !s.pending_db.is_empty() || board_json(s.board)!=s.persistence.saved { fail kit.InvalidBoard { message:"Save pending edits first." } }
     let i=find_widget(s.board,s.view_source) ?? fail kit.InvalidBoard {}
     let w=s.board.widgets[i]
     if !named_page_program(w.program) { fail kit.InvalidBoard { message:"Select a JavaScript app to duplicate." } }
@@ -24,10 +24,10 @@ priv fn duplicate_selected(s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Pro
     let name=for j in 1..MAX_WIDGETS+2 {
         let candidate=if j==1 { "${base}Copy" } else { "${base}Copy$j" }
         let id=std.text.lower(candidate)
-        if find_widget(s.board,id).is_none() && !std.sys.Fs.exists("${s.save_path}/apps/$id")? { break candidate.clone() }
+        if find_widget(s.board,id).is_none() && !std.sys.Fs.exists("${s.persistence.save_path}/apps/$id")? { break candidate.clone() }
     } else { fail kit.InvalidBoard { message:"No available copy name." } }
-    let host=AuthorHost { root:s.save_path.clone(),exe:s.executable.clone(),config:s.tool_config.clone(),readonly:false }
-    let args=std.bytes.of_str("{\"revision\":${s.revision},\"id\":${std.json.encode(w.id)},\"name\":${std.json.encode(name)}}")
+    let host=AuthorHost { root:s.persistence.save_path.clone(),exe:s.executable.clone(),config:s.tool_config.clone(),readonly:false }
+    let args=std.bytes.of_str("{\"revision\":${s.persistence.revision},\"id\":${std.json.encode(w.id)},\"name\":${std.json.encode(name)}}")
     for spec in std.json.decode<Vec<AuthorTool>>(worker.author_tools())? {
         if spec.name=="duplicate_app" {
             let _=author_call(mut host,spec,std.json.Cursor.new(args.view_of()))?
@@ -49,7 +49,7 @@ priv fn process_view(mut s:State,mut feed:Feed) needs { std.sys.Fs,std.sys.Stdio
         if refresh_author(mut feed,mut s,std.perf.now_ns()) { fit(mut s) }
         return
     }
-    let path="${s.save_path}/.adria-views.json"
+    let path="${s.persistence.save_path}/.adria-views.json"
     write_document(path,std.json.encode(s.views)) catch { std.sys.IoError { .. } => {
         s.notice="Could not save canvas preferences. Changes last until restart."
         return
@@ -107,32 +107,32 @@ priv fn copy_workspace(root:str,target:str,expected:i64)
     }
     let _=std.sys.Fs.copy_file(path,"$stage/state.sqlite")?
     write_document("$stage/workspace.json",layout)?
-    let next=State { board:Board { title:"",widgets:[] },save_path:stage.clone() }
+    let next=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:stage.clone() } }
     read_workspace(mut next)?
-    if next.revision!=database_revision(mut db)? { fail kit.InvalidBoard {} }
+    if next.persistence.revision!=database_revision(mut db)? { fail kit.InvalidBoard {} }
     std.sys.Fs.rename(stage,target)?
     complete=true
 }
 
 priv fn checkpoint(s:State) -> str needs { std.sys.Fs }
     fails { std.sys.IoError,kit.InvalidBoard,bsqlite.Error,std.json.Bad,std.Malformed } {
-    let history="${s.save_path}/.adria-history"
+    let history="${s.persistence.save_path}/.adria-history"
     if !std.sys.Fs.exists(history)? { std.sys.Fs.create_dir_mode(history,448u32)? }
     require_directory(history)?
     let (pid,nonce)=std.sys.Fs.temp_seed("turn")
-    let path="$history/r${s.revision}-$pid-$nonce"
-    copy_workspace(s.save_path,path,s.revision)?
+    let path="$history/r${s.persistence.revision}-$pid-$nonce"
+    copy_workspace(s.persistence.save_path,path,s.persistence.revision)?
     move path
 }
 
 priv fn backup_request(mut s:State,op:str) needs { std.sys.Fs }
     fails { std.sys.IoError,kit.InvalidBoard,bsqlite.Error,std.json.Bad,std.Malformed } {
-    let history="${s.save_path}/.adria-history"
-    require_directory(s.save_path)?
+    let history="${s.persistence.save_path}/.adria-history"
+    require_directory(s.persistence.save_path)?
     if op=="create" {
-        if !s.pending_db.is_empty() || board_json(s.board)!=s.saved { fail kit.InvalidBoard { message:"Save pending edits before creating a checkpoint." } }
+        if !s.pending_db.is_empty() || board_json(s.board)!=s.persistence.saved { fail kit.InvalidBoard { message:"Save pending edits before creating a checkpoint." } }
         let _=checkpoint(s)?
-        s.backups.status="Saved revision ${s.revision}."
+        s.backups.status="Saved revision ${s.persistence.revision}."
     }
     if op=="list" || op=="create" {
         s.backups.entries.clear()
@@ -158,7 +158,7 @@ priv fn backup_request(mut s:State,op:str) needs { std.sys.Fs }
         s.backups.diff=turn_changes(s,path)?
     } else if op=="restore" && !s.backups.diff.is_empty() && s.backups.restored.is_empty() {
         let (pid,nonce)=std.sys.Fs.temp_seed("restore")
-        let target="${std.sys.Fs.resolve(s.save_path)?}-restored-$pid-$nonce"
+        let target="${std.sys.Fs.resolve(s.persistence.save_path)?}-restored-$pid-$nonce"
         copy_workspace(path,target,0)?
         s.backups.restored=move target
         s.backups.status="Restored a separate copy. Open it with adria --workspace and the path below."
@@ -167,7 +167,7 @@ priv fn backup_request(mut s:State,op:str) needs { std.sys.Fs }
 
 priv fn process_backup(mut s:State) needs { std.sys.Fs,std.sys.Stdio } {
     let op=std.mem.replace(mut s.backups.request,"")
-    if s.ai.picker!="backups" || s.connected || s.toolkit || s.showcase || s.busy || s.save_path.is_empty() { return }
+    if s.ai.picker!="backups" || s.connected || s.toolkit || s.showcase || s.busy || s.persistence.save_path.is_empty() { return }
     s.backups.status=""
     if op=="compare" { s.backups.diff="" }
     backup_request(mut s,op) catch {
@@ -201,10 +201,10 @@ priv fn diff_source(mut out:str,path:str,old:str,next:str) {
 
 priv fn turn_changes(s:State,path:str) -> str needs { std.sys.Fs }
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
-    let old=State { board:Board { title:"",widgets:[] },save_path:path.clone() }
+    let old=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:path.clone() } }
     read_workspace(mut old)?
-    let out="Revision ${old.revision} → ${s.revision}\n"
-    diff_source(mut out,"workspace.json",std.json.format_pretty(old.manifest)?,std.json.format_pretty(s.manifest)?)
+    let out="Revision ${old.persistence.revision} → ${s.persistence.revision}\n"
+    diff_source(mut out,"workspace.json",std.json.format_pretty(old.persistence.manifest)?,std.json.format_pretty(s.persistence.manifest)?)
     for w in old.board.widgets {
         if find_widget(s.board,w.id).is_none() { out.push("- ${w.id}\n") }
     }
@@ -237,24 +237,24 @@ priv fn turn_changes(s:State,path:str) -> str needs { std.sys.Fs }
 // Windows enforces byte-range locks even between handles in one process.
 priv fn verify_writer(s:State,previous:i64) needs { std.sys.Fs }
     fails { bsqlite.Error,kit.InvalidBoard } {
-    let db=bsqlite.Database.open("${s.save_path}/state.sqlite")?
+    let db=bsqlite.Database.open("${s.persistence.save_path}/state.sqlite")?
     defer bsqlite.Database.close(move db)
-    let count=db.query_params("SELECT count(*) FROM adria_turn WHERE writer=? AND revision>$previous AND revision<=${s.revision}",[db_text(s.ai.writer)])?
+    let count=db.query_params("SELECT count(*) FROM adria_turn WHERE writer=? AND revision>$previous AND revision<=${s.persistence.revision}",[db_text(s.ai.writer)])?
     let .Some(.Int(written))=count.cell(0,0) else { fail kit.InvalidBoard {} }
-    if previous>=s.revision || written!=s.revision-previous {
+    if previous>=s.persistence.revision || written!=s.persistence.revision-previous {
         fail kit.InvalidBoard { message:"Another writer edited this turn. Restore the checkpoint as a separate copy." }
     }
 }
 
 priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock }
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
-    if s.ai.undo_revision!=s.revision || s.ai.writer.is_empty() || s.saved!=board_json(s.board) || !s.pending_db.is_empty() {
+    if s.ai.undo_revision!=s.persistence.revision || s.ai.writer.is_empty() || s.persistence.saved!=board_json(s.board) || !s.pending_db.is_empty() {
         fail kit.InvalidBoard { message:"The workspace changed. Restore the checkpoint as a separate copy." }
     }
-    let old=State { board:Board { title:"",widgets:[] },save_path:s.ai.backup.clone(),scripts:true,
+    let old=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:s.ai.backup.clone() },scripts:true,
         executable:s.executable.clone(),mcp:s.mcp.clone(),tool_config:s.tool_config.clone() }
     read_workspace(mut old)?
-    verify_writer(s,old.revision)?
+    verify_writer(s,old.persistence.revision)?
     // Keep applied migrations and their rows. A full database restore always
     // creates a separate directory and requires an explicit CLI action.
     for w in mut old.board.widgets {
@@ -271,18 +271,18 @@ priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Proce
         }
         if !prior.names.is_empty() { w.program=assemble_pages(prior.entry,prior.names,prior.pages,prior.automatic)? }
     }
-    old.save_path=s.save_path.clone()
-    old.revision=s.revision
-    old.manifest=s.manifest.clone()
-    old.saved=s.saved.clone()
+    old.persistence.save_path=s.persistence.save_path.clone()
+    old.persistence.revision=s.persistence.revision
+    old.persistence.manifest=s.persistence.manifest.clone()
+    old.persistence.saved=s.persistence.saved.clone()
     if mount_workspace(mut old).is_some() || !old.pending_db.is_empty() { fail kit.InvalidBoard { message:"Checkpoint needs a separate restore." } }
     let _=checkpoint(s)?
     let snapshot=board_json(old.board)
     persist_workspace(mut old,move snapshot)?
     install(mut s,std.mem.replace(mut old.board,Board { title:"",widgets:[] }),"Undone")
-    s.saved=old.saved.clone()
-    s.manifest=old.manifest.clone()
-    s.revision=old.revision
+    s.persistence.saved=old.persistence.saved.clone()
+    s.persistence.manifest=old.persistence.manifest.clone()
+    s.persistence.revision=old.persistence.revision
     s.schedule=old.schedule.clone()
     s.bound_tables=old.bound_tables.clone()
     s.read_plan=old.read_plan.clone()
@@ -292,7 +292,7 @@ priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Proce
     s.session=""
     s.ai.models.clear()
     s.ai.model=""
-    write_document("${s.save_path}/.adria-revision","${s.revision}")?
+    write_document("${s.persistence.save_path}/.adria-revision","${s.persistence.revision}")?
 }
 
 priv fn undo_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
@@ -340,7 +340,7 @@ priv fn export_bundle(move board:Board,source:str,target:str) needs { std.sys.Fs
         let count=0u64
         copy_tree("$source/assets","$stage/assets",0,mut count)?
     }
-    let fresh=State { board:move board,save_path:stage.clone() }
+    let fresh=State { board:move board,persistence:Persistence { save_path:stage.clone() } }
     let snapshot=board_json(fresh.board)
     persist_workspace(mut fresh,move snapshot)?
     std.sys.Fs.rename(stage,target)?
@@ -365,13 +365,13 @@ priv fn archive_command(args:Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Stdio } 
             if args[0]=="--checkpoint" { copy_workspace(args[1],path,0)? }
             else {
                 require_directory(path)?
-                let s=State { board:Board { title:"",widgets:[] },save_path:args[1].clone() }
+                let s=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:args[1].clone() } }
                 read_workspace(mut s)?
                 std.sys.Stdio.write_out(turn_changes(s,path)?)?
             }
         }
         else if args[0]=="--export-template" || args[0]=="--export-bundle" {
-            let s=State { board:Board { title:"",widgets:[] },save_path:args[1].clone() }
+            let s=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:args[1].clone() } }
             read_workspace(mut s)?
             for w in mut s.board.widgets {
                 if !named_page_program(w.program) { fail kit.InvalidBoard { message:"Templates support JavaScript pages only. Use a private backup for declarative widgets." } }

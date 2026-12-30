@@ -1,7 +1,7 @@
 namespace adria
 
 test "Genesis owns scrolling while composing and streaming, then releases the canvas when hidden" {
-    let s=State { board:demo_board(),save_path:"Test.workspace",palette:true,prompt:"Explain" }
+    let s=State { board:demo_board(),persistence:Persistence { save_path:"Test.workspace" },palette:true,prompt:"Explain" }
     let pan=ui.engine.HostEvent { kind:ui.engine.EV_SCROLL,mods:ui.engine.WHEEL_PRECISE,a:160,b:320,t_ns:0 }
     let wheel=ui.engine.HostEvent { kind:ui.engine.EV_SCROLL,mods:0,a:0,b:160,t_ns:0 }
     let zoom=s.camera.zoom
@@ -17,7 +17,7 @@ test "Genesis owns scrolling while composing and streaming, then releases the ca
 }
 
 test "Genesis ignores blank drafts and accepts pasted messages above 16 KiB" {
-    let s=State { board:demo_board(),save_path:"Test.workspace",prompt:"   " }
+    let s=State { board:demo_board(),persistence:Persistence { save_path:"Test.workspace" },prompt:"   " }
     let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
     assert !s.busy && s.ai.messages.is_empty() && s.ai.hint.is_empty()
     s.prompt=std.text.join(Vec.filled<str>(1024,"Long pasted example"),"\n")
@@ -147,7 +147,7 @@ test "Genesis uses the Kit search popover for long ACP catalogs and keeps the dr
 test "diagnostics copy only the reviewed snapshot and accept prefixed UUID card keys" {
     let s=State { board:updated(toolkit_board(),"""
         {"update":"orders","detail":{"card":[{"text":"Private title"}],"key":"issue-12345678-1234-1234-1234-123456789abc"}}
-        """)?,palette:true,prompt:"Private prompt",revision:7,request:"mount" }
+        """)?,palette:true,prompt:"Private prompt",persistence:Persistence { revision:7 },request:"mount" }
     for _ in 0..105 { record_event(mut s,"ACP turn started") }
     s.feedback="Script: private issue"
     report_script(mut s,"orders",false)
@@ -163,7 +163,7 @@ test "diagnostics copy only the reviewed snapshot and accept prefixed UUID card 
 }
 
 test "sidebar threads attach component context and reset when permissions change" {
-    let s=State { board:Board { title:"Demo",widgets:[] },save_path:"team",prompt:"Change color",palette:true }
+    let s=State { board:Board { title:"Demo",widgets:[] },persistence:Persistence { save_path:"team" },prompt:"Change color",palette:true }
     let _=on(mut s,.SelectElement("detail.column[1] (bars)"),ui.Cmds.new<Msg>())
     let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
     assert agent_prompt(s).contains("detail.column[1]") && s.ai.messages.len()==1
@@ -183,7 +183,7 @@ test "Generate negotiates ACP and consumes split events" {
     let config=opencode_permissions()?
     assert config.contains("adria_create_app") && config.contains("adria_validate_app")
     assert config.contains("\"effect\":\"deny\"") && !config.contains("delete_app")
-    let s=State { board:Board { title:"Demo",widgets:[] },save_path:"example",prompt:"Add a chart",palette:true }
+    let s=State { board:Board { title:"Demo",widgets:[] },persistence:Persistence { save_path:"example" },prompt:"Add a chart",palette:true }
     let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
     assert s.busy && !s.palette && agent_prompt(s).contains("Add a chart")
     let run=AgentRun { setup:"{}",prompt:agent_prompt(s),seq:1,method:"initialize" }
@@ -261,12 +261,12 @@ test "showcase accepts Genesis edits, keeps agent layout and restores the checkp
             let root="$dir/Showcase.workspace"
             let s=State { board:demo_board(),showcase:true,executable:worker_path() }
             assert workspace_command(["--workspace",root.clone()],mut s).is_none()
-            assert s.revision==1 && s.saved==board_json(s.board) && s.pending_db.is_empty()
+            assert s.persistence.revision==1 && s.persistence.saved==board_json(s.board) && s.pending_db.is_empty()
             assert s.board.widgets.len()==31 && s.board.widgets[0].group=="Sales"
             s.prompt="Move Customers"
             let _=on(mut s,.Generate,ui.Cmds.new<Msg>())
             assert s.busy && s.stage is .GenerateBoard
-            let run=AgentRun { revision:s.revision,writer:"fixture",backup:checkpoint(s)? }
+            let run=AgentRun { revision:s.persistence.revision,writer:"fixture",backup:checkpoint(s)? }
             let host=AuthorHost { exe:worker_path(),root:root.clone(),config:"@showcase",readonly:false,agent:true,showcase:true,writer:"fixture" }
             let edit=AuthorTool { name:"update_canvas",description:"",schema:"",fields:[],required:[],write:true,destructive:false }
             let data=std.bytes.of_str("""
@@ -281,10 +281,10 @@ test "showcase accepts Genesis edits, keeps agent layout and restores the checkp
             let feed=Feed {}
             agent_done(mut s,mut feed,mut run)
             assert s.notice.is_empty() && s.ai.messages[s.ai.messages.len()-1].text=="Saved revision 3"
-            assert s.revision==3 && s.board.widgets[0].x==123.0 && s.board.widgets[0].group.is_empty()
+            assert s.persistence.revision==3 && s.board.widgets[0].x==123.0 && s.board.widgets[0].group.is_empty()
             assert s.board.widgets[31].id=="notes" && s.camera.zoom>=0.28
             restore_turn(mut s)?
-            assert s.revision==4 && s.board.widgets[0].group=="Sales" && s.board.widgets.len()==31
+            assert s.persistence.revision==4 && s.board.widgets[0].group=="Sales" && s.board.widgets.len()==31
         })?
     }
 }
@@ -303,7 +303,7 @@ test "MCP revisions refresh an open canvas without changing selection or losing 
                 """)
             let _=author_call(mut host,add,std.json.Cursor.new(first.view_of()))?
             assert refresh_author(mut feed,mut s,1)
-            assert s.revision==2 && s.board.widgets[0].title=="Notes"
+            assert s.persistence.revision==2 && s.board.widgets[0].title=="Notes"
             s.selected=.Some(0)
             s.flight=.Some(0)
             s.progress=1.0
@@ -318,7 +318,7 @@ test "MCP revisions refresh an open canvas without changing selection or losing 
             s.board.widgets[0].title="Notes"
             assert refresh_author(mut feed,mut s,600_000_000)
             assert s.selected==.Some(0) && s.flight==s.selected && s.board.widgets[0].detail.text=="B"
-            assert s.saved==board_json(s.board)
+            assert s.persistence.saved==board_json(s.board)
             if std.sys.Fs.exists(worker_path())? {
                 let create=AuthorTool { name:"create_app",..add.clone() }
                 let app=std.bytes.of_str("""

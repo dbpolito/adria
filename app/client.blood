@@ -67,7 +67,7 @@ priv fn remote_board(mut s:State,data:std.json.Cursor,initial:bool) fails { std.
             open_card_dialog(mut s,move node)
         }
     }
-    s.revision=revision
+    s.persistence.revision=revision
     s.schedule.due=Map.new()
     if data.get_field("refresh")? is .Some(values) {
         let delays=values
@@ -77,7 +77,7 @@ priv fn remote_board(mut s:State,data:std.json.Cursor,initial:bool) fails { std.
             if ms<=86401000 { s.schedule.due.insert(f.key_str()?,now+ms*1_000_000) }
         }
     }
-    s.saved=board_json(s.board)
+    s.persistence.saved=board_json(s.board)
 }
 
 priv fn connect_remote(mut s:State,mut client:Remote,url:str) -> bool
@@ -116,11 +116,11 @@ priv fn remote_send(mut client:Remote,pipe:ToolPipe,path:str,body:str="") -> boo
 }
 
 priv fn remote_change(s:State) -> str fails { std.json.Bad,kit.InvalidBoard } {
-    let previous=parse_board(s.saved,true)?
+    let previous=parse_board(s.persistence.saved,true)?
     if !s.busy {
         let layout=std.json.Writer.new()
         layout.begin_object()
-        layout.field("revision",s.revision)
+        layout.field("revision",s.persistence.revision)
         layout.key("widgets")
         layout.begin_array()
         let changed=false
@@ -151,7 +151,7 @@ priv fn remote_change(s:State) -> str fails { std.json.Bad,kit.InvalidBoard } {
             std.json.encode(w.dimensions)==std.json.encode(old.dimensions) { continue }
         let output=std.json.Writer.new()
         output.begin_object()
-        output.field("revision",s.revision)
+        output.field("revision",s.persistence.revision)
         output.field_str("id",w.id)
         if action {
             output.field_str("action",s.request)
@@ -187,15 +187,15 @@ priv fn remote_result(mut s:State,mut client:Remote,path:str,reply:str) fails { 
     if path=="POST layout" || (path=="POST actions" && client.saving) {
         // A binding or layout save has no script result to install. Preserve
         // any input received since dispatch, including a new button action.
-        s.revision=data.field("revision")?.as_i64()?
-        s.saved=board_json(parse_board(raw(data.field("connected")?)?,true)?)
+        s.persistence.revision=data.field("revision")?.as_i64()?
+        s.persistence.saved=board_json(parse_board(raw(data.field("connected")?)?,true)?)
         client.saving=false
         client.dirty=true
     } else if path=="workspace" || path=="POST actions" {
         remote_board(mut s,data,false)?
         client.fetch=false
     } else if path=="status" {
-        if data.field("revision")?.as_i64()?>s.revision { client.fetch=true }
+        if data.field("revision")?.as_i64()?>s.persistence.revision { client.fetch=true }
         let serial=data.field("serial")?.as_u64()?
         let notice=data.str_or("notice","")?
         if client.serial!=0 && serial!=client.serial && !notice.is_empty() { s.data_notice=notice.clone() }
@@ -275,12 +275,12 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
     if s.ai.undo {
         s.ai.undo=false
         client.fetch=true
-        return remote_send(mut client,pipe,"session/undo","{\"revision\":${s.revision}}")
+        return remote_send(mut client,pipe,"session/undo","{\"revision\":${s.persistence.revision}}")
     }
     if s.ai.reset {
         s.ai.reset=false
         client.prepared=false
-        return remote_send(mut client,pipe,"session/new","{\"revision\":${s.revision},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"readonly\":${s.ai.readonly}}")
+        return remote_send(mut client,pipe,"session/new","{\"revision\":${s.persistence.revision},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"readonly\":${s.ai.readonly}}")
     }
     if !s.mcp.form.op.is_empty() {
         if s.mcp.form.op=="jobs" { return remote_send(mut client,pipe,"jobs","{\"paused\":${s.jobs_paused}}") }
@@ -297,7 +297,7 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
         if !client.prompting {
             client.prompting=true
             let id=if s.generation_target is .Some(i) { s.board.widgets[i].id.clone() } else { "" }
-            return remote_send(mut client,pipe,"session/prompt","{\"id\":${std.json.encode(id)},\"revision\":${s.revision},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"readonly\":${s.ai.readonly},\"model\":${std.json.encode(s.ai.model)},\"prompt\":${std.json.encode(s.request)}}")
+            return remote_send(mut client,pipe,"session/prompt","{\"id\":${std.json.encode(id)},\"revision\":${s.persistence.revision},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"readonly\":${s.ai.readonly},\"model\":${std.json.encode(s.ai.model)},\"prompt\":${std.json.encode(s.request)}}")
         }
         if s.cancel_agent { s.cancel_agent=false; return remote_send(mut client,pipe,"session/cancel","{}") }
         if !s.ai.decision.is_empty() {
@@ -311,7 +311,7 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
         if !client.prepared {
             client.prepared=true
             s.ai.preparing=true
-            return remote_send(mut client,pipe,"session/prepare","{\"revision\":${s.revision}}")
+            return remote_send(mut client,pipe,"session/prepare","{\"revision\":${s.persistence.revision}}")
         }
         if s.ai.preparing && now>=client.next { client.next=now+250_000_000; return remote_send(mut client,pipe,"session") }
     }
@@ -325,7 +325,7 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
     }
     if client.dirty || s.busy {
         client.dirty=false
-        if s.busy || board_json(s.board)!=s.saved {
+        if s.busy || board_json(s.board)!=s.persistence.saved {
             let change=remote_change(s) ?? ""
             if !change.is_empty() {
                 client.saving=!s.busy

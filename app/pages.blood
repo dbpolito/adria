@@ -44,7 +44,7 @@ priv fn example_actions(mut s:State,mut board:Board) needs { std.sys.Fs } fails 
         let file = "${w.id}.js"
         w.program = load_document("${example_root(s.executable)}examples/actions/$file")?.trim()
         check_program(w.program)?
-        s.source_files.insert(w.id.clone(),move file)
+        s.persistence.source_files.insert(w.id.clone(),move file)
     }
 }
 
@@ -303,7 +303,7 @@ priv fn load_pages(mut s: State,paths: Vec<str>,title: str,emit: bool) -> Option
             return .Some(2)
         }
         let name = path.replace("\\","/").split("/")
-        s.source_files.insert(s.board.widgets[s.board.widgets.len()-1].id.clone(),name[name.len()-1].clone())
+        s.persistence.source_files.insert(s.board.widgets[s.board.widgets.len()-1].id.clone(),name[name.len()-1].clone())
     }
     if emit {
         std.sys.Stdio.write_out("${board_json(s.board)}\n") catch { std.sys.IoError { .. } => return .Some(1) }

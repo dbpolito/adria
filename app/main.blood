@@ -97,6 +97,14 @@ priv struct Navigation {
     reveal: bool = false
 }
 
+priv struct Persistence {
+    save_path: str = ""
+    source_files: Map<str,str> = Map.new()
+    saved: str = ""
+    manifest: str = ""
+    revision: i64 = 0
+}
+
 priv struct State {
     backups:Backups = Backups {}
     views:CanvasViews = CanvasViews {}
@@ -145,11 +153,7 @@ priv struct State {
     hint:Option<kit.Popover> = .None
     hover_action: ui.Id = ui.Id.none()
     document: Option<(u64,str,str)> = .None
-    save_path: str = ""
-    source_files: Map<str,str> = Map.new()
-    saved: str = ""
-    manifest: str = ""
-    revision: i64 = 0
+    persistence: Persistence = Persistence {}
     pending_action: Option<kit.Action> = .None
     feedback: str = ""
     toasts: Vec<kit.Action> = []
@@ -680,7 +684,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .Disclosure(_) => ()
         .UndoTurn => s.ai.undo=true
         .Backup(op,name) => {
-            if s.busy || s.connected || s.toolkit || s.showcase || s.save_path.is_empty() { return move cmds }
+            if s.busy || s.connected || s.toolkit || s.showcase || s.persistence.save_path.is_empty() { return move cmds }
             if op=="copy" {
                 if !s.backups.restored.is_empty() { s.copy_source=.Some(s.backups.restored.clone()) }
                 return move cmds
@@ -776,7 +780,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             if s.busy { return move cmds }
             let request = s.prompt.trim()
             if request.is_empty() { return move cmds }
-            if (s.save_path.is_empty() && !s.connected) || s.toolkit {
+            if (s.persistence.save_path.is_empty() && !s.connected) || s.toolkit {
                 s.ai.hint = "Open a workspace to generate and save apps (adria --workspace DIR)."
                 return move cmds
             }
@@ -881,7 +885,7 @@ pub fn main() -> u8 {
                 std.sys.Stdio.eprintln("Could not connect. Use a fresh Adria pairing link or set ADRIA_TOKEN.")
                 return 1
             }
-            if check { std.sys.Stdio.write_out("Connected at revision ${state.revision}\n") ?? return 1; return 0 }
+            if check { std.sys.Stdio.write_out("Connected at revision ${state.persistence.revision}\n") ?? return 1; return 0 }
             args=[]
         }
         // Own only this launch's private directory, even if Gallery swaps
@@ -1200,7 +1204,7 @@ pub fn main() -> u8 {
                 save_agent(mut state)
             }
             if !state.busy && state.palette && state.ai.picker.is_empty() && !state.toolkit &&
-                !state.save_path.is_empty() && generation.is_none() && state.ai.setup_error.is_empty() && state.ai.messages.is_empty() {
+                !state.persistence.save_path.is_empty() && generation.is_none() && state.ai.setup_error.is_empty() && state.ai.messages.is_empty() {
                 state.ai.preparing=true
                 scene.invalidate()
             }
@@ -1229,7 +1233,7 @@ pub fn main() -> u8 {
                 state.pending_action.is_none() && state.overlay.is_none() && state.popovers.is_empty() {
                 background=start_background(state,now)
             }
-            if !state.save_path.is_empty() && (n > 0 || changed || !running) && save_workspace(mut state) {
+            if !state.persistence.save_path.is_empty() && (n > 0 || changed || !running) && save_workspace(mut state) {
                 if state.source!="Saved" { state.data_notice="" }
                 scene.invalidate()
             }

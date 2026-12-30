@@ -16,7 +16,7 @@ priv struct CanvasViews {
 }
 
 priv fn local_canvas(s:State) -> bool {
-    !(std.os.target() is .Wasm) && !s.toolkit && !s.connected && !s.showcase && !s.save_path.is_empty()
+    !(std.os.target() is .Wasm) && !s.toolkit && !s.connected && !s.showcase && !s.persistence.save_path.is_empty()
 }
 
 priv fn view_action(mut s:State,op:str,index:u64) {

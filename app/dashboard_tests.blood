@@ -49,7 +49,7 @@ test "toolbar uses a transparent Retina mark with antialiased edges" {
 }
 
 test "linked pages inspect, copy and edit one source file at a time" {
-    let s = State { board:toolkit_board(),save_path:"Test.workspace" }
+    let s = State { board:toolkit_board(),persistence:Persistence { save_path:"Test.workspace" } }
     let entry = "import List from \"./pages/List.js\"\n\nexport default function App({ui}) {\n  return List({ui})\n}"
     let page = "export default function List({ui}) { return ui.text('Items') }"
     let code = assemble_pages(entry,["List"],[page.clone()])?
@@ -459,7 +459,7 @@ test "activity values survive inspecting and cancelling a remix" {
 }
 
 test "native controls update the same panel, preview and reviewed follow-up" {
-    let state = State { board: parse_board(board_json(demo_board()))?,scripts:true,save_path:"Test.workspace" }
+    let state = State { board: parse_board(board_json(demo_board()))?,scripts:true,persistence:Persistence { save_path:"Test.workspace" } }
     focus(mut state, 1)
     state.progress = 1.0
     let scene = ui.Scene.open<Msg>(128, 1080.0, 790.0)
@@ -780,7 +780,7 @@ test "Genesis switches ACP agents without discarding the prompt" {
 }
 
 test "fit centers a distant saved app without moving it and arrangement respects locks" {
-    let s=State { board:demo_board(),save_path:"Demo" }
+    let s=State { board:demo_board(),persistence:Persistence { save_path:"Demo" } }
     while s.board.widgets.len()>2 { let _=s.board.widgets.pop()? }
     let first=s.board.widgets[0].id.clone()
     let second=s.board.widgets[1].id.clone()
@@ -916,7 +916,7 @@ test "manual camera survives resize notifications until Fit" {
 
 test "Genesis edits multiline drafts, selects across lines, scrolls and sends with Return" {
     for width in [390.0f32,1080.0] {
-        let s=State { board:demo_board(),save_path:"Test.workspace" }
+        let s=State { board:demo_board(),persistence:Persistence { save_path:"Test.workspace" } }
         let scene=ui.Scene.new<Msg>(width,790.0)
         let shell=ui.FakeShell {}
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
@@ -984,7 +984,7 @@ test "palette requires a workspace before Return starts generation" {
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
     scene.input_with(mut state, .Key { key: .Enter }, draw, on)
     assert !state.busy && state.ai.hint.contains("--workspace") && state.notice.is_empty()
-    state.save_path = "Test.workspace"
+    state.persistence.save_path = "Test.workspace"
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
     scene.input_with(mut state, .Key { key: .Enter }, draw, on)
     assert state.busy

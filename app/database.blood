@@ -315,12 +315,12 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     fails { kit.InvalidBoard,std.json.Bad,bsqlite.Error,std.Malformed,std.sys.IoError } {
     let app = s.execution.exchange.app.clone()
     if s.execution.exchange.answers.len() >= 32 || query.len() > 65536 { fail kit.InvalidBoard { message:"Database request budget exceeded." } }
-    let path = "${s.save_path}/state.sqlite"
-    if s.revision > 0 && std.sys.Fs.lstat(path)?.kind != .File { fail kit.InvalidBoard {} }
-    let db = if s.revision > 0 { bsqlite.Database.open_rw(path)? } else { bsqlite.Database.open_memory_rw()? }
+    let path = "${s.persistence.save_path}/state.sqlite"
+    if s.persistence.revision > 0 && std.sys.Fs.lstat(path)?.kind != .File { fail kit.InvalidBoard {} }
+    let db = if s.persistence.revision > 0 { bsqlite.Database.open_rw(path)? } else { bsqlite.Database.open_memory_rw()? }
     defer bsqlite.Database.close(move db)
     let _ = db.exec("PRAGMA foreign_keys=ON; BEGIN")?
-    if s.revision > 0 && database_revision(mut db)? != s.revision { fail kit.InvalidBoard { message:"Another window saved this workspace. Reopen it." } }
+    if s.persistence.revision > 0 && database_revision(mut db)? != s.persistence.revision { fail kit.InvalidBoard { message:"Another window saved this workspace. Reopen it." } }
     db_catalog(mut db)?
     let ignored = false
     for item in s.pending_db {

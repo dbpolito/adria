@@ -41,13 +41,13 @@ priv struct AuthorReads {
 priv fn author_mount(mut host:AuthorHost,mut s:State,i:u64)
     needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } fails { kit.InvalidBoard } {
     let id=s.board.widgets[i].id.clone()
-    if host.reads.revision==s.revision && host.reads.app==id {
+    if host.reads.revision==s.persistence.revision && host.reads.app==id {
         s.read_plan.insert(id.clone(),host.reads.queries.clone())
     }
     let draft=s.board.clone()
     stage_mount(mut s,move draft,i,true)
     author_render(mut s)?
-    host.reads=AuthorReads { revision:s.revision,queries:s.read_plan.lookup(id) ?? [],app:move id }
+    host.reads=AuthorReads { revision:s.persistence.revision,queries:s.read_plan.lookup(id) ?? [],app:move id }
 }
 
 // The standalone CLI and get_guide resolve the same embedded catalog. Neither
@@ -279,14 +279,14 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
         if names.is_empty() { names=move descriptions }
         return "{\"names\":${std.json.encode(names)}}"
     }
-    let s = State { board:Board { title:"",widgets:[] },save_path:host.root.clone(),executable:host.exe.clone(),scripts:true }
+    let s = State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:host.root.clone() },executable:host.exe.clone(),scripts:true }
     read_workspace(mut s)?
-    if s.revision < 1 { fail kit.InvalidBoard { message:"Open this workspace in Adria to initialize state.sqlite." } }
-    if op=="get_canvas" { return "{\"revision\":${s.revision},\"canvas\":${board_json(s.board,true)},\"readOnly\":${host.readonly}}" }
-    if spec.write && args.field("revision")?.as_i64()? != s.revision {
+    if s.persistence.revision < 1 { fail kit.InvalidBoard { message:"Open this workspace in Adria to initialize state.sqlite." } }
+    if op=="get_canvas" { return "{\"revision\":${s.persistence.revision},\"canvas\":${board_json(s.board,true)},\"readOnly\":${host.readonly}}" }
+    if spec.write && args.field("revision")?.as_i64()? != s.persistence.revision {
         fail kit.InvalidBoard { message:"Workspace revision changed. Read get_canvas and merge your changes." }
     }
-    s.saved = board_json(s.board)
+    s.persistence.saved = board_json(s.board)
     let id = args.str_or("id","")?
     let index = find_widget(s.board,id)
     if !id.is_empty() && index.is_none() { fail kit.InvalidBoard { message:"Unknown app: $id" } }
@@ -306,16 +306,16 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
     if op == "get_state" || op == "get_app" || op == "database_schema" {
         let i = index ?? fail kit.InvalidBoard {}
         let w = s.board.widgets[i]
-        if op=="get_state" { return "{\"revision\":${s.revision},\"state\":${kit.state_json(w.state)}}" }
+        if op=="get_state" { return "{\"revision\":${s.persistence.revision},\"state\":${kit.state_json(w.state)}}" }
         if op=="database_schema" {
             let db = bsqlite.Database.open("${host.root}/state.sqlite")?
             defer bsqlite.Database.close(move db)
             let changed = false
             return db_query(mut db,id,"{\"op\":\"catalog\"}",mut changed)?
         }
-        if !named_page_program(w.program) { return "{\"revision\":${s.revision},\"widget\":${widget_json(w)}}" }
+        if !named_page_program(w.program) { return "{\"revision\":${s.persistence.revision},\"widget\":${widget_json(w)}}" }
         let parts = author_files(w)?
-        return "{\"revision\":${s.revision},\"source\":${std.json.encode(inspect_text(w,"Script"))},\"files\":${std.json.encode(parts)}}"
+        return "{\"revision\":${s.persistence.revision},\"source\":${std.json.encode(inspect_text(w,"Script"))},\"files\":${std.json.encode(parts)}}"
     }
     let target = id.clone()
     if op=="update_canvas" {
@@ -358,14 +358,14 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
             for i in 0..s.board.widgets.len() {
                 let w=s.board.widgets[i]
                 if (!id.is_empty() && w.id!=id) || !named_page_program(w.program) { continue }
-                let probe=State { board:s.board.clone(),save_path:host.root.clone(),revision:s.revision,scripts:true,executable:host.exe.clone() }
+                let probe=State { board:s.board.clone(),persistence:Persistence { save_path:host.root.clone(),revision:s.persistence.revision },scripts:true,executable:host.exe.clone() }
                 let draft=s.board.clone()
                 stage_mount(mut probe,move draft,i,true)
                 author_render(mut probe) catch { kit.InvalidBoard { message } => {
                     errors.push("{\"id\":${std.json.encode(w.id)},\"message\":${std.json.encode(message)}}")
                 } }
             }
-            return "{\"revision\":${s.revision},\"errors\":[${std.text.join(errors,",")}]}"
+            return "{\"revision\":${s.persistence.revision},\"errors\":[${std.text.join(errors,",")}]}"
         }
         s.execution.query_fixtures=author_fixtures(args)?
         let started=std.perf.now_ns()
@@ -389,7 +389,7 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
                 stage_source(mut s,program,defaults,replace,true)?
                 author_render(mut s)?
                 author_layout(mut s.board,target,args)?
-                return preview_diff(previous,s.board.widgets[i],s.revision)?
+                return preview_diff(previous,s.board.widgets[i],s.persistence.revision)?
             }
             stage_source(mut s,program,defaults,replace,true)?
         } else { fail kit.InvalidBoard { message:"Unsupported operation: $op" } }
@@ -402,11 +402,11 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
             let key=args.str_or("key","")?
             let node=if key.is_empty() { raw(root)? } else { find_component_json(root,key,0)? }
             if node.is_empty() { fail kit.InvalidBoard { message:"No rendered component with this key." } }
-            return "{\"revision\":${s.revision},\"node\":$node}"
+            return "{\"revision\":${s.persistence.revision},\"node\":$node}"
         }
         if op=="measure_app" {
             let i=index ?? fail kit.InvalidBoard {}
-            return "{\"revision\":${s.revision},${app_metrics(s.board.widgets[i],elapsed)}}"
+            return "{\"revision\":${s.persistence.revision},${app_metrics(s.board.widgets[i],elapsed)}}"
         }
         if op=="simulate_action" || op=="test_workflow" {
             let i=index ?? fail kit.InvalidBoard {}
@@ -434,7 +434,7 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
                     }
                 }
                 if completed==0 { fail kit.InvalidBoard { message:"Supply at least one workflow step." } }
-                return "{\"revision\":${s.revision},\"completed\":$completed,\"widget\":${widget_json(s.board.widgets[i])}}"
+                return "{\"revision\":${s.persistence.revision},\"completed\":$completed,\"widget\":${widget_json(s.board.widgets[i])}}"
             }
         }
         if op=="inspect_layout" || op=="audit_app" {
@@ -470,7 +470,7 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
             }
             layout_warnings(mounted.detail,"detail",detail_width(width,1120.0)-8.0,mounted.state,mut warnings,mut hints)
             let extra=if op=="audit_app" { ",${app_metrics(s.board.widgets[i],elapsed)}" } else { "" }
-            return "{\"revision\":${s.revision},\"width\":$width,\"height\":$height,\"warnings\":${std.json.encode(warnings)},\"hints\":${std.json.encode(hints)}$extra}"
+            return "{\"revision\":${s.persistence.revision},\"width\":$width,\"height\":$height,\"warnings\":${std.json.encode(warnings)},\"hints\":${std.json.encode(hints)}$extra}"
         }
         if op=="create_app" || op=="duplicate_app" {
             author_layout(mut s.board,target,args)?
@@ -495,16 +495,16 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
             let i = find_widget(s.board,target) ?? fail kit.InvalidBoard {}
             let notice=if op=="simulate_action" && !s.data_notice.is_empty() { ",\"notification\":${std.json.encode(s.data_notice)}" } else { "" }
             let panel=if s.card_dialog.is_empty() { "" } else { ",\"cardDialog\":${s.card_dialog}" }
-            return "{\"revision\":${s.revision},\"widget\":${widget_json(s.board.widgets[i])}$notice$panel}"
+            return "{\"revision\":${s.persistence.revision},\"widget\":${widget_json(s.board.widgets[i])}$notice$panel}"
         }
     }
     let snapshot = board_json(s.board)
     persist_workspace(mut s,move snapshot,host.writer)?
     // Publish only after source, database and manifest are all committed.
     // A failed notification must never make an agent retry a committed write.
-    let notified = try { write_document("${host.root}/.adria-revision","${s.revision}")?; true }
+    let notified = try { write_document("${host.root}/.adria-revision","${s.persistence.revision}")?; true }
         catch { std.sys.IoError { .. } => false }
-    "{\"revision\":${s.revision},\"id\":${std.json.encode(target)},\"saved\":true,\"notified\":$notified}"
+    "{\"revision\":${s.persistence.revision},\"id\":${std.json.encode(target)},\"saved\":true,\"notified\":$notified}"
 }
 
 priv fn author_fixtures(args:std.json.Cursor) -> str fails { std.json.Bad,kit.InvalidBoard } {
@@ -541,7 +541,7 @@ priv fn author_screenshot(mut host:AuthorHost,args:std.json.Cursor,app:bool) -> 
     needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,ui.MacUnsafeHost,glass.Optics,Capture }
     fails { std.sys.IoError,std.Malformed,std.json.Bad,bsqlite.Error,kit.InvalidBoard } {
     let (width,height)=viewport(args)?
-    let s=State { board:Board { title:"",widgets:[] },save_path:host.root.clone(),revision:0,scripts:true,executable:host.exe.clone() }
+    let s=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:host.root.clone(),revision:0 },scripts:true,executable:host.exe.clone() }
     read_workspace(mut s)?
     s.camera.width=width
     s.camera.height=height

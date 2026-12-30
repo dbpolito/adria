@@ -34,9 +34,9 @@ test "native workspace performance baseline" {
                     let cloned = std.perf.now_ns()
                     let snapshot = board_json(s.board)
                     let serialized = std.perf.now_ns()
-                    assert snapshot == s.saved
+                    assert snapshot == s.persistence.saved
 
-                    let revision = s.revision
+                    let revision = s.persistence.revision
                     let action = kit.Action { kind:"script",name:"onClick:add" }
                     let dispatch = std.perf.now_ns()
                     let _ = on(mut s,.Act(0,move action),ui.Cmds.new<Msg>())
@@ -45,7 +45,7 @@ test "native workspace performance baseline" {
                     let saved = save_workspace(mut s)
                     let finished = std.perf.now_ns()
 
-                    assert saved && s.source == "Saved" && s.revision == revision+1
+                    assert saved && s.source == "Saved" && s.persistence.revision == revision+1
                     assert kit.number(s.board.widgets[0].state,"count") == sample.to_i64()+1
                     assert board_json(copy) == snapshot
                     if sample > 0 {

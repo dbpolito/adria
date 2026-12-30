@@ -15,10 +15,10 @@ priv fn stale_workspace() -> Board fails { kit.InvalidBoard,std.json.Bad } {
 
 test "workspace mount requires scripts and a workspace path together" {
     provide { std.sys.Host } {
-        let s = State { board:stale_workspace()?,save_path:"Test.workspace" }
+        let s = State { board:stale_workspace()?,persistence:Persistence { save_path:"Test.workspace" } }
         let before = board_json(s.board)
         assert mount_workspace(mut s).is_none()
-        s.save_path = ""
+        s.persistence.save_path = ""
         s.scripts = true
         assert mount_workspace(mut s).is_none()
         assert board_json(s.board) == before
@@ -28,7 +28,7 @@ test "workspace mount requires scripts and a workspace path together" {
 test "workspace worker refreshes named views and rolls back a failed later page" {
     provide { std.sys.Host } {
         if !std.sys.Fs.exists(worker_path())? { return }
-        let s = State { board:stale_workspace()?,scripts:true,save_path:"Test.workspace" }
+        let s = State { board:stale_workspace()?,scripts:true,persistence:Persistence { save_path:"Test.workspace" } }
         assert mount_workspace(mut s).is_none()
         let w = s.board.widgets[0]
         assert w.preview.text == "Preview 7" && w.detail.text == "Detail 7"
@@ -39,7 +39,7 @@ test "workspace worker refreshes named views and rolls back a failed later page"
 
         let failed = State { board:updated(stale_workspace()?,"""
             {"update":"action","program":"export default function Bad({ui,state}) { state.newKey=1; return ui.text('bad') }"}
-            """)?,scripts:true,save_path:"Test.workspace" }
+            """)?,scripts:true,persistence:Persistence { save_path:"Test.workspace" } }
         let before = board_json(failed.board)
         let status = mount_workspace(mut failed) ?? 0
         assert status == 2

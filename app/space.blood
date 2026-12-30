@@ -71,7 +71,7 @@ priv fn fit(mut s: State) {
     // Center the occupied bounds of saved layouts, including a single app
     // far from the origin. Never rewrite its stored coordinates to fit it.
     let center=kit.Point {}
-    if !grid && !s.toolkit && (s.external || s.connected || !s.save_path.is_empty()) && !s.board.widgets.is_empty() {
+    if !grid && !s.toolkit && (s.external || s.connected || !s.persistence.save_path.is_empty()) && !s.board.widgets.is_empty() {
         let left=100000.0f32
         let right= -100000.0f32
         let top=100000.0f32
