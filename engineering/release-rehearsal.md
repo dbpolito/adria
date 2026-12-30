@@ -25,7 +25,15 @@ was repeated at 470 and 1080 pixels wide. Twelve of sixteen desktop captures
 matched exactly. The four dialog and filter frames differed by at most
 0.031% normalized mean absolute error. WASM differences reached 1.011%;
 the Customers, draft and revenue views retained their layout. The existing
-WASM dialog button clipping remains visible. No reference images changed.
+The original WASM captures show dialog button clipping. After the Kit
+label fix in `6db697f`, fresh 470 and 1080 px captures showed the full
+**Add company** label. The [browser tests](../web/visual/showcase.spec.mjs)
+exercise typing, Escape and submission at both widths.
+
+The [first archive rehearsal](https://github.com/dbpolito/adria/actions/runs/52824024157)
+at `b44d72b` passed for Linux x86-64 and macOS arm64 with uploads disabled.
+It verified the extracted packages can compile the showcase and load Gallery
+from an empty working directory. Repeat on the exact release candidate.
 
 Local checks do not cover Windows, macOS Metal, signing or distribution.
 Before production use, review the native HTTP client's `tls.Unaudited`
