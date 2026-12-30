@@ -52,9 +52,9 @@ export async function writeShowcase(demos) {
       ui.row(
         ui.select("exampleIndex").key("gallery-example").options(options).onChange(() => open(state.exampleIndex)),
         ui.space(true),
-        ui.iconButton("chevron.left").key("previous").variant("ghost").onClick(() => step(-1)),
+        ui.iconButton("lucide:chevron-left").label("Previous component").key("previous").variant("ghost").onClick(() => step(-1)),
         ui.text(position).size("small").align("center").color("muted"),
-        ui.iconButton("chevron.right").key("next").variant("ghost").onClick(() => step(1)),
+        ui.iconButton("lucide:chevron-right").label("Next component").key("next").variant("ghost").onClick(() => step(1)),
         ui.button("Reset").key("reset").size("small").variant("subtle").onClick(() => open(index)),
       ).gap(4).align("center"),
       ui.text(current.hint).color("muted"),

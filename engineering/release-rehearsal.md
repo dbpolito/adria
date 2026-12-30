@@ -58,7 +58,12 @@ is unchecked. Check it
 only when authorized to distribute public preview binaries. Anyone with read
 access to the repository can download the Actions artifacts while signed in.
 Each platform uploads independently after its own checks pass, so verify both
-jobs succeeded. Artifacts expire after seven days.
+jobs succeeded. Artifacts expire after seven days. With uploads enabled,
+the install jobs download the archives to fresh runners without installing
+Blood, verify the checksums, and exercise the bundled examples, counter
+action, persistence and recovery. Review the two installed Linux showcase
+captures as well as the browser tests. The macOS job verifies the ad hoc
+signature and version but cannot establish Gatekeeper acceptance.
 
 Download `adria-v0.1.0-preview-linux-x86_64` or `adria-v0.1.0-preview-macos-arm64`
 from the run summary. Unzip the Actions download into an empty directory.
@@ -80,7 +85,7 @@ Linux targets Ubuntu 24.04 x64. Keep `adria` beside `lib/` and `examples/`; the 
 uses `patchelf` on a copy to resolve wgpu-native via `$ORIGIN/lib`. System
 desktop libraries and graphics drivers are still required. The macOS desktop
 preview contains an ad hoc signed `Adria.app` without notarization. Gatekeeper
-may block it. Neither platform's headless checks exercise a graphical session.
+may block it. A real Mac is still needed to check Finder launch and Metal.
 
 `scripts/release-preview.sh` extracts the archive into a fresh directory,
 checks library resolution or the bundle signature and repeats the smoke test

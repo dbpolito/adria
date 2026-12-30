@@ -133,6 +133,8 @@ test('the shared canvas opens every example and retains edits across gallery nav
   }
   findApp('Gallery')
   assert.ok(find('Components'))
+  assert.ok(frame.controls.some(c=>c.name==='Previous component'))
+  assert.ok(frame.controls.some(c=>c.name==='Next component'))
   click('column')
   click('row')
   await run(frame.snapshot.request)

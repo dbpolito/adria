@@ -998,13 +998,15 @@ export default function Showcase({ ui, initialState, state }) {
                 .onChange(() => open(state.exampleIndex)),
               ui.space(true),
               ui
-                .iconButton("chevron.left")
+                .iconButton("lucide:chevron-left")
+                .label("Previous component")
                 .key("previous")
                 .variant("ghost")
                 .onClick(() => step(-1)),
               ui.text(position).size("small").align("center").color("muted"),
               ui
-                .iconButton("chevron.right")
+                .iconButton("lucide:chevron-right")
+                .label("Next component")
                 .key("next")
                 .variant("ghost")
                 .onClick(() => step(1)),

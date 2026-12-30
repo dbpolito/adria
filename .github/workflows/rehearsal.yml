@@ -64,3 +64,74 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  install:
+    needs: smoke
+    if: inputs.upload_preview
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-x86_64
+          - os: macos-15
+            target: macos-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: adria-v0.1.0-preview-${{ matrix.target }}
+          path: ${{ runner.temp }}/downloads
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-0t64 libxcb-randr0 libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool imagemagick
+      - name: Verify the downloaded archive on a fresh runner
+        shell: bash
+        working-directory: ${{ runner.temp }}/downloads
+        run: |
+          set -euo pipefail
+          name=adria-v0.1.0-preview-${{ matrix.target }}
+          shasum -a 256 -c "$name.tar.gz.sha256"
+          tar -xzf "$name.tar.gz"
+          if [[ $RUNNER_OS == macOS ]]; then
+            codesign --verify --strict "$name/Adria.app"
+            test "$(plutil -extract CFBundleShortVersionString raw "$name/Adria.app/Contents/Info.plist")" = 0.1.0
+            node "$GITHUB_WORKSPACE/scripts/release-smoke.mjs" --api --binary "$PWD/$name/Adria.app/Contents/MacOS/Adria"
+          else
+            ldd "$name/adria"
+            node "$GITHUB_WORKSPACE/scripts/release-smoke.mjs" --binary "$PWD/$name/adria"
+          fi
+      - name: Capture the installed Linux showcase
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}/downloads
+        run: |
+          export HOME="$RUNNER_TEMP/visual-home"
+          mkdir "$HOME"
+          export GDK_BACKEND=x11
+          xvfb-run -a -s '-screen 0 1440x900x24' python3 - <<'PY'
+          import os, subprocess as sp, time
+          with sp.Popen(['./adria-v0.1.0-preview-linux-x86_64/adria','--showcase']) as app:
+              try:
+                  window=sp.check_output(['xdotool','search','--sync','--onlyvisible','--name','Adria'],timeout=45,text=True).splitlines()[0]
+                  for width in ['470','1080']:
+                      sp.check_call(['xdotool','windowsize',window,width,'790'])
+                      time.sleep(3)
+                      sp.check_call(['import','-window',window,os.path.join(os.environ['RUNNER_TEMP'],f'linux-{width}.png')])
+              finally:
+                  app.terminate()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: installed-showcase
+          path: ${{ runner.temp }}/linux-*.png
+          retention-days: 7
