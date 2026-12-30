@@ -68,7 +68,7 @@ priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.Invali
     let action=args.str_or("action","")?
     let job=State { board:s.board.clone(),selected:.Some(i),scripts:true,stage:.Script,request:action.clone(),
         execution:Execution { result_field:args.str_or("resultField","")?,tool_confirmed:args.opt_bool("confirmed")? ?? false,
-            tool_wait:action=="mount" },connected:true,tool_config:s.tool_config.clone(),mcp:s.mcp.clone(),
+            tool_wait:action=="mount" },connected:true,mcp:execution_access(s.mcp),
         executable:s.executable.clone(),persistence:action_persistence(s.persistence),
         bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),schedule:s.schedule.clone() }
     let patch=std.json.Writer.new()
@@ -89,7 +89,7 @@ priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.Invali
     if !action.is_empty() {
         if action.len()>4096 || job.board.widgets[i].program.is_empty() { fail kit.InvalidBoard {} }
         job.busy=true
-        job.execution.tool_worker=named_page_program(job.board.widgets[i].program) && job.execution.result_field.is_empty() && tools_enabled(job,id)
+        job.execution.tool_worker=named_page_program(job.board.widgets[i].program) && job.execution.result_field.is_empty() && tools_enabled(job.mcp,id)
     }
     move job
 }
@@ -346,7 +346,7 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
     defer std.sys.Net.close_quiet(move listener)
     std.sys.Net.set_nonblocking(listener,true) ?? return 1
     port=std.sys.Net.local_port(listener) ?? return 1
-    let scope=if s.tool_config.is_empty() { "@${std.sys.Fs.resolve(root) ?? root.clone()}" } else { s.tool_config.clone() }
+    let scope=if s.mcp.config.is_empty() { "@${std.sys.Fs.resolve(root) ?? root.clone()}" } else { s.mcp.config.clone() }
     let probe=[0u8;1]
     if WebAssets.read("/index.html",mut probe)==0 {
         std.sys.Stdio.eprintln("Browser assets absent. Build with make web to enable the browser client.")

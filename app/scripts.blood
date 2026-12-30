@@ -102,11 +102,11 @@ priv fn worker_path() -> str {
     if std.os.windows() { ".\\adria.exe" } else { "./adria" }
 }
 
-priv fn tools_enabled(s:State,id:str) -> bool {
-    if s.mcp.report.ok {
-        return s.mcp.report.active.contains(id) || (s.mcp.report.active.contains("*") && !s.mcp.report.inactive.contains(id))
+priv fn tools_enabled(panel:McpPanel,id:str) -> bool {
+    if panel.report.ok {
+        return panel.report.active.contains(id) || (panel.report.active.contains("*") && !panel.report.inactive.contains(id))
     }
-    !s.tool_config.is_empty() && (s.tool_config != "--learn" || id == "learn")
+    !panel.config.is_empty() && (panel.config != "--learn" || id == "learn")
 }
 
 priv fn start_worker(exe:str,config:str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
@@ -198,7 +198,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
     }
     let page = if s.editing.draft is .Some((draft,i)) { named_page_program(draft.widgets[i].program) }
         else if s.selected is .Some(i) { named_page_program(s.board.widgets[i].program) } else { false }
-    let connected = page && s.execution.query_fixtures.is_empty() && s.execution.result_field.is_empty() && tools_enabled(s,s.execution.exchange.app)
+    let connected = page && s.execution.query_fixtures.is_empty() && s.execution.result_field.is_empty() && tools_enabled(s.mcp,s.execution.exchange.app)
     if connected != s.execution.tool_worker {
         let previous = std.mem.replace(mut worker,.None)
         if move previous is .Some(stale) { std.sys.IoChild.abort(move stale) }
@@ -207,7 +207,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
     let old = std.mem.replace(mut worker,.None)
     let child = match move old {
         .Some(c) => move c
-        .None => start_worker(s.executable,if connected { s.tool_config.clone() } else { "" }) catch { std.sys.IoError { .. } => {
+        .None => start_worker(s.executable,if connected { s.mcp.config.clone() } else { "" }) catch { std.sys.IoError { .. } => {
             s.busy = false
             s.feedback = "Could not start Adria's PsychoScript worker."
             let app=s.execution.exchange.app.clone()
@@ -266,8 +266,8 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
     let reply = s.execution.exchange.response.to_str() ?? ""
     if connected && s.inspect && s.code.part == "Tools" && s.selected is .Some(i) {
         let text = reply.trim()
-        s.tool_catalog = if text.starts_with("#") { std.json.format_pretty(text[1..text.len()]) ?? "Invalid tool catalog" } else { text.clone() }
-        s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.tool_catalog)
+        s.mcp.catalog = if text.starts_with("#") { std.json.format_pretty(text[1..text.len()]) ?? "Invalid tool catalog" } else { text.clone() }
+        s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.mcp.catalog)
         s.execution.exchange = Exchange {}
         s.busy = false
         return true

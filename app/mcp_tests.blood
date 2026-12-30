@@ -1,5 +1,15 @@
 namespace adria
 
+test "staged access retains app grants without copying connection editor data" {
+    let panel=McpPanel { config:"profile",scope:"@workspace",open:true,catalog:"private catalog",
+        form:McpRequest { address:"private address" },
+        report:McpReport { ok:true,active:["*"],inactive:["blocked"],message:"private details" } }
+    let access=execution_access(panel)
+    assert tools_enabled(access,"allowed") && !tools_enabled(access,"blocked")
+    assert access.config=="profile" && access.scope.is_empty() && !access.open
+    assert access.form.address.is_empty() && access.catalog.is_empty() && access.report.message.is_empty()
+}
+
 test "UTC cron uses the next matching minute and skips weekends" {
     assert next_cron(std.json.encode(CronRequest { expression:"*/15 * * * *",after:900 }))?==1800
     // Unix epoch was a Thursday. After Friday at 09:00, wait until Monday.
@@ -9,7 +19,7 @@ test "UTC cron uses the next matching minute and skips weekends" {
 test "background reads warm the connected cache without installing page patches" {
     provide { std.sys.Host } {
         if !std.sys.Fs.exists(worker_path())? { return }
-        let s=State { board:Board { title:"Reports",widgets:[] },tool_config:"--learn",scripts:true }
+        let s=State { board:Board { title:"Reports",widgets:[] },mcp:McpPanel { config:"--learn" },scripts:true }
         let worker:Option<std.sys.IoChild> = .None
         defer { if move worker is .Some(child) { std.sys.IoChild.abort(move child) } }
         stage_page(mut s,"export default function Learn({ui,query,notify}) {
@@ -40,7 +50,7 @@ test "background reads warm the connected cache without installing page patches"
 }
 
 test "background scheduler respects selection, due time, grants and pause" {
-    let s=State { board:toolkit_board(),tool_config:"tools.json",selected:.Some(1) }
+    let s=State { board:toolkit_board(),mcp:McpPanel { config:"tools.json" },selected:.Some(1) }
     s.board.widgets[0].program="export default function Sample({ui}) { return ui.text('sample') }"
     let id=s.board.widgets[0].id.clone()
     s.schedule.due.insert(id.clone(),30)
@@ -53,9 +63,9 @@ test "background scheduler respects selection, due time, grants and pause" {
     s.jobs_paused=true
     assert start_background(s,30).is_none()
     s.jobs_paused=false
-    s.tool_config=""
+    s.mcp.config=""
     assert start_background(s,30).is_none()
-    s.tool_config="tools.json"
+    s.mcp.config="tools.json"
     focus(mut s,0)
     assert start_background(s,30).is_none() && s.schedule.due.lookup(id)==.Some(0)
 }

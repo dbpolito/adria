@@ -134,7 +134,6 @@ priv struct State {
     read_plan: Map<str,Vec<str>> = Map.new()
     typing: str = ""
     retype: bool = false
-    tool_config: str = ""
     mcp: McpPanel = McpPanel {}
     schedule: RefreshSchedule = RefreshSchedule {}
     jobs_paused: bool = false
@@ -146,7 +145,6 @@ priv struct State {
     inbox:Vec<Notice>=[]
     notice_id:u64=0
     next_alert: u64 = 0
-    tool_catalog: str = ""
     executable: str = ""
     examples_available:bool = false
     overlay: Option<kit.Node> = .None
@@ -562,9 +560,9 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .InspectPart(part) => {
             if s.inspect && s.selected is .Some(i) {
-                if part == "Tools" && !s.tool_config.is_empty() {
-                    s.tool_catalog = "Loading tools…"
-                    s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.tool_catalog)
+                if part == "Tools" && !s.mcp.config.is_empty() {
+                    s.mcp.catalog = "Loading tools…"
+                    s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.mcp.catalog)
                     s.request = "mount"
                     s.execution.result_field = ""
                     s.stage = .Script
@@ -584,7 +582,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .CopySource => {
             if s.inspect && s.selected is .Some(i) {
-                s.copy_source = .Some(if s.code.part == "Tools" { s.tool_catalog.clone() } else { inspect_text(s.board.widgets[i],s.code.part) })
+                s.copy_source = .Some(if s.code.part == "Tools" { s.mcp.catalog.clone() } else { inspect_text(s.board.widgets[i],s.code.part) })
             } else if s.selected is .Some(i) && gallery_component(s,s.board.widgets[i]) is .Some(name) {
                 s.copy_source = .Some(gallery_text(s,s.board.widgets[i],name))
             }
@@ -613,7 +611,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.appearance.bloody=index==2
             apply_theme(mut s)
             if s.selected is .Some(i) {
-                if s.inspect && s.code.part == "Tools" { s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.tool_catalog) }
+                if s.inspect && s.code.part == "Tools" { s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.mcp.catalog) }
                 else if s.inspect && s.code.part != "Database" { s.code = source_code(s.board.widgets[i],s.code.part) }
             }
         }
@@ -847,7 +845,7 @@ pub fn main() -> u8 {
             if args[offset] == "--light" { state.appearance.light = true }
             else if args[offset] == "--tools" && offset + 1 < args.len() {
                 offset += 1
-                state.tool_config = std.sys.Fs.resolve(args[offset]) ?? return 2
+                state.mcp.config = std.sys.Fs.resolve(args[offset]) ?? return 2
             }
             else if args[offset] == "--accent" && offset + 1 < args.len() && valid_color(args[offset + 1]) {
                 offset += 1
@@ -865,9 +863,9 @@ pub fn main() -> u8 {
             let check=args[0]=="--check-connection"
             let url=if args[0]=="desktop" {
                 let cmd=std.sys.command(exe)
-                if !state.tool_config.is_empty() {
+                if !state.mcp.config.is_empty() {
                     std.sys.arg(mut cmd,"--tools")
-                    std.sys.arg(mut cmd,state.tool_config)
+                    std.sys.arg(mut cmd,state.mcp.config)
                 }
                 for part in ["serve","--port","0"] { std.sys.arg(mut cmd,part) }
                 for j in 1..args.len() { std.sys.arg(mut cmd,args[j]) }
@@ -907,9 +905,9 @@ pub fn main() -> u8 {
             }
         }
         state.showcase=!showcase_dir.is_empty()
-        if state.showcase && state.tool_config.is_empty() { state.tool_config = "--learn" }
+        if state.showcase && state.mcp.config.is_empty() { state.mcp.config = "--learn" }
         if !args.is_empty() && kit.one_of(args[0],["--showcase","--workspace","--init-workspace","--init-examples","--import-workspace","--page","--playground","--compile-workspace","--compile-page"]) {
-            let scope = if !state.tool_config.is_empty() && state.tool_config != "--learn" { state.tool_config.clone() }
+            let scope = if !state.mcp.config.is_empty() && state.mcp.config != "--learn" { state.mcp.config.clone() }
                 else if args[0] == "--showcase" { "@showcase" }
                 else if args.len()>1 { "@${std.sys.Fs.resolve(args[1]) ?? args[1].clone()}" }
                 else { "@playground" }
@@ -1222,9 +1220,9 @@ pub fn main() -> u8 {
             } else if state.busy {
                 // Keep scheduled loaders and their cache alive during local callbacks.
                 let connected=if state.editing.draft is .Some((board,i)) {
-                    named_page_program(board.widgets[i].program) && tools_enabled(state,board.widgets[i].id)
+                    named_page_program(board.widgets[i].program) && tools_enabled(state.mcp,board.widgets[i].id)
                 } else if state.selected is .Some(i) {
-                    state.execution.result_field.is_empty() && named_page_program(state.board.widgets[i].program) && tools_enabled(state,state.board.widgets[i].id)
+                    state.execution.result_field.is_empty() && named_page_program(state.board.widgets[i].program) && tools_enabled(state.mcp,state.board.widgets[i].id)
                 } else { false }
                 state.execution.tool_worker=connected
                 if connected { changed=poll_script(mut state,mut pending) }

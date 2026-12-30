@@ -41,6 +41,8 @@ priv struct McpRequest {
 }
 
 priv struct McpPanel {
+    config:str = ""
+    catalog:str = ""
     scope:str = ""
     open:bool = false
     view:str = "list"
@@ -51,12 +53,20 @@ priv struct McpPanel {
     report:McpReport = McpReport {}
 }
 
+// A render needs the host profile and app access rules. Leave the connection
+// editor, server descriptions and inspector output in the interactive session.
+priv fn execution_access(panel:McpPanel) -> McpPanel {
+    McpPanel { config:panel.config.clone(),report:McpReport {
+        ok:panel.report.ok,active:panel.report.active.clone(),inactive:panel.report.inactive.clone()
+    } }
+}
+
 priv fn mcp_job(s:State) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
     let cmd = std.sys.command(s.executable)
     std.sys.arg(mut cmd,"--manage")
     std.sys.arg(mut cmd,s.mcp.scope)
     let request = s.mcp.form.clone()
-    request.learn = s.tool_config == "--learn"
+    request.learn = s.mcp.config == "--learn"
     std.sys.arg(mut cmd,std.json.encode(request))
     std.sys.timeout(mut cmd,if s.mcp.form.op == "init" { 3_000_000_000u64 } else { 190_000_000_000u64 })
     std.sys.spawn_io(cmd,std.sys.SpawnOptions { stdin:.Null,..std.sys.SpawnOptions.piped() })?
@@ -65,14 +75,14 @@ priv fn mcp_job(s:State) -> std.sys.IoChild needs { std.sys.Process } fails { st
 // A copied example has the same linked source as the bundled page. Never
 // grant network access on the strength of a workspace's app ID alone.
 priv fn enable_learn_example(mut s:State,source:str) needs { std.sys.Process,std.sys.Fs } {
-    if !s.tool_config.is_empty() || !s.mcp.report.ok || !s.mcp.scope.starts_with("@") { return }
+    if !s.mcp.config.is_empty() || !s.mcp.report.ok || !s.mcp.scope.starts_with("@") { return }
     let root=example_root(s.executable)
     if root.is_empty() { return }
     let path = "${root}examples/learn.js"
     let (entry,_) = split_page(load_document(path) ?? return) ?? return
     let bundled = linked_source(path,entry) ?? return
     if source.trim() != bundled.trim() { return }
-    s.tool_config = "--learn"
+    s.mcp.config = "--learn"
     let scope = s.mcp.scope.clone()
     init_mcp(mut s,scope)
 }
@@ -87,7 +97,7 @@ priv fn init_mcp(mut s:State,scope:str) needs { std.sys.Process } {
     let output = std.sys.IoChild.close(move child) ?? return
     let report = std.json.decode<McpReport>(output.stdout) ?? return
     if report.ok {
-        s.tool_config = report.config.clone()
+        s.mcp.config = report.config.clone()
         s.mcp.report = move report
     }
 }
@@ -240,13 +250,13 @@ priv fn poll_mcp(mut s:State,mut job:Option<std.sys.IoChild>,mut pending:Option<
     s.mcp.form.op = ""
     s.mcp.notice = report.message.clone()
     s.mcp.error = false
-    s.tool_config = report.config.clone()
+    s.mcp.config = report.config.clone()
     s.mcp.report = move report
     // Newly granted pages may have rendered without a query API. Probe only
     // scheduled loaders; the first foreground render still owns other reads.
     if op!="list" {
         for w in s.board.widgets {
-            if named_page_program(w.program) && tools_enabled(s,w.id) {
+            if named_page_program(w.program) && tools_enabled(s.mcp,w.id) {
                 s.schedule.background.insert(w.id.clone(),true)
             } else { let _=s.schedule.background.remove(w.id) }
         }

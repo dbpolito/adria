@@ -9,7 +9,7 @@ priv fn start_background(s:State,now:u64) -> Option<State> {
     for i in 0..s.board.widgets.len() {
         let w=s.board.widgets[i]
         if s.selected==.Some(i) || s.schedule.background.lookup(w.id).is_none() { continue }
-        if s.schedule.due.lookup(w.id) is .Some(due) && due<=oldest && named_page_program(w.program) && tools_enabled(s,w.id) {
+        if s.schedule.due.lookup(w.id) is .Some(due) && due<=oldest && named_page_program(w.program) && tools_enabled(s.mcp,w.id) {
             oldest=due
             target=.Some(i)
         }
@@ -17,7 +17,7 @@ priv fn start_background(s:State,now:u64) -> Option<State> {
     if target.is_none() { return .None }
     .Some(State { board:s.board.clone(),selected:target,request:"mount",busy:true,
         execution:Execution { background_read:true,tool_worker:true },
-        tool_config:s.tool_config.clone(),mcp:s.mcp.clone(),executable:s.executable.clone(),
+        mcp:execution_access(s.mcp),executable:s.executable.clone(),
         persistence:Persistence { save_path:s.persistence.save_path.clone(),revision:s.persistence.revision },bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone() })
 }
 

@@ -26,7 +26,7 @@ priv fn duplicate_selected(s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Pro
         let id=std.text.lower(candidate)
         if find_widget(s.board,id).is_none() && !std.sys.Fs.exists("${s.persistence.save_path}/apps/$id")? { break candidate.clone() }
     } else { fail kit.InvalidBoard { message:"No available copy name." } }
-    let host=AuthorHost { root:s.persistence.save_path.clone(),exe:s.executable.clone(),config:s.tool_config.clone(),readonly:false }
+    let host=AuthorHost { root:s.persistence.save_path.clone(),exe:s.executable.clone(),config:s.mcp.config.clone(),readonly:false }
     let args=std.bytes.of_str("{\"revision\":${s.persistence.revision},\"id\":${std.json.encode(w.id)},\"name\":${std.json.encode(name)}}")
     for spec in std.json.decode<Vec<AuthorTool>>(worker.author_tools())? {
         if spec.name=="duplicate_app" {
@@ -252,7 +252,7 @@ priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Proce
         fail kit.InvalidBoard { message:"The workspace changed. Restore the checkpoint as a separate copy." }
     }
     let old=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:s.ai.backup.clone() },scripts:true,
-        executable:s.executable.clone(),mcp:s.mcp.clone(),tool_config:s.tool_config.clone() }
+        executable:s.executable.clone(),mcp:execution_access(s.mcp) }
     read_workspace(mut old)?
     verify_writer(s,old.persistence.revision)?
     // Keep applied migrations and their rows. A full database restore always

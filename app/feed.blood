@@ -78,7 +78,7 @@ priv fn mount_with_tools(mut s:State,reuse:Vec<str>,mut tools:Option<std.sys.IoC
     if !s.scripts || s.persistence.save_path.is_empty() { return .None }
     // Keep all renders private until the last page succeeds.
     let staging = State { board:s.board.clone(),executable:s.executable.clone(),scripts:true,persistence:Persistence { save_path:s.persistence.save_path.clone(),revision:s.persistence.revision },
-        tool_config:s.tool_config.clone(),execution:Execution { tool_wait:s.execution.tool_wait },mcp:s.mcp.clone(),connected:s.connected,
+        execution:Execution { tool_wait:s.execution.tool_wait },mcp:execution_access(s.mcp),connected:s.connected,
         schedule:s.schedule.clone(),bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone() }
     let worker: Option<std.sys.IoChild> = .None
     defer {
@@ -93,7 +93,7 @@ priv fn mount_with_tools(mut s:State,reuse:Vec<str>,mut tools:Option<std.sys.IoC
                 return .Some(2)
             }
         }
-        staging.execution.tool_worker=tools_enabled(staging,w.id)
+        staging.execution.tool_worker=tools_enabled(staging.mcp,w.id)
         while staging.busy {
             if staging.execution.tool_worker { let _ = poll_script(mut staging,mut tools) }
             else { let _ = poll_script(mut staging,mut worker) }
