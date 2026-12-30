@@ -109,6 +109,24 @@ priv fn tools_enabled(panel:McpPanel,id:str) -> bool {
     !panel.config.is_empty() && (panel.config != "--learn" || id == "learn")
 }
 
+priv struct WorkerPolicy {
+    tools:bool = false
+    timeout_ns:u64 = 3_000_000_000
+    max_reply:u64 = MAX_JSON
+}
+
+priv fn worker_policy(w:kit.Widget,run:Execution,panel:McpPanel) -> WorkerPolicy {
+    if !run.query_fixtures.is_empty() || !run.result_field.is_empty() ||
+        !named_page_program(w.program) || !tools_enabled(panel,w.id) { return WorkerPolicy {} }
+    WorkerPolicy { tools:true,timeout_ns:60_000_000_000 }
+}
+
+priv fn execution_policy(board:Board,selected:Option<u64>,editing:PageEditing,run:Execution,panel:McpPanel) -> WorkerPolicy {
+    if editing.draft is .Some((draft,i)) { return worker_policy(draft.widgets[i],run,panel) }
+    let i=selected ?? return WorkerPolicy {}
+    worker_policy(board.widgets[i],run,panel)
+}
+
 priv fn start_worker(exe:str,config:str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
     // Tests and the headless frame renderer have their own entry points.
     let cmd = std.sys.command(if exe.is_empty() { worker_path() } else { exe.clone() })
@@ -196,9 +214,8 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
         if s.execution.exchange.answers.is_empty() { s.execution.exchange.started = now }
         s.execution.exchange.request = move bytes
     }
-    let page = if s.editing.draft is .Some((draft,i)) { named_page_program(draft.widgets[i].program) }
-        else if s.selected is .Some(i) { named_page_program(s.board.widgets[i].program) } else { false }
-    let connected = page && s.execution.query_fixtures.is_empty() && s.execution.result_field.is_empty() && tools_enabled(s.mcp,s.execution.exchange.app)
+    let policy=execution_policy(s.board,s.selected,s.editing,s.execution,s.mcp)
+    let connected=policy.tools
     if connected != s.execution.tool_worker {
         let previous = std.mem.replace(mut worker,.None)
         if move previous is .Some(stale) { std.sys.IoChild.abort(move stale) }
@@ -217,7 +234,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
             return true
         } }
     }
-    let expired = now - s.execution.exchange.started >= (if connected { 60_000_000_000u64 } else { 3_000_000_000u64 })
+    let expired = now - s.execution.exchange.started >= policy.timeout_ns
     let failed = expired
     if !expired {
         while s.execution.exchange.sent < s.execution.exchange.request.len() {
@@ -233,12 +250,12 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
                 std.sys.IoError { kind:.TimedOut,.. } => 1
                 std.sys.IoError { .. } => 0
             }
-            failed = n == 0 || s.execution.exchange.response.len() > MAX_JSON + 1
+            failed = n == 0 || s.execution.exchange.response.len() > policy.max_reply + 1
         }
     }
     if failed {
         std.sys.IoChild.abort(move child)
-        let oversized = s.execution.exchange.response.len() > MAX_JSON + 1
+        let oversized = s.execution.exchange.response.len() > policy.max_reply + 1
         let app=s.execution.exchange.app.clone()
         let failure=if expired { Diagnostic { code:"worker.timeout",category:"execution",message:"Timeout" } }
             else if oversized { Diagnostic { code:"worker.oversized",category:"execution",message:"Oversized worker reply" } }

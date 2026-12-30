@@ -89,7 +89,7 @@ priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.Invali
     if !action.is_empty() {
         if action.len()>4096 || job.board.widgets[i].program.is_empty() { fail kit.InvalidBoard {} }
         job.busy=true
-        job.execution.tool_worker=named_page_program(job.board.widgets[i].program) && job.execution.result_field.is_empty() && tools_enabled(job.mcp,id)
+        job.execution.tool_worker=worker_policy(job.board.widgets[i],job.execution,job.mcp).tools
     }
     move job
 }

@@ -1,5 +1,19 @@
 namespace adria
 
+test "worker permissions and time limits follow the target, fixtures and result field" {
+    let board=toolkit_board()
+    board.widgets[0].program="export default function Orders({ui}) { return ui.text('Orders') }"
+    let access=McpPanel { report:McpReport { ok:true,active:["orders"] } }
+    let live=worker_policy(board.widgets[0],Execution {},access)
+    assert live.tools && live.timeout_ns==60_000_000_000 && live.max_reply==MAX_JSON
+    let local=worker_policy(board.widgets[0],Execution { query_fixtures:"{}" },access)
+    assert !local.tools && local.timeout_ns==3_000_000_000
+    assert !worker_policy(board.widgets[0],Execution { result_field:"result" },access).tools
+    assert !worker_policy(board.widgets[0],Execution {},McpPanel {}).tools
+    let editing=PageEditing { draft:.Some((board.clone(),0)) }
+    assert execution_policy(board,.Some(1),editing,Execution {},access).tools
+}
+
 test "execution replies stage writes and notifications until the host accepts them" {
     let board=toolkit_board()
     let before=board_json(board)

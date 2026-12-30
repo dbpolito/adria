@@ -93,7 +93,7 @@ priv fn mount_with_tools(mut s:State,reuse:Vec<str>,mut tools:Option<std.sys.IoC
                 return .Some(2)
             }
         }
-        staging.execution.tool_worker=tools_enabled(staging.mcp,w.id)
+        staging.execution.tool_worker=worker_policy(w,staging.execution,staging.mcp).tools
         while staging.busy {
             if staging.execution.tool_worker { let _ = poll_script(mut staging,mut tools) }
             else { let _ = poll_script(mut staging,mut worker) }

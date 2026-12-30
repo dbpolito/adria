@@ -2,6 +2,12 @@
 
 ## Execution boundary after extraction
 
+`worker_policy` selects a worker from the target program, integration
+grants and execution options. A fixture or result field always selects the
+local worker. Native hosts use a three-second deadline for local runs and
+60 seconds for integration runs, with a 512 KiB reply limit. The VM's
+own evaluation limits remain in `scripts/worker.blood.in`.
+
 `app/execution.blood` validates a reply against the live board, optional
 draft, bound tables, worker exchange and `ResultPolicy`. The host chooses
 the target, response size limit and whether notifications or dialogs are
@@ -75,13 +81,12 @@ board alone does not isolate a run from disk, a worker cache or a network.
 a named page and enabled tools. Desktop and `serve_workspace` poll an active
 job before a foreground script. `tools/runtime.js:render` requires an
 unconfirmed background mount without catalog or wait, and queues only
-opted-in queries. `action_result` returns no board for background work; it
-can extract a notice without validating the patch tree. `poll_background`
-keeps 12 log entries, marks a now-selected index due immediately, otherwise
+opted-in queries. `validate_reply` returns no board for background work; it
+can extract a notice without validating the patch tree. `complete_background`
+keeps 12 log entries, marks a now-selected app due immediately, otherwise
 backs off a failed job for a minute, copies its next due time or removes
-membership. **Gap:** completion compares the old index to the current
-selection and uses the old ID for timers. It does not recheck the revision,
-page identity at that index or current grants before forwarding metadata.
+membership. Completion resolves the current index by ID. It does not
+recheck the revision or current grants before forwarding metadata.
 The snapshot protects edits; it does not prove that a late notice is current.
 
 ## From input to dispatch

@@ -73,8 +73,8 @@ Keep each extraction separate from feature work.
       `app/tools.blood` and `app/author.blood`. Document the inputs and allowed
       effects for interactive, server, background, preview, validation and
       simulation runs.
-- [ ] Pass only the required app data, bindings, execution limits and permitted
-      host operations. Return an explicit result describing the updated tree,
+- [x] Pass only the required app data, bindings, [execution limits](app/scripts.blood) and permitted
+      host operations. Return an [explicit result](app/execution.blood) describing the updated tree,
       binding changes, pending writes, notifications and diagnostics.
 - [x] [Verify that validation, simulation and previews](scripts/author-baseline.test.mjs) leave the live workspace
       untouched. Check that a background refresh finishing after navigation

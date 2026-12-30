@@ -1232,11 +1232,7 @@ pub fn main() -> u8 {
                 changed=poll_background(mut state,mut background,mut pending,now)
             } else if state.busy {
                 // Keep scheduled loaders and their cache alive during local callbacks.
-                let connected=if state.editing.draft is .Some((board,i)) {
-                    named_page_program(board.widgets[i].program) && tools_enabled(state.mcp,board.widgets[i].id)
-                } else if state.selected is .Some(i) {
-                    state.execution.result_field.is_empty() && named_page_program(state.board.widgets[i].program) && tools_enabled(state.mcp,state.board.widgets[i].id)
-                } else { false }
+                let connected=execution_policy(state.board,state.selected,state.editing,state.execution,state.mcp).tools
                 state.execution.tool_worker=connected
                 if connected { changed=poll_script(mut state,mut pending) }
                 else { changed=poll_script(mut state,mut local) }
