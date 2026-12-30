@@ -37,7 +37,7 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
             ui.Box { h:.Fill,pad:ui.Insets.xy(margin,24.0) }
         } else { ui.Box { pad:ui.Insets.all(16.0),gap:10.0 } }
         v.col(if component.is_some() { "page" } else { "content" },page) { mut v =>
-            if !s.history.is_empty() { kit.toolbar_button(mut v,"back","← Back",false,.Back,t) }
+            if !s.navigation.history.is_empty() { kit.toolbar_button(mut v,"back","← Back",false,.Back,t) }
             if !w.detail.trail.is_empty() {
                 v.row("trail",ui.Box { gap:6.0,align:.Center }) { mut v =>
                     page_trail(w,i,width-32.0,mut v)
@@ -78,7 +78,7 @@ priv fn preview_draw(s: State,mut v: ui.View<Msg>) {
 
 priv fn preview_on(mut s:State, move msg:Msg, move cmds:ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     if !s.preview { return on(mut s,move msg,move cmds) }
-    if msg is .Back && s.popovers.is_empty() && s.board.widgets[s.selected ?? 0].card_drag.is_none() && s.overlay.is_none() && s.pending_action.is_none() && s.history.is_empty() { return move cmds }
+    if msg is .Back && s.popovers.is_empty() && s.board.widgets[s.selected ?? 0].card_drag.is_none() && s.overlay.is_none() && s.pending_action.is_none() && s.navigation.history.is_empty() { return move cmds }
     on(mut s,move msg,move cmds)
 }
 

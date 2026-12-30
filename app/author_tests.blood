@@ -121,7 +121,7 @@ test "workspace search by group opens the app without editing chat" {
     s.board.widgets[0].group="Customer Care"
     let _=on(mut s,.FindApps,ui.Cmds.new<Msg>())
     let _=on(mut s,.SearchApps(" care "),ui.Cmds.new<Msg>())
-    assert matching_apps(s)==[0u64]
+    assert matching_apps(s.board,s.navigation.query)==[0u64]
     for width in [360.0f32,1024.0f32] {
         let scene=ui.Scene.open<Msg>(512,width,700.0)
         let shell=ui.FakeShell {}

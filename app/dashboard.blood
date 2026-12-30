@@ -486,11 +486,11 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                     } else if s.inspect {
                         kit.breadcrumb_segment(mut v,t,"back","Preview",.Some(.Back))
                     } else {
-                        if !s.history.is_empty() {
+                        if !s.navigation.history.is_empty() {
                             kit.breadcrumb_segment(mut v,t,"back","Back",.Some(.Back))
                             if room>480.0 { v.text("slash","/",kit.breadcrumb_font(mut v,t)) }
                         }
-                        if room>480.0 || (s.history.is_empty() && room>=350.0) {
+                        if room>480.0 || (s.navigation.history.is_empty() && room>=350.0) {
                             kit.breadcrumb_segment(mut v,t,"crumb0",w.title,.None)
                         }
                     }
@@ -581,11 +581,11 @@ priv fn find_button(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
     workspace_icon(mut v,s,t,"find","search",label,s.palette && s.ai.picker=="apps",.FindApps)
 }
 
-priv fn matching_apps(s:State) -> Vec<u64> {
-    let query=std.text.lower(s.app_query.trim())
+priv fn matching_apps(board:Board,search:str) -> Vec<u64> {
+    let query=std.text.lower(search.trim())
     let matches:Vec<u64>=[]
-    for i in 0..s.board.widgets.len() {
-        let w=s.board.widgets[i]
+    for i in 0..board.widgets.len() {
+        let w=board.widgets[i]
         if query.is_empty() || std.text.lower("${w.title} ${w.id} ${w.group}").contains(query) { matches.push(i) }
     }
     move matches
@@ -593,13 +593,13 @@ priv fn matching_apps(s:State) -> Vec<u64> {
 
 priv fn find_apps(s:State,mut v:ui.View<Msg>) {
     let items:Vec<kit.Command<Msg>>=[]
-    for i in matching_apps(s) {
+    for i in matching_apps(s.board,s.navigation.query) {
         let w=s.board.widgets[i]
         let detail=if w.group.is_empty() { w.id.clone() } else { "${w.group} · ${w.id}" }
         items.push(kit.Command<Msg> { key:"app-$i",label:w.title.clone(),detail:move detail,icon:"app-window",action:.ChooseApp(i) })
     }
     if (s.showcase || (s.external && s.demo_grid)) && !s.connected && s.flight.is_none() {
-        let query=std.text.lower(s.app_query.trim())
+        let query=std.text.lower(s.navigation.query.trim())
         if find_widget(s.board,"gallery").is_none() && "gallery".contains(query) {
             items.push(kit.Command<Msg> { key:"gallery",label:"Gallery",icon:"gallery-horizontal",action:.Gallery })
         }
@@ -608,14 +608,14 @@ priv fn find_apps(s:State,mut v:ui.View<Msg>) {
         }
     }
     kit.command_palette(mut v,workspace_theme(s.appearance),"commands",s.appearance.wallpaper,s.appearance.quad_frost,
-        "Search title, ID or group…","No matching apps",s.app_query,items,s.app_cursor,
+        "Search title, ID or group…","No matching apps",s.navigation.query,items,s.navigation.cursor,
         { move text => .SearchApps(move text) },{ index => .PointApp(index) },.Back)
 }
 
 priv fn reveal_command(mut s:State,mut scene:ui.Scene<Msg>,now:u64) -> bool {
-    if !s.reveal_app || !s.palette || s.ai.picker!="apps" { return false }
-    s.reveal_app=false
-    kit.reveal_command(mut scene,ui.key("root").child("commands"),s.app_cursor,now)
+    if !s.navigation.reveal || !s.palette || s.ai.picker!="apps" { return false }
+    s.navigation.reveal=false
+    kit.reveal_command(mut scene,ui.key("root").child("commands"),s.navigation.cursor,now)
 }
 
 // Group neighboring diff lines so a large paste stays a handful of text runs.

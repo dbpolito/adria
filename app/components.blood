@@ -94,8 +94,8 @@ priv fn component_action(mut s: State, i: u64, a: kit.Action, mut cmds: ui.Cmds<
     if a.kind == "open" {
         if find_widget(s.board,a.name) is .Some(index) {
             if index != i {
-                if s.history.len() >= 32 { let _ = s.history.remove(0) ?? "" }
-                s.history.push(s.board.widgets[i].id.clone())
+                if s.navigation.history.len() >= 32 { let _ = s.navigation.history.remove(0) ?? "" }
+                s.navigation.history.push(s.board.widgets[i].id.clone())
                 focus(mut s,index)
             }
         }

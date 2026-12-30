@@ -90,6 +90,13 @@ priv struct PageEditing {
     protect_draft_state: bool = false
 }
 
+priv struct Navigation {
+    history: Vec<str> = []
+    query: str = ""
+    cursor: u64 = 0
+    reveal: bool = false
+}
+
 priv struct State {
     backups:Backups = Backups {}
     views:CanvasViews = CanvasViews {}
@@ -122,9 +129,7 @@ priv struct State {
     desktop_alerts: bool = false
     job_status: str = ""
     job_log: Vec<str> = []
-    app_query: str = ""
-    app_cursor:u64=0
-    reveal_app:bool=false
+    navigation: Navigation = Navigation {}
     data_notice: str = ""
     inbox:Vec<Notice>=[]
     notice_id:u64=0
@@ -132,7 +137,6 @@ priv struct State {
     tool_catalog: str = ""
     executable: str = ""
     examples_available:bool = false
-    history: Vec<str> = []
     overlay: Option<kit.Node> = .None
     card_dialog:str = ""
     parents: Vec<kit.Node> = []
@@ -517,7 +521,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.alternate = .Some(std.mem.replace(mut s.board, move next))
             s.toolkit = !s.toolkit
             apply_theme(mut s)
-            s.history.clear()
+            s.navigation.history.clear()
             s.source = if s.toolkit { "Toolkit" } else { "Canvas" }
             s.front = .None
             s.feedback = ""
@@ -703,19 +707,19 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             if !s.busy && !s.grouping.open && (s.flight.is_none() || s.progress==1.0) {
                 s.palette=true
                 s.ai.picker="apps"
-                s.app_query=""
-                s.app_cursor=0
-                s.reveal_app=true
+                s.navigation.query=""
+                s.navigation.cursor=0
+                s.navigation.reveal=true
                 cmds.focus(ui.key("root").child("commands").child("palette").child("search"))
             }
         }
-        .SearchApps(query) => { s.app_query=move query; s.app_cursor=0; s.reveal_app=true }
-        .PointApp(index) => { s.app_cursor=index; s.reveal_app=true }
+        .SearchApps(query) => { s.navigation.query=move query; s.navigation.cursor=0; s.navigation.reveal=true }
+        .PointApp(index) => { s.navigation.cursor=index; s.navigation.reveal=true }
         .ChooseApp(i) => {
             if s.ai.picker=="apps" && i<s.board.widgets.len() {
                 s.palette=false
                 s.ai.picker=""
-                if s.selected!=.Some(i) { s.history.clear() }
+                if s.selected!=.Some(i) { s.navigation.history.clear() }
                 focus(mut s,i)
             }
         }
@@ -731,7 +735,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .Canvas => {
             if s.inspect { s.inspect=false; s.code=SourceCode {} }
-            s.history.clear()
+            s.navigation.history.clear()
             s.selected = .None
         }
         .Back => {
@@ -758,8 +762,8 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
                     let depth = s.board.widgets[i].detail.trail.len()
                     if depth > 0 { return on(mut s,parent_page(i,depth-1),move cmds) }
                 }
-                while !s.history.is_empty() {
-                    let id = s.history.pop() ?? ""
+                while !s.navigation.history.is_empty() {
+                    let id = s.navigation.history.pop() ?? ""
                     if find_widget(s.board,id) is .Some(index) { focus(mut s,index); return move cmds }
                 }
                 s.selected = .None
@@ -798,7 +802,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .Reset => {
             if s.busy { return move cmds }
             s.board = if s.toolkit { toolkit_board() } else { demo_board() }
-            s.history.clear()
+            s.navigation.history.clear()
             s.palette = false
             s.front = .None
             fit(mut s)
