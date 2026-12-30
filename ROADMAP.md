@@ -96,7 +96,7 @@ Keep each extraction separate from feature work.
 
 #### Extract the portable Kit model
 
-- [ ] Identify which fields in `Node`, `Widget`, `Binding`, `Action` and their
+- [x] [Identify which fields](engineering/baseline/portable-kit.md) in `Node`, `Widget`, `Binding`, `Action` and their
       dependent types describe application data, and which hold drawing or
       interaction state.
 - [ ] Extract the portable types into a Blood package that builds without
