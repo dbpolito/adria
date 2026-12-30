@@ -422,10 +422,10 @@ pub fn Node.breakpoint(move n: Node,value: f32) -> Node {
     move n
 }
 pub fn Node.limit(move n: Node,value: u64) -> Node { n.limit = std.num.clamp(value,1,24); move n }
-pub fn Node.range(move n: Node,low: i64,high: i64,step: i64 = 1) -> Node {
-    n.min = std.num.clamp(low,0,99)
-    n.max = std.num.clamp(high,n.min + 1,100)
-    n.step = std.num.clamp(step,1,100)
+pub fn Node.range(move n: Node,low: i64,high: i64,step: i64 = RANGE_STEP) -> Node {
+    n.min = std.num.clamp(low,RANGE_MIN,RANGE_MAX-1)
+    n.max = std.num.clamp(high,n.min + 1,RANGE_MAX)
+    n.step = std.num.clamp(step,RANGE_STEP,RANGE_MAX)
     move n
 }
 pub fn Node.bind(move n: Node,name: str) -> Node { n.bind = name.clone(); move n }

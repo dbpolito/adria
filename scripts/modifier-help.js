@@ -1,3 +1,5 @@
+import {integerControls,range} from './field-catalog.js'
+
 // Shared by the component reference and the editor's completion popup.
 const help = {
   overflow: ['mode','Use "menu" on ui.toolbar with a text, badge or input followed by labeled buttons. Actions that do not fit move into More, last first.'],
@@ -108,6 +110,15 @@ const help = {
 }
 
 export function modifierHelp(kind, name) {
+  const control=integerControls[kind]
+  if(control?.events?.[name]?.description){
+    const event=control.events[name]
+    return ['action',event.description+(event.arguments.length===0?' The callback reads state and receives no arguments.':'')]
+  }
+  if(control?.properties?.includes(name) && Object.hasOwn(range,name)){
+    const {argument,default:value}=range[name]
+    return [argument,`Integer, default ${value}. Use ${range.min.default} ≤ min < max ≤ ${range.max.default} and ${range.step.default} ≤ step ≤ ${range.max.default}.`]
+  }
   if(kind==='accordion' && name==='breakpoint') return ['points','Choose a width from 200 to 1800 points. Below it, show a collapsible heading. At or above it, show the contents without the heading. Resizing preserves the narrow layout’s open state.']
   if(kind==='table' && name==='breakpoint') return ['points','Show each record as a stack of labeled values below this width (200–1800). Sort buttons, row actions, selection and paging keep their source indices.']
   if(['grid','statGrid','formGrid'].includes(kind) && name==='columns') return ['countOrSizes','Use 1–6 or {sm:1,md:2,lg:3}. Container thresholds are 560 and 900 points. sm is required; omitted sizes inherit. minWidth can reduce the count.']
@@ -142,7 +153,6 @@ export function modifierHelp(kind, name) {
   if(name==='required' && ['input','number'].includes(kind)) return ['message','Require a value in ui.form. Optionally supply a custom error message.']
   if(name==='size' && ['text','code'].includes(kind)) return ['size','Choose small, body, title or display.']
   if(name==='bind' && kind==='link') return ['id','Open the widget with this ID.']
-  if(name==='onChange' && kind==='slider') return ['action','Run on release, after the slider updates its binding.']
   if(name==='options' && kind==='select') return ['items','Pass strings or groups with label and options. The binding stores a zero-based index.']
   if(name==='title' && kind==='page') return ['text','Name this page on the canvas.']
   return help[name]

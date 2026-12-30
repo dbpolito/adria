@@ -69,7 +69,21 @@ the runtime default. The example has no user callback.
   `.Change` calls `kit.edit` with numeric edits enabled before dispatching
   `component_action`. This gives the release handler the updated binding.
 
-## Consolidation proposal
+## Consolidation
+
+The trace above describes the baseline. The integer controls now share
+`scripts/field-catalog.js`, a browser-safe part of `scripts/catalog.mjs`.
+It supplies argument and binding metadata, examples, supported properties
+and callback descriptions. Guide signatures use `constructorArgument` instead
+of inspecting prose. To change range defaults, update the field catalog,
+run `node scripts/range-defaults.mjs`, and check in `kit/range_defaults.blood`.
+The native parser and fluent Kit constructors use those constants.
+`scripts/field-catalog.test.mjs` compares generated gallery programs with
+the embedded examples, exercises native bounds and checks event support.
+`scripts/author.test.mjs` validates every discovered program and tests
+button, slider and Kanban callbacks in isolation.
+
+### Original duplication
 
 | Repeated fact | First change |
 | --- | --- |
@@ -77,12 +91,7 @@ the runtime default. The example has no user callback.
 | Range defaults in `kit/model.blood` and `app/board.blood`; limits also in `kit/fluent.blood`’s `Node.range` | Define shared range descriptors in the catalog with defaults, bounds and `min < max`. Generate reference help and boundary fixtures. Have the parser use Kit node defaults for omitted values. Preserve fluent clamping and parser rejection as separate behaviors. |
 | Change support in the modifier table and Kit reactive list; release timing in catalog prose, modifier help, state guide and renderer | Record `onChange` with automatic refresh, release timing, binding updated first and no event arguments. Derive the slider method group and help from this record. Check Kit membership and event behavior against it. |
 
-Start with the slider. Export browser-safe data from the catalog without
-importing the Node-only `scripts/primitives.js` into the editor. Keep the
-existing modifier exports for callers and include any new embedded inputs in
-`Makefile`. Reuse `gallerySources()` for examples; compare the saved source
-and fields to fresh output during docs checks. Keep drawing, input handling
-and validation in Blood.
+Keep drawing, input handling and validation in Blood.
 
 ## Tests to add
 

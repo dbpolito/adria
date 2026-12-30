@@ -1,4 +1,4 @@
-import {entries} from "./catalog.mjs"
+import {entries,constructorArgument} from "./catalog.mjs"
 import {components, containers, modifiers, pageModifiers} from "./primitives.js"
 import {modifierHelp} from "./modifier-help.js"
 import {pageSource} from "./page-source.mjs"
@@ -42,19 +42,13 @@ function bodies(markdown) {
   return result
 }
 
-function constructor(key,schema) {
+function constructor(key) {
   if(containers.includes(key)) return `ui.${key}(...children) or ui.${key}(childrenArray)`
-  const argument=key==="page" ? "" :
-    key==="kanban" ? "fieldOrTasks" : schema.startsWith("Name of ") ? "field" :
-    schema.startsWith("Literal `true`") ? "true" :
-    schema.startsWith("Array of ") ? "items" :
-    schema.startsWith("Rectangular matrix") ? "matrix" :
-    schema.includes("unsigned integer samples") ? "samples" :
-    key==="button" ? "label" : key==="table" ? "rows" : key==="jsonViewer" ? '"state"' : "value"
+  const argument=key==="page" ? "" : constructorArgument(key)
   return `ui.${key}(${argument})`
 }
 
-function reference({key,section,schema,behavior,signature=constructor(key,schema)},methods) {
+function reference({key,section,schema,behavior,signature=constructor(key)},methods) {
   const api=methods.map(name=>{
     const info=modifierHelp(key,name)
     if(!info) throw Error(`Missing modifier help: ${key}.${name}`)

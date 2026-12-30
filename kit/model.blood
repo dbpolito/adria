@@ -154,9 +154,9 @@ pub struct Node {
     sunday_first: bool = false
     confirm_discard: str = ""
     opener: ui.Id = ui.Id.none()
-    min: i64 = 0
-    max: i64 = 100
-    step: i64 = 1
+    min: i64 = RANGE_MIN
+    max: i64 = RANGE_MAX
+    step: i64 = RANGE_STEP
     pad: f32 = 16.0
     radius: f32 = 14.0
     height: f32 = 200.0

@@ -1,3 +1,5 @@
+import {integerControls} from './field-catalog.js'
+
 // Also consumed by the catalog and editor, without loading the worker.
 export const pageModifiers = ["title", "color", "preview", "compact", "wide", "detail", "density"]
 export const containers = [
@@ -21,7 +23,6 @@ const choice = [...field, "options", ...change]
 const month = [...field, "hint", "year", "month", ...change]
 const days = ["disabledDates","sundayFirst"]
 const date = [...month,...days]
-const range = [...color, "min", "max", "step"]
 const plot = [...color, "height"]
 const series = [...common, "height", "bind", "options"]
 
@@ -71,14 +72,8 @@ export const modifiers = {
 
   input: [...entry,"clearable","email","maxLength","shortcut"],
   number: [...entry, "min", "max", "reactive","precision"],
-  slider: [...range, ...change],
-  stepper: [...range, "label", ...change],
-  pagination: range,
-  rating: [...color, ...change],
-  calendar: [...color, "year", "month", ...days, ...change],
-  checkbox: [...labeled, ...change],
-  switch: [...labeled, ...change],
-  toggle: [...labeled, "variant", ...change],
+  ...Object.fromEntries(Object.entries(integerControls).map(([key,{properties,events}])=>
+    [key,[...color,...properties,...Object.keys(events),...(events.onChange?.reactive?['reactive']:[])]])),
   select: [...choice, "searchable","descriptions","size","validate"],
   radio: choice,
   segmented: choice,

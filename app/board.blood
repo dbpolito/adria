@@ -220,7 +220,7 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         bind: c.str_or("bind","")?, filter: c.str_or("filter","")?, sort: c.str_or("sort","")?,
         page: c.str_or("page","")?, limit: c.u64_or("limit",8)?, hint: c.str_or("hint","")?,
         show: c.str_or("show","")?, equals: c.i64_or("equals",1)?,
-        min: c.i64_or("min",0)?, max: c.i64_or("max",100)?, step: c.i64_or("step",1)?
+        min: c.i64_or("min",kit.RANGE_MIN)?, max: c.i64_or("max",kit.RANGE_MAX)?, step: c.i64_or("step",kit.RANGE_STEP)?
         year: c.u64_or("year",2026)?, month: c.u64_or("month",1)?
         pad:c.f64_or("pad",16.0)?.to_f32(),radius:c.f64_or("radius",10.0)?.to_f32(),
         height:c.f64_or("height",200.0)?.to_f32(),breakpoint:c.f64_or("breakpoint",540.0)?.to_f32()
@@ -429,8 +429,8 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
             for date in n.disabled_dates { if kit.parse_date(date).is_none() { fail kit.InvalidBoard {} } }
         }
     }
-    if n.limit == 0 || n.limit > 24 || n.hint.len() > 200 || n.min < 0 || n.max > 100 ||
-        n.min >= n.max || n.step < 1 || n.step > 100 { fail kit.InvalidBoard {} }
+    if n.limit == 0 || n.limit > 24 || n.hint.len() > 200 || n.min < kit.RANGE_MIN || n.max > kit.RANGE_MAX ||
+        n.min >= n.max || n.step < kit.RANGE_STEP || n.step > kit.RANGE_MAX { fail kit.InvalidBoard {} }
     if !n.show.is_empty() && !kit.numeric(state,n.show) { fail kit.InvalidBoard {} }
     if c.get_field("options")? is .Some(options) {
         if kind == "select" && grouped_options(options)? {

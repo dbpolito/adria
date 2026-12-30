@@ -28,7 +28,7 @@ Type a dot after `ui.toggle(…)` in the editor for suggestions.
 | `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
 | `.label(text)` | Visible label. Use {field} to include a state value. |
 | `.variant(style)` | Choose outline (default), primary, filled, ghost, subtle or danger. Danger uses a red background and overrides color. |
-| `.onChange(action)` | Run after the binding changes. |
+| `.onChange(action)` | Run after the binding changes. The callback reads state and receives no arguments. |
 | `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 
 ## Snapshot schema

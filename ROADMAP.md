@@ -39,10 +39,10 @@ Keep each extraction separate from feature work.
 - [x] [Trace one component](engineering/baseline/component-metadata.md) from `scripts/catalog.mjs` through the SDK, parser,
       modifiers, editor completions, documentation, gallery and MCP discovery.
       Identify properties or defaults maintained in more than one place.
-- [ ] Use the existing catalog to define shared properties, defaults, bindings,
+- [x] Use the existing [catalog](scripts/field-catalog.js) to define shared properties, defaults, bindings,
       event payloads and examples once. Generate consumers where practical and
       add consistency tests for handwritten validation and rendering.
-- [ ] Verify that an example returned by MCP discovery validates and its
+- [x] [Verify that an example returned by MCP discovery](scripts/author.test.mjs) validates and its
       supported callbacks run through `simulate_action`. Extend coverage by
       component family.
 

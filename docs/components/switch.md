@@ -27,7 +27,7 @@ Type a dot after `ui.switch(…)` in the editor for suggestions.
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
 | `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
 | `.label(text)` | Visible label. Use {field} to include a state value. |
-| `.onChange(action)` | Run after the binding changes. |
+| `.onChange(action)` | Run after the binding changes. The callback reads state and receives no arguments. |
 | `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 
 ## Snapshot schema

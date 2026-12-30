@@ -1,5 +1,22 @@
+import {integerControls} from './field-catalog.js'
+
 // Each example is a complete, independently testable detail view.
 export const entries = []
+// Public argument names are stable even when a description is reworded.
+const argumentsByKind=Object.fromEntries(Object.entries({
+  true:['space','divider','skeleton'],
+  label:['button'],rows:['table'],fieldOrTasks:['kanban'],'"state"':['jsonViewer'],
+  items:['list','keyValue','timeline','diff','feed'],
+  field:['input','number','select','radio','segmented','combo','command','multiSelect','transfer','reorder',
+    'datePicker','dateTimePicker','dateRange','monthPicker','timePicker','colorPicker','textarea','codeEditor',
+    'richText','map','attachment','image','gallery','compare','pdf','audio','video','sheet','console','drawing','workflow'],
+  samples:['chart','sparkline','area','bars','histogram','heatmap','pie','donut'],
+  matrix:['multiLine','stackedBars','radar','scatter','bubble','gantt','candlestick','waterfall','funnel','treemap','network']
+}).flatMap(([argument,keys])=>keys.map(key=>[key,argument])))
+
+export function constructorArgument(key){
+  return integerControls[key]?.argument ?? argumentsByKind[key] ?? 'value'
+}
 let section
 const add = (key, value, schema, behavior, props = {}, state = {}, detail) =>
   entries.push({section,key,schema,behavior,state,detail:detail ?? {[key]:value,...props}})
@@ -148,16 +165,10 @@ entries.push({
     .description("Your plan includes 10 seats.")
     .error(state.value > 10 ? "Choose 10 seats or fewer, or upgrade your plan." : "")`
 })
-for (const [key,description,value] of [
-  ['slider','Drag to change the value. `onChange` fires on release.',65],
-  ['stepper','Adjust by `step` within `min` and `max`.',4],
-  ['pagination','Step through numeric pages. Supply the page bounds and use the value in other views.',2],
-  ['rating','Choose one to five stars.',4],
-  ['calendar','Select a day of the month. `year` (1900–2400) and `month` (1–12) fix the calendar.',14],
-  ['checkbox','Click the square or its label to toggle an independent setting between 0 and 1.',1],
-  ['switch','Flip a binary setting between 0 and 1.',1],
-  ['toggle','Press the labeled control to toggle 0 or 1.',1]
-]) add(key,'value',num,description,key==='calendar'?{year:2026,month:12}:key==='slider'?{color:'accent',step:1}:value===1?{label:'Send updates'}:{},{value})
+for (const [key,{behavior,value,example,argument,binding,events}] of Object.entries(integerControls)){
+  entries.push({section,key,behavior,argument,binding,events,schema:`Name of an ${binding} state field`,
+    detail:{[key]:'value',...example},state:{value}})
+}
 add('select','team',`${num}. Use 1–20 strings or an array of groups with a \`label\` and a nonempty \`options\` array (up to 512 choices across all groups).`,
   'Open the menu and type to filter by option name. Search ignores case. Use `.searchable(false)` to hide the search field. Supply strings or groups as shown below. Filtering keeps the original zero-based index across groups, skipping headings. Research is always index 2.',{
     description:'Choose the team that owns this project.',

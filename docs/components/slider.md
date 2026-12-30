@@ -26,10 +26,10 @@ Type a dot after `ui.slider(…)` in the editor for suggestions.
 | `.equals(value)` | Change the value that makes show pass. |
 | `.onHover(contentOrAction)` | Pass ui.popover(…) for a floating preview or a callback to run once per pointer entry. |
 | `.color(name)` | Use ink, muted, accent, mint (success/green), rose (danger/red), amber (warning), blue (info), lilac or #RRGGBB. |
-| `.min(value)` | Lower bound of the control. |
-| `.max(value)` | Upper bound of the control. |
-| `.step(amount)` | Amount to change per step. |
-| `.onChange(action)` | Run on release, after the slider updates its binding. |
+| `.min(value)` | Integer, default 0. Use 0 ≤ min < max ≤ 100 and 1 ≤ step ≤ 100. |
+| `.max(value)` | Integer, default 100. Use 0 ≤ min < max ≤ 100 and 1 ≤ step ≤ 100. |
+| `.step(amount)` | Integer, default 1. Use 0 ≤ min < max ≤ 100 and 1 ≤ step ≤ 100. |
+| `.onChange(action)` | Run on release, after the slider updates its binding. The callback reads state and receives no arguments. |
 | `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 
 ## Snapshot schema

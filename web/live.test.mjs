@@ -1369,8 +1369,12 @@ for(const key of ['button','slider','chart','table','kanban','console','link','d
     }
     if(key==='slider'){
       input(EV.down,120,32)
-      input(EV.move,500,32)
-      assert.equal(input(EV.up,500,32).snapshot.state.value,78)
+      const moving=input(EV.move,500,32).snapshot
+      assert.equal(moving.state.value,78)
+      assert.ok(!moving.action)
+      const released=input(EV.up,500,32).snapshot
+      assert.equal(released.state.value,78)
+      assert.equal(released.action,'mount')
       const edited=run({...initial,program:widget.program.replace('.step(1)','.step(20)')})
       assert.equal(edited.detail.step,20)
       load(edited)

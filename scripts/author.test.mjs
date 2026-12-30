@@ -507,16 +507,17 @@ test('the sortable MCP example moves a card into the empty column',async t=>{
   assert.equal(opened.cardDialog.drawer[0].text,'Plan launch')
 })
 
-test('MCP finds JavaScript helpers and validates every helper example',{timeout:60000},async t=>{
+test('MCP finds native components and JavaScript helpers and validates every example',{timeout:60000},async t=>{
   const {call}=await client(t,await workspace(t),'--read-only')
   const {names}=await call('search_components')
   assert.deepEqual((await call('search_components',{query:'ui.Sortable'})).names,['sortable'])
   assert.ok((await call('search_components',{query:'money'})).names.includes('toCents'))
   assert.ok((await call('search_components',{query:'retry'})).names.includes('queryView'))
-  for(const key of ['page',...Object.keys(helperModifiers)]){
+  for(const key of ['page',...Object.keys(modifiers),...Object.keys(helperModifiers)]){
     assert.ok(names.includes(key),key)
     const card=await call('describe_component',{name:key})
     assert.deepEqual(await call('get_guide',{topic:'ui.'+key}),card)
+    if(modifiers[key]) assert.deepEqual(card.modifiers.map(m=>m.name),modifiers[key],key)
     assert.equal(card.signature.startsWith(`ui.${key}(`),true,key)
     try { await call('validate_app',{source:card.source}) }
     catch(error){ throw Error(`${key}: ${error.message}`,{cause:error}) }
@@ -525,6 +526,58 @@ test('MCP finds JavaScript helpers and validates every helper example',{timeout:
   assert.deepEqual(await call('get_guide',{topic:'ui.sortable'}),sortable)
   assert.match(sortable.source,/\.onMove\(/)
   assert.match(sortable.behavior,/cross-column/)
+})
+
+async function nativeExample(t,name){
+  const root=await workspace(t)
+  const {call}=await client(t,root)
+  const topic=`ui.${name}`
+  assert.ok((await call('search_components',{query:topic})).names.includes(name))
+  const card=await call('describe_component',{name})
+  assert.deepEqual(await call('get_guide',{topic}),card)
+  assert.deepEqual(JSON.parse(execFileSync(app,['guide',topic,'--json'],{cwd:root})),card)
+  const {id,revision}=await call('create_app',{revision:1,source:card.source})
+  const render=async()=> (await call('render_app',{id})).widget
+  // These gallery examples return a single builder. Extend it before the defaults export.
+  async function withHandler(handler,initial){
+    const source=card.source.replace(/;?(\s*}\s*export const defaults\s*=\s*{)/,
+      `${handler}$1"seen":${JSON.stringify(initial)},`)
+    assert.notEqual(source,card.source)
+    await call('validate_app',{id,source})
+    await call('update_app',{id,revision,source})
+    return render()
+  }
+  async function simulate(widget,action,state){
+    const result=await call('simulate_action',{id,action,state})
+    assert.deepEqual((await call('get_state',{id})).state,widget.state)
+    return result.widget.state
+  }
+  return {widget:await render(),withHandler,simulate}
+}
+
+test('MCP button example runs its click callback',async t=>{
+  const {widget,simulate}=await nativeExample(t,'button')
+  const result=await simulate(widget,widget.detail.onClick.script)
+  assert.equal(result.clicks,widget.state.clicks+1)
+})
+
+test('MCP slider example mounts automatically and an explicit change sees the updated binding',async t=>{
+  const {widget,withHandler,simulate}=await nativeExample(t,'slider')
+  assert.equal(widget.detail.slider,'value')
+  assert.equal(widget.state.value,65)
+  assert.equal(widget.detail.onChange.script,'mount')
+  const level=await withHandler('.key("level").onChange(()=>state.seen=state.value)',0)
+  const action=level.detail.onChange.script
+  assert.equal(action,'onChange:level')
+  const result=await simulate(level,action,{value:70})
+  assert.equal(result.seen,70)
+})
+
+test('MCP Kanban example supplies the clicked task and zero-based index',async t=>{
+  const {widget,withHandler,simulate}=await nativeExample(t,'kanban')
+  const board=await withHandler('.key("board").onCardClick((task,index)=>state.seen=task.id+":"+index)','')
+  const result=await simulate(board,board.detail.onCardClick.script+':1')
+  assert.equal(result.seen,widget.state.tasks[1].id+':1')
 })
 
 test('validation explains binding and layout errors and uses measured toolbar widths',async t=>{

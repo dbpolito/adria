@@ -30,7 +30,7 @@ Type a dot after `ui.calendar(…)` in the editor for suggestions.
 | `.month(month)` | Month number, from 1 (January) to 12 (December). |
 | `.disabledDates(dates)` | Up to 100 YYYY-MM-DD dates unavailable as individual days or range endpoints. |
 | `.sundayFirst(boolean)` | Start weeks on Sunday instead of Monday. |
-| `.onChange(action)` | Run after the binding changes. |
+| `.onChange(action)` | Run after the binding changes. The callback reads state and receives no arguments. |
 | `.reactive(boolean)` | Pass false to skip the automatic page refresh. Explicit handlers still run. |
 
 ## Snapshot schema
