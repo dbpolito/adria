@@ -61,7 +61,7 @@ Keep each extraction separate from feature work.
 - [ ] Extract cohesive groups for workspace data, persistence, execution,
       integrations, jobs, Genesis, navigation, editing and window state.
       Migrate one group at a time and narrow function inputs as callers move.
-- [ ] Verify that opening an overlay, cancelling a draft and switching pages
+- [x] [Verify that opening an overlay, cancelling a draft and switching pages](app/navigation_baseline_tests.blood)
       preserve the same selection, history and saved data as before.
 
 ## P1 — Adria Engine
@@ -153,7 +153,7 @@ Keep each extraction separate from feature work.
 - [x] [Document the lifetime and owner](engineering/baseline/state-ownership.md) of persistent data, client session state,
       drafts, renderer interactions and derived values. Preserve existing
       app-defined bindings and sharing behavior.
-- [ ] Exercise two connected clients against one temporary workspace. Verify
+- [x] [Exercise two connected clients](scripts/service.test.mjs) against one temporary workspace. Verify
       shared revisions and independent focus, scrolling and unsubmitted drafts.
       Record any proposed changes to sharing semantics for separate review.
 

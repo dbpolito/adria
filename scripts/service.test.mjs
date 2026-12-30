@@ -240,6 +240,69 @@ test('server renders through a local MCP worker and drives a persistent ACP sess
   }
 })
 
+test('two connected clients share revisions but keep focus, scrolling and unsubmitted drafts local',
+  {skip:!process.env.ADRIA_CHROMIUM,timeout:30000},async t=>{
+  const {chromium,expect}=await import('@playwright/test')
+  const {link,request}=await launch(t,async dir=>{
+    const page=join(dir,'notes.js')
+    const fields=Array.from({length:30},(_,i)=>i+1)
+    await writeFile(page,pageSource(`export default function Notes({ui}){
+      return ui.column(...[${fields}].map(i=>ui.input("note"+i).label("Note "+i)))
+    }`,Object.fromEntries(fields.map(i=>['note'+i,'']))))
+    return {page}
+  })
+  const browser=await chromium.launch({executablePath:process.env.ADRIA_CHROMIUM,args:['--disable-gpu']})
+  t.after(()=>browser.close())
+  const note=(page,i)=>page.getByRole('textbox',{name:`Note ${i}`,exact:true})
+  async function open(url){
+    const page=await browser.newPage({reducedMotion:'reduce'})
+    await page.goto(url)
+    await page.waitForSelector('#server')
+    const {width,height}=page.viewportSize()
+    await page.mouse.click(width/2,height/2)
+    await expect(note(page,1)).toBeVisible()
+    return page
+  }
+  const first=await open(link.href)
+  const token=await first.evaluate(()=>sessionStorage.getItem('adria'))
+  const {code}=await (await request('pairing',token,{})).json()
+  const second=await open(`${link.origin}/#${code}`)
+  const read=async()=> (await request('workspace',token)).json()
+  const before=await read()
+  const top=await note(second,1).boundingBox()
+  await first.mouse.wheel(0,400)
+  await expect(note(first,1)).not.toBeVisible()
+  assert.deepEqual(await note(second,1).boundingBox(),top)
+  await note(first,8).click()
+  await note(second,7).click()
+  await expect(note(first,8)).toBeFocused()
+  await expect(note(second,7)).toBeFocused()
+
+  // Hold the binding autosave until we have inspected both clients and the server.
+  const now=Date.now()
+  await second.clock.install({time:now})
+  await second.clock.pauseAt(now+10000)
+  await note(second,7).fill('Private note')
+  await second.clock.runFor(100)
+  await expect(note(second,7)).toHaveValue('Private note')
+  await expect(note(first,7)).toHaveValue('')
+  const unsaved=await read()
+  assert.equal(unsaved.revision,before.revision)
+  assert.equal(unsaved.connected.widgets[0].state.note7,'')
+  const saved=second.waitForResponse(r=>r.url().endsWith('/actions'),{timeout:5000})
+  const synced=first.waitForResponse(r=>r.url().endsWith('/workspace'),{timeout:5000})
+  await second.clock.resume()
+  for(const response of await Promise.all([saved,synced])){
+    const result=await response.json()
+    assert.equal(result.revision,before.revision+1)
+    assert.equal(result.connected.widgets[0].state.note7,'Private note')
+  }
+  await expect(note(first,7)).toHaveValue('Private note')
+  await expect(note(first,1)).not.toBeVisible()
+  await expect(note(first,8)).toBeFocused()
+  await expect(note(second,7)).toBeFocused()
+})
+
 test('embedded web client opens a paired workspace', {skip:!process.env.ADRIA_CHROMIUM,timeout:30000},async t=>{
   const {chromium}=await import('@playwright/test')
   const {link,request}=await launch(t,async()=>({page:['examples/counter.js','examples/settings.js']}))

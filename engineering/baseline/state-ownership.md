@@ -173,7 +173,9 @@ and `agent.poll_agent` have their own clean-state checks.
   name in `selected-agent`. Turn checkpoints and SQLite writer records outlive
   the in-memory `ai.backup`, `writer` and `undo_revision` used by `restore_turn`.
 
-This map comes from source inspection. Two-client behavior remains unverified.
+The paired Chromium test in `scripts/service.test.mjs` verifies independent
+focus, scrolling and unsubmitted drafts while clients share a new revision.
+Conflicting edits and reconnects are outside that test. Sharing rules are unchanged.
 A refresh can clear local controls, and app-defined bindings can be shared.
 When moving fields, check constructors and copy-back sites as well as event
 handlers.

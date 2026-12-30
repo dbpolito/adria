@@ -1,0 +1,41 @@
+namespace adria
+
+test "nested draft cancellation and discard preserve linked page history and saved bindings" {
+    let s = State { board:updated(toolkit_board(),"""
+        {"update":"orders","state":{"query":"Pine","sort":0,"page":0,"order":1,"view":0}}
+        """)? }
+    focus(mut s,1)
+    let saved = board_json(s.board)
+    let _ = on(mut s,.Act(1,kit.Action { kind:"open",name:"orders" }),ui.Cmds.new<Msg>())
+    assert s.selected == .Some(0) && s.history.len() == 1 && s.history[0] == "analytics"
+
+    let _ = on(mut s,.Layer(kit.Node { kind:"dialog",label:"Order",confirm_discard:"Discard order?" }),ui.Cmds.new<Msg>())
+    let _ = on(mut s,.Input(0,"query","Orbit"),ui.Cmds.new<Msg>())
+    let _ = on(mut s,.Layer(kit.Node { kind:"drawer",label:"Search",confirm_discard:"Discard search?" }),ui.Cmds.new<Msg>())
+    let _ = on(mut s,.Input(0,"query","Halo"),ui.Cmds.new<Msg>())
+    let _ = on(mut s,.CloseLayer,ui.Cmds.new<Msg>())
+    assert s.pending_action.is_some()
+    let _ = on(mut s,.Back,ui.Cmds.new<Msg>())
+    assert s.pending_action.is_none() && s.parents.len() == 1 && s.drafts.len() == 2
+    assert kit.bound("{query}",s.board.widgets[0].state) == "Halo"
+
+    let _ = on(mut s,.Back,ui.Cmds.new<Msg>())
+    let _ = on(mut s,.Confirm,ui.Cmds.new<Msg>())
+    let .Some(parent) = s.overlay else { assert false; return }
+    assert parent.label == "Order" && s.parents.is_empty() && s.drafts.len() == 1
+    assert kit.bound("{query}",s.board.widgets[0].state) == "Orbit"
+    let _ = on(mut s,.CloseLayer,ui.Cmds.new<Msg>())
+    let _ = on(mut s,.Confirm,ui.Cmds.new<Msg>())
+    assert s.pending_action.is_none() && s.overlay.is_none() && s.drafts.is_empty()
+    assert s.selected == .Some(0) && s.history.len() == 1 && s.history[0] == "analytics"
+    assert board_json(s.board) == saved
+
+    let _ = on(mut s,.Act(0,kit.Action { kind:"open",name:"analytics" }),ui.Cmds.new<Msg>())
+    assert s.selected == .Some(1) && s.history.len() == 2 && s.history[1] == "orders"
+    let _ = on(mut s,.Back,ui.Cmds.new<Msg>())
+    assert s.selected == .Some(0) && s.history.len() == 1
+    assert kit.bound("{query}",s.board.widgets[0].state) == "Pine"
+    let _ = on(mut s,.Back,ui.Cmds.new<Msg>())
+    assert s.selected == .Some(1) && s.history.is_empty()
+    assert board_json(s.board) == saved
+}
