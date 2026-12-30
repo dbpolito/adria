@@ -31,26 +31,72 @@ the time the host rejects a result.
 
 ## Host capabilities
 
+The table identifies the executor for each operation. A connected client
+can request a service action and still handle a filename, copy or page
+change entirely in its own view. The checks live in several dispatchers;
+`ResultPolicy` governs worker replies only.
+
 | Host | Database | Integrations | Scheduling | Notifications | Attachments | Clipboard | Navigation |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Local desktop | Workspace SQLite; memory at revision zero | Native tools worker, app grants | Selected page and opted-in background queries | Feedback, toasts, optional OS alerts | Native chooser | Window clipboard | Local focus, layers and history |
 | Workspace service | Owns workspace SQLite | Server-side tools worker and credentials | Background loop; returns foreground refresh delays | Status and event stream; dialog in action response | No chooser or action upload | None | Returns scene; clients own focus |
+| Native background job (desktop or service) | Speculative SQL; no writes merged | Granted loaders, read-only | Opted-in queries only | Notice to owning host | None | None | None |
 | Connected desktop | Sends changes to service | Service | Polls status and mounts due selection | Client toast and optional OS alert | Native chooser | Window clipboard | Local |
 | Connected Canvas/WASM | Sends changes to service | Service | Client timer and service events | Client notice/toast and dialog | Browser chooser | Browser copy | Local |
 | Standalone WASM workspace | In-memory SQLite, pending operations in surface | None | No tools scheduler | Local transient UI | Browser chooser | Browser copy | Local workspace |
 | Single-page web preview | In-memory SQLite with operation log | None | None | Preview notification and dialog | Browser chooser | Browser copy | One editable widget |
-| Author MCP | Workspace reads, speculative SQL; only write tools save | Depends on operation and fixtures below | No persistent job loop | Returned data where supported | No interactive chooser | None | Temporary view for inspection/capture |
+| Author MCP: validate, render, edit | Speculative SQL; only write tools save | Eligible mounts can initialize tools without fixtures | No persistent job loop | No desktop delivery | None | None | Temporary target |
+| Author MCP: preview, inspect, simulate, workflow | Temporary state and speculative SQL | No live dispatch; optional fixtures | None | `simulate_action` can return notice and dialog | None | None | Temporary view; no interactive navigation |
 
-On desktop, `app/components.blood:component_action` handles `open`, `copy`,
-`notify` and `toast`. `app/main.blood` drains `copy_source`, runs
-`app/advanced.blood:edit_document` via `Trackpad.document`, and gates OS
-alerts on `desktop_alerts` with a ten-second interval. The platform bridges
-are `app/linux.c`, `app/pinch.m` and `app/windows.c`. An attachment selection
-updates a binding with a name; it gives page code no file handle. Browser
-hosts call `chooseAttachment` and `navigator.clipboard.writeText` with a
-manual copy fallback. `web/surface.txt` consumes the returned name only for
-the pending target while selected and idle. These are host UI operations,
-separate from MCP/REST grants.
+### Operation dispatch and checks
+
+- **Database.** Native and standalone workspace workers return `@` requests
+  to `database_request` (see [SQL validation](#speculative-sql-and-result-validation)).
+  Connected clients post binding changes and callbacks, never an SQL log.
+  The service derives the target and revision from its workspace and the
+  checked request. The single-page editor has a separate replay path below.
+- **Integrations.** `app/scripts.blood:execution_policy` selects the worker;
+  `tools/runtime.js` checks the app grant, operation, arguments and confirmed
+  event family before transport. A connected client's bearer token permits
+  service access; the service retains integration credentials. See
+  [worker permissions](#worker-permissions-and-limits) and
+  [author exceptions](#author-validation-and-simulation-stop-points).
+- **Scheduling.** `exchange_script` decodes tools reply prefixes: `*` requests
+  background membership, `~` a loading retry and `^seconds:` a delay. The
+  desktop loop in `app/main.blood` mounts a due selection when idle and
+  unobstructed. Pausing jobs gates background work. `service.blood:snapshot`
+  returns relative `refresh` delays. `app/client.blood:remote_step` checks
+  selection and modal state and polls `/status` when idle. The browser's
+  `web/connected.js:schedule` waits at least 300 ms, rechecking selection,
+  visibility, pending requests and unsent edits before posting `mount`.
+- **Notifications.** `app/components.blood:component_action` resolves bound
+  `notify` text into feedback and `toast` into a local toast. The inbox
+  retains up to 50 messages outside preview. Worker notices require a
+  selected, non-draft run and, for mounts, the tools worker
+  (`app/execution.blood:result_policy`). A tools `+` prefix can also request
+  a generic data notice. Native `data_notice` becomes a toast and optionally
+  `Trackpad.notify` (`desktop_alerts`, ten-second cooldown). Service notices
+  reach desktop via status serial changes and browser via `/events` → `~`.
+  These are transient; a new stream omits the previous message. A returned
+  `cardDialog` goes only to the requester (`!` in the browser).
+- **Attachments.** `.Document` queues a selected, idle widget's request
+  separately from script confirmation. `app/advanced.blood:edit_document`
+  checks the binding and calls `Trackpad.document` (`app/linux.c`,
+  `app/pinch.m`, `app/windows.c`). Cancellation leaves the binding alone.
+  `docs/assets/live/attachment.js:chooseAttachment` returns `File.name`
+  only on **Use filename**. `web/surface.txt:browser_scene` consumes `+name`
+  against the selected app ID and key while idle. Both dispatch
+  `.Input` → `kit.edit`. The name can sync as ordinary state; file contents
+  and handles stay local.
+- **Clipboard and navigation.** Desktop and WASM use `component_action` →
+  `kit.action_gate` before `copy` or `open`. `copy_source` drains to
+  `window.clipboard_write` with success/failure feedback or to `copySource`
+  in the browser frame. `open` resolves a widget ID, reports a missing page,
+  ignores the current page and otherwise records the previous ID (32-entry
+  history) before `focus`. Back, layers and camera belong to the client.
+  `web/surface.txt:preview_on` swallows Back at the preview root.
+
+### Browser execution paths
 
 `web/connected.js` posts changes. `web/demo/demo.js` instead sends the
 surface's `request` to `docs/assets/live/evaluate.js` (ten-second watchdog).
@@ -58,9 +104,26 @@ The `=` reply path in `web/surface.txt` calls `database_request` under
 `Fs.Empty` or `finish_script`. The single-page path uses
 `docs/assets/live/preview.js` → `evaluate.js` → `programs.js:runPage` and
 `previewDatabase` → `web/surface.txt:preview_query` / `preview_sql`. It
-accepts one patch targeting that widget and advances the temporary log
-before the returned scene is loaded. It bypasses native `action_result` and
+accepts one patch targeting that widget. `runPage` advances the worker's
+temporary log; `preview.js` adopts the returned log only after loading the
+scene and any dialog. This path bypasses native `execution_result` and
 workspace publication. Neither standalone path saves a workspace revision.
+
+### Browser capability checks
+
+- Connected and demo clients offer manual copy if Clipboard access is
+  missing, throws or rejects. See `web/clipboard.test.mjs`.
+- `browser_scene` matches pending attachments by app ID across reorders.
+  Cancellation sends an empty `+` reply. Removal clears the target. A
+  connected surface rejects local `=` worker replies.
+- The SDK checks `handling` before explicit SQL writes and `share`, including
+  both render passes of an action. The host separately permits migrations
+  and compares mount syncs against the existing binding in `validate_mount_sync`.
+  The editor supplies the target binding from the input snapshot. Its database
+  is local and temporary. See `web/live.test.mjs` and `scripts/author-baseline.test.mjs`.
+- `scripts/host-capabilities.test.mjs` checks missing credentials, grants,
+  background jobs and confirmation against a loopback server. Denied calls
+  must make zero HTTP requests.
 
 ## What each native run owns
 
@@ -170,7 +233,7 @@ selection separately requires a named page, no fixtures or result field and
 1. An `@` reply enters `app/database.blood:database_request` (32 answers,
    64 KiB per request). The host opens `state.sqlite` or an in-memory
    database, starts a transaction, checks the saved revision, replays
-   `pending_db` and this exchange's changes, then runs `db_query`. It
+   `s.data.pending` and this exchange's changes, then runs `db_query`. It
    validates structured operations, schema and ownership; related tables
    require sharing and are read-only. Mount/draft changes are limited to
    migrations and `sync` matching existing host rows. The host rolls back,
@@ -178,7 +241,7 @@ selection separately requires a named page, no fixtures or result field and
    plans cache query shapes for subsequent catalog requests.
 2. `exchange_script` drains and discards superseded typing replies. It
    decodes scheduling/notice prefixes and calls `finish_script`. A `!`
-   reply sets feedback. Otherwise `action_result` checks transient fields
+   reply sets feedback. Otherwise `validate_reply` checks transient fields
    (including nonempty notices up to 720 bytes) and validates eligible
    click dialogs against the resulting board. `script_result` uses
    `app/updates.blood:updated` to decode the board or apply edits to a copy
@@ -186,8 +249,8 @@ selection separately requires a named page, no fixtures or result field and
    size. The ordinary path guards sibling bound tables. Protected drafts
    compare serialized state for each original widget, allowing newly bound
    target tables.
-3. On an accepted board, `finish_script` records table bindings, moves
-   exchange changes into `pending_db`, calls `install` and applies transient
+3. On an accepted board, `finish_script` calls `install_execution` to record
+   table bindings, move changes into `s.data.pending`, call `install` and apply transient
    UI. `install` also touches selection, theme, camera and interaction state.
    A failed result does not install that batch. Earlier input edits, query
    activity and external calls are outside this rollback boundary.

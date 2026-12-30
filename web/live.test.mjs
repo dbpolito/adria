@@ -50,6 +50,33 @@ test('baseline SQLite preview rolls back and restores the committed snapshot',()
   assert.deepEqual(rows(saved,'entries'),[{id:1,name:'Ada'}])
 })
 
+test('preview checks mount writes independently of the worker SDK',()=>{
+  const db=previewDatabase(host)
+  const name='notes'
+  const rows=[{id:1,title:'Saved'}]
+  const widgets=[{id:'other',state:{notes:[]}},{id:'editor',state:{notes:rows}}]
+  function evaluate(query,action='mount'){
+    const replies=['@'+JSON.stringify(query),'{}']
+    const worker={...host,run_page(input,length,output){
+      const bytes=new TextEncoder().encode(replies.shift())
+      new Uint8Array(host.memory.buffer,output,bytes.length).set(bytes)
+      return bytes.length
+    }}
+    db.evaluate(worker,{id:'editor',widgets,action}).commit()
+  }
+  const columns={id:{type:'integer'},title:{type:'string'}}
+  evaluate({op:'migrate',filename:'001_notes.js',steps:[{op:'create',name,columns,bound:true}]})
+  evaluate({op:'sync',name,rows})
+  const before=structuredClone(db.snapshot())
+  const insert={op:'insert',name,fields:{title:'New'}}
+  for(const query of [insert,{op:'sync',name,rows:[]}]){
+    assert.throws(()=>evaluate(query),/Database/)
+    assert.deepEqual(db.snapshot(),before)
+  }
+  evaluate(insert,'onClick:add')
+  assert.deepEqual(db.read({op:'bound',name}),[...rows,{id:2,title:'New'}])
+})
+
 test('baseline scene snapshots preserve callback state through reload and navigation',async t=>{
   const w=await openWindow(ui,470,790,true)
   t.after(()=>w.close())
@@ -109,6 +136,45 @@ test('both browser modules have zero imports',()=>{
   for(const mod of [new WebAssembly.Module(ui),script])
     assert.deepEqual(WebAssembly.Module.imports(mod),[])
 })
+test('connected attachments follow the app ID and discard cancelled or removed targets',async t=>{
+  const w=await openWindow(ui,640,790,true)
+  t.after(()=>w.close())
+  const editor={...catalog.attachment.widgets[0],position:[0,0,0.5]}
+  const other={...editor,id:'other',position:[650,0,0.5]}
+  let time=0
+  const step=(...args)=>w.step(++time,...args)
+  function install(widgets){
+    w.scene(':'+JSON.stringify({title:'Workspace',widgets}),false)
+    return step()
+  }
+  function click(x,y){
+    step(EV.down,0,x*16,y*16)
+    return step(EV.up,0,x*16,y*16)
+  }
+  function choose(){
+    time+=700
+    const [x,y,b,h]=step().controls.find(c=>c.name.includes('attachment') || c.name==='invoice.pdf').rect
+    assert.equal(click(x+b/2,y+h/2).snapshot.panel,'attachment')
+  }
+  install([editor])
+  click(320,395)
+  choose()
+  install([other,editor])
+  w.scene('+invoice.pdf',false)
+  assert.equal(step().snapshot.bindings.value,'invoice.pdf')
+  choose()
+  w.scene('+',false)
+  w.scene('+late.pdf',false)
+  assert.equal(step().snapshot.bindings.value,'invoice.pdf')
+  choose()
+  install([other])
+  install([editor])
+  click(320,395)
+  w.scene('+removed.pdf',false)
+  assert.equal(step().snapshot.bindings.value,'')
+  assert.throws(()=>w.scene('={"patches":[]}',false),/Invalid component/)
+})
+
 test('connected host uses Kit colors and metrics in both appearances',async t=>{
   const w=await openWindow(ui,420,620,true)
   t.after(()=>w.close())

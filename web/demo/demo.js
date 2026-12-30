@@ -34,7 +34,8 @@ try {
       if(panel==='attachment') chooseAttachment(name=>load('+'+name,false))
       document.getElementById('surface').style.cursor=corner?'nwse-resize':groupHandle?'grab':''
       document.getElementById('loading')?.remove()
-      if(copySource) navigator.clipboard.writeText(copySource).catch(()=>window.prompt('Copy source',copySource))
+      if(copySource) Promise.resolve().then(()=>navigator.clipboard.writeText(copySource))
+        .catch(()=>window.prompt('Copy source',copySource))
       if(request && !pending) evaluate(request)
     }
   })

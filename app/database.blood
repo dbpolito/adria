@@ -309,6 +309,14 @@ priv fn database_revision(mut db:bsqlite.Database) -> i64 needs { std.sys.Fs } f
     version
 }
 
+// A drag updates the binding before mount. Only mirror those existing rows.
+priv fn validate_mount_sync(q:std.json.Cursor,existing:str) fails { kit.InvalidBoard,std.json.Bad } {
+    if q.field("op")?.as_str()?!="sync" ||
+        std.json.Value.parse(existing)?.encode()!=std.json.Value.parse_bytes(q.field("rows")?.raw()?)?.encode() {
+        fail kit.InvalidBoard {}
+    }
+}
+
 // Preview writes inside a rollback-only transaction. A failed render never
 // commits; autosave replays validated writes alongside the UI state.
 priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
@@ -352,15 +360,10 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     }
     if op == "bound" { s.execution.exchange.bindings.push(q.field("name")?.as_str()?) }
     else if changed && op != "migrate" && (s.editing.draft.is_some() || s.request == "mount") {
-        // A drag updates the widget before its mount callback. Only mirror
-        // the host's existing binding; a render cannot invent new rows.
-        if op != "sync" { fail kit.InvalidBoard {} }
         let i = find_widget(s.board,app) ?? fail kit.InvalidBoard {}
         let fields = s.board.widgets[i].state
         let j = kit.state_index(fields,q.field("name")?.as_str()?) ?? fail kit.InvalidBoard {}
-        if std.json.Value.parse(fields[j].json)?.encode() != std.json.Value.parse_bytes(q.field("rows")?.raw()?)?.encode() {
-            fail kit.InvalidBoard {}
-        }
+        validate_mount_sync(q,fields[j].json)?
     }
     let _ = db.exec("ROLLBACK")?
     if changed { s.execution.exchange.changes.push(DbChange { app:app.clone(),query:query.clone() }) }

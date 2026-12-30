@@ -111,9 +111,9 @@ Keep each extraction separate from feature work.
 
 - [ ] Translate Kit events into action inputs. Keep focus, selection, scrolling,
       pointer tracking, layout measurement and animation in the renderer.
-- [ ] Keep PsychoScript evaluation sandboxed. Preserve host ownership of SQLite
+- [x] Keep PsychoScript evaluation sandboxed. Preserve host ownership of SQLite
       transactions, credentials, integration grants and external write confirmation.
-- [ ] Exercise an edit and a callback without a window. Compare the resulting
+- [x] Exercise [an edit and a callback without a window](scripts/author-baseline.test.mjs). Compare the resulting
       tree, changed bindings and persisted state with the phase 1 fixtures.
       Verify that rendering alone never triggers a write or callback.
 
@@ -121,7 +121,7 @@ Keep each extraction separate from feature work.
 
 - [x] Use the shared model and behavior in desktop and WASM Kit rendering.
       Keep drawing, control styling and platform fallbacks in Kit.
-- [ ] Verify that connected clients still send only changed bindings and
+- [x] Verify that [connected clients](scripts/service.test.mjs) still send only changed bindings and
       preserve revision checks, cancellation and recovery after a lost response.
 - [ ] Remove superseded implementations once the corresponding regression
       checks pass. Document package dependencies and where to add a component,
@@ -129,10 +129,10 @@ Keep each extraction separate from feature work.
 
 ### 8. Define host capabilities and isolate browser build changes
 
-- [ ] Document which hosts provide database access, integrations, scheduling,
+- [x] [Document which hosts](engineering/baseline/execution-hosts.md#host-capabilities) provide database access, integrations, scheduling,
       notifications, attachments, clipboard and navigation. Route requests
       through explicit host operations with permission and confirmation checks.
-- [ ] Test denied and unavailable operations with fixtures. Verify that
+- [x] [Test denied and unavailable operations](scripts/host-capabilities.test.mjs) with fixtures. Verify that
       credentials and integration execution remain on the host.
 - [x] [Isolate the upstream `ui.web` source edits](web/ui-web.mjs) in `web/build.mjs`. Retain
       version checks, test the affected browser behavior and replace individual

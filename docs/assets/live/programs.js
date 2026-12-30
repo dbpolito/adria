@@ -57,16 +57,21 @@ function invoke(e,method,request) {
 export function previewDatabase(host,changes=[]) {
   return {
     snapshot(){return changes},
-    read(query){return JSON.parse(invoke(host,'preview_query',{changes,query})).value},
+    read(query){return JSON.parse(invoke(host,'preview_query',{changes,query,action:'mount',state:{}})).value},
     evaluate(e,request){
       const pending=changes.slice()
       const answers=[]
+      const action=request.action || 'mount'
+      const current=request.widgets.find(widget=>widget.id===request.id)?.state
       while(true){
         const reply=runRequest(e,{...request,answers})
         if(!reply.startsWith('@')) return {reply,commit(){changes=pending}}
         if(answers.length>=32 || encoder.encode(reply).length>65537) throw Error('Database request budget exceeded.')
         const query=JSON.parse(reply.slice(1))
-        const {changed,value}=JSON.parse(invoke(host,'preview_query',{changes:pending,query}))
+        // Only the target widget's existing binding can authorize a mount sync.
+        const binding=action==='mount' && query.op==='sync' && Object.hasOwn(current??{},query.name)
+        const state=binding?{[query.name]:current[query.name]}:{}
+        const {changed,value}=JSON.parse(invoke(host,'preview_query',{changes:pending,query,action,state}))
         if(changed) pending.push(query)
         answers.push({query,value})
       }

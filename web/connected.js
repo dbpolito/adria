@@ -105,7 +105,8 @@ function update(frame){
   document.querySelector('#loading')?.remove()
   if(panel==='attachment') chooseAttachment(name=>load('+'+name,false))
   surface.style.cursor=corner?'nwse-resize':groupHandle?'grab':''
-  if(copySource) navigator.clipboard.writeText(copySource).catch(()=>hostField('Copy source',copySource,true))
+  if(copySource) Promise.resolve().then(()=>navigator.clipboard.writeText(copySource))
+    .catch(()=>hostField('Copy source',copySource,true))
   if(selected!==frame.selected){ selected=frame.selected; schedule() }
   if(pending){ deferred=frame; return }
   changes(frame)

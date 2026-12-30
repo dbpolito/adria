@@ -16,7 +16,7 @@ priv struct Preview {
     surface: ui.web.Surface<Msg>
     app: State
     other: Option<State> = .None
-    attachment: Option<(u64,str)> = .None
+    attachment: Option<(str,str)> = .None
     last: u64 = 0
     reduced: bool
     connected:bool = false
@@ -150,6 +150,9 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
         let text=std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
         let board=parse_board(text,true) ?? return 0
         let p=std.hot.box_take<Preview>(id)
+        if p.attachment is .Some((app,_)) && (!p.connected || find_widget(board,app).is_none()) {
+            p.attachment=.None
+        }
         if p.connected {
             p.app.busy=false
             p.app.execution.tool_confirmed=false
@@ -170,7 +173,8 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
         let name = std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
         let p = std.hot.box_take<Preview>(id)
         let target = std.mem.replace(mut p.attachment,.None)
-        if target is .Some((i,key)) && p.app.selected == .Some(i) && !p.app.busy {
+        if !name.is_empty() && target is .Some((app,key)) && p.app.selected is .Some(i) &&
+            p.app.board.widgets[i].id==app && !p.app.busy {
             let _ = on(mut p.app,.Input(i,key.clone(),move name),ui.Cmds.new<Msg>())
             p.surface.win.invalidate()
         }
@@ -180,6 +184,10 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
     if bytes.len > 0 && bytes[0] == 61 {
         let reply = std.text.from_utf8_slice(bytes[1..bytes.len]) ?? return 0
         let p = std.hot.box_take<Preview>(id)
+        if p.connected {
+            std.hot.box_put(id,move p)
+            return 0
+        }
         if !p.app.preview && p.app.busy {
             if reply.starts_with("@") && p.app.selected is .Some(i) {
                 p.app.execution.exchange.app = p.app.board.widgets[i].id.clone()
@@ -338,7 +346,9 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
         json.field_str("resultField",p.app.execution.result_field)
     }
     if p.app.document is .Some((i,kind,name)) {
-        if kind == "attachment" { p.attachment = .Some((i,name.clone())) }
+        if kind == "attachment" && i<p.app.board.widgets.len() {
+            p.attachment = .Some((p.app.board.widgets[i].id.clone(),name.clone()))
+        }
         json.field_str("panel",kind)
         json.field_str("binding",name)
     }
@@ -418,6 +428,11 @@ priv fn preview_sql(input:[u8]) -> str needs { std.sys.Fs } fails { kit.InvalidB
     let changed = false
     while ops.next_elem()? is .Some(op) { let _ = db_query(mut db,"preview",raw(op)?,mut changed)? }
     changed = false
-    let value = db_query(mut db,"preview",raw(doc.field("query")?)?,mut changed)?
+    let query=doc.field("query")?
+    let value = db_query(mut db,"preview",raw(query)?,mut changed)?
+    if changed && doc.str_or("action","mount")?=="mount" && query.field("op")?.as_str()?!="migrate" {
+        let name=query.field("name")?.as_str()?
+        validate_mount_sync(query,raw(doc.field("state")?.field(name)?)?)?
+    }
     "{\"changed\":$changed,\"value\":$value}"
 }

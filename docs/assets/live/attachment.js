@@ -39,7 +39,8 @@ export function chooseAttachment(commit) {
   dialog.onclose=()=>{
     if(url) URL.revokeObjectURL(url)
     dialog.remove()
-    if(dialog.returnValue==='apply' && selected) commit(selected.name)
+    // An empty reply releases the pending target without changing its binding.
+    commit(dialog.returnValue==='apply' && selected ? selected.name : '')
   }
   document.body.append(dialog)
   dialog.showModal()
