@@ -216,7 +216,7 @@ MCP tools without another model call.
 
 ### Embedded experience and delivery
 
-- [ ] Let hosts embed a single app, Genesis or an app collection independently.
+- [x] Let hosts embed a [single app, Genesis or an app collection](engineering/kool-embedding.md#independent-views) independently.
       Support host branding, theme tokens, navigation and notifications.
 - [x] [Compare packaging the Canvas client](engineering/kool-embedding.md#packaging-decision) for embedding with direct Blood
       library integration. Evaluate a stable C ABI and language bindings only

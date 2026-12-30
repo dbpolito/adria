@@ -26,7 +26,7 @@ export async function koolHost(t,teams){
   const session=randomUUID()
   const allowed=new Set(Object.keys(teams))
   const frame=(await readFile('web/demo/index.html','utf8'))
-    .replace('<html lang="en">','<html lang="en" data-adria-app>')
+    .replace('<html lang="en">','<html lang="en" data-adria-embed="app">')
     .replace('demo.js','connected.js').replace('Examples · Adria','Project costs')
     .replace('Adria workspace','Project costs')
   const assets=new Set(['host.js','window.js','editor.js','render.js','abi.js','trap.js','attachment.js','surface.wasm','ui.wgsl'])
@@ -68,7 +68,9 @@ export async function koolHost(t,teams){
     try{
       if(!post && !route) return res.writeHead(200,{'Content-Type':'text/html'}).end(frame)
       if(!post && (assets.has(route) || route==='connected.js')){
-        const data=await readFile(route==='connected.js'?'web/connected.js':'docs/assets/live/'+route)
+        const data=route==='connected.js'?
+          (await readFile('web/connected.js','utf8')).replace('/* Kit host styles */',await readFile('kit/host.css','utf8')):
+          await readFile('docs/assets/live/'+route)
         return res.writeHead(200,{'Content-Type':route.endsWith('.wasm')?'application/wasm':'text/javascript'}).end(data)
       }
       if(!post && route==='api/v1/events'){

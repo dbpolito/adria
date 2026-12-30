@@ -3,6 +3,50 @@ import assert from 'node:assert/strict'
 import {launchKool} from './kool-fixture.mjs'
 import {koolHost} from './kool-host.mjs'
 
+test('host can mount Genesis or a collection with independent routes and Kit tokens',
+  {skip:!process.env.ADRIA_CHROMIUM,timeout:30000},async t=>{
+  const Alpha=await launchKool(t)
+  const host=await koolHost(t,{Alpha})
+  const browser=await (await import('@playwright/test')).chromium.launch({executablePath:process.env.ADRIA_CHROMIUM})
+  t.after(()=>browser.close())
+  const {expect}=await import('@playwright/test')
+  const page=await browser.newPage()
+  await page.context().addCookies([host.cookie])
+  let mode='genesis'
+  await page.route('**/app/*/',async route=>{
+    const response=await route.fetch()
+    const body=(await response.text()).replace('data-adria-embed="app"',
+      `data-adria-embed="${mode}" data-adria-theme="light" data-adria-brand="Kool Assistant" style="--adria-radius:13px"`)
+    await route.fulfill({response,body})
+  })
+  await page.route('**/api/v1/session/prepare',r=>r.fulfill({json:{}}))
+  await page.route('**/api/v1/session',r=>r.fulfill({json:{
+    agents:[],models:[],messages:[{role:'Assistant',text:'Ready to edit'}]
+  }}))
+  await page.goto(host.origin)
+  await page.evaluate(()=>{
+    window.events=[]
+    addEventListener('message',e=>{if(e.origin===location.origin && e.data.adria===1) window.events.push(e.data)})
+  })
+  const open=()=>page.getByRole('button',{name:'Alpha'}).click()
+  await open()
+  const app=page.frameLocator('iframe')
+  const chat=app.getByRole('dialog',{name:'Kool Assistant'})
+  await expect(chat).toBeVisible()
+  await expect(chat.getByText('Ready to edit')).toBeVisible()
+  await expect(chat.getByPlaceholder('Message the agent')).toHaveCSS('border-radius','13px')
+  await expect(app.getByRole('button',{name:/Pair|Server|Find app/})).toHaveCount(0)
+  await chat.getByPlaceholder('Message the agent').press('Escape')
+  await expect.poll(()=>page.evaluate(()=>window.events.some(e=>e.type==='back'))).toBe(true)
+  mode='collection'
+  await open()
+  await expect(app.getByRole('button',{name:'Find app'})).toBeVisible()
+  await expect(app.locator('body')).toHaveClass(/light/)
+  await expect(app.locator('#server')).toHaveCount(0)
+  await app.locator('#surface').click()
+  await expect.poll(()=>page.evaluate(()=>window.events.some(e=>e.type==='navigate' && e.id==='costs'))).toBe(true)
+})
+
 test('Kool embeds a single app and retires the prior team on switch or revocation',
   {skip:!process.env.ADRIA_CHROMIUM,timeout:45000},async t=>{
   const {chromium,expect}=await import('@playwright/test')

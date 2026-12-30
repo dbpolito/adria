@@ -3,7 +3,14 @@ import {chooseAttachment} from './attachment.js'
 
 // A single-app host owns authentication and serves a scoped API alongside
 // the frame. Never forward a workspace pairing token to that host.
-const embedded=document.documentElement.hasAttribute('data-adria-app')
+const embedOptions=document.documentElement.dataset
+const mode=embedOptions.adriaEmbed || (embedOptions.adriaApp!==undefined?'app':'')
+if(!['','app','collection','genesis'].includes(mode)) throw Error('Unknown Adria embed mode')
+const embedded=!!mode
+const genesis=mode==='genesis'
+function hostEvent(type,detail){
+  if(embedded && parent!==window) parent.postMessage({adria:1,type,...detail},location.origin)
+}
 const code=embedded?'':location.hash.slice(1)
 if(!embedded) history.replaceState(null,'','/')
 let token=embedded?null:sessionStorage.getItem('adria'),load,current,pending=false,latest=0,draft,timer,selected,wakeup,deferred
@@ -36,7 +43,8 @@ function install(next){
   if(current && next.revision<current.revision) return
   const {cardDialog,...workspace}=next
   current=workspace
-  load((embedded?';':':')+JSON.stringify(next.connected),false)
+  const scene=genesis?{title:'Genesis',widgets:[]}:next.connected
+  load((mode==='app'?';':':')+JSON.stringify(scene),embedded && embedOptions.adriaTheme==='light')
   if(cardDialog) load('!'+JSON.stringify(cardDialog),false)
   schedule()
 }
@@ -68,7 +76,10 @@ async function events(){
           const line=entry.split('\n').find(value=>value.startsWith('data: '))
           if(!line) continue
           const {revision,notice:message}=JSON.parse(line.slice(6))
-          if(message) load('~'+message,false)
+          if(message){
+            hostEvent('notification',{message})
+            if(!genesis) load('~'+message,false)
+          }
           latest=Math.max(latest,revision)
           await refresh()
         }
@@ -106,7 +117,8 @@ function update(frame){
   if(frame.kit){
     const signature=JSON.stringify(frame.kit)
     if(kitSignature!==signature){
-      for(const [key,value] of Object.entries(frame.kit)) document.body.style.setProperty('--kit-'+key,value)
+      for(const [key,value] of Object.entries(frame.kit))
+        document.body.style.setProperty('--kit-'+key,embedded?`var(--adria-${key},${value})`:value)
       kitSignature=signature
     }
   }
@@ -117,7 +129,12 @@ function update(frame){
   surface.style.cursor=corner?'nwse-resize':groupHandle?'grab':''
   if(copySource) Promise.resolve().then(()=>navigator.clipboard.writeText(copySource))
     .catch(()=>hostField('Copy source',copySource,true))
-  if(selected!==frame.selected){ selected=frame.selected; schedule() }
+  if(selected!==frame.selected){
+    selected=frame.selected
+    hostEvent('navigate',{id:selected??null})
+    schedule()
+  }
+  if(mode==='genesis') return
   if(pending){ deferred=frame; return }
   changes(frame)
 }
@@ -386,6 +403,17 @@ function controls(){
     }
     return show(name)
   }
+  if(genesis){
+    const title=embedOptions.adriaBrand || 'Genesis'
+    dialog.setAttribute('aria-label',title)
+    nav.textContent=title
+    dialog.oncancel=e=>{e.preventDefault();hostEvent('back',{})}
+    document.head.append(style)
+    document.body.append(dialog)
+    surface.inert=true
+    surface.style.visibility='hidden'
+    return open('session')
+  }
   for(const [label,name] of [['Genesis','session'],['MCP','connections'],['Jobs','jobs']]) button(nav,label,()=>open(name)).dataset.tab=name
   button(nav,'Pair',async()=>{
     const {code}=await api('pairing',{})
@@ -405,7 +433,7 @@ try{
   }
   const initial=await api('workspace')
   await start({captureScroll:true,ready(scene){load=scene;install(initial)},update})
-  if(!embedded) controls()
+  if(!embedded || genesis) await controls()
   events()
 }catch(e){
   document.querySelector('#loading')?.remove()

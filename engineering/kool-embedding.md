@@ -19,7 +19,7 @@ workspace reads the revised amount without sending another prompt.
    checks the session cookie, current URL and active membership. POSTs also
    require the host origin. The fixture limits actions to the filter,
    refresh and mount. It blocks workspace administration and arbitrary APIs.
-2. Serve the Canvas assets alongside a document with `data-adria-app` on
+2. Serve the Canvas assets alongside a document with `data-adria-embed="app"` on
    its root. The connected client uses relative `api/v1/workspace`,
    `api/v1/actions` and `api/v1/events` URLs. The `;` surface prefix requires
    exactly one widget. The client reuses the normal changed-binding,
@@ -34,6 +34,29 @@ The fixture uses a dedicated service per team **and** per dashboard. Its
 workspace and event stream are safe to forward only under that assumption.
 The test session is in memory and the host has no production identity
 provider. No deployment or cross-origin cookie support is implied.
+
+## Independent views
+
+Use the markup in `web/demo/index.html` with `connected.js`. Serve the same
+asset list and Kit stylesheet as `web/embed.mjs`. Set `data-adria-embed` on
+the frame's `html` element from trusted host configuration:
+
+- `app` opens one app directly. `collection` opens the authorized workspace
+  without server administration. For collections, also scope the layout
+  endpoint and every app in the response to the session.
+- `genesis` opens the existing Kit conversation panel. Supply `workspace`
+  with just the revision, an authorized events stream and scoped `session`
+  routes. The host must enforce authoring permissions on the server. Use
+  `data-adria-brand` for the assistant title. The browser test stubs these
+  chat endpoints; `scripts/genesis-verification.test.mjs` exercises ACP.
+
+Set `data-adria-theme="light"` for an initially light surface. Host CSS
+properties such as `--adria-radius` and `--adria-panel` override matching
+Kit DOM tokens. The host owns its outer navigation, frame title and logo.
+Same-origin parents receive `{adria:1,type:"navigate",id}`, `{adria:1,
+type:"back"}` and `{adria:1,type:"notification",message}` via `postMessage`.
+Check both `event.origin` and `event.source` against the current frame.
+Treat messages as display data and never use them as authorization.
 
 ## Packaging decision
 

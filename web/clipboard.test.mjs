@@ -30,7 +30,7 @@ for(const [host,source] of Object.entries(handlers)){
       const update=runInNewContext(source,{
         navigator:{clipboard},window:{prompt:fallback},hostField:fallback,
         document:{body:{classList:{toggle(){}}},querySelector(){},getElementById:id=>id==='surface'?surface:null},
-        surface,pending:false,selected:undefined,
+        surface,pending:false,selected:undefined,mode:'',
         changes:frame=>frames.push(frame.request),evaluate:request=>frames.push(request),
       })
       update({copySource:'INV-2048',request:'next'})
