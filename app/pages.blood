@@ -125,11 +125,10 @@ priv fn stage_source(mut s:State,code:str,initial:str,index:Option<u64>,merge:bo
         let bytes = std.text.into_bytes(widget_json(draft.widgets[i]))
         draft.widgets[i] = read_widget(std.json.Cursor.new(bytes.view_of()))?
         check_canvas(board_json(draft))?
-        stage_mount(mut s,move draft,i)
+        stage_mount(mut s,move draft,i,true)
     } else {
-        stage_page(mut s,code,index,"{\"state\":$initial}")?
+        stage_page(mut s,code,index,"{\"state\":$initial}",true)?
     }
-    s.protect_draft_state = true
 }
 
 // A proposed default can deliberately change type, even when the previous
@@ -177,8 +176,7 @@ priv fn stage_state_edit(mut s: State,i: u64,text: str) fails { kit.InvalidBoard
     out.field_raw("state",kit.state_json(fields))?
     out.end_object()
     let draft = updated(s.board,std.json.Writer.finish(move out))?
-    stage_mount(mut s,move draft,i)
-    s.protect_draft_state = true
+    stage_mount(mut s,move draft,i,true)
 }
 
 priv fn page_name(code: str) -> str fails { kit.InvalidBoard } {
@@ -195,7 +193,13 @@ priv fn page_name(code: str) -> str fails { kit.InvalidBoard } {
     move name
 }
 
-priv fn stage_page(mut s: State,source: str,index: Option<u64>,inputs: str = "{}") fails { kit.InvalidBoard,std.json.Bad } {
+priv fn stage_page(mut s: State,source: str,index: Option<u64>,inputs: str = "{}",protect: bool = false) fails { kit.InvalidBoard,std.json.Bad } {
+    let draft = page_draft(s.board,source,index,inputs)?
+    let target = index ?? (draft.widgets.len() - 1)
+    stage_mount(mut s,move draft,target,protect)
+}
+
+priv fn page_draft(board: Board,source: str,index: Option<u64>,inputs: str) -> Board fails { kit.InvalidBoard,std.json.Bad } {
     let code = source.trim()
     for fence in ["```javascript\n","```js\n","```\n"] {
         if code.len() >= fence.len() + 4 && code.starts_with(fence) && code.ends_with("\n```") {
@@ -206,15 +210,15 @@ priv fn stage_page(mut s: State,source: str,index: Option<u64>,inputs: str = "{}
     let name = page_name(code)?
     if index.is_none() {
         let id = std.text.lower(name)
-        if find_widget(s.board,id).is_some() { fail kit.InvalidBoard { message:"Page ID '$id' already exists. Choose another function name." } }
-        if s.board.widgets.len() >= MAX_WIDGETS { fail kit.InvalidBoard { message:"Canvas already has $MAX_WIDGETS pages. Edit or remove a page first." } }
+        if find_widget(board,id).is_some() { fail kit.InvalidBoard { message:"Page ID '$id' already exists. Choose another function name." } }
+        if board.widgets.len() >= MAX_WIDGETS { fail kit.InvalidBoard { message:"Canvas already has $MAX_WIDGETS pages. Edit or remove a page first." } }
     }
     let out = std.json.Writer.new()
     out.begin_object()
     if index is .Some(i) {
-        out.field_str("update",s.board.widgets[i].id)
+        out.field_str("update",board.widgets[i].id)
     } else {
-        let j = s.board.widgets.len()
+        let j = board.widgets.len()
         out.key("add")
         out.begin_object()
         out.field_str("id",std.text.lower(name))
@@ -236,15 +240,13 @@ priv fn stage_page(mut s: State,source: str,index: Option<u64>,inputs: str = "{}
     out.field_str("program",code)
     if index.is_none() { out.end_object() }
     out.end_object()
-    let draft = updated(s.board,std.json.Writer.finish(move out))?
-    let target = index ?? (draft.widgets.len() - 1)
-    stage_mount(mut s,move draft,target)
+    updated(board,std.json.Writer.finish(move out))?
 }
 
 // Only publish after the first render and all validation checks succeed.
-priv fn stage_mount(mut s: State,move draft: Board,target: u64) {
-    s.draft = .Some((move draft,target))
-    s.protect_draft_state = false
+priv fn stage_mount(mut s: State,move draft: Board,target: u64,protect: bool) {
+    s.editing.draft = .Some((move draft,target))
+    s.editing.protect_draft_state = protect
     s.stage = .Script
     s.request = "mount"
     s.execution.result_field = ""
@@ -313,7 +315,7 @@ priv fn load_pages(mut s: State,paths: Vec<str>,title: str,emit: bool) -> Option
 }
 
 priv fn edit_page(mut s: State) needs { Trackpad } {
-    s.edit_page = false
+    s.editing.requested = false
     let .Some(i) = s.selected else { return }
     if s.busy || !s.scripts { return }
     let w = s.board.widgets[i]

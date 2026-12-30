@@ -84,6 +84,12 @@ priv struct RefreshSchedule {
     background: Map<str,bool> = Map.new()
 }
 
+priv struct PageEditing {
+    requested: bool = false
+    draft: Option<(Board,u64)> = .None
+    protect_draft_state: bool = false
+}
+
 priv struct State {
     backups:Backups = Backups {}
     views:CanvasViews = CanvasViews {}
@@ -159,9 +165,7 @@ priv struct State {
     code: SourceCode = SourceCode {}
     copy_source: Option<str> = .None
     diagnostics:Diagnostics = Diagnostics {}
-    edit_page: bool = false
-    draft: Option<(Board,u64)> = .None
-    protect_draft_state: bool = false
+    editing: PageEditing = PageEditing {}
     selected: Option<u64> = .None
     flight: Option<u64> = .None
     progress: f32 = 0.0
@@ -607,7 +611,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .EditPage => {
             if s.scripts && s.selected.is_some() && !s.busy && !kit.one_of(s.code.part,["Database","Tools"]) {
-                s.edit_page = true
+                s.editing.requested = true
                 s.palette = false
             }
         }
@@ -1131,7 +1135,7 @@ pub fn main() -> u8 {
                 scene.invalidate()
             }
             if state.connected && !state.toolkit {
-                state.edit_page=false
+                state.editing.requested=false
                 if state.document.is_some() { edit_document(mut state); scene.invalidate() }
                 if remote_step(mut state,mut client,pipe,now,n>0) { scene.invalidate() }
                 if !state.data_notice.is_empty() {
@@ -1145,7 +1149,7 @@ pub fn main() -> u8 {
                 }
                 continue
             }
-            if state.edit_page { edit_page(mut state); scene.invalidate() }
+            if state.editing.requested { edit_page(mut state); scene.invalidate() }
             if !state.mcp.form.op.is_empty() { background=.None }
             if poll_mcp(mut state,mut manager,mut pending) { scene.invalidate() }
             if state.document.is_some() {
@@ -1209,7 +1213,7 @@ pub fn main() -> u8 {
                 changed=poll_background(mut state,mut background,mut pending,now)
             } else if state.busy {
                 // Keep scheduled loaders and their cache alive during local callbacks.
-                let connected=if state.draft is .Some((board,i)) {
+                let connected=if state.editing.draft is .Some((board,i)) {
                     named_page_program(board.widgets[i].program) && tools_enabled(state,board.widgets[i].id)
                 } else if state.selected is .Some(i) {
                     state.execution.result_field.is_empty() && named_page_program(state.board.widgets[i].program) && tools_enabled(state,state.board.widgets[i].id)

@@ -12,15 +12,15 @@ test "OpenCode stages inline defaults before mount and preserves live edits" {
     let reply = "```javascript\n$code\nexport const defaults = {\"goal\":40,\"kept\":8,\"rows\":[{\"label\":\"é ```\"}]}\n```"
     stage_generated_page(mut s,reply.replace("\n","\r\n"),.None)?
     assert s.busy && s.board.widgets.is_empty()
-    let .Some((draft,i)) = s.draft else { assert false; return }
+    let .Some((draft,i)) = s.editing.draft else { assert false; return }
     assert draft.widgets[i].program == code
     assert kit.number(draft.widgets[i].state,"goal") == 40
-    let mounted = script_result(s,"{\"update\":\"savings\",\"detail\":{\"slider\":\"goal\"}}")?
+    let mounted = script_result(s.board,s.editing,s.bound_tables,s.execution.exchange,"{\"update\":\"savings\",\"detail\":{\"slider\":\"goal\"}}")?
     let live = updated(mounted,"{\"update\":\"savings\",\"state\":{\"goal\":77}}")?
     let edit = State { board:move live }
     let change = "```js\n$code\nexport const defaults = {\"goal\":0,\"rows\":[],\"newField\":3}\n```"
     stage_generated_page(mut edit,change,.Some(0))?
-    let next = script_result(edit,"{\"update\":\"savings\",\"state\":{\"goal\":77}}")?
+    let next = script_result(edit.board,edit.editing,edit.bound_tables,edit.execution.exchange,"{\"update\":\"savings\",\"state\":{\"goal\":77}}")?
     assert kit.number(next.widgets[0].state,"goal") == 77
     assert kit.number(next.widgets[0].state,"newField") == 3
     assert kit.state_json(next.widgets[0].state).contains("é ```")
@@ -28,7 +28,7 @@ test "OpenCode stages inline defaults before mount and preserves live edits" {
     assert kit.number(reset,"goal") == 0 && kit.number(reset,"newField") == 3 && kit.number(reset,"kept") == 8
     for patch in ["{\"goal\":0}","{\"inline\":1}"] {
         let rejected = try {
-            let _ = script_result(edit,"{\"update\":\"savings\",\"state\":$patch}")?
+            let _ = script_result(edit.board,edit.editing,edit.bound_tables,edit.execution.exchange,"{\"update\":\"savings\",\"state\":$patch}")?
             false
         } catch { kit.InvalidBoard { message } => message.contains("during render"), _ => ? }
         assert rejected
@@ -49,10 +49,10 @@ test "OpenCode requires a single JavaScript block and valid optional defaults" {
             stage_generated_page(mut s,response,.None)?
             false
         } catch { kit.InvalidBoard {} | std.json.Bad { .. } => true }
-        assert rejected && !s.busy && s.draft.is_none() && s.board.widgets.is_empty()
+        assert rejected && !s.busy && s.editing.draft.is_none() && s.board.widgets.is_empty()
     }
     stage_generated_page(mut s,js,.None)?
-    assert s.busy && s.draft.is_some()
+    assert s.busy && s.editing.draft.is_some()
     let prompt = component_catalog()
     assert prompt.contains("```javascript") && prompt.contains("export const defaults") && !prompt.contains("??=")
     assert prompt.contains("initialState.goal")
@@ -62,11 +62,11 @@ test "Generated defaults preserve omitted nested keys and hydrate compatible liv
     let s = State { board:Board { title:"Canvas",widgets:[] } }
     let source = "```js\nexport default function Profile({ui,state}) { return ui.text(state.user.name) }\nexport const defaults = "
     stage_generated_page(mut s,"$source{\"user\":{\"name\":\"Guest\",\"keep\":true,\"mode\":1}}\n```",.None)?
-    let .Some((board,_)) = s.draft else { assert false; return }
+    let .Some((board,_)) = s.editing.draft else { assert false; return }
     let live = updated(board,r#"{"update":"profile","state":{"user":{"name":"Ada","keep":false,"mode":2}}}"#)?
     let edit = State { board:move live }
     stage_generated_page(mut edit,"$source{\"user\":{\"name\":\"Visitor\",\"mode\":\"simple\",\"added\":3}}\n```",.Some(0))?
-    let .Some((draft,_)) = edit.draft else { assert false; return }
+    let .Some((draft,_)) = edit.editing.draft else { assert false; return }
     let reset = draft.widgets[0].initial_state
     assert reset.contains("Visitor") && reset.contains("\"keep\":true") && reset.contains("simple")
     let current = kit.state_json(draft.widgets[0].state)
@@ -77,12 +77,14 @@ test "State editor patches only live data and preserves reset fields" {
     let s = State { board:Board { title:"Canvas",widgets:[] } }
     let code = "export default function Counter({ui,state}) { return ui.text(state.count) }"
     stage_page(mut s,code,.None,"{\"state\":{\"count\":5,\"name\":\"Ada\"}}")?
-    let .Some((board,_)) = s.draft else { assert false; return }
+    assert !s.editing.protect_draft_state
+    let .Some((board,_)) = s.editing.draft else { assert false; return }
     let edit = State { board:move board }
     stage_state_edit(mut edit,0,"{\"count\":12,\"added\":[1,2]}")?
+    assert edit.editing.protect_draft_state
     assert kit.number(edit.board.widgets[0].state,"count") == 5
     assert edit.board.widgets[0].state.len() == 2
-    let .Some((draft,_)) = edit.draft else { assert false; return }
+    let .Some((draft,_)) = edit.editing.draft else { assert false; return }
     assert draft.widgets[0].program == code
     assert kit.number(draft.widgets[0].state,"count") == 12
     assert kit.state_json(draft.widgets[0].state).contains("Ada")
@@ -94,7 +96,7 @@ test "State editor rejects malformed JSON and schema changes atomically" {
     let s = State { board:Board { title:"Canvas",widgets:[] } }
     let code = "export default function Records({ui,state}) { return ui.text(state.name) }"
     stage_page(mut s,code,.None,"{\"state\":{\"name\":\"Ada\"},\"schema\":{\"name\":\"string\"}}")?
-    let .Some((board,_)) = s.draft else { assert false; return }
+    let .Some((board,_)) = s.editing.draft else { assert false; return }
     let edit = State { board:move board }
     let before = board_json(edit.board)
     let invalid = "```javascript\n$code\nexport const defaults = {\"name\":123}\n```"
@@ -102,18 +104,18 @@ test "State editor rejects malformed JSON and schema changes atomically" {
         stage_generated_page(mut edit,invalid,.Some(0))?
         false
     } catch { kit.InvalidBoard {} | std.json.Bad { .. } => true }
-    assert invalid_defaults && !edit.busy && edit.draft.is_none()
+    assert invalid_defaults && !edit.busy && edit.editing.draft.is_none()
     assert board_json(edit.board) == before
     for text in ["[]","{}{}","{","{\"unknown\":1}","{\"name\":3}","{\"name\":\"A\",\"name\":\"B\"}"] {
         let rejected = try {
             stage_state_edit(mut edit,0,text)?
             false
         } catch { kit.InvalidBoard {} | std.json.Bad { .. } => true }
-        assert rejected && edit.draft.is_none() && !edit.busy
+        assert rejected && edit.editing.draft.is_none() && !edit.busy
         assert board_json(edit.board) == before
     }
     stage_state_edit(mut edit,0,"{\"name\":\"Lin\"}")?
-    let .Some((draft,_)) = edit.draft else { assert false; return }
+    let .Some((draft,_)) = edit.editing.draft else { assert false; return }
     assert kit.state_json(draft.widgets[0].state).contains("Lin")
     assert draft.widgets[0].initial_state.contains("Ada")
 }
@@ -130,7 +132,7 @@ test "large page staging, persisted canvas and node budgets" {
     source.push(") }")
     assert source.len() > 16384
     stage_page(mut s,source,.None)?
-    let .Some((draft,_)) = s.draft else { assert false; return }
+    let .Some((draft,_)) = s.editing.draft else { assert false; return }
     let prefix = "{\"update\":\"gallery\",\"detail\":{\"column\":["
     let body = std.text.join(rows,",")
     let board = updated(draft,"$prefix$body]}}")?
@@ -156,7 +158,7 @@ test "page staging distinguishes size, duplicate ID and invalid export" {
         try { stage_page(mut s,value,.None)? }
         catch { kit.InvalidBoard { message } => { reason = message }, _ => ? }
         assert reason.contains(hint)
-        assert !s.busy && s.draft.is_none()
+        assert !s.busy && s.editing.draft.is_none()
     }
 }
 
@@ -166,7 +168,7 @@ test "page source and compiled canvas have separate UTF-8 byte budgets" {
     while code.len() + 16 <= MAX_PROGRAM { code.push("0123456789abcdef") }
     while code.len() < MAX_PROGRAM { code.push("x") }
     stage_page(mut s,code,.None)?
-    let .Some((draft,_)) = s.draft else { assert false; return }
+    let .Some((draft,_)) = s.editing.draft else { assert false; return }
     assert draft.widgets[0].program.len() == MAX_PROGRAM
     let data = ""
     while data.len() < MAX_JSON - MAX_PROGRAM { data.push("0123456789abcdef") }

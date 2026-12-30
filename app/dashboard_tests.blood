@@ -110,7 +110,7 @@ test "a page without bindings can start editing its empty state" {
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     assert s.code.part == "State" && inspect_text(s.board.widgets[0],"State") == "{}"
     scene.input_with(mut s,.Activate { id:detail.child("nav").child("edit") },draw,on)
-    assert s.edit_page
+    assert s.editing.requested
 }
 
 test "a long script scrolls through line 64 to its last line without changing pages" {

@@ -87,13 +87,12 @@ priv fn mount_with_tools(mut s:State,reuse:Vec<str>,mut tools:Option<std.sys.IoC
     for i in 0..s.board.widgets.len() {
         let w = s.board.widgets[i]
         if !named_page_program(w.program) || reuse.contains(w.id) { continue }
-        stage_page(mut staging,w.program,.Some(i)) catch {
+        stage_page(mut staging,w.program,.Some(i),"{}",true) catch {
             kit.InvalidBoard {} | std.json.Bad { .. } => {
                 std.sys.Stdio.eprintln("${s.save_path}: cannot stage page ${w.id}.")
                 return .Some(2)
             }
         }
-        staging.protect_draft_state = true
         staging.execution.tool_worker=tools_enabled(staging,w.id)
         while staging.busy {
             if staging.execution.tool_worker { let _ = poll_script(mut staging,mut tools) }

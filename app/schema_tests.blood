@@ -41,11 +41,11 @@ test "data shapes validate declarations even for empty arrays" {
     ] {
         let rejected = false
         try { stage_page(mut s,page,.None,inputs)? } catch { kit.InvalidBoard {} | std.json.Bad { .. } => { rejected = true } }
-        assert rejected && !s.busy && s.draft.is_none()
+        assert rejected && !s.busy && s.editing.draft.is_none()
     }
     stage_page(mut s,page,.None,"""
         {"state":{"items":[{"ok":true,"amount":1.25,"missing":null}],"total":1234,"rate":-1.5,"active":true,"selection":null},
          "schema":{"items":[{"ok":"boolean","amount":"number","missing":"null"}],"total":"integer","rate":"number","active":"boolean","selection":"null"}}
         """)?
-    assert s.draft.is_some()
+    assert s.editing.draft.is_some()
 }

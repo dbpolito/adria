@@ -94,7 +94,7 @@ priv fn error_summary(message:str,native:bool=false) -> str {
 }
 
 priv fn diagnostic_phase(s:State) -> str {
-    if s.execution.background_read { "background" } else if s.request=="mount" || s.draft.is_some() { "mount" } else { "action" }
+    if s.execution.background_read { "background" } else if s.request=="mount" || s.editing.draft.is_some() { "mount" } else { "action" }
 }
 
 priv fn report_failure(mut s:State,app:str,d:Diagnostic) {

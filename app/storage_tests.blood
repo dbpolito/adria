@@ -194,7 +194,7 @@ test "CRM reuses SQLite reads and keeps the latest text during a search" {
 priv fn database_action(mut s:State,action:str) needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } {
     let worker:Option<std.sys.IoChild> = .None
     defer { if move worker is .Some(child) { std.sys.IoChild.abort(move child) } }
-    if s.draft.is_none() { s.selected = .Some(0) }
+    if s.editing.draft.is_none() { s.selected = .Some(0) }
     s.request = action.clone()
     s.feedback = ""
     s.busy = true

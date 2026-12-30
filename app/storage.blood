@@ -316,7 +316,7 @@ priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
     feed.workspace_next=now+200_000_000
     if (s.busy && s.stage is .Script) || s.held.is_some() || (s.flight.is_some() && s.progress!=1.0) || s.mcp.open || s.palette ||
         s.pending_action.is_some() || s.overlay.is_some() || !s.popovers.is_empty() ||
-        s.draft.is_some() || !s.pending_db.is_empty() || s.document.is_some() { return false }
+        s.editing.draft.is_some() || !s.pending_db.is_empty() || s.document.is_some() { return false }
     let marker = "${s.save_path}/.adria-revision"
     let stat=std.sys.Fs.lstat(marker) ?? return false
     if stat.kind!=.File || stat.len>24 || stat.modified.ns==feed.workspace_seen { return false }

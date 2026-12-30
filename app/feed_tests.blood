@@ -43,6 +43,6 @@ test "workspace worker refreshes named views and rolls back a failed later page"
         let before = board_json(failed.board)
         let status = mount_workspace(mut failed) ?? 0
         assert status == 2
-        assert board_json(failed.board) == before && !failed.busy && failed.draft.is_none()
+        assert board_json(failed.board) == before && !failed.busy && failed.editing.draft.is_none()
     }
 }

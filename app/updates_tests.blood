@@ -67,10 +67,10 @@ test "Edit code stages changes without touching the live page" {
     let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
     assert state.inspect
     scene.input_with(mut state, .Activate { id: patch }, draw, on)
-    assert state.edit_page && !state.palette
+    assert state.editing.requested && !state.palette
     let before = board_json(state.board)
     stage_page(mut state,"export default function Page({ui}) { return ui.text('Demo') }",.Some(1))?
-    assert state.busy && state.draft.is_some()
+    assert state.busy && state.editing.draft.is_some()
     assert state.session.is_empty() && state.selected == .Some(1)
     assert board_json(state.board) == before
 }

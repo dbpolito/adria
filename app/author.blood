@@ -45,8 +45,7 @@ priv fn author_mount(mut host:AuthorHost,mut s:State,i:u64)
         s.read_plan.insert(id.clone(),host.reads.queries.clone())
     }
     let draft=s.board.clone()
-    stage_mount(mut s,move draft,i)
-    s.protect_draft_state=true
+    stage_mount(mut s,move draft,i,true)
     author_render(mut s)?
     host.reads=AuthorReads { revision:s.revision,queries:s.read_plan.lookup(id) ?? [],app:move id }
 }
@@ -361,8 +360,7 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
                 if (!id.is_empty() && w.id!=id) || !named_page_program(w.program) { continue }
                 let probe=State { board:s.board.clone(),save_path:host.root.clone(),revision:s.revision,scripts:true,executable:host.exe.clone() }
                 let draft=s.board.clone()
-                stage_mount(mut probe,move draft,i)
-                probe.protect_draft_state=true
+                stage_mount(mut probe,move draft,i,true)
                 author_render(mut probe) catch { kit.InvalidBoard { message } => {
                     errors.push("{\"id\":${std.json.encode(w.id)},\"message\":${std.json.encode(message)}}")
                 } }
@@ -425,8 +423,7 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
                         // produced by these bindings, just like simulate_action.
                         if raw(patch)?!="{}" && named_page_program(s.board.widgets[i].program) {
                             let draft=s.board.clone()
-                            stage_mount(mut s,move draft,i)
-                            s.protect_draft_state=true
+                            stage_mount(mut s,move draft,i,true)
                             author_render(mut s)?
                         }
                     }
@@ -732,7 +729,7 @@ priv fn author_layout(mut board:Board,id:str,item:std.json.Cursor) fails { kit.I
 priv fn author_render(mut s:State) needs { std.sys.Process,std.sys.Stdio,std.sys.Fs,std.sys.Clock } fails { kit.InvalidBoard } {
     // A linked migration always requests the catalog before running page
     // code. Supply that first answer through the same rollback transaction.
-    let app=if s.draft is .Some((draft,i)) && draft.widgets[i].program.contains("\n// @adria-page migrations/") {
+    let app=if s.editing.draft is .Some((draft,i)) && draft.widgets[i].program.contains("\n// @adria-page migrations/") {
         draft.widgets[i].id.clone()
     } else { "" }
     if !app.is_empty() && s.execution.exchange.answers.is_empty() && s.execution.exchange.request.is_empty() {

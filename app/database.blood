@@ -335,7 +335,7 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     // Remember query shapes and parameters, never result rows. Re-read them
     // together in the next catalog transaction to avoid one VM run per cell.
     let extra = ""
-    if op == "catalog" && (s.draft.is_none() || s.protect_draft_state) {
+    if op == "catalog" && (s.editing.draft.is_none() || s.editing.protect_draft_state) {
         if s.read_plan.lookup(app) is .Some(plan) {
             let reads:Vec<str> = []
             let size = 0u64
@@ -351,7 +351,7 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
         remember_read(mut s,app,query)
     }
     if op == "bound" { s.execution.exchange.bindings.push(q.field("name")?.as_str()?) }
-    else if changed && op != "migrate" && (s.draft.is_some() || s.request == "mount") {
+    else if changed && op != "migrate" && (s.editing.draft.is_some() || s.request == "mount") {
         // A drag updates the widget before its mount callback. Only mirror
         // the host's existing binding; a render cannot invent new rows.
         if op != "sync" { fail kit.InvalidBoard {} }
