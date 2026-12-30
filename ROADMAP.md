@@ -1,9 +1,9 @@
 # Adria roadmap
 
-**Next milestone: v0.1.0 public preview.** A visitor should be able to try
-the [showcase](https://dbpolito.github.io/adria/demo/), download Adria and
-change an example on their own computer without installing a compiler.
-Start with visual parity, then verify the packages on clean machines.
+**[v0.1.0 public preview](https://github.com/dbpolito/adria/releases/tag/v0.1.0) is available.**
+Try the [showcase](https://dbpolito.github.io/adria/demo/) or [install the
+desktop preview](INSTALL.md) without a compiler. Next: verify native macOS
+and Windows visuals, assistive technology and touch interactions.
 
 The [completed engine roadmap](ROADMAP-engine.md) records the original
 implementation, compatibility checks and embedding experiments. Checkboxes
@@ -22,8 +22,9 @@ below distinguish features available today from work still to verify.
 - [ ] Compare Linux, macOS Metal, Windows and WASM with the same examples,
   fonts, zoom and theme. Record differences in glass, shadows, animation,
   text and focus separately from desktop-only features such as Genesis.
-- [ ] Run the first-use flow with keyboard only and a screen reader. Verify
-  accessible names, focus after dialogs, reduced motion and browser zoom.
+- [x] [Test keyboard navigation](web/visual/accessibility.spec.mjs) in Chromium
+  with reduced motion, including app search, input and focus after dismissal.
+- [ ] Run the first-use flow with a screen reader and at increased browser zoom.
 - [ ] Test touch on phones and tablets: pan, pinch, drag a task, scroll a
   form, edit with the software keyboard and return to the canvas.
 
@@ -35,12 +36,12 @@ below distinguish features available today from work still to verify.
   with a disposable workspace and verify rollback preserves records.
 - [x] Create Linux x86-64 and Apple Silicon preview archives with notices
   and SHA-256 checksums. [Test the extracted packages outside the checkout](https://github.com/dbpolito/adria/actions/runs/52824024157).
-- [ ] On clean machines, verify installation, launch, Gallery, editing,
-  persistence, backup and restore without developer tools. Document runtime
-  dependencies, signing status, limitations and removal.
-- [ ] Review the exact candidate's CI and third-party notices. Publish
-  `v0.1.0` as a GitHub prerelease with checksums and installation instructions
-  after approval. Link the downloads from the README and docs.
+- [x] Verify [downloaded packages on fresh runners](https://github.com/dbpolito/adria/actions/runs/52856428546)
+  with bundled examples, a saved action and backup restoration. Check the
+  Linux GUI at narrow and wide sizes. Document requirements and removal.
+- [ ] Check Finder launch, Gallery, editing and persistence on a physical Mac.
+- [x] Review candidate CI and dependency notices, publish `v0.1.0` with
+  checksums, verify all four downloads and link them from the README and docs.
 
 After the preview, add Homebrew and AUR recipes against versioned archives.
 Offer opt-in update notifications with a link to verified release notes.

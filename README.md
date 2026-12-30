@@ -8,6 +8,7 @@
 <p align="center">
   A native desktop canvas for JavaScript apps and dashboards.<br>
   <a href="https://dbpolito.github.io/adria/demo/"><strong>Try the demo</strong></a> ·
+  <a href="https://github.com/dbpolito/adria/releases/tag/v0.1.0"><strong>Download v0.1.0 preview</strong></a> ·
   <a href="https://dbpolito.github.io/adria/">Documentation</a> ·
   <a href="#run">Quick start</a> ·
   <a href="examples/">Examples</a> ·
@@ -27,6 +28,10 @@ Explore six groups of apps in the [showcase](https://dbpolito.github.io/adria/de
 | ![Monthly sales chart and regional targets](examples/previews/insights.png) | ![Tasks grouped by backlog, in progress and completed](examples/previews/projects.png) |
 
 ## Run
+
+[Download the desktop preview](https://github.com/dbpolito/adria/releases/tag/v0.1.0) for **Linux x86-64** or **macOS 15+ on Apple Silicon**. See the [installation guide](INSTALL.md) for checksum verification and first launch. The Mac build is ad hoc signed and not notarized, so Gatekeeper may block it.
+
+### Build from source
 
 You'll need Git, Node.js 24.2+, [Blood](https://github.com/anomalyco/blood) 0.0.28 and the [macOS](GUIDE.md#run) or [Linux](GUIDE.md#linux) build dependencies. [Windows support is experimental](GUIDE.md#windows).
 
