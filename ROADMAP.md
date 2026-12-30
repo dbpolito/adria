@@ -76,7 +76,7 @@ Keep each extraction separate from feature work.
 - [ ] Pass only the required app data, bindings, execution limits and permitted
       host operations. Return an explicit result describing the updated tree,
       binding changes, pending writes, notifications and diagnostics.
-- [ ] Verify that validation, simulation and previews leave the live workspace
+- [x] [Verify that validation, simulation and previews](scripts/author-baseline.test.mjs) leave the live workspace
       untouched. Check that a background refresh finishing after navigation
       cannot replace the user's focus, drafts or pending database edits.
 

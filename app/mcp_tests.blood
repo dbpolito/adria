@@ -70,6 +70,69 @@ test "background scheduler respects selection, due time, grants and pause" {
     assert start_background(s,30).is_none() && s.schedule.due.lookup(id)==.Some(0)
 }
 
+priv fn scheduled_orders() -> State {
+    let s=State { board:toolkit_board(),mcp:McpPanel { config:"tools.json" } }
+    s.board.widgets[0].program="export default function Orders({ui}) { return ui.text('Orders') }"
+    s.schedule.background.insert("orders",true)
+    s.schedule.due.insert("orders",30)
+    return move s
+}
+
+test "background completion preserves focus, dialog edits and pending writes after navigation" {
+    let s=scheduled_orders()
+    focus(mut s,1)
+    let job=start_background(s,30) ?? fail kit.InvalidBoard {}
+    let orders=s.board.widgets.remove(0) ?? fail kit.InvalidBoard {}
+    let current=s.board.widgets.len()
+    s.board.widgets.push(move orders)
+    focus(mut s,current)
+    let _=on(mut s,.Input(current,"query","Pine"),ui.Cmds.new<Msg>())
+    let _=on(mut s,.Layer(kit.Node { kind:"dialog",label:"Search",confirm_discard:"Discard?" }),ui.Cmds.new<Msg>())
+    let _=on(mut s,.Input(current,"query","Orbit"),ui.Cmds.new<Msg>())
+    s.data.pending.push(DbChange { app:"orders",query:"foreground" })
+
+    job.busy=false
+    job.schedule.due.insert("orders",90)
+    job.data_notice="orders: Ready"
+    assert complete_background(mut s,job,40)
+    assert s.selected==.Some(current) && s.flight==.Some(current)
+    assert s.schedule.due.lookup("orders")==.Some(0) && s.data_notice=="orders: Ready"
+    let .Some(dialog)=s.overlay else { fail kit.InvalidBoard {} }
+    assert dialog.label=="Search" && s.drafts.len()==1
+    assert kit.bound("{query}",s.drafts[0])=="Pine"
+    assert kit.bound("{query}",s.board.widgets[current].state)=="Orbit"
+    assert s.data.pending.len()==1 && s.data.pending[0].app=="orders" && s.data.pending[0].query=="foreground"
+}
+
+test "selecting the old background index after reordering does not suppress a retry" {
+    let s=scheduled_orders()
+    let job=start_background(s,30) ?? fail kit.InvalidBoard {}
+    let orders=s.board.widgets.remove(0) ?? fail kit.InvalidBoard {}
+    s.board.widgets.push(move orders)
+    focus(mut s,0)
+    job.busy=false
+    job.feedback="offline"
+    assert complete_background(mut s,job,40)
+    assert s.selected==.Some(0) && s.board.widgets[0].id=="analytics"
+    assert s.schedule.due.lookup("orders")==.Some(60_000_000_040)
+    assert s.schedule.due.lookup("analytics").is_none()
+}
+
+test "background completion ignores a removed app" {
+    let s=scheduled_orders()
+    let job=start_background(s,30) ?? fail kit.InvalidBoard {}
+    let _=s.board.widgets.remove(0) ?? fail kit.InvalidBoard {}
+    let _=s.schedule.due.remove("orders")
+    let _=s.schedule.background.remove("orders")
+    focus(mut s,0)
+    job.busy=false
+    job.schedule.due.insert("orders",90)
+    job.data_notice="orders: Ready"
+    assert !complete_background(mut s,job,40)
+    assert s.selected==.Some(0) && s.schedule.due.lookup("orders").is_none()
+    assert s.jobs.log.is_empty() && s.jobs.status.is_empty() && s.data_notice.is_empty()
+}
+
 test "MCP panel opens from the canvas, switches transports and selects app permissions" {
     let s = State { board:toolkit_board(),mcp:McpPanel { scope:"@test" } }
     s.board.widgets[0].program = "export default function Example({ui}) { return ui.text('Hi') }"
