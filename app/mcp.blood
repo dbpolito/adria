@@ -66,8 +66,9 @@ priv fn mcp_job(s:State) -> std.sys.IoChild needs { std.sys.Process } fails { st
 // grant network access on the strength of a workspace's app ID alone.
 priv fn enable_learn_example(mut s:State,source:str) needs { std.sys.Process,std.sys.Fs } {
     if !s.tool_config.is_empty() || !s.mcp.report.ok || !s.mcp.scope.starts_with("@") { return }
-    let root = std.path.parent(s.executable.replace("\\","/")) ?? return
-    let path = "$root/examples/learn.js"
+    let root=example_root(s.executable)
+    if root.is_empty() { return }
+    let path = "${root}examples/learn.js"
     let (entry,_) = split_page(load_document(path) ?? return) ?? return
     let bundled = linked_source(path,entry) ?? return
     if source.trim() != bundled.trim() { return }

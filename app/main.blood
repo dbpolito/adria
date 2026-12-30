@@ -107,6 +107,7 @@ priv struct State {
     next_alert: u64 = 0
     tool_catalog: str = ""
     executable: str = ""
+    examples_available:bool = false
     history: Vec<str> = []
     overlay: Option<kit.Node> = .None
     card_dialog:str = ""
@@ -476,7 +477,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             if s.selected == .Some(i) && !s.busy { s.document = .Some((i,move kind,move name)) }
         }
         .Gallery => {
-            if !s.connected && !s.busy && s.flight.is_none() && s.ai.picker=="apps" {
+            if !s.connected && !s.busy && s.flight.is_none() && (s.ai.picker=="apps" || s.board.widgets.is_empty()) {
                 s.palette=false
                 s.ai.picker=""
                 s.open_gallery=true
@@ -781,6 +782,7 @@ pub fn main() -> u8 {
             return author_main(args,exe)
         }
         let state = State { board: demo_board(),executable:exe.clone() }
+        state.examples_available=std.sys.Fs.exists("${example_root(exe)}examples/gallery-sources.json") ?? false
         let feed = Feed {}
         let offset: u64 = 0
         while offset < args.len() {
@@ -973,10 +975,6 @@ pub fn main() -> u8 {
             if state.open_gallery && other.is_none() {
                 let root=example_root(exe)
                 if !root.is_empty() { other=load_gallery(root,exe) }
-                else {
-                    let dir=std.path.parent(exe.replace("\\","/")) ?? ""
-                    if !dir.is_empty() { other=load_gallery("$dir/",exe) }
-                }
                 if other.is_none() {
                     state.open_gallery = false
                     state.notice = "Could not load Gallery. Check the examples beside Adria."

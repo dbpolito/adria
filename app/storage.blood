@@ -428,7 +428,8 @@ priv fn open_workspace(args:Vec<str>,mut s:State,mut tools:Option<std.sys.IoChil
             if mount_workspace(mut s) is .Some(status) { return .Some(status) }
         } else if init && args.len() > 2 {
             if load_pages(mut s,args.slice(2,args.len()),"Adria",false) is .Some(status) { return .Some(status) }
-        } else if examples || s.showcase || (!init && root == "Adria.workspace") {
+        } else if examples || s.showcase || (!init && root == "Adria.workspace" &&
+            (std.sys.Fs.exists("${example_root(s.executable)}examples/apps.json") ?? false)) {
             if load_demo(mut s) is .Some(status) { return .Some(status) }
         } else { s.board = Board { title:"Adria",widgets:[] } }
         try {

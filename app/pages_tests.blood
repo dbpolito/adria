@@ -1,5 +1,11 @@
 namespace adria
 
+test "indented defaults are data and inline mentions remain source" {
+    let entry="export default function Notes({ui}) { return ui.text('export const defaults') }"
+    let (code,data)=split_page("$entry\r\n  \texport const defaults = {\"draft\":\"Hello\"};")?
+    assert code==entry && data=="{\"draft\":\"Hello\"}"
+}
+
 test "OpenCode stages inline defaults before mount and preserves live edits" {
     let s = State { board:Board { title:"Canvas",widgets:[] } }
     let code = "export default function Savings({ui,state}) { return ui.text(state.goal) }"

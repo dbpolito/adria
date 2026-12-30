@@ -348,9 +348,6 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
     load_agents(mut s.ai)
     s.tool_wait=true
     s.connected=true
-    if root=="Adria.workspace" && !(std.sys.Fs.exists(root) ?? true) && !(std.sys.Fs.exists("examples/apps.json") ?? false) {
-        root="./Adria.workspace"
-    }
     let worker:Option<std.sys.IoChild>=.None
     defer { if move worker is .Some(child) { std.sys.IoChild.abort(move child) } }
     if open_workspace(["--workspace",root.clone()],mut s,mut worker) is .Some(code) { return code }

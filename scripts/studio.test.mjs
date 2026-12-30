@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawnSync} from 'node:child_process'
 import {DatabaseSync} from 'node:sqlite'
+import {app as executable} from './native.mjs'
 import {scaffold,bundle,watchPage,migration} from './studio.mjs'
 
 test('studio compiles explicit components and rejects broken edits without replacing sources',t=>{
@@ -77,7 +78,8 @@ test('every showcase app opens from editable local files with the current exampl
   const dir=mkdtempSync(join(tmpdir(),'adria-examples-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const root=join(dir,'Examples')
-  const call=mode=>spawnSync(process.platform==='win32'?'./adria.exe':'./adria',[mode,root],{encoding:'utf8'})
+  // The user's launch directory need not contain the checkout or its examples.
+  const call=mode=>spawnSync(executable,[mode,root],{cwd:dir,encoding:'utf8'})
   const created=call('--init-examples')
   assert.equal(created.status,0,created.stderr)
   assert.notEqual(call('--init-examples').status,0)

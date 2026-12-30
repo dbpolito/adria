@@ -2,11 +2,19 @@ namespace adria
 
 // Defaults are a static, JSON-compatible export. Strip it before linking
 // the executable function so initialization never executes page code.
-priv const DEFAULTS_EXPORT:str = "\nexport const defaults"
+priv const DEFAULTS_EXPORT:str = "export const defaults"
 
 priv fn split_page(source:str) -> (str,str) fails { kit.InvalidBoard,std.json.Bad } {
     let text = source.replace("\r\n","\n").trim()
-    let at = text.find(DEFAULTS_EXPORT) ?? return (move text,"{}")
+    let at=0u64
+    loop {
+        let offset=text[at..text.len()].find(DEFAULTS_EXPORT) ?? return (move text,"{}")
+        at+=offset
+        let start=at
+        while start>0 && (text.byte(start-1)==32 || text.byte(start-1)==9) { start-=1 }
+        if start>0 && text.byte(start-1)==10 { break }
+        at+=DEFAULTS_EXPORT.len()
+    }
     let value = text[at+DEFAULTS_EXPORT.len()..text.len()].trim()
     if !value.starts_with("=") { fail kit.InvalidBoard { message:"Expected export const defaults = { ... }." } }
     value = value[1..value.len()].trim()
@@ -18,7 +26,7 @@ priv fn split_page(source:str) -> (str,str) fails { kit.InvalidBoard,std.json.Ba
 priv fn page_source(entry:str,defaults:str) -> str {
     if defaults.is_empty() || defaults == "{}" { return entry.clone() }
     let formatted = std.json.format_pretty(defaults) ?? defaults.clone()
-    "$entry\n$DEFAULTS_EXPORT = $formatted"
+    "$entry\n\n$DEFAULTS_EXPORT = $formatted"
 }
 
 // Only the host resolves imports. The worker, snapshots and browser receive

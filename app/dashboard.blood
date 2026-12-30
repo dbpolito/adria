@@ -20,6 +20,25 @@ priv fn toast_rows(s:State,t:kit.Theme,box:ui.Box,mut v:ui.View<Msg>) {
     }
 }
 
+priv fn empty_canvas(s:State,mut v:ui.View<Msg>) {
+    let t=workspace_theme(s)
+    v.col("welcome",ui.Box { h:.Fill,align:.Center,justify:.Center,gap:12.0 }) { mut v =>
+        brand_mark(mut v,s.bloody)
+        v.text("title","Create your first app",kit.font(mut v,22.0,t.text,true))
+        if std.os.target() is .Wasm {
+            v.text("help","Add an app from the desktop workspace.",kit.font(mut v,13.0,t.muted,false))
+        } else {
+            v.text("help","Describe what you want to build in Genesis.",kit.font(mut v,14.0,t.muted,false))
+            v.row("start",ui.Box { w:.Hug,gap:10.0,align:.Center }) { mut v =>
+                kit.panel_button(mut v,"create","Open Genesis",true,.Palette,t,false)
+                if !s.connected && s.examples_available {
+                    kit.panel_button(mut v,"examples","Explore Gallery",false,.Gallery,t,false)
+                }
+            }
+        }
+    }
+}
+
 priv fn draw(s: State, mut v: ui.View<Msg>) {
     let width = std.num.max(1.0, v.width())
     let height = std.num.max(1.0, v.height())
@@ -47,6 +66,9 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                     if s.front != .Some(i) { floating(s,i,cam,mut painted,mut v) }
                 }
                 if s.front is .Some(i) { floating(s,i,cam,mut painted,mut v) }
+            }
+            if s.board.widgets.is_empty() && !s.busy && !chat_visible(s) && !s.save_path.is_empty() {
+                empty_canvas(s,mut v)
             }
         }
         kit.topbar_backdrop(mut v,workspace_theme(s),s.header_height,s.wallpaper,s.quad_frost)
@@ -304,7 +326,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                         workspace_identity(s,t,width-left,shine,mut v)
                     }
                 } else { workspace_identity(s,t,width-left,false,mut v) }
-                if centered {
+                if centered && s.board.title!="Adria" {
                     kit.topbar_divider(mut v,t)
                     v.row("context",ui.Box { align:.Center,style:v.style(ui.Style { opacity:navigation_opacity(s) }) }) { mut v =>
                         v.text_box("title",s.board.title,.Fill,.Fixed(20.0),kit.font(mut v,15.0,t.text,false))

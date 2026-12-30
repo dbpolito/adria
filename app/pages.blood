@@ -6,7 +6,9 @@ priv fn example_root(exe:str) -> str {
         let contents=std.path.parent(mac) ?? return ""
         return "$contents/Resources/"
     }
-    ""
+    // The working directory belongs to the user, not to the installation.
+    let dir=std.path.parent(exe.replace("\\","/")) ?? return ""
+    if dir.is_empty() { "" } else { "$dir/" }
 }
 
 // Keep the original widget order: the script host uses board indices.

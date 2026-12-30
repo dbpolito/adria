@@ -45,6 +45,11 @@ Other arguments go to Adria, for example
 `./run.sh --page examples/projects.js`. Run `git pull` separately to update
 the checkout.
 
+Adria looks for bundled examples beside the executable or inside the macOS
+bundle. A new `--workspace DIR` opens with an **Open Genesis** action and,
+when the examples are installed, **Explore Gallery**. Running `adria` without
+arguments seeds the default workspace with examples when available.
+
 On macOS, `./run.sh` shows the Adria mark in the Dock. For Finder and
 Applications, run `make mac-app` and copy `.adria-build/Adria.app` into
 Applications. This locally signed bundle keeps its default workspace in
