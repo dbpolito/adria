@@ -124,7 +124,7 @@ priv fn mcp_action(mut s:State,op:str,value:str) {
     }
     if !s.mcp.form.op.is_empty() { return }
     if op=="pause" {
-        s.jobs_paused=!s.jobs_paused
+        s.jobs.paused=!s.jobs.paused
         if s.connected { s.mcp.form.op="jobs" }
         return
     }

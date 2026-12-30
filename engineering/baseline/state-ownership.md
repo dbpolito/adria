@@ -1,7 +1,7 @@
 # Who owns `State`?
 
 This is a baseline source map for [roadmap §§4 and 10](../../ROADMAP.md), covering the
-top-level fields of [`State`](../../app/main.blood#L69). File stems below refer
+top-level fields of [`State`](../../app/main.blood). File stems below refer
 to `app/*.blood`; `on` and `main` are in `main.blood`. Rows group fields by
 the code that changes them. The readers column highlights dependencies to
 preserve when narrowing function inputs. Ownership is inferred from current
@@ -17,6 +17,14 @@ input and tool flags. New runs start with confirmation off; staged mounts
 inherit only the wait flag.
 `State.ai` now owns the ACP session ID, prompt text, generation target and
 cancellation flag. Genesis and scripts still share `busy`, `stage` and `request`.
+`State.editing` holds unpublished page changes. `State.navigation` owns
+linked-page history and the app finder. `State.persistence` holds paths,
+source file metadata, the saved board, manifest and revision. `State.data`
+groups bound tables, the read plan and pending writes. A staged execution
+copies the first two and starts with an empty write queue. `State.mcp`
+owns the integration profile and catalog; staged renders receive only the
+profile and app access rules. `State.jobs` holds the pause flag, status and
+bounded history independently of `State.schedule`.
 
 **Lifetime rule:** assume memory local to one `State` unless a row or transfer
 below says otherwise. `main` creates a desktop or service instance; a connected

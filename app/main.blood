@@ -120,6 +120,12 @@ priv fn staged_data(data:WorkspaceData) -> WorkspaceData {
     WorkspaceData { bound_tables:data.bound_tables.clone(),read_plan:data.read_plan.clone() }
 }
 
+priv struct BackgroundJobs {
+    paused: bool = false
+    status: str = ""
+    log: Vec<str> = []
+}
+
 priv struct State {
     backups:Backups = Backups {}
     views:CanvasViews = CanvasViews {}
@@ -145,10 +151,8 @@ priv struct State {
     retype: bool = false
     mcp: McpPanel = McpPanel {}
     schedule: RefreshSchedule = RefreshSchedule {}
-    jobs_paused: bool = false
+    jobs: BackgroundJobs = BackgroundJobs {}
     desktop_alerts: bool = false
-    job_status: str = ""
-    job_log: Vec<str> = []
     navigation: Navigation = Navigation {}
     data_notice: str = ""
     inbox:Vec<Notice>=[]
@@ -1236,7 +1240,7 @@ pub fn main() -> u8 {
                 state.execution.tool_worker=connected
                 if connected { changed=poll_script(mut state,mut pending) }
                 else { changed=poll_script(mut state,mut local) }
-            } else if !state.jobs_paused && !state.mcp.open && !state.inspect && !state.palette &&
+            } else if !state.jobs.paused && !state.mcp.open && !state.inspect && !state.palette &&
                 state.pending_action.is_none() && state.overlay.is_none() && state.popovers.is_empty() {
                 background=start_background(state,now)
             }

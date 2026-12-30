@@ -60,9 +60,9 @@ test "background scheduler respects selection, due time, grants and pause" {
     let job=start_background(s,30) ?? fail kit.InvalidBoard {}
     assert job.execution.background_read && job.selected==.Some(0) && job.request=="mount" && !job.execution.tool_confirmed
     assert s.selected==.Some(1) && !s.busy
-    s.jobs_paused=true
+    s.jobs.paused=true
     assert start_background(s,30).is_none()
-    s.jobs_paused=false
+    s.jobs.paused=false
     s.mcp.config=""
     assert start_background(s,30).is_none()
     s.mcp.config="tools.json"
@@ -90,7 +90,7 @@ test "MCP panel opens from the canvas, switches transports and selects app permi
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     scene.input_with(mut s,.Activate { id:panel.child("jobs").child("pause") },draw,on)
     scene.input_with(mut s,.Activate { id:panel.child("jobs").child("alerts") },draw,on)
-    assert s.jobs_paused && s.desktop_alerts
+    assert s.jobs.paused && s.desktop_alerts
     scene.input_with(mut s,.Activate { id:panel.child("heading").child("add") },draw,on)
     assert s.mcp.view == "new" && s.mcp.form.access == "all"
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)

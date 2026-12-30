@@ -3,7 +3,7 @@ namespace adria
 // Render against a snapshot so focus, drafts and database changes stay private.
 // Only the next wakeup and a change notice cross back into the desktop.
 priv fn start_background(s:State,now:u64) -> Option<State> {
-    if s.jobs_paused || s.schedule.background.is_empty() { return .None }
+    if s.jobs.paused || s.schedule.background.is_empty() { return .None }
     let oldest=now
     let target:Option<u64>=.None
     for i in 0..s.board.widgets.len() {
@@ -21,6 +21,12 @@ priv fn start_background(s:State,now:u64) -> Option<State> {
         persistence:Persistence { save_path:s.persistence.save_path.clone(),revision:s.persistence.revision },data:staged_data(s.data) })
 }
 
+priv fn record_job(mut jobs:BackgroundJobs,id:str,failed:bool,notified:bool,revision:i64) {
+    if jobs.log.len()>=12 { let _=jobs.log.remove(0) ?? "" }
+    let outcome=if failed { "Failed" } else if notified { "Notification" } else { "Checked" }
+    jobs.log.push("$id · $outcome · revision $revision")
+}
+
 priv fn poll_background(mut s:State,mut active:Option<State>,mut worker:Option<std.sys.IoChild>,now:u64) -> bool
     needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
     let old=std.mem.replace(mut active,.None)
@@ -29,19 +35,17 @@ priv fn poll_background(mut s:State,mut active:Option<State>,mut worker:Option<s
     if job.busy { active=.Some(move job); return false }
     let .Some(i)=job.selected else { return false }
     let id=job.board.widgets[i].id
-    if s.job_log.len()>=12 { let _=s.job_log.remove(0) ?? "" }
-    let outcome=if !job.feedback.is_empty() { "Failed" } else if !job.data_notice.is_empty() { "Notification" } else { "Checked" }
-    s.job_log.push("$id · $outcome · revision ${job.persistence.revision}")
+    record_job(mut s.jobs,id,!job.feedback.is_empty(),!job.data_notice.is_empty(),job.persistence.revision)
     if s.selected==.Some(i) { s.schedule.due.insert(id.clone(),0) }
     else if !job.feedback.is_empty() {
         record_event(mut s,"Background $id failed: ${error_summary(job.feedback,true)}")
         s.schedule.due.insert(id.clone(),now+60_000_000_000)
-        s.job_status="$id: background refresh failed. Retrying in one minute."
+        s.jobs.status="$id: background refresh failed. Retrying in one minute."
         return true
     } else if job.schedule.due.lookup(id) is .Some(due) { s.schedule.due.insert(id.clone(),due) }
     else { let _=s.schedule.background.remove(id) }
     if !job.data_notice.is_empty() {
-        s.job_status=job.data_notice.clone()
+        s.jobs.status=job.data_notice.clone()
         s.data_notice=job.data_notice.clone()
         return true
     }

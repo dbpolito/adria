@@ -127,7 +127,7 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
         return
     }
     if path=="/api/v1/jobs" {
-        s.jobs_paused=args.field("paused")?.as_bool()?
+        s.jobs.paused=args.field("paused")?.as_bool()?
         respond(mut p,200,"{}")
         return
     }
@@ -262,12 +262,12 @@ priv fn route(mut p:Peer,req:http.WireRequest,rx:[u8],mut server:Service,mut s:S
             p.output.push_str("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n")
             service_event(mut p,server,s,now)
         } else if path=="/api/v1/jobs" {
-            respond(mut p,200,"{\"paused\":${s.jobs_paused},\"apps\":${std.json.encode(s.schedule.background.keys())},\"status\":${std.json.encode(s.job_status)}}")
+            respond(mut p,200,"{\"paused\":${s.jobs.paused},\"apps\":${std.json.encode(s.schedule.background.keys())},\"status\":${std.json.encode(s.jobs.status)}}")
         } else if path=="/api/v1/connections" {
             let report=s.mcp.report.clone()
             report.config=""
             for row in mut report.rows { row.target="" }
-            respond(mut p,200,"{\"pending\":${!s.mcp.form.op.is_empty()},\"paused\":${s.jobs_paused},\"notice\":${std.json.encode(s.mcp.notice)},\"report\":${std.json.encode(report)}}")
+            respond(mut p,200,"{\"pending\":${!s.mcp.form.op.is_empty()},\"paused\":${s.jobs.paused},\"notice\":${std.json.encode(s.mcp.notice)},\"report\":${std.json.encode(report)}}")
         } else if path=="/api/v1/session" {
             respond(mut p,200,"{\"busy\":${s.busy},\"preparing\":${s.ai.preparing},\"setupError\":${std.json.encode(s.ai.setup_error)},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"agents\":${std.json.encode(s.ai.names)},\"readonly\":${s.ai.readonly},\"model\":${std.json.encode(s.ai.model)},\"models\":${std.json.encode(s.ai.models)},\"undo\":${s.ai.undo_revision},\"changes\":${std.json.encode(s.ai.changes)},\"permission\":${std.json.encode(s.ai.permission)},\"messages\":${std.json.encode(s.ai.messages)},\"status\":${std.json.encode(s.ai.status)}}")
         } else { respond(mut p,404,"{}") }

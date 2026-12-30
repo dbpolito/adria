@@ -58,11 +58,10 @@ Keep each extraction separate from feature work.
 
 - [x] [Map which parts of `State`](engineering/baseline/state-ownership.md) in `app/main.blood` each subsystem reads,
       changes and persists. Identify fields shared across subsystem boundaries.
-- [ ] Extract cohesive groups for workspace data, persistence, execution,
+- [x] Extract cohesive groups for workspace data, persistence, execution,
       integrations, jobs, Genesis, navigation, editing and window state.
       Migrate one group at a time and narrow function inputs as callers move.
-      Extracted so far: `State.appearance`, `State.schedule`, `State.execution`
-      `State.editing`, `State.navigation`, `State.persistence` and `State.ai`.
+      See the [current field groups](engineering/baseline/state-ownership.md).
 - [x] [Verify that opening an overlay, cancelling a draft and switching pages](app/navigation_baseline_tests.blood)
       preserve the same selection, history and saved data as before.
 
