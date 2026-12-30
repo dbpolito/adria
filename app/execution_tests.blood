@@ -1,0 +1,24 @@
+namespace adria
+
+test "execution replies stage writes and notifications until the host accepts them" {
+    let board=toolkit_board()
+    let before=board_json(board)
+    let exchange=Exchange { app:"orders",bindings:["rows"],changes:[DbChange { app:"orders",query:"pending" }] }
+    let policy=result_policy("onClick:save",.Some(0),false,false,false)
+    let reply=r#"{"patches":[{"update":"orders","state":{"query":"Updated"}}],"notification":"Saved"}"#
+    let result=execution_result(board,PageEditing {},[],exchange,policy,reply)
+    let .Accepted(update)=move result else { assert false; return }
+    assert update.notice=="Saved" && update.bindings==["rows"] && update.writes.len()==1
+    assert kit.bound("{query}",update.board.widgets[0].state)=="Updated"
+    assert board_json(board)==before
+    let denied=result_policy("mount",.Some(0),false,false,false)
+    let rejected=execution_result(board,PageEditing {},[],exchange,denied,reply)
+    assert rejected is .Rejected(_,_)
+    let limited=execution_result(board,PageEditing {},[],exchange,ResultPolicy { max_bytes:4 },reply)
+    let .Rejected(_,failure)=move limited else { assert false; return }
+    assert failure.code=="worker.oversized"
+    let background=result_policy("mount",.Some(0),false,true,true)
+    let check=execution_result(board,PageEditing {},[],exchange,background,reply)
+    let .Background(message)=move check else { assert false; return }
+    assert message=="Saved" && board_json(board)==before
+}

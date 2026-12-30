@@ -1,0 +1,128 @@
+namespace adria
+
+// The host derives permissions from the request, never from a worker reply.
+// Borrow the board and table bindings separately to avoid a snapshot copy.
+priv struct ResultPolicy {
+    selected:Option<u64> = .None
+    background:bool = false
+    notifications:bool = false
+    dialogs:bool = false
+    max_bytes:u64 = MAX_JSON
+}
+
+priv fn result_policy(action:str,selected:Option<u64>,draft:bool,background:bool,tools:bool) -> ResultPolicy {
+    ResultPolicy { selected,background,
+        notifications:!draft && selected.is_some() && (action!="mount" || tools),
+        dialogs:!draft && selected.is_some() && (action.starts_with("onCardClick:") ||
+            action.starts_with("onItemClick:") || action.starts_with("onClick:")) }
+}
+
+priv struct ExecutionUpdate {
+    board:Board
+    bindings:Vec<str>
+    writes:Vec<DbChange>
+    notice:str = ""
+    panel:Option<kit.Node> = .None
+    dialog:str = ""
+}
+
+priv enum ExecutionResult {
+    Accepted(ExecutionUpdate)
+    Background(str)
+    Rejected(str,Diagnostic)
+}
+
+// Validate transient controls against the resulting board. No live state,
+// database handle or host operation is available here.
+priv fn validate_reply(live:Board,editing:PageEditing,tables:Vec<BoundTable>,exchange:Exchange,
+    policy:ResultPolicy,reply:str) -> ExecutionResult fails { kit.InvalidBoard,std.json.Bad } {
+    let notice=""
+    let dialog=""
+    let patches=""
+    if reply.contains("\"notification\":") || reply.contains("\"cardDialog\":") {
+        let bytes=std.bytes.of_str(reply)
+        let result=std.json.Cursor.new(bytes.view_of())
+        if result.opt_str("notification")? is .Some(text) {
+            if !policy.notifications || text.is_empty() || text.len()>720 { fail kit.InvalidBoard {} }
+            notice=move text
+        }
+        let card=result.get_field("cardDialog")?
+        if !notice.is_empty() || card.is_some() {
+            keys(result,["patches","notification","cardDialog"])?
+            if policy.background { return .Background(move notice) }
+            patches="{\"patches\":${raw(result.field("patches")?)?}}"
+            if card is .Some(data) { dialog=raw(data)? }
+        }
+    }
+    if policy.background { return .Background(move notice) }
+    let next=script_result(live,editing,tables,exchange,if patches.is_empty() { reply } else { patches })?
+    let panel:Option<kit.Node>=.None
+    if !dialog.is_empty() {
+        if !policy.dialogs { fail kit.InvalidBoard {} }
+        let i=policy.selected ?? fail kit.InvalidBoard {}
+        if i>=next.widgets.len() { fail kit.InvalidBoard {} }
+        let bytes=std.bytes.of_str(dialog)
+        panel=.Some(read_card_dialog(next,i,std.json.Cursor.new(bytes.view_of()))?)
+    }
+    .Accepted(ExecutionUpdate { board:move next,bindings:exchange.bindings.clone(),writes:exchange.changes.clone(),
+        notice:move notice,panel:move panel,dialog:move dialog })
+}
+
+priv fn execution_result(live:Board,editing:PageEditing,tables:Vec<BoundTable>,exchange:Exchange,
+    policy:ResultPolicy,reply:str) -> ExecutionResult {
+    if reply.len()>policy.max_bytes {
+        return .Rejected("Worker response too large.",Diagnostic { code:"worker.oversized",category:"execution",message:"Worker response too large." })
+    }
+    if reply.starts_with("!") { return .Rejected("Script: ${reply[1..reply.len()].trim()}",script_diagnostic()) }
+    validate_reply(live,editing,tables,exchange,policy,reply.trim()) catch {
+        kit.InvalidBoard { message,path } => {
+            let feedback=if message.is_empty() { "Invalid component properties or state bindings. Nothing changed." } else { message }
+            let failure=classify_diagnostic(feedback,true)
+            failure.path=move path
+            .Rejected(feedback.clone(),move failure)
+        }
+        std.json.Bad { .. } => {
+            let feedback="Missing or mistyped component data. Nothing changed."
+            .Rejected(feedback.clone(),Diagnostic { code:"component.data",category:"validation",message:feedback.clone() })
+        }
+    }
+}
+
+priv fn finish_script(mut s:State,reply:str) -> bool {
+    s.busy=false
+    let policy=result_policy(s.request,s.selected,s.editing.draft.is_some(),s.execution.background_read,s.execution.tool_worker)
+    let result=execution_result(s.board,s.editing,s.data.bound_tables,s.execution.exchange,policy,reply)
+    match move result {
+        .Rejected(feedback,failure) => {
+            s.feedback=move feedback
+            let app=s.execution.exchange.app.clone()
+            report_failure(mut s,app,failure)
+        }
+        .Background(notice) => {
+            if !notice.is_empty() { s.data_notice="${s.execution.exchange.app}: $notice" }
+        }
+        .Accepted(update) => { install_execution(mut s,move update) }
+    }
+    true
+}
+
+priv fn install_execution(mut s:State,move update:ExecutionUpdate) {
+    s.editing.draft=.None
+    for key in update.bindings {
+        let known=false
+        for table in s.data.bound_tables {
+            if table.app==s.execution.exchange.app && table.name==key { known=true; break }
+        }
+        if !known { s.data.bound_tables.push(BoundTable { app:s.execution.exchange.app.clone(),name:key.clone() }) }
+    }
+    for change in move update.writes { s.data.pending.push(move change) }
+    let hovered=s.hover_action
+    install(mut s,move update.board,"PsychoScript")
+    s.card_dialog=move update.dialog
+    if move update.panel is .Some(node) { open_card_dialog(mut s,move node) }
+    if !update.notice.is_empty() && s.selected is .Some(i) {
+        if std.os.target() is .Wasm { show_toast(mut s,kit.toast(update.notice)) }
+        else { s.data_notice="${s.board.widgets[i].id}: ${update.notice}" }
+    }
+    s.hover_action=hovered
+}
