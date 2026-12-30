@@ -1,0 +1,153 @@
+namespace adria
+
+// Desktop navigation preferences are separate from the shared app manifest.
+@derive(std.Json)
+priv struct SavedView {
+    name:str
+    x:f32
+    y:f32
+    zoom:f32
+}
+
+@derive(std.Json)
+priv struct CanvasViews {
+    saved:Vec<SavedView> = []
+    locked:Vec<str> = []
+}
+
+priv fn local_canvas(s:State) -> bool {
+    !(std.os.target() is .Wasm) && !s.toolkit && !s.connected && !s.showcase && !s.save_path.is_empty()
+}
+
+priv fn view_action(mut s:State,op:str,index:u64) {
+    if !local_canvas(s) || s.busy || s.flight.is_some() { return }
+    if op=="list" {
+        s.palette=true
+        s.ai.picker="views"
+        s.view_name=""
+        s.notice=""
+        return
+    }
+    if s.ai.picker!="views" { return }
+    if op=="save" {
+        let name=s.view_name.trim()
+        if !valid_group(name) || name.is_empty() { s.notice="Use a name of 1–48 bytes."; return }
+        for item in s.views.saved {
+            if item.name==name { s.notice="Choose a different name."; return }
+        }
+        if s.views.saved.len()>=32 { s.notice="Remove a view before saving another."; return }
+        s.views.saved.push(SavedView { name:move name,x:s.camera.pan.x,y:s.camera.pan.y,zoom:s.camera.zoom })
+        s.view_name=""
+        s.view_request="save"
+    } else if index<s.views.saved.len() {
+        if op=="open" {
+            let item=s.views.saved[index]
+            s.camera.pan=kit.Point { x:item.x,y:item.y }
+            s.camera.zoom=item.zoom
+            s.camera.manual=true
+            s.ai.picker=""
+            s.palette=false
+            s.notice=""
+        } else if op=="remove" {
+            let _=s.views.saved.remove(index) ?? return
+            s.view_request="save"
+        }
+    }
+}
+
+priv fn view_panel(s:State,t:kit.Theme,optical:bool,mut v:ui.View<Msg>) {
+    v.text_box("help","Save this zoom and position. Opening a view leaves your apps in place.",.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
+    v.row("save",ui.Box { gap:8.0,align:.Center }) { mut v =>
+        kit.text_entry(mut v,t,"name","View name",s.view_name,ui.FieldSpec { h:.Fixed(34.0) },{ move name => .ViewName(move name) })
+        kit.panel_button(mut v,"save","Save view",true,.ViewAction("save",0),t,optical)
+    }
+    if !s.notice.is_empty() { v.text_box("notice",s.notice,.Fill,.Hug,kit.font(mut v,13.0,t.text,false)) }
+    v.scroll("views",ui.Box { h:.Fill,gap:6.0 }) { mut v =>
+        for i in 0..s.views.saved.len() {
+            let view=s.views.saved[i]
+            v.row_ix(i,ui.Box { gap:8.0,align:.Center }) { mut v =>
+                kit.status_action(mut v,t,"open",view.name,"${std.f32.round(view.zoom*100.0).to_u64()}%",t.accent,.ViewAction("open",i))
+                kit.compact_action(mut v,t,"remove","Remove ${view.name}",32.0,32.0,.Some(.ViewAction("remove",i)),"trash")
+            }
+        }
+    }
+}
+
+priv fn arrange_selection(mut s:State,op:str) {
+    if !s.grouping.arranging || s.busy { return }
+    let ids=s.grouping.members.clone()
+    if ids.is_empty() { s.grouping.error="Select an app first."; return }
+    if local_canvas(s) && (op=="lock" || op=="unlock") {
+        let locked:Vec<str>=[]
+        for w in s.board.widgets {
+            if (ids.contains(w.id) && op=="lock") || (!ids.contains(w.id) && s.views.locked.contains(w.id)) {
+                locked.push(w.id.clone())
+            }
+        }
+        s.views.locked=move locked
+        s.view_request="save"
+    } else if local_canvas(s) && op=="duplicate" {
+        if ids.len()!=1 { s.grouping.error="Select one JavaScript app to duplicate."; return }
+        s.view_request="duplicate"
+        s.view_source=ids[0].clone()
+    } else if op=="row" || op=="column" {
+        if ids.len()<2 { s.grouping.error="Select at least two apps."; return }
+        let board=s.board.clone()
+        let row=op=="row"
+        let first=find_widget(board,ids[0]) ?? return
+        let anchor=board.widgets[first]
+        let cross=if row { anchor.y } else { anchor.x }
+        let at=if row { anchor.x } else { anchor.y }
+        let previous=0.0f32
+        for id in ids {
+            let i=find_widget(board,id) ?? return
+            if s.views.locked.contains(id) { s.grouping.error="Unlock the selected apps first."; return }
+            let size=window_size(board.widgets[i],1.0)
+            let half=if row { size.width*0.5 } else { size.height*0.5 }
+            if i!=first { at+=previous+half+40.0 }
+            if at>50000.0 { s.grouping.error="Not enough canvas space."; return }
+            board.widgets[i].x=if row { at } else { cross }
+            board.widgets[i].y=if row { cross } else { at }
+            previous=half
+        }
+        if board_json(board).len()>MAX_JSON { s.grouping.error="Canvas size limit reached."; return }
+        s.board=move board
+        s.demo_grid=false
+        fit(mut s)
+    } else { return }
+    s.grouping=Grouping {}
+}
+
+priv fn arrange_actions(s:State,t:kit.Theme,mut v:ui.View<Msg>) {
+    v.row("positions",ui.Box { w:.Hug,gap:6.0,align:.Center }) { mut v =>
+        kit.toolbar_button(mut v,"cancel","Cancel",false,.Group("cancel"),t)
+        kit.toolbar_button(mut v,"row","Row",false,.Group("row"),t)
+        kit.toolbar_button(mut v,"column","Column",false,.Group("column"),t)
+    }
+    if local_canvas(s) {
+        v.row("options",ui.Box { w:.Hug,gap:6.0,align:.Center }) { mut v =>
+            kit.toolbar_button(mut v,"lock","Lock",false,.Group("lock"),t)
+            kit.toolbar_button(mut v,"unlock","Unlock",false,.Group("unlock"),t)
+            kit.toolbar_button(mut v,"duplicate","Duplicate",false,.Group("duplicate"),t)
+        }
+    }
+}
+
+// Compare projected centers so the guides also account for depth parallax.
+priv fn alignment_guides(s:State,cam:Camera,mut v:ui.View<Msg>) {
+    let i=s.held ?? return
+    if !s.dragged || s.resizing || s.flight.is_some() || cam.zoom<0.28 { return }
+    let p=project(cam,s.board.widgets[i])
+    let vertical=false
+    let horizontal=false
+    for j in 0..s.board.widgets.len() {
+        if i==j { continue }
+        let other=project(cam,s.board.widgets[j])
+        if other.x<0.0 || other.y<0.0 || other.x>cam.width || other.y>cam.height { continue }
+        if std.f32.abs(other.x-p.x)<=2.0 { vertical=true }
+        if std.f32.abs(other.y-p.y)<=2.0 { horizontal=true }
+    }
+    if vertical || horizontal {
+        kit.alignment_guides(mut v,workspace_theme(s),p,vertical,horizontal,s.header_height)
+    }
+}

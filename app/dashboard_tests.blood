@@ -777,6 +777,28 @@ test "Genesis switches ACP agents without discarding the prompt" {
     assert s.prompt=="A chart" && s.palette
 }
 
+test "fit centers a distant saved app without moving it and arrangement respects locks" {
+    let s=State { board:demo_board(),save_path:"Demo" }
+    while s.board.widgets.len()>2 { let _=s.board.widgets.pop()? }
+    let first=s.board.widgets[0].id.clone()
+    let second=s.board.widgets[1].id.clone()
+    s.board.widgets[0].x=30000.0
+    s.board.widgets[1].x=30380.0
+    s.board.widgets[1].y=500.0
+    group_action(mut s,"arrange")
+    pick_member(mut s,0)
+    pick_member(mut s,1)
+    group_action(mut s,"row")
+    assert !s.grouping.open && s.board.widgets[0].y==s.board.widgets[1].y
+    assert s.board.widgets[0].x==30000.0 && s.board.widgets[1].x>30000.0
+    assert project(s.camera,s.board.widgets[1]).x<1080.0 && s.camera.zoom==1.0
+    s.grouping=Grouping { open:true,arranging:true,members:[first.clone(),move second] }
+    s.views.locked=[move first]
+    let before=board_json(s.board)
+    group_action(mut s,"column")
+    assert !s.grouping.error.is_empty() && board_json(s.board)==before
+}
+
 test "zoom stays anchored and fit brings the workspace back" {
     let state = State { board: demo_board() }
     let pivot = project(state.camera, state.board.widgets[0])

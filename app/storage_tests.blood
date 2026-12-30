@@ -1,5 +1,29 @@
 namespace adria
 
+test "local camera bookmarks and movement locks survive reopening without editing apps" {
+    provide { std.sys.Host } {
+        std.test.with_temp_dir("adria-views",{ dir =>
+            let s=State { board:demo_board(),save_path:dir.clone() }
+            let feed=Feed {}
+            let before=board_json(s.board)
+            s.camera.pan.x=88.0
+            s.camera.zoom=0.75
+            view_action(mut s,"list",0)
+            s.view_name="Morning"
+            s.views.locked=[s.board.widgets[0].id.clone()]
+            view_action(mut s,"save",0)
+            process_view(mut s,mut feed)
+            s.camera=Camera {}
+            s.views=CanvasViews {}
+            load_views(mut s)
+            assert s.views.locked.contains(s.board.widgets[0].id)
+            view_action(mut s,"open",0)
+            assert s.camera.manual && s.camera.pan.x==88.0 && s.camera.zoom==0.75
+            assert !s.palette && board_json(s.board)==before
+        })?
+    }
+}
+
 test "desktop backup panel compares and restores a separate workspace" {
     provide { std.sys.Host } {
         std.test.with_temp_dir("adria-history",{ dir =>

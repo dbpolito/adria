@@ -68,17 +68,34 @@ priv fn fit(mut s: State) {
             s.board.widgets[i].y = ((i / cols).to_f32() - (rows - 1).to_f32() * 0.5) * (if count<=4 { 300.0 } else { 212.0 })
         }
     }
+    // Center the occupied bounds of saved layouts, including a single app
+    // far from the origin. Never rewrite its stored coordinates to fit it.
+    let center=kit.Point {}
+    if !grid && !s.toolkit && (s.external || s.connected || !s.save_path.is_empty()) && !s.board.widgets.is_empty() {
+        let left=100000.0f32
+        let right= -100000.0f32
+        let top=100000.0f32
+        let bottom= -100000.0f32
+        for w in s.board.widgets {
+            let size=window_size(w,1.0)
+            left=std.num.min(left,w.x-size.width*0.5)
+            right=std.num.max(right,w.x+size.width*0.5)
+            top=std.num.min(top,w.y-size.height*0.5)
+            bottom=std.num.max(bottom,w.y+size.height*0.5)
+        }
+        center=kit.Point { x:(left+right)*0.5,y:(top+bottom)*0.5 }
+    }
     let radius_x: f32 = 1.0
     let radius_y: f32 = 1.0
     for w in s.board.widgets {
         let size = window_size(w, 1.0)
-        radius_x = std.num.max(radius_x, std.f32.abs(w.x) + size.width * 0.5 + 5.0)
-        radius_y = std.num.max(radius_y, std.f32.abs(w.y) + size.height * 0.5 + 5.0)
+        radius_x = std.num.max(radius_x, std.f32.abs(w.x-center.x) + size.width * 0.5 + 5.0)
+        radius_y = std.num.max(radius_y, std.f32.abs(w.y-center.y) + size.height * 0.5 + 5.0)
     }
     let x = (s.camera.width * 0.5 - 24.0) / radius_x
     let y = (s.camera.height * 0.5 - 94.0) / radius_y
     s.camera.zoom = std.num.clamp(std.num.min(x, y), if grid { 0.29 } else { 0.001 }, 1.0)
-    s.camera.pan = kit.Point {}
+    s.camera.pan = kit.Point { x: -center.x*s.camera.zoom,y: -center.y*s.camera.zoom }
 }
 
 priv fn project(camera: Camera, w: kit.Widget) -> kit.Point {
@@ -103,13 +120,14 @@ priv fn resize_target(s: State, scene: ui.Scene<Msg>) -> Option<u64> {
     let .Some(rect) = scene.rect_of(id) else { return .None }
     if !resize_corner(rect,s.camera.pointer.x,s.camera.pointer.y) { return .None }
     for i in 0..s.board.widgets.len() {
-        if id == tiles_id().child("slot-$i").child("widget") { return .Some(i) }
+        if id == tiles_id().child("slot-$i").child("widget") && !s.views.locked.contains(s.board.widgets[i].id) { return .Some(i) }
     }
     .None
 }
 
 priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent,group:bool=false) {
     if s.flight.is_some() { return }
+    if index is .Some(i) && s.views.locked.contains(s.board.widgets[i].id) { return }
     if event.kind is .Start {
         s.held = index
         s.wake = kit.Point {}
@@ -199,7 +217,7 @@ priv fn camera_event(mut s: State, ev: ui.engine.HostEvent) -> bool {
         if a <= 0.0 || b <= 0.0 || (a == s.camera.width && b == s.camera.height) { return false }
         s.camera.width = a
         s.camera.height = b
-        if !s.camera.manual && s.demo_grid && !s.toolkit && s.flight.is_none() { fit(mut s) }
+        if !s.camera.manual && !s.toolkit && s.flight.is_none() && s.held.is_none() { fit(mut s) }
         return true
     }
     if !camera_interactive(s) { return false }

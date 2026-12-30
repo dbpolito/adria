@@ -1,5 +1,15 @@
 namespace kit
 
+pub fn alignment_guides<Msg>(mut v:ui.View<Msg>,t:Theme,p:Point,vertical:bool,horizontal:bool,top:f32) {
+    let size=ui.Size { w:v.width(),h:v.height() }
+    let pen=ui.canvas.StrokeStyle { ink:ui.Color.from_rgb(t.accent,0.8),width:1.0,dash_period:8.0,dash_duty:0.6 }
+    v.canvas_static("guides",size) { mut c =>
+        if vertical { c.line(pt(p.x,top),pt(p.x,size.h),pen) }
+        if horizontal { c.line(pt(0.0,p.y),pt(size.w,p.y),pen) }
+    }
+    v.decorative()
+}
+
 // The wallpaper compositor cannot put a reflection above a frosted overlay.
 // Trace the same inset locally, with the light strongest at opposite corners.
 priv fn inset_rim<Msg>(mut v:ui.View<Msg>,t:Theme,w:f32,h:f32,primary:bool=false) {

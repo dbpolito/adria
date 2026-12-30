@@ -1,5 +1,62 @@
 namespace adria
 
+priv fn load_views(mut s:State) needs { std.sys.Fs } {
+    let path="${s.save_path}/.adria-views.json"
+    if !(std.sys.Fs.exists(path) ?? false) { return }
+    let data=workspace_file(path) ?? return
+    let views=std.json.decode<CanvasViews>(data) ?? return
+    if views.saved.len()>32 || views.locked.len()>MAX_WIDGETS { return }
+    for item in views.saved {
+        if !valid_group(item.name) || !(item.zoom>=0.001 && item.zoom<=8.0) ||
+            !(std.f32.abs(item.x)<=1000000.0 && std.f32.abs(item.y)<=1000000.0) { return }
+    }
+    s.views=move views
+}
+
+priv fn duplicate_selected(s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock }
+    fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,std.Malformed,bsqlite.Error } {
+    if !s.pending_db.is_empty() || board_json(s.board)!=s.saved { fail kit.InvalidBoard { message:"Save pending edits first." } }
+    let i=find_widget(s.board,s.view_source) ?? fail kit.InvalidBoard {}
+    let w=s.board.widgets[i]
+    if !named_page_program(w.program) { fail kit.InvalidBoard { message:"Select a JavaScript app to duplicate." } }
+    let base=page_name(w.program)?
+    if base.len()>32 { base=base[0..32].clone() }
+    let name=for j in 1..MAX_WIDGETS+2 {
+        let candidate=if j==1 { "${base}Copy" } else { "${base}Copy$j" }
+        let id=std.text.lower(candidate)
+        if find_widget(s.board,id).is_none() && !std.sys.Fs.exists("${s.save_path}/apps/$id")? { break candidate.clone() }
+    } else { fail kit.InvalidBoard { message:"No available copy name." } }
+    let host=AuthorHost { root:s.save_path.clone(),exe:s.executable.clone(),config:s.tool_config.clone(),readonly:false }
+    let args=std.bytes.of_str("{\"revision\":${s.revision},\"id\":${std.json.encode(w.id)},\"name\":${std.json.encode(name)}}")
+    for spec in std.json.decode<Vec<AuthorTool>>(worker.author_tools())? {
+        if spec.name=="duplicate_app" {
+            let _=author_call(mut host,spec,std.json.Cursor.new(args.view_of()))?
+            return
+        }
+    }
+    fail kit.InvalidBoard { message:"App duplication unavailable." }
+}
+
+priv fn process_view(mut s:State,mut feed:Feed) needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
+    let op=std.mem.replace(mut s.view_request,"")
+    if !local_canvas(s) || s.busy { return }
+    if op=="duplicate" {
+        duplicate_selected(s) catch {
+            kit.InvalidBoard { message } => { s.notice=message.clone(); return }
+            _ => { std.sys.Stdio.eprintln("App duplication failed."); s.notice="Could not duplicate the app."; return }
+        }
+        feed.workspace_next=0
+        if refresh_author(mut feed,mut s,std.perf.now_ns()) { fit(mut s) }
+        return
+    }
+    let path="${s.save_path}/.adria-views.json"
+    write_document(path,std.json.encode(s.views)) catch { std.sys.IoError { .. } => {
+        s.notice="Could not save canvas preferences. Changes last until restart."
+        return
+    } }
+    s.notice=if s.ai.picker=="views" { "Saved." } else { "" }
+}
+
 // A backup is an ordinary workspace. Only copy application files and assets,
 // never symlinks, credentials, previous checkpoints or service profiles.
 priv fn copy_tree(source:str,target:str,depth:u64,mut count:u64)

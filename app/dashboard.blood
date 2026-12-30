@@ -66,6 +66,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                     if s.front != .Some(i) { floating(s,i,cam,mut painted,mut v) }
                 }
                 if s.front is .Some(i) { floating(s,i,cam,mut painted,mut v) }
+                alignment_guides(s,cam,mut v)
             }
             if s.board.widgets.is_empty() && !s.busy && !chat_visible(s) && !s.save_path.is_empty() {
                 empty_canvas(s,mut v)
@@ -198,7 +199,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
         let box=ui.Box { pad:ui.Insets.all(pad),gap:9.0*scale,justify:.Center }
         kit.floating_card(mut v,"widget",w.theme,ui.Rect.new(right-cw,bottom-ch,cw,ch),card,optical,box) { mut v =>
             v.on_click(.Open(i))
-            if !s.grouping.open { v.on_drag { ev => .Some(.Drag(.Some(i), ev)) } }
+            if !s.grouping.open && !s.views.locked.contains(w.id) { v.on_drag { ev => .Some(.Drag(.Some(i), ev)) } }
             if !dot {
                 if compact {
                     render(w, w.compact, i, "compact", cw - 2.0 * pad, 0.9, false, mut v)
@@ -211,7 +212,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
     let show_group=grouped && (s.grouping.open || group_label(s.board,i))
     let label_gap=if picked { 4.0 } else { GROUP_GAP }
     if !dot && s.flight.is_none() && (picked || show_group) && bottom-ch>label_gap+16.0 {
-        let label=if picked { "✓  Selected" } else { w.group.clone() }
+        let label=if picked { if s.views.locked.contains(w.id) { "✓  Locked" } else { "✓  Selected" } } else { w.group.clone() }
         v.col("group-tag-$i",ui.Box { w:.Fixed(right),h:.Fixed(bottom-ch-label_gap),align:.End,justify:.End }) { mut v =>
             let handle=!s.grouping.open
             let face=ui.Font.sized(11.0,ui.FACE_SEMIBOLD)
@@ -254,8 +255,10 @@ priv fn canvas_menu(s:State,zoom:bool) -> Vec<(str,str,Msg)> {
     if !s.toolkit && !s.busy {
         if s.board.widgets.len()>1 { items.push(("Group apps","group",.Group("start"))) }
         if !s.mcp.scope.is_empty() { items.push(("MCP servers","plug",.Mcp("open",""))) }
-        if !s.connected && !s.showcase && !s.save_path.is_empty() && !(std.os.target() is .Wasm) {
+        if !s.board.widgets.is_empty() { items.push(("Arrange apps","layout-grid",.Group("arrange"))) }
+        if local_canvas(s) {
             items.push(("Backups","archive",.Backup("list","")))
+            items.push(("Saved views","bookmark",.ViewAction("list",0)))
         }
     }
     move items
@@ -337,7 +340,7 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
                 }
             }
             if s.grouping.open {
-                if !compact {
+                if !compact && !s.grouping.arranging {
                     group_editor(s,width,false,mut v)
                     group_actions(s,mut v)
                 }
@@ -360,14 +363,17 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
         }
         if s.grouping.open {
             v.col("group-panel",ui.Box { w:.Hug,style:v.style(kit.surface(t,12.0)),gap:6.0,pad:ui.Insets.all(10.0) }) { mut v =>
-                if compact { group_editor(s,width,true,mut v) }
-                let hint=if s.grouping.error.is_empty() { "Select widgets or click a group to edit it" } else { s.grouping.error.clone() }
+                if s.grouping.arranging { arrange_actions(s,t,mut v) }
+                else if compact { group_editor(s,width,true,mut v) }
+                let hint=if !s.grouping.error.is_empty() { s.grouping.error.clone() }
+                    else if s.grouping.arranging { "Select apps in order · ${s.grouping.members.len()} selected" }
+                    else { "Select widgets or click a group to edit it" }
                 v.text("hint",hint,kit.font(mut v,11.0,if s.grouping.error.is_empty() { t.muted } else { kit.AMBER },false))
             }
         }
         if s.busy && s.stage is .GenerateBoard {
             if s.ai.minimized { v.text("busy","Genesis is working…",kit.font(mut v,13.0,t.accent,true)) }
-        } else if !s.notice.is_empty() {
+        } else if !s.notice.is_empty() && s.ai.picker!="views" {
             v.text_box("notice",s.notice,.Fixed(310.0),.Hug,kit.font(mut v,12.0,kit.AMBER,false))
         }
     }
@@ -677,7 +683,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         kit.card_frame(mut v,"palette", ui.Box { w: .Fixed(panel_width), h:.Fixed(rect.h),gap:12.0, style: panel },false) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 if width>=440.0 { brand_mark(mut v,s.bloody) }
-                v.text("title",if s.ai.picker=="backups" { "Backups" } else { "Genesis" },kit.font(mut v,19.0,t.text,true))
+                v.text("title",if s.ai.picker=="backups" { "Backups" } else if s.ai.picker=="views" { "Saved views" } else { "Genesis" },kit.font(mut v,19.0,t.text,true))
                 if s.ai.picker.is_empty() {
                     if s.busy { v.text("agent",s.ai.names[s.ai.index],kit.font(mut v,13.0,t.muted,false)) }
                     else { kit.select_field(mut v,t,"agent",s.ai.names[s.ai.index],kit.control_height("sm"),.Some(.AgentPicker("agent")),"",optical) }
@@ -686,9 +692,10 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 if s.busy || !s.ai.picker.is_empty() { v.space() }
                 if s.busy && s.ai.picker.is_empty() { kit.panel_button(mut v,"hide","Hide",false,.ToggleChat,t,optical) }
                 else if s.ai.picker.is_empty() { workspace_icon(mut v,s,t,"close","x","Close Genesis",false,.Back) }
-                else { kit.panel_button(mut v,"close",if s.ai.picker=="backups" && s.backups.selected.is_empty() { "Close" } else { "Back" },false,.Back,t,optical) }
+                else { kit.panel_button(mut v,"close",if s.ai.picker=="views" || (s.ai.picker=="backups" && s.backups.selected.is_empty()) { "Close" } else { "Back" },false,.Back,t,optical) }
             }
             if !s.ai.picker.is_empty() {
+                if s.ai.picker=="views" { view_panel(s,t,optical,mut v); return }
                 if s.ai.picker=="backups" { backup_panel(s.backups,t,optical,mut v); return }
                 if s.ai.picker=="diagnostics" || s.ai.picker=="error" {
                     let error=s.ai.picker=="error"

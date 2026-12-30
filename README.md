@@ -172,6 +172,17 @@ whole group, or drag one widget to reposition it within the group.
 Clicking and resizing still work per widget. To change membership or ungroup,
 choose **Group apps** and click a member first. Escape cancels.
 
+Choose **⋯ → Arrange apps**, select widgets in order, then choose **Row**
+or **Column**. The first selection stays in place. While dragging a widget,
+dashed lines show when its center aligns with another widget.
+
+On a saved local desktop canvas, **Lock** prevents moving or resizing the
+selection, including through a group title. Select it again and choose
+**Unlock** to move it. **Duplicate** copies one JavaScript app with its own
+database tables. To bookmark your current position and zoom, use **⋯ →
+Saved views**. Views and locks are stored in `.adria-views.json` in the
+workspace folder and stay separate from app revisions.
+
 ### Run a connected workspace
 
 ```sh

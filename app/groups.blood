@@ -12,6 +12,7 @@ priv fn group_target(s:State,id:ui.Id) -> Option<u64> {
 
 priv struct Grouping {
     open:bool = false
+    arranging:bool = false
     members:Vec<str> = []
     original:str = ""
     name:str = ""
@@ -46,7 +47,7 @@ priv fn valid_group(name:str) -> bool {
 priv fn pick_member(mut s:State,i:u64) {
     let w=s.board.widgets[i]
     s.grouping.error=""
-    if s.grouping.members.is_empty() && s.grouping.original.is_empty() && !w.group.is_empty() {
+    if !s.grouping.arranging && s.grouping.members.is_empty() && s.grouping.original.is_empty() && !w.group.is_empty() {
         s.grouping.original=w.group.clone()
         s.grouping.name=w.group.clone()
         for other in s.board.widgets {
@@ -64,12 +65,13 @@ priv fn pick_member(mut s:State,i:u64) {
 }
 
 priv fn group_action(mut s:State,op:str) {
-    if op=="start" && !s.busy && s.flight.is_none() {
-        s.grouping=Grouping { open:true }
+    if (op=="start" || op=="arrange") && !s.busy && s.flight.is_none() {
+        s.grouping=Grouping { open:true,arranging:op=="arrange" }
         return
     }
     if !s.grouping.open { return }
     if op=="cancel" { s.grouping=Grouping {}; return }
+    if s.grouping.arranging { arrange_selection(mut s,op); return }
     let name=s.grouping.name.trim()
     if op=="save" {
         if s.grouping.members.len()<2 { s.grouping.error="Choose at least two widgets."; return }
@@ -112,6 +114,9 @@ priv fn group_action(mut s:State,op:str) {
 // clamp one shared translation to keep even off-grid members in formation.
 priv fn move_group(mut s:State,i:u64,dx:f32,dy:f32) {
     let group=s.board.widgets[i].group.clone()
+    for w in s.board.widgets {
+        if w.group==group && s.views.locked.contains(w.id) { s.notice="Unlock the group’s apps before moving it."; return }
+    }
     let x=s.origin.x+dx
     let y=s.origin.y+dy
     if s.snap_grid { x=std.f32.round(x/20.0)*20.0; y=std.f32.round(y/20.0)*20.0 }

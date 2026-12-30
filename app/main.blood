@@ -67,6 +67,10 @@ priv struct Backups {
 
 priv struct State {
     backups:Backups = Backups {}
+    views:CanvasViews = CanvasViews {}
+    view_name:str = ""
+    view_request:str = ""
+    view_source:str = ""
     preview: bool = false
     titlebar_left: f32 = 0.0
     quad_frost: bool = false
@@ -222,6 +226,8 @@ priv enum Msg {
     Disclosure(str)
     UndoTurn
     Backup(str,str)
+    ViewName(str)
+    ViewAction(str,u64)
     RetryTurn
     Permission(bool)
     Inspect
@@ -526,6 +532,8 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .Fit => fit(mut s)
         .Grid => { s.snap_grid = !s.snap_grid }
+        .ViewName(name) => s.view_name=move name
+        .ViewAction(op,index) => view_action(mut s,op,index)
         .Group(op) => group_action(mut s,op)
         .GroupName(text) => { s.grouping.name=move text }
         .Inspect => {
@@ -717,6 +725,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.selected = .None
         }
         .Back => {
+            if s.ai.picker=="views" { s.ai.picker=""; s.palette=false; return move cmds }
             if s.ai.picker=="backups" {
                 if !s.backups.selected.is_empty() { return on(mut s,.Backup("list",""),move cmds) }
                 s.ai.picker=""
@@ -930,6 +939,7 @@ pub fn main() -> u8 {
             }
         }
         apply_theme(mut state)
+        if local_canvas(state) { load_views(mut state) }
         let window = ui.Window.open(1080.0, 790.0, "Adria", .Dark, .Standard { unified_toolbar:true, min_w_pt: 470.0, min_h_pt: 480.0 })
         if !window.is_open() { return 2 }
         defer window.close()
@@ -1137,6 +1147,10 @@ pub fn main() -> u8 {
                 state.busy = true
             }
             let changed = false
+            if !state.view_request.is_empty() {
+                process_view(mut state,mut feed)
+                scene.invalidate()
+            }
             if !state.backups.request.is_empty() {
                 process_backup(mut state)
                 scene.invalidate()
