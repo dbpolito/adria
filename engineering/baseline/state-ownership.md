@@ -1,11 +1,15 @@
 # Who owns `State`?
 
-This is a source map for [roadmap §§4 and 10](../../ROADMAP.md), covering the
+This is a baseline source map for [roadmap §§4 and 10](../../ROADMAP.md), covering the
 top-level fields of [`State`](../../app/main.blood#L69). File stems below refer
 to `app/*.blood`; `on` and `main` are in `main.blood`. Rows group fields by
 the code that changes them. The readers column highlights dependencies to
 preserve when narrowing function inputs. Ownership is inferred from current
 call sites; Blood does not enforce these boundaries.
+
+Since this baseline, `State.appearance` owns the nine window fields listed
+under `titlebar_left` below. Each window or preview owns its image handles,
+theme selection and platform capabilities. They remain outside saved boards.
 
 **Lifetime rule:** assume memory local to one `State` unless a row or transfer
 below says otherwise. `main` creates a desktop or service instance; a connected

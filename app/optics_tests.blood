@@ -12,7 +12,7 @@ test "Linux glass resolves the device scale within its pixel budget" {
 test "the same glass topbar remains above canvas tiles after panning and opening an app" {
     let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
     for width in [390.0f32,1080.0] {
-        let s=State { board:demo_board(),wallpaper:ui.ImageId.external(slot) }
+        let s=State { board:demo_board(),appearance:WindowAppearance { wallpaper:ui.ImageId.external(slot) } }
         let scene=ui.Scene.new<Msg>(width,790.0)
         let shell=ui.FakeShell {}
         let root=ui.key("root")
@@ -24,7 +24,7 @@ test "the same glass topbar remains above canvas tiles after panning and opening
             let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
             let bar=if s.progress>=0.5 { root.child("detail").child("nav") } else { root.child("hud").child("head") }
             let .Some(rect)=scene.rect_of(bar) else { assert false; return }
-            assert rect==ui.Rect.new(0.0,0.0,width,s.header_height)
+            assert rect==ui.Rect.new(0.0,0.0,width,s.appearance.header_height)
             assert scene.rect_of(root.child("topbar").child("glass"))==.Some(rect)
             let glass=for p in scene.surfaces() { if p.visible && p.rect==rect && p.slot_id%8==0 { break true } } else { false }
             assert glass
@@ -39,17 +39,17 @@ test "the same glass topbar remains above canvas tiles after panning and opening
 test "filled zoom samples its own neutral pane above the toolbar and reflects hover" {
     let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
     for width in [390.0f32,1080.0] {
-        let s=State { board:demo_board(),quad_frost:true,wallpaper:ui.ImageId.external(slot) }
+        let s=State { board:demo_board(),appearance:WindowAppearance { quad_frost:true,wallpaper:ui.ImageId.external(slot) } }
         let scene=ui.Scene.new<Msg>(width,790.0)
         let shell=ui.Window.headless(.Dark)
         let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
         let head=ui.key("root").child("hud").child("head")
         let row=head.child("center").child("zoom").child("buttons").index(0)
         let .Some(rect)=scene.rect_of(row) else { assert false; return }
-        map_wallpaper(mut shell.core.fb,s.wallpaper,width,790.0)
+        map_wallpaper(mut shell.core.fb,s.appearance.wallpaper,width,790.0)
         let sampled=for image in shell.core.fb.images {
             let uv=std.simd.f32x4.to_array(image.uv)
-            if image.image==s.wallpaper.raw && uv[0]==rect.x/width && uv[1]==rect.y/790.0 &&
+            if image.image==s.appearance.wallpaper.raw && uv[0]==rect.x/width && uv[1]==rect.y/790.0 &&
                 uv[2]==(rect.x+rect.w)/width && uv[3]==(rect.y+rect.h)/790.0 {
                 assert (image.flags & ui.engine.QUAD_CLIP_INDEX)!=0
                 let clip=shell.core.fb.clips[(image.flags>>16u32).to_u64()]
@@ -72,7 +72,7 @@ test "filled zoom samples its own neutral pane above the toolbar and reflects ho
 
 test "live topbar frosts moving tiles and shields them from pointer presses" {
     let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
-    let s=State { board:demo_board(),quad_frost:true,wallpaper:ui.ImageId.external(slot) }
+    let s=State { board:demo_board(),appearance:WindowAppearance { quad_frost:true,wallpaper:ui.ImageId.external(slot) } }
     s.board.widgets[0].x=0.0
     s.board.widgets[0].y=0.0
     s.camera.pan.y=26.0-395.0
@@ -82,7 +82,7 @@ test "live topbar frosts moving tiles and shields them from pointer presses" {
     let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
     let blurred=for q in shell.core.fb.quads {
         let box=std.simd.f32x4.to_array(q.rect)
-        if box[2]==1080.0 && box[3]==s.header_height && (q.flags & ui.engine.QUAD_FROST)!=0 { break true }
+        if box[2]==1080.0 && box[3]==s.appearance.header_height && (q.flags & ui.engine.QUAD_FROST)!=0 { break true }
     } else { false }
     assert blurred
     let .Some(tile)=scene.rect_of(tiles_id().child("slot-0").child("widget")) else { assert false; return }
@@ -97,7 +97,7 @@ test "Genesis and Notifications blur the scene beneath their optical reflection"
     let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
     for frost in [false,true] {
         for chat in [false,true] {
-            let s=State { board:demo_board(),palette:chat,quad_frost:frost,wallpaper:ui.ImageId.external(slot) }
+            let s=State { board:demo_board(),palette:chat,appearance:WindowAppearance { quad_frost:frost,wallpaper:ui.ImageId.external(slot) } }
             let scene=ui.Scene.new<Msg>(1080.0,790.0)
             let shell=ui.Window.headless(.Dark)
             if !chat {
@@ -136,7 +136,7 @@ test "Genesis and Notifications blur the scene beneath their optical reflection"
 test "Genesis clips the shared glass texture to its card without scaling the wallpaper" {
     let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
     for width in [390.0f32,1080.0] {
-        let s=State { board:demo_board(),palette:true,quad_frost:true,wallpaper:ui.ImageId.external(slot) }
+        let s=State { board:demo_board(),palette:true,appearance:WindowAppearance { quad_frost:true,wallpaper:ui.ImageId.external(slot) } }
         let scene=ui.Scene.new<Msg>(width,790.0)
         let shell=ui.FakeShell {}
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
@@ -144,7 +144,7 @@ test "Genesis clips the shared glass texture to its card without scaling the wal
         let card=root.child("chat-material").child("card")
         let .Some(rect)=scene.rect_of(card) else { assert false; return }
         assert scene.rect_of(root.child("shade").child("palette"))==.Some(rect)
-        assert rect.y==s.header_height+9.0 && rect.x+rect.w==width-8.0 && rect.y+rect.h==782.0
+        assert rect.y==s.appearance.header_height+9.0 && rect.x+rect.w==width-8.0 && rect.y+rect.h==782.0
         assert scene.rect_of(card.child("origin").child("paper"))==.Some(ui.Rect.new(0.0,0.0,width,790.0))
         let visible=for p in scene.surfaces() { if p.visible && p.rect==rect && p.slot_id%8==1 { break true } } else { false }
         assert visible
@@ -173,7 +173,7 @@ test "Genesis clips the shared glass texture to its card without scaling the wal
 test "Notification glass matches the anchored list and keeps the wallpaper aligned" {
     let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
     for width in [390.0f32,1080.0] {
-        let s=State { board:demo_board(),quad_frost:true,wallpaper:ui.ImageId.external(slot) }
+        let s=State { board:demo_board(),appearance:WindowAppearance { quad_frost:true,wallpaper:ui.ImageId.external(slot) } }
         let scene=ui.Scene.new<Msg>(width,790.0)
         let shell=ui.FakeShell {}
         let root=ui.key("root")
@@ -241,7 +241,7 @@ test "desktop glass follows widget and Kit bounds without changing input routes"
         let root=ui.key("root")
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         assert scene.surfaces().len()==0
-        s.wallpaper=ui.ImageId.external(slot)
+        s.appearance.wallpaper=ui.ImageId.external(slot)
         scene.invalidate()
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let widget=scene.rect_of(tiles_id().child("slot-0").child("widget")) ?? ui.Rect.zero()
@@ -301,7 +301,7 @@ test "desktop glass follows widget and Kit bounds without changing input routes"
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         scene.input_with(mut s,.Activate { id:button },draw,on)
         assert kit.number(s.board.widgets[0].state,"page")==1
-        s.wallpaper=ui.ImageId.none()
+        s.appearance.wallpaper=ui.ImageId.none()
         scene.invalidate()
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         assert scene.surfaces().len()==0 && scene.rect_of(button).is_some()

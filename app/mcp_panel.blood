@@ -10,12 +10,12 @@ priv fn mcp_field(t:kit.Theme,mut v:ui.View<Msg>,id:str,hint:str,value:str) {
 }
 
 priv fn mcp_panel(s:State,width:f32,height:f32,mut v:ui.View<Msg>) {
-    let t=workspace_theme(s)
+    let t=workspace_theme(s.appearance)
     let p = s.mcp
     let shade = v.style(kit.scrim(t))
     v.col("mcp-overlay",ui.Box { style:shade,h:.Fill,justify:.Center,align:.Center }) { mut v =>
         v.key(.Escape,ui.Mods {},.Back)
-        let panel = v.style(ui.Style { fade_enter:true,enter_dy:8.0,pad:ui.Insets.all(20.0),..kit.overlay_card(t,kit.PANEL_RADIUS,s.quad_frost) })
+        let panel = v.style(ui.Style { fade_enter:true,enter_dy:8.0,pad:ui.Insets.all(20.0),..kit.overlay_card(t,kit.PANEL_RADIUS,s.appearance.quad_frost) })
         v.col("servers",ui.Box { w:.Fixed(std.num.min(670.0,width-32.0)),h:.Fixed(std.num.min(height-48.0,570.0)),gap:14.0,style:panel }) { mut v =>
             v.row("heading",ui.Box { align:.Center,gap:10.0 }) { mut v =>
                 if p.view != "list" {

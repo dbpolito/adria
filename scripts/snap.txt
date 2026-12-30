@@ -10,7 +10,7 @@ priv fn snap_width(path: str,mut state: State,width: f32) -> bool needs { ui.Win
     let scene = ui.Scene.new<Msg>(width,790.0)
     let optics=optics_open(window)
     defer optics_close(mut optics)
-    defer { state.wallpaper=ui.ImageId.none() }
+    defer { state.appearance.wallpaper=ui.ImageId.none() }
     let frame = desktop_frame(mut optics,mut state,mut scene,mut window)
     let _ = window.present_offscreen(mut scene,frame,false)
     let size = window.pixel_size()

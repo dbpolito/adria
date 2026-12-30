@@ -95,7 +95,7 @@ test "direct components preserve styling and bindings through serialization" {
     assert root.kids[3].kids[0].kind == "callout"
     assert root.kids[3].kids[0].color == "mint"
     assert board_json(board).contains("\"hint\":\"Search…\"")
-    let s = State { board:move board,light:true,accent:"#be123c" }
+    let s = State { board:move board,appearance:WindowAppearance { light:true,accent:"#be123c" } }
     focus(mut s,0)
     s.progress = 1.0
     assert kit.tone(s.board.widgets[0].theme,"accent") == 0xbe123cu32
@@ -104,7 +104,7 @@ test "direct components preserve styling and bindings through serialization" {
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     assert scene.rect_of(page_id().child("key-title")).is_some()
     scene.input_with(mut s,.Key { key:.Char { ch:'l' },mods:ui.Mods { cmd:true } },draw,on)
-    assert !s.light && !s.board.widgets[0].theme.light
+    assert !s.appearance.light && !s.board.widgets[0].theme.light
 }
 
 test "widget resize, hex accent and drop bindings persist" {

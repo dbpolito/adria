@@ -270,7 +270,7 @@ priv fn focus(mut s: State, i: u64) {
     s.hover_action = ui.Id.none()
     s.popovers.clear()
     if s.selected.is_some() && s.selected != .Some(i) && s.progress == 1.0 { s.progress = 0.68 }
-    s.board.widgets[i].theme = workspace_theme(s)
+    s.board.widgets[i].theme = workspace_theme(s.appearance)
     s.overlay = .None
     s.parents.clear()
     s.drafts.clear()

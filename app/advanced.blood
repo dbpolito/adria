@@ -29,8 +29,8 @@ priv fn edit_document(mut s: State) needs { Trackpad } {
     let _ = on(mut s,.Input(i,name,move result),ui.Cmds.new<Msg>())
 }
 
-priv fn panel_glass(s:State) -> kit.PanelGlass {
-    kit.PanelGlass { wallpaper:s.wallpaper,live:s.quad_frost }
+priv fn panel_glass(appearance:WindowAppearance) -> kit.PanelGlass {
+    kit.PanelGlass { wallpaper:appearance.wallpaper,live:appearance.quad_frost }
 }
 
 priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
@@ -41,31 +41,31 @@ priv fn show_layer(s: State,width: f32,height: f32,mut v: ui.View<Msg>) {
             notification_list(s,anchor,width,height,mut v)
         } else if canvas && p.node.kind=="dropdown" {
             v.scope("kit",from_kit) { mut view =>
-                kit.show_popover(kit.mount(kit.space(),[],workspace_theme(s)),p,0,0,width,height,mut view,true,panel_glass(s))
+                kit.show_popover(kit.mount(kit.space(),[],workspace_theme(s.appearance)),p,0,0,width,height,mut view,true,panel_glass(s.appearance))
             }
         } else if (theme_select(p) || canvas) && p.anchor.is_some() {
-            let selected=if !canvas { theme_index(s) } else if s.snap_grid { 0u64 } else { p.node.options.len() }
+            let selected=if !canvas { theme_index(s.appearance) } else if s.snap_grid { 0u64 } else { p.node.options.len() }
             v.scope(if canvas { "options" } else { "theme" },from_kit) { mut view =>
-                kit.show_select("menu",workspace_theme(s),[],p,selected,width,height,mut view,false,panel_glass(s))
+                kit.show_select("menu",workspace_theme(s.appearance),[],p,selected,width,height,mut view,false,panel_glass(s.appearance))
             }
         }
     }
     if s.selected is .Some(i) {
         v.scope("kit",from_kit) { mut view =>
-            kit.show_panel(s.board.widgets[i],i,s.overlay,width,height,mut view,s.quad_frost)
+            kit.show_panel(s.board.widgets[i],i,s.overlay,width,height,mut view,s.appearance.quad_frost)
             for depth in 0..s.popovers.len() {
                 if chat_select(s.popovers[depth]) || theme_select(s.popovers[depth]) || inbox_panel(s.popovers[depth]) { continue }
-                kit.show_popover(s.board.widgets[i],s.popovers[depth],i,depth,width,height,mut view,depth + 1 == s.popovers.len(),panel_glass(s))
+                kit.show_popover(s.board.widgets[i],s.popovers[depth],i,depth,width,height,mut view,depth + 1 == s.popovers.len(),panel_glass(s.appearance))
             }
         }
     }
 }
 
 priv fn notification_list(s:State,anchor:ui.Rect,width:f32,height:f32,mut v:ui.View<Msg>) {
-    let t=workspace_theme(s)
+    let t=workspace_theme(s.appearance)
     let desired=if s.inbox.is_empty() { 88.0f32 } else { std.num.min(410.0,72.0+88.0*s.inbox.len().to_f32()) }
     let rect=kit.panel_bounds(anchor,width,height,376.0,desired)
-    let material=kit.frosted_card(mut v,t,"inbox-material",rect,s.wallpaper,s.quad_frost)
+    let material=kit.frosted_card(mut v,t,"inbox-material",rect,s.appearance.wallpaper,s.appearance.quad_frost)
     v.scope("inbox",from_kit) { mut view =>
         let panel=view.style(kit.panel_shadow(material))
         notification_rows(s,t,rect,panel,mut view)

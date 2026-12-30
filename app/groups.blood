@@ -134,7 +134,7 @@ priv fn move_group(mut s:State,i:u64,dx:f32,dy:f32) {
 
 priv fn group_actions(s:State,mut v:ui.View<Msg>) {
     let g=s.grouping
-    let t=workspace_theme(s)
+    let t=workspace_theme(s.appearance)
     kit.toolbar_button(mut v,"cancel","Cancel",false,.Group("cancel"),t)
     if !g.original.is_empty() { kit.toolbar_button(mut v,"remove","Ungroup",false,.Group("remove"),t) }
     kit.toolbar_button(mut v,"save","Group (${g.members.len()})",true,.Group("save"),t)
@@ -143,7 +143,7 @@ priv fn group_actions(s:State,mut v:ui.View<Msg>) {
 priv fn group_editor(s:State,width:f32,compact:bool,mut v:ui.View<Msg>) {
     let g=s.grouping
     v.col("group-controls",ui.Box { w:.Fixed(std.num.min(width-66.0,350.0)),gap:6.0 }) { mut v =>
-        kit.text_entry(mut v,workspace_theme(s),"group-name","Group name (optional)",g.name,ui.FieldSpec { h:.Fixed(34.0) },{ move text => .GroupName(move text) })
+        kit.text_entry(mut v,workspace_theme(s.appearance),"group-name","Group name (optional)",g.name,ui.FieldSpec { h:.Fixed(34.0) },{ move text => .GroupName(move text) })
         if compact {
             v.row("group-actions",ui.Box { gap:5.0,align:.Center }) { mut v => group_actions(s,mut v) }
         }

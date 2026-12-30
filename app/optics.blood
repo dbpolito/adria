@@ -34,15 +34,15 @@ priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut windo
     needs { ui.WindowHost,ui.MacUnsafeHost,glass.Optics } {
     let .Some(slot)=ui.ExternalSlot.new(1) else { return scene.step_host_with(s,mut window,draw) }
     let enabled=o.handle!=0
-    let settings=glass.Settings { theme:glass_theme(s) }
+    let settings=glass.Settings { theme:glass_theme(s.appearance) }
     if enabled && std.os.linux() && o.image.is_none() {
         let dark:Vec<u8>=[9,7,23,255]
         o.image=window.upload_image(dark.view_of(),1,1)
         if o.image.is_none() { optics_close(mut o) }
     }
     let image=if !enabled { ui.ImageId.none() } else if std.os.linux() { o.image } else { ui.ImageId.external(slot) }
-    if s.wallpaper!=image {
-        s.wallpaper=image
+    if s.appearance.wallpaper!=image {
+        s.appearance.wallpaper=image
         scene.invalidate()
     }
     let frame=scene.step_host_with(s,mut window,draw)
@@ -61,7 +61,7 @@ priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut windo
         if !window.replace_image(image,bytes,w,h).is_none() { return frame }
         window.release_image(image)
         optics_close(mut o)
-        s.wallpaper=ui.ImageId.none()
+        s.appearance.wallpaper=ui.ImageId.none()
         scene.invalidate()
         return scene.step_host_with(s,mut window,draw)
     }
@@ -74,7 +74,7 @@ priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut windo
     } else {
         window.clear_external(slot)
         optics_close(mut o)
-        s.wallpaper=ui.ImageId.none()
+        s.appearance.wallpaper=ui.ImageId.none()
     }
     scene.invalidate()
     scene.step_host_with(s,mut window,draw)

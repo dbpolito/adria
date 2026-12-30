@@ -549,7 +549,7 @@ priv fn author_screenshot(mut host:AuthorHost,args:std.json.Cursor,app:bool) -> 
     let offset=args.i64_or("scrollY",0)?
     if offset<0 || offset>1000000 { fail kit.InvalidBoard { message:"Use scrollY from 0 to 1000000." } }
     if app {
-        s.light=args.bool_or("light",false)?
+        s.appearance.light=args.bool_or("light",false)?
         s.query_fixtures=author_fixtures(args)?
         let i=find_widget(s.board,args.field("id")?.as_str()?) ?? fail kit.InvalidBoard { message:"Unknown app." }
         if args.get_field("state")? is .Some(patch) {
@@ -586,16 +586,16 @@ priv fn author_screenshot(mut host:AuthorHost,args:std.json.Cursor,app:bool) -> 
         let shell=ui.Window.headless(.Dark)
         let optics=optics_open(shell)
         defer optics_close(mut optics)
-        if std.os.linux() && optics.handle!=0 && !s.light {
-            if ui.ExternalSlot.new(1) is .Some(slot) { s.wallpaper=ui.ImageId.external(slot) }
+        if std.os.linux() && optics.handle!=0 && !s.appearance.light {
+            if ui.ExternalSlot.new(1) is .Some(slot) { s.appearance.wallpaper=ui.ImageId.external(slot) }
         }
         if offset>0 {
             let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
             preview_scroll(mut scene,offset.to_f32(),s)
         }
         let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
-        if !s.wallpaper.is_none() {
-            glass.prepare(optics.handle,scene,glass.Settings { theme:glass_theme(s) },0.0)
+        if !s.appearance.wallpaper.is_none() {
+            glass.prepare(optics.handle,scene,glass.Settings { theme:glass_theme(s.appearance) },0.0)
             let _=glass.Optics.render(optics.handle,width.to_u64(),height.to_u64(),0)
             let _=glass.Optics.pixels(optics.handle,width.to_u64(),height.to_u64(),1,mut bytes)
         }

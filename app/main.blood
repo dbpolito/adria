@@ -66,13 +66,7 @@ priv struct Backups {
     restored:str = ""
 }
 
-priv struct State {
-    backups:Backups = Backups {}
-    views:CanvasViews = CanvasViews {}
-    view_name:str = ""
-    view_request:str = ""
-    view_source:str = ""
-    preview: bool = false
+priv struct WindowAppearance {
     titlebar_left: f32 = 0.0
     quad_frost: bool = false
     wallpaper:ui.ImageId = ui.ImageId.none()
@@ -82,6 +76,16 @@ priv struct State {
     light: bool = false
     bloody:bool = false
     accent: str = ""
+}
+
+priv struct State {
+    backups:Backups = Backups {}
+    views:CanvasViews = CanvasViews {}
+    view_name:str = ""
+    view_request:str = ""
+    view_source:str = ""
+    preview: bool = false
+    appearance:WindowAppearance = WindowAppearance {}
     board: Board
     alternate: Option<Board> = .None
     alternate_camera: Camera = Camera {}
@@ -589,13 +593,13 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.popovers.push(kit.Popover { trigger,node:move node })
         }
         .Appearance => {
-            let target=if s.light { 0u64 } else { 1u64 }
+            let target=if s.appearance.light { 0u64 } else { 1u64 }
             return on(mut s,.SetTheme(target),move cmds)
         }
         .SetTheme(index) => {
             if index>2 { return move cmds }
-            s.light=index==1
-            s.bloody=index==2
+            s.appearance.light=index==1
+            s.appearance.bloody=index==2
             apply_theme(mut s)
             if s.selected is .Some(i) {
                 if s.inspect && s.code.part == "Tools" { s.code = highlighted_code(s.board.widgets[i].theme,"Tools",s.tool_catalog) }
@@ -829,14 +833,14 @@ pub fn main() -> u8 {
         let feed = Feed {}
         let offset: u64 = 0
         while offset < args.len() {
-            if args[offset] == "--light" { state.light = true }
+            if args[offset] == "--light" { state.appearance.light = true }
             else if args[offset] == "--tools" && offset + 1 < args.len() {
                 offset += 1
                 state.tool_config = std.sys.Fs.resolve(args[offset]) ?? return 2
             }
             else if args[offset] == "--accent" && offset + 1 < args.len() && valid_color(args[offset + 1]) {
                 offset += 1
-                state.accent = args[offset].clone()
+                state.appearance.accent = args[offset].clone()
             } else { break }
             offset += 1
         }
@@ -949,11 +953,11 @@ pub fn main() -> u8 {
         defer window.close()
         let optics=optics_open(window)
         defer optics_close(mut optics)
-        state.quad_frost=window.has_cap(ui.CAP_QUAD_FROST)
+        state.appearance.quad_frost=window.has_cap(ui.CAP_QUAD_FROST)
         Trackpad.set_icon()
         let mark=brand_png()
         if (try image.png_decode(mark.view_of(),image.Caps.default(),.Libpng)) is .Ok(icon) {
-            state.brand=window.upload_image(icon.pixels.view_of(),icon.w.to_u64(),icon.h.to_u64())
+            state.appearance.brand=window.upload_image(icon.pixels.view_of(),icon.w.to_u64(),icon.h.to_u64())
             // Keep the original Retina alpha mask when the mark catches light.
             let width=icon.w.to_u64()
             for i in 0..icon.pixels.len()/4 {
@@ -963,10 +967,10 @@ pub fn main() -> u8 {
                     icon.pixels[4*i+j]=std.f32.round(channel+(255.0-channel)*light).to_u8()
                 }
             }
-            state.brand_lit=window.upload_image(icon.pixels.view_of(),width,icon.h.to_u64())
+            state.appearance.brand_lit=window.upload_image(icon.pixels.view_of(),width,icon.h.to_u64())
         }
-        defer window.release_image(state.brand)
-        defer window.release_image(state.brand_lit)
+        defer window.release_image(state.appearance.brand)
+        defer window.release_image(state.appearance.brand_lit)
         let incoming=std.sync.Channel.new<str>(2)
         let outgoing=std.sync.Channel.new<str>(2)
         let send=incoming.sink()
@@ -1010,9 +1014,9 @@ pub fn main() -> u8 {
         while running {
             let inset = Trackpad.titlebar_left()
             let height = Trackpad.titlebar_height()
-            if state.titlebar_left != inset || state.header_height != height {
-                state.titlebar_left = inset
-                state.header_height = height
+            if state.appearance.titlebar_left != inset || state.appearance.header_height != height {
+                state.appearance.titlebar_left = inset
+                state.appearance.header_height = height
                 scene.invalidate()
             }
             let now = std.perf.now_ns()
@@ -1066,7 +1070,7 @@ pub fn main() -> u8 {
             sync_chat(mut state.ai,mut scene,mut chat_bottom,now)
             if !(frame is .Idle) || window.has_pending_submit() {
                 let area=scene.vp()
-                map_wallpaper(mut window.core.fb,state.wallpaper,area.w,area.h)
+                map_wallpaper(mut window.core.fb,state.appearance.wallpaper,area.w,area.h)
                 let _ = window.present(mut scene, frame, scene.wants_frame())
                 let notice = latest_notice(state)
                 if !notice.is_empty() && notice != announced { let _ = window.a11y_announce(notice,true) }

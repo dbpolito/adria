@@ -43,7 +43,7 @@ priv fn embedded_gallery_test_view(s: State,mut v: ui.View<Msg>) {
 }
 
 test "embedded gallery keeps the showcase and scrolls source under its own page ID" {
-    let s = State { board:toolkit_board(),header_height:0.0 }
+    let s = State { board:toolkit_board(),appearance:WindowAppearance { header_height:0.0 } }
     s.board.widgets[0].id = "showcase"
     s.board.widgets[0].title = "Visual gallery"
     s.board.widgets[0].state = [kit.Binding { name:"component",text:.Some("button") }]

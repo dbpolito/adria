@@ -61,6 +61,7 @@ Keep each extraction separate from feature work.
 - [ ] Extract cohesive groups for workspace data, persistence, execution,
       integrations, jobs, Genesis, navigation, editing and window state.
       Migrate one group at a time and narrow function inputs as callers move.
+      Window appearance is now grouped in `State.appearance`.
 - [x] [Verify that opening an overlay, cancelling a draft and switching pages](app/navigation_baseline_tests.blood)
       preserve the same selection, history and saved data as before.
 

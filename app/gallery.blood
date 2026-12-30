@@ -24,6 +24,16 @@ priv fn load_gallery(root:str,exe:str) -> Option<State> needs { std.sys.Fs,std.s
     .Some(move page)
 }
 
+// Share window settings while leaving each state's image handles in place.
+priv fn sync_gallery_appearance(mut target:WindowAppearance,source:WindowAppearance) {
+    target.light = source.light
+    target.bloody = source.bloody
+    target.accent = source.accent.clone()
+    target.quad_frost = source.quad_frost
+    target.header_height = source.header_height
+    target.titlebar_left = source.titlebar_left
+}
+
 // The gallery has its own page state. Keep the canvas, including its camera,
 // script permissions and any workspace save path, intact while browsing.
 priv fn switch_gallery(mut s:State,mut other:Option<State>) -> bool {
@@ -31,15 +41,10 @@ priv fn switch_gallery(mut s:State,mut other:Option<State>) -> bool {
     if !entering && (s.gallery.is_empty() || s.selected.is_some()) { return false }
     let .Some(next) = std.mem.replace(mut other,.None) else { return false }
     s.open_gallery = false
-    next.light = s.light
-    next.quad_frost=s.quad_frost
-    next.bloody=s.bloody
+    sync_gallery_appearance(mut next.appearance,s.appearance)
     next.inbox=std.mem.replace(mut s.inbox,[])
     next.notice_id=s.notice_id
-    next.accent = s.accent.clone()
     apply_theme(mut next)
-    next.header_height = s.header_height
-    next.titlebar_left = s.titlebar_left
     next.camera.width = s.camera.width
     next.camera.height = s.camera.height
     if entering {
@@ -94,8 +99,8 @@ priv fn gallery_source_id(name: str,part: str) -> str { "example-$part-$name" }
 // The caller owns the page column and passes its width after padding.
 priv fn gallery_view(s: State,w: kit.Widget,i: u64,name: str,width: f32,mut v: ui.View<Msg>) {
     let t = w.theme
-    let rule = if s.header_height > 0.0 { 1.0f32 } else { 0.0f32 }
-    let room = v.height() - s.header_height - rule - 48.0
+    let rule = if s.appearance.header_height > 0.0 { 1.0f32 } else { 0.0f32 }
+    let room = v.height() - s.appearance.header_height - rule - 48.0
     let body = ui.Box { h:.Hug,min_h:112.0,max_h:std.num.max(112.0,room - 58.0 - std.num.min(240.0,v.height() * 0.24)),gap:18.0 }
     v.scroll("body",body) { mut v =>
         v.row("heading",ui.Box { align:.Center,gap:12.0 }) { mut v =>

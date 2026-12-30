@@ -148,6 +148,6 @@ priv fn alignment_guides(s:State,cam:Camera,mut v:ui.View<Msg>) {
         if std.f32.abs(other.y-p.y)<=2.0 { horizontal=true }
     }
     if vertical || horizontal {
-        kit.alignment_guides(mut v,workspace_theme(s),p,vertical,horizontal,s.header_height)
+        kit.alignment_guides(mut v,workspace_theme(s.appearance),p,vertical,horizontal,s.appearance.header_height)
     }
 }

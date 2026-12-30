@@ -98,9 +98,9 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
         let board = parse_board(std.text.from_utf8_slice(scene.raw()?)?)?
         let showcase = parse_board(std.text.from_utf8_slice(root.field("showcase")?.raw()?)?)?
         let gallery = root.field("samples")?.decode<Map<str,GallerySample>>()?
-        other = .Some(State { board:move showcase,light,scripts:true,external:true,gallery:move gallery })
+        other = .Some(State { board:move showcase,appearance:WindowAppearance { light },scripts:true,external:true,gallery:move gallery })
         let pending_db = if root.get_field("database")? is .Some(ops) { ops.decode<Vec<DbChange>>()? } else { [] }
-        return State { board:move board,pending_db:move pending_db,light,scripts:true,external:true,demo_grid:true,source:"Web demo" }
+        return State { board:move board,pending_db:move pending_db,appearance:WindowAppearance { light },scripts:true,external:true,demo_grid:true,source:"Web demo" }
     }
     if root.get_field("gallery")? is .Some(samples) {
         keys(root,["gallery","scene","part"])?
@@ -109,15 +109,15 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
         let gallery = samples.decode<Map<str,GallerySample>>()?
         let board = parse_board(std.text.from_utf8_slice(root.field("scene")?.raw()?)?)?
         if docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
-        return State { board:move board,light,scripts:true,preview:true,gallery:move gallery,gallery_part:move part,header_height:0.0 }
+        return State { board:move board,appearance:WindowAppearance { light,header_height:0.0 },scripts:true,preview:true,gallery:move gallery,gallery_part:move part }
     }
     if root.opt_str("notification")? is .Some(text) {
         keys(root,["scene","notification"])?
         if text.len()>720 || docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
         let board=parse_board(std.text.from_utf8_slice(root.field("scene")?.raw()?)?)?
-        return State { board:move board,light,scripts:true,preview:true,data_notice:move text }
+        return State { board:move board,appearance:WindowAppearance { light },scripts:true,preview:true,data_notice:move text }
     }
-    State { board:parse_board(std.text.from_utf8_slice(bytes)?)?,light,scripts:true,preview:true }
+    State { board:parse_board(std.text.from_utf8_slice(bytes)?)?,appearance:WindowAppearance { light },scripts:true,preview:true }
 }
 
 @export("load_scene")
@@ -158,7 +158,7 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
             install(mut p.app,move board,"Connected")
         } else {
             p.connected=true
-            p.app=State { board:move board,light:light!=0,scripts:true,external:true,connected:true,source:"Connected" }
+            p.app=State { board:move board,appearance:WindowAppearance { light:light!=0 },scripts:true,external:true,connected:true,source:"Connected" }
             apply_theme(mut p.app)
             fit(mut p.app)
         }
@@ -306,8 +306,8 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
         if (p.app.selected.is_none() || p.app.progress < 1.0) && (!p.reduced || p.app.flight.is_some()) { json.field_bool("moving",true) }
         if p.app.resize_hover.is_some() { json.field_bool("corner",true) }
         if group_target(p.app,p.surface.win.hovered()).is_some() { json.field_bool("groupHandle",true) }
-        if p.app.light { json.field_bool("light",true) }
-        if p.connected { host_controls(mut json,workspace_theme(p.app)) }
+        if p.app.appearance.light { json.field_bool("light",true) }
+        if p.connected { host_controls(mut json,workspace_theme(p.app.appearance)) }
         if p.connected && p.app.selected is .Some(i) {
             let w=p.app.board.widgets[i]
             json.field_str("selected",w.id)
@@ -368,7 +368,7 @@ pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]
         }
     }
     if ui.ExternalSlot.new(1) is .Some(slot) {
-        p.app.wallpaper=ui.ImageId.external(slot)
+        p.app.appearance.wallpaper=ui.ImageId.external(slot)
     }
     let h = p.surface.step_with(mut p.app,ns,kind,mods,a,b,preview_draw,preview_on)
     let switched = !p.app.preview && switch_gallery(mut p.app,mut p.other)

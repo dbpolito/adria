@@ -72,8 +72,8 @@ priv fn close_popover(mut s: State,mut cmds: ui.Cmds<Msg>) {
     }
 }
 
-priv fn toolbar_anchor(s:State,rect:ui.Rect) -> ui.Rect {
-    ui.Rect.new(rect.x,rect.y,rect.w,std.num.max(rect.h,s.header_height+1.0-rect.y))
+priv fn toolbar_anchor(appearance:WindowAppearance,rect:ui.Rect) -> ui.Rect {
+    ui.Rect.new(rect.x,rect.y,rect.w,std.num.max(rect.h,appearance.header_height+1.0-rect.y))
 }
 
 // The scene owns presented geometry, including scroll offsets and drawer motion.
@@ -84,7 +84,7 @@ priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
     let y = scene.eph.pointer_y
     if s.hint is .Some(p) {
         let rect=scene.rect_of(p.trigger) ?? ui.Rect.zero()
-        let anchor=toolbar_anchor(s,rect)
+        let anchor=toolbar_anchor(s.appearance,rect)
         if x<rect.x || x>=rect.x+rect.w || y<rect.y || y>=rect.y+rect.h {
             s.hint=.None
             changed=true
@@ -119,7 +119,7 @@ priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
                 }
             }
         }
-        let anchor=if canvas_select(s.popovers[depth]) || theme_select(s.popovers[depth]) { toolbar_anchor(s,rect) } else { rect }
+        let anchor=if canvas_select(s.popovers[depth]) || theme_select(s.popovers[depth]) { toolbar_anchor(s.appearance,rect) } else { rect }
         if s.popovers[depth].anchor != .Some(anchor) {
             s.popovers[depth].anchor = .Some(anchor)
             changed = true

@@ -1,19 +1,19 @@
 namespace adria
 
-priv fn workspace_theme(s:State) -> kit.Theme {
-    if s.bloody {
+priv fn workspace_theme(appearance:WindowAppearance) -> kit.Theme {
+    if appearance.bloody {
         return kit.Theme { paper:0x100308,surface:0x2a0b14,elevated:0x461122,accent:0xff7088,muted:0xd0a6b0 }
     }
-    kit.appearance(s.light,s.accent)
+    kit.appearance(appearance.light,appearance.accent)
 }
 
 priv fn apply_theme(mut s:State) {
-    let theme=workspace_theme(s)
+    let theme=workspace_theme(s.appearance)
     for w in mut s.board.widgets { w.theme=theme }
 }
 
-priv fn glass_theme(s:State) -> u64 {
-    if s.light { 5 } else if s.bloody { 4 } else { 3 }
+priv fn glass_theme(appearance:WindowAppearance) -> u64 {
+    if appearance.light { 5 } else if appearance.bloody { 4 } else { 3 }
 }
 
 priv fn halo(mut c: ui.canvas.Ctx, x: f32, y: f32, rx: f32, ry: f32, rgb: u32, alpha: f32) {
@@ -60,20 +60,20 @@ priv fn page_light(t:kit.Theme,mut v:ui.View<Msg>) {
 }
 
 priv fn galaxy(s:State,cam:Camera,mut v:ui.View<Msg>) {
-    if !s.wallpaper.is_none() {
-        kit.backdrop(mut v,s.wallpaper,cam.width,cam.height,glass_theme(s))
-    } else if s.light {
-        page_light(workspace_theme(s),mut v)
+    if !s.appearance.wallpaper.is_none() {
+        kit.backdrop(mut v,s.appearance.wallpaper,cam.width,cam.height,glass_theme(s.appearance))
+    } else if s.appearance.light {
+        page_light(workspace_theme(s.appearance),mut v)
     } else {
-        if s.bloody { wash("dusk",kit.ink(0x21040c),kit.ink(0x120207),false,mut v) }
+        if s.appearance.bloody { wash("dusk",kit.ink(0x21040c),kit.ink(0x120207),false,mut v) }
         else { wash("dusk",kit.ink(0x0d0621),kit.ink(0x040f1a),false,mut v) }
     }
-    if s.progress<0.5 && !s.preview && s.wallpaper.is_none() && !s.light { liquid(s,cam,mut v) }
+    if s.progress<0.5 && !s.preview && s.appearance.wallpaper.is_none() && !s.appearance.light { liquid(s,cam,mut v) }
     v.canvas_static("stars",ui.Size { w:cam.width,h:cam.height }) { mut c => sky(s,cam,mut c) }
 }
 
 priv fn constellation_fog(s:State,cam:Camera,mut v:ui.View<Msg>) {
-    if s.preview || s.progress>=0.38 || (s.wallpaper.is_none() && !s.light) { return }
+    if s.preview || s.progress>=0.38 || (s.appearance.wallpaper.is_none() && !s.appearance.light) { return }
     let fog=pools(s,cam,true,group_target(s,v.hovered()))
     let start=0u64
     while start<fog.len() {
@@ -86,7 +86,7 @@ priv fn constellation_fog(s:State,cam:Camera,mut v:ui.View<Msg>) {
                 let ry=1.0/d.inv_y
                 let p=d.center
                 if p.x+rx<0.0 || p.y+ry<0.0 || p.x-rx>cam.width || p.y-ry>cam.height { continue }
-                tinted_halo(mut c,p.x,p.y,rx,ry,d.tint.with_alpha((if s.light { 0.095 } else { 0.028 })*d.strength))
+                tinted_halo(mut c,p.x,p.y,rx,ry,d.tint.with_alpha((if s.appearance.light { 0.095 } else { 0.028 })*d.strength))
             }
         }
         start=end
@@ -97,12 +97,12 @@ priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
     let width = cam.width
     let height = cam.height
     let page=s.preview || s.progress>=0.5
-    let key=if s.bloody { 0xf11342u32 } else { 0x846affu32 }
-    if s.light {
+    let key=if s.appearance.bloody { 0xf11342u32 } else { 0x846affu32 }
+    if s.appearance.light {
         halo(mut c,width,0.0,width*0.34,height*0.38,0x93e5f5,0.14)
         halo(mut c,0.0,height*0.82,width*0.34,height*0.42,0xb097ff,0.16)
     } else {
-        halo(mut c, width, 0.0, width * 0.23, height * 0.28, if s.bloody { key } else { 0x00b58c }, 0.24)
+        halo(mut c, width, 0.0, width * 0.23, height * 0.28, if s.appearance.bloody { key } else { 0x00b58c }, 0.24)
         halo(mut c, 0.0, height*0.82, width*0.24, height*0.32,key, 0.18)
     }
     // Glass is already baked into the wallpaper. Keep the sharp foreground
@@ -122,13 +122,13 @@ priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
         let layer = 0.08 + (i % 5).to_f32() * 0.07
         let px = wrap((i * 1177 % 1877).to_f32() * 0.63 + s.camera.pan.x * layer, width)
         let py = wrap((i * i * 83 + 13 * i).to_f32() * 0.034 + s.camera.pan.y * layer, height)
-        if py<s.header_height { continue }
+        if py<s.appearance.header_height { continue }
         let covered=for card in cards {
             if px>=card.x && px<=card.x+card.w && py>=card.y && py<=card.y+card.h { break true }
         } else { false }
         if covered { continue }
         let alpha=layer*(if page { 0.65 } else { 1.85 })
-        if s.light {
+        if s.appearance.light {
             let bright=i%3!=0
             let star=if bright { 0xffffffu32 } else { 0x8b72c9u32 }
             c.line(kit.pt(px,py),kit.pt(px+0.3,py),kit.stroke(star,alpha*(if bright { 1.45 } else { 0.58 }),0.8+layer*2.6))
@@ -138,7 +138,7 @@ priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
                 c.line(kit.pt(px,py-3.0),kit.pt(px,py+3.0),kit.stroke(0xffffff,0.78,0.8))
             }
         } else {
-            c.line(kit.pt(px,py),kit.pt(px+0.3,py),kit.stroke(if s.bloody { 0xff93a2 } else { 0xe0dcff },alpha,0.6+layer*2.0))
+            c.line(kit.pt(px,py),kit.pt(px+0.3,py),kit.stroke(if s.appearance.bloody { 0xff93a2 } else { 0xe0dcff },alpha,0.6+layer*2.0))
         }
     }
 }
