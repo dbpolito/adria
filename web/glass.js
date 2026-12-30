@@ -50,7 +50,7 @@ function glassLayer(surface) {
         // Rounded overlays still use the optical rim. Flush frost needs
         // only the DOM blur, so leave the moving panes behind it intact.
         if (p.visible && p.slotId >= 0x80000008 && ((p.slotId & 7) !== 0 || p.radii[0] > 0))
-          optics.place(...p.rect, p.radii[0], p.slotId & 7, ...p.clip, p.opacity)
+          optics.place(...p.rect, p.radii[0], p.slotId >= 0xc0000000 ? 8 : p.slotId & 7, ...p.clip, p.opacity)
       }
       const ptr = optics.paint(w, h)
       if (ptr) {

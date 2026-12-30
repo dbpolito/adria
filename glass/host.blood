@@ -49,9 +49,10 @@ pub fn prepare<Msg>(handle:u64,scene:ui.Scene<Msg>,s:Settings,phase:f32) needs {
         if !p.visible || p.slot_id<PANE_BASE { continue }
         let r = p.rect
         let c = p.clip
-        let node=(p.slot_id-PANE_BASE).to_u64()/8
+        let node=(p.slot_id%0x40000000u32).to_u64()/8
+        let kind=if p.slot_id>=0xc0000000u32 { 8u64 } else { p.slot_id.to_u64()%8 }
         let opacity=if node<scene.slab.shown.alpha.len() { scene.slab.shown.alpha[node] } else { 1.0 }
-        Optics.pane(handle,r.x,r.y,r.w,r.h,p.radii.tl,p.slot_id.to_u64()%8,c.x,c.y,c.w,c.h,opacity)
+        Optics.pane(handle,r.x,r.y,r.w,r.h,p.radii.tl,kind,c.x,c.y,c.w,c.h,opacity)
     }
 }
 

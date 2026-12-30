@@ -186,7 +186,8 @@ static void sample_rim(float qx, float qy, float radius, float sx, float sy,
 static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bottomPx) {
     const Colors *c = colors(g);
     float sx = g->width / g->w, sy = g->height / g->h;
-    int panel = l.kind == 1 || l.kind == 0, primary = l.kind == 3, on = l.kind == 5, lit = l.kind == 7;
+    int hover = l.kind == 8, primary = l.kind == 3 || hover;
+    int panel = l.kind == 1 || l.kind == 0, on = l.kind == 5, lit = l.kind == 7;
     int pale = g->theme == 5, reflection = l.kind == 6 || lit;
     float hw = l.w * .5f, hh = l.h * .5f, r = maxf(.1f, minf(l.r, minf(hw, hh)));
     float span = minf(20, r * .91f), offset = panel ? 9 : 4;
@@ -329,6 +330,7 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
                     else {
                         body = mix(body, hue, (.08f + .22f * key) * pearl);
                     }
+                    if (hover) body *= .80f;
                     body = mix(body, 1, sat(.48f * edge + (.55f + .32f * key) * line));
                     out->c[k] = byte(mix(out->c[k] / 255.f, body, alpha));
                     continue;
@@ -340,6 +342,7 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
                                  : l.kind == 4        ? .49f
                                                       : .42f);
                 body = (body + rim * edge + (k == 2 ? .024f : .021f) * (1 - v)) * inset;
+                if (hover) body = mix(body, 1, .16f);
                 body = mix(body, mix(rim, 1, .38f + .45f * spec), (.28f + .65f * key) * line);
                 out->c[k] = byte(mix(out->c[k] / 255.f, body, alpha));
             }

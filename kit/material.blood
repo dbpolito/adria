@@ -259,8 +259,16 @@ pub fn overlay_card(t:Theme,radius:f32,frost:bool,blur:f32=0.75,tint:f32=0.72) -
 }
 
 pub fn control_glass<Msg>(mut v:ui.View<Msg>,finish:Finish) {
+    let hovered=v.hover_within(v.decl.id[v.node_count()-1])
+    if hovered && finish is .Primary {
+        // Bit 30 selects the brighter primary tint in both compositors.
+        // Keep the low three bits intact for overlay reflection placement.
+        let node=(v.node_count()-1).to_u32()
+        v.decl.surfaces.push(ui.engine.SurfaceAt { node,slot_id:0xc0000000u32+node*8+3 })
+        return
+    }
     glaze(mut v,finish)
-    if v.hover_within(v.decl.id[v.node_count()-1]) { glaze(mut v,.Inset) }
+    if hovered { glaze(mut v,.Inset) }
 }
 
 // Wallpaper panes sit behind the app. Inside a popover, draw the reflection

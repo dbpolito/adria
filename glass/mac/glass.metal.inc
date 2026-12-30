@@ -60,7 +60,8 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
         float r=max(.1,min(l.material.x,min(halfSize.x,halfSize.y)));
         float opacity=saturate(l.material.z);
         int type=int(l.material.y);
-        bool panel=type==1||type==0,primary=type==3,lit=type==7,field=type==4,on=type==5;
+        bool hover=type==8,primary=type==3||hover;
+        bool panel=type==1||type==0,lit=type==7,field=type==4,on=type==5;
         bool reflection=type==6||lit;
         float d=dist(p,halfSize,r);
         bool pale=s.view.w==5.;
@@ -109,6 +110,7 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
         body+=rim*(panel?.17:.08)*shoulder*exp(-depth/(panel?36.:9.));
         body+=float3(.046,.045,.053)*(1.-local.y)*.46;
         body*=1.-.13*exp(-abs(depth-1.7)*2.);
+        if(hover) body=mix(body,float3(1.),.16);
         body=mix(body,mix(rim,float3(1.),.38+.45*spec),(.28+.65*key)*line);
         if(pale) {
             body=mix(under,float3(1.),panel?.28:.44);
@@ -117,6 +119,7 @@ kernel void glass(texture2d<float,access::write> out [[texture(0)]],
                 body=mix(body,hue,(.08+.22*key)*exp(-depth/2.8));
             }
             float edge=(.08+.18*key)*bevel+(panel?.17:.08)*shoulder*exp(-depth/(panel?36.:9.));
+            if(hover) body*=.80;
             body=mix(body,float3(1.),saturate(edge*.48+(.55+.32*key)*line));
         }
         if(reflection) {

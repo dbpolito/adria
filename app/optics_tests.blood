@@ -271,10 +271,16 @@ test "desktop glass follows widget and Kit bounds without changing input routes"
         scene.input_with(mut s,.Move { x:icon.x+12.0,y:icon.y+12.0 },draw,on)
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         assert scene.rect_of(ask.child("rim"))==.Some(icon)
-        let inset=for p in scene.surfaces() {
-            if p.visible && p.rect==icon && p.slot_id%8==6 { break true }
-        } else { false }
-        assert inset
+        for target in [icon,box] {
+            scene.input_with(mut s,.Move { x:target.x+12.0,y:target.y+12.0 },draw,on)
+            let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+            let lit=for p in scene.surfaces() {
+                if !p.visible || p.slot_id<0xc0000000u32 { continue }
+                assert p.rect==target && p.slot_id%8==3
+                break true
+            } else { false }
+            assert lit
+        }
         for id in [field,body.child("key-panel"),button] {
             let rect=scene.rect_of(id) ?? ui.Rect.zero()
             assert rect.w>0.0

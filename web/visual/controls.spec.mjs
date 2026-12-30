@@ -47,6 +47,30 @@ test('glass follows responsive controls and repaints in light mode',async ({page
   })).toBe(true)
 })
 
+test('primary hover changes the purple fill and restores it on exit',async ({page})=>{
+  await page.setViewportSize({width:1080,height:900})
+  await page.goto('/assets/live/preview.html?recipe=controls')
+  const surface=page.locator('#surface')
+  const create=surface.getByRole('button',{name:'Create',exact:true})
+  await expect(create).toBeVisible()
+  await expect(surface).toHaveJSProperty('inert',false)
+  for(const light of [false,true]){
+    if(light) await page.getByRole('button',{name:'Light',exact:true}).click()
+    await page.mouse.move(1,1)
+    const {x,y,width,height}=await create.boundingBox()
+    const green=()=>page.locator('#aurora').evaluate((canvas,{x,y})=>{
+      const box=canvas.getBoundingClientRect()
+      return canvas.getContext('2d').getImageData((x-box.x)*canvas.width/box.width,
+        (y-box.y)*canvas.height/box.height,1,1).data[1]
+    },{x:x+width/5,y:y+height/2})
+    const resting=await green()
+    await page.mouse.move(x+width/2,y+height/2)
+    await expect.poll(async()=>((await green())-resting)*(light?-1:1)).toBeGreaterThan(8)
+    await page.mouse.move(1,1)
+    await expect.poll(green).toBe(resting)
+  }
+})
+
 test('outline hover changes the glass rim and leaves the center clear',async ({page})=>{
   await page.setViewportSize({width:1080,height:900})
   await page.goto('/assets/live/preview.html?recipe=controls')

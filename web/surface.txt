@@ -6,7 +6,7 @@ priv fn pane_opacity(scene:ui.Scene<Msg>,mut out:[ui.web.SurfaceWire],count:u32)
     for i in 0..std.num.min(out.len,count.to_u64()) {
         let slot=out[i].slot_id
         if slot<=0x80000000u32 { continue }
-        let node=(slot-0x80000000u32).to_u64()/8
+        let node=(slot%0x40000000u32).to_u64()/8
         let alpha=if node<scene.slab.shown.alpha.len() { scene.slab.shown.alpha[node] } else { 1.0 }
         out[i].pad0=std.f32.round(std.num.clamp(alpha,0.0,1.0)*255.0).to_u32()
     }
