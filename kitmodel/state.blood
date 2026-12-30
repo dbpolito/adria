@@ -1,5 +1,31 @@
 namespace kit
 
+/// A host resolves the target widget before passing in its bindings.
+pub enum ActionInput {
+    Press(Action)
+    Input(str,str)
+    Change(str,str,Action)
+}
+
+pub enum InputResult {
+    Rejected
+    Edited
+    Dispatch(Action)
+}
+
+/// Dispatch is a request. The host still checks requirements, permissions
+/// and confirmation before it runs an action.
+pub fn accept_input(mut state:Vec<Binding>,move input:ActionInput) -> InputResult {
+    match move input {
+        .Press(action) => .Dispatch(move action)
+        .Input(key,value) => if edit(mut state,key,move value) { .Edited } else { .Rejected }
+        .Change(key,value,after) => {
+            if !edit(mut state,key,move value,true) { return .Rejected }
+            .Dispatch(move after)
+        }
+    }
+}
+
 pub enum ActionGate {
     Ready
     Invalid

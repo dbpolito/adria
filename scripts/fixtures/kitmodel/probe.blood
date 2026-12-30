@@ -14,11 +14,14 @@ priv fn check() -> u8 {
     let state = kit.initial_bindings(root,[kit.number_binding("count",7)])
     if state.len() != 3 || kit.number(state,"count") != 7 { return 3 }
     if kit.bound("{name}|{summary}",state) != "|" { return 4 }
-    if !kit.edit(mut state,"name","Ada") { return 5 }
-    if kit.edit(mut state,"count","99") || kit.number(state,"count") != 7 { return 6 }
-    if !kit.edit(mut state,"count","40",true) || kit.number(state,"count") != 40 { return 7 }
-    if !kit.apply(mut state,root.kids[2].action) || kit.number(state,"count") != 42 { return 8 }
-    if !kit.apply(mut state,root.kids[3].action) { return 9 }
+    let .Edited=kit.accept_input(mut state,.Input("name","Ada")) else { return 5 }
+    let .Rejected=kit.accept_input(mut state,.Input("count","99")) else { return 6 }
+    let .Rejected=kit.accept_input(mut state,.Change("unknown","99",kit.increment("count"))) else { return 6 }
+    if kit.number(state,"count")!=7 { return 6 }
+    let .Dispatch(add)=kit.accept_input(mut state,.Change("count","40",root.kids[2].action.clone())) else { return 7 }
+    if kit.number(state,"count")!=40 || !kit.apply(mut state,add) || kit.number(state,"count")!=42 { return 8 }
+    let .Dispatch(save)=kit.accept_input(mut state,.Press(root.kids[3].action.clone())) else { return 9 }
+    if !kit.apply(mut state,save) { return 9 }
     if kit.bound("{summary}",state) != "Ada: 42" { return 10 }
     let scene=adria.decode_scene("""
         {"title":"Canvas","widgets":[{"id":"demo","title":"Demo","position":[0,0,0],

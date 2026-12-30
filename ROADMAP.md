@@ -109,7 +109,7 @@ Keep each extraction separate from feature work.
 
 #### Separate application behavior from UI events
 
-- [ ] Translate Kit events into action inputs. Keep focus, selection, scrolling,
+- [x] Translate Kit events into [action inputs](kitmodel/state.blood). Keep focus, selection, scrolling,
       pointer tracking, layout measurement and animation in the renderer.
 - [x] Keep PsychoScript evaluation sandboxed. Preserve host ownership of SQLite
       transactions, credentials, integration grants and external write confirmation.
@@ -123,9 +123,9 @@ Keep each extraction separate from feature work.
       Keep drawing, control styling and platform fallbacks in Kit.
 - [x] Verify that [connected clients](scripts/service.test.mjs) still send only changed bindings and
       preserve revision checks, cancellation and recovery after a lost response.
-- [ ] Remove superseded implementations once the corresponding regression
+- [x] Remove superseded implementations once the corresponding regression
       checks pass. Document package dependencies and where to add a component,
-      an action or a platform-specific interaction.
+      an action or a [platform-specific interaction](docs/development.md#portable-packages).
 
 ### 8. Define host capabilities and isolate browser build changes
 

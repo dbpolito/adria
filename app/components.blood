@@ -57,6 +57,25 @@ priv fn render(w: kit.Widget,n: kit.Node,i: u64,key: str,width: f32,scale: f32,l
     }
 }
 
+priv fn component_input(mut s:State,i:u64,move input:kit.ActionInput,mut cmds:ui.Cmds<Msg>) {
+    if s.busy || s.palette || s.pending_action.is_some() || s.selected!=.Some(i) || i>=s.board.widgets.len() { return }
+    // Only a native text change can coalesce further edits during its callback.
+    let typing=""
+    if !(std.os.target() is .Wasm) && input is .Change(key,_,after) && after.kind=="script" &&
+        kit.binding(s.board.widgets[i].state,key) is .Some(j) && s.board.widgets[i].state[j].text.is_some() {
+        typing=key.clone()
+    }
+    let result=kit.accept_input(mut s.board.widgets[i].state,move input)
+    match move result {
+        .Rejected => {}
+        .Edited => { s.feedback="" }
+        .Dispatch(action) => {
+            component_action(mut s,i,action,mut cmds)
+            if s.busy && !typing.is_empty() { s.typing=move typing }
+        }
+    }
+}
+
 priv fn component_action(mut s: State, i: u64, a: kit.Action, mut cmds: ui.Cmds<Msg>) {
     if s.busy || s.palette || s.inspect || s.pending_action.is_some() || s.selected != .Some(i) || i >= s.board.widgets.len() { return }
     match kit.action_gate(s.board.widgets[i].state,a) {

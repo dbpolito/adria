@@ -8,6 +8,13 @@ when using `kit.Node`, fluent constructors, `kit.Binding`, `kit.Action`,
 control defaults without a window. Run `node scripts/check-kitmodel.mjs`
 with `wasm-ld` on PATH or `BLOOD_WASM_LD` set to test native and WASM.
 
+`kit.accept_input(mut state, input)` accepts `.Press(action)`,
+`.Input(key, value)` or `.Change(key, value, after)`. `.Edited` means a
+text edit succeeded. `.Rejected` leaves state intact. `.Dispatch(action)`
+asks the host to check `kit.action_gate` and authorize the action. A change
+updates its binding before dispatch. The model never runs a callback.
+See `app/components.blood` for the desktop and WASM adapter.
+
 ## Try the counter
 
 With Blood 0.0.27, run `make counter` then `./counter` on macOS or Linux (see [Linux build settings](../README.md#linux)). On Windows, run `node scripts/build-worker.mjs`, `blood pkg fetch` and `blood run counter.main`. The [counter](../examples/counter/main.blood) is a separate workspace member. Its [manifest](../examples/counter/package.blood) shows the dependencies for a desktop window.

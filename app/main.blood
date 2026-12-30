@@ -374,23 +374,9 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             }
         }
         .Mcp(op,value) => mcp_action(mut s,op,value)
-        .Act(i, action) => component_action(mut s, i, action, mut cmds)
-        .Change(i,name,text,after) => {
-            if !s.busy && !s.palette && s.pending_action.is_none() && s.selected == .Some(i) &&
-                kit.edit(mut s.board.widgets[i].state,name,move text,true) {
-                component_action(mut s,i,after,mut cmds)
-                if s.busy && after.kind == "script" && !(std.os.target() is .Wasm) &&
-                    kit.binding(s.board.widgets[i].state,name) is .Some(j) && s.board.widgets[i].state[j].text.is_some() {
-                    s.typing = name.clone()
-                }
-            }
-        }
-        .Input(i, name, text) => {
-            if !s.busy && !s.palette && s.pending_action.is_none() && s.selected == .Some(i) &&
-                kit.edit(mut s.board.widgets[i].state,name,move text) {
-                s.feedback = ""
-            }
-        }
+        .Act(i,action) => component_input(mut s,i,.Press(move action),mut cmds)
+        .Change(i,name,text,after) => component_input(mut s,i,.Change(move name,move text,move after),mut cmds)
+        .Input(i,name,text) => component_input(mut s,i,.Input(move name,move text),mut cmds)
         .Confirm => {
             let pending = std.mem.replace(mut s.pending_action, .None)
             if s.selected is .Some(i) && move pending is .Some(a) {
