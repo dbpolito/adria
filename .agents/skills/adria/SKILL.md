@@ -22,7 +22,9 @@ or `suggest_components({query:"invoice"})`. For existing code, check
    `list_examples` and `get_example({name})` to find a working starting point.
 3. Test proposed JavaScript with `validate_app({source, files})`. Include
    `id` for an update. Inspect the rendered tree and fix errors before saving.
-4. Save with `create_app` or `update_app`, including the revision. For a
+4. Review `preview_changes` before an upgrade. Check `createdTables` for
+   new columns and `readers` for cross-app access. Save with `create_app`
+   or `update_app`, including the revision. For a
    targeted replacement use `edit_file({revision,id,path,old,replacement})`.
    The old text must occur exactly once. Use the returned revision next.
 5. Check `render_app({id})` and `get_canvas({})`. Report saved changes and

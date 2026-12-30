@@ -389,7 +389,7 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
                 stage_source(mut s,program,defaults,replace,true)?
                 author_render(mut s)?
                 author_layout(mut s.board,target,args)?
-                return preview_diff(previous,s.board.widgets[i],s.persistence.revision)?
+                return preview_diff(previous,s.board.widgets[i],s.persistence.revision,s.data.pending)?
             }
             stage_source(mut s,program,defaults,replace,true)?
         } else { fail kit.InvalidBoard { message:"Unsupported operation: $op" } }

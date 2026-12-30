@@ -114,7 +114,8 @@ Open: adria --workspace Team
 With MCP: get_canvas → validate_app → create_app or update_app → render_app.
 Preview temporary bindings with render_app({id,state}) or screenshot_app({id,state,light:true,scrollY:600}).
 Find examples with get_patterns and suggest_components. Review edits with
-preview_changes. Use inspect_component, test_workflow, audit_app and measure_app
+preview_changes. Inspect createdTables for column types and reader app IDs.
+Use inspect_component, test_workflow, audit_app and measure_app
 for offline checks. Audit at 390×844 and 1280×900. Test the changed workflow
 and a previously working path. Workflow steps can check detail JSON with
 expectText, bindings with expectState and SQLite row counts with expectCounts.

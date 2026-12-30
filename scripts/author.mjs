@@ -48,7 +48,7 @@ tool("test_workflow","Simulate 1–16 script actions with temporary state and SQ
 tool("audit_app","Mount offline, check layout, input labels and repeated headings, measure detail tree and snapshot, and report declared interactions. Use test_workflow to exercise them.",{id,fixtures,...viewport},["id"])
 tool("measure_app","Measure one offline mount in microseconds, serialized widget bytes, detail nodes and depth. Includes worker startup.",{id,fixtures},["id"])
 tool("inspect_component","Inspect a rendered detail node by its exact key, including bindings and callbacks. Omit key to inspect the root.",{id,key:string,fixtures},["id"])
-tool("preview_changes","Validate an app edit offline and preview source, linked file, migration and layout changes without saving.",{id,source,files,fixtures,...layout},["id"])
+tool("preview_changes","Validate an app edit offline and preview source, linked files, migrations and layout without saving. createdTables lists new columns, binding and read permissions by app ID.",{id,source,files,fixtures,...layout},["id"])
 tool("suggest_components","Match a short intent such as invoice, search or dashboard against component names, signatures and descriptions.",{query:string},["query"])
 tool("get_patterns","List application patterns or return the runnable example with linked pages and migrations for one pattern.",{name:string})
 tool("simulate_action","Run a script callback from render_app with optional temporary bindings. Append :index to onCardClick, :column:row to onItemClick, :from:to to onColumnMove or :source:from:target:to to onMove or onCardMove (zero-based indices). No saves, external tools or confirmed writes.",{id,action:string,state:object,fixtures},["id","action"])

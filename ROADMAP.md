@@ -166,9 +166,9 @@ in parallel.
 
 - [x] Run [reusable app scenarios](scripts/author.test.mjs) against isolated data and integration fixtures.
       Assert rendered values, callback results and database changes.
-- [ ] Let Genesis run those scenarios, diagnose failures and verify corrections
+- [x] Let [Genesis run those scenarios](scripts/genesis-verification.test.mjs), diagnose failures and verify corrections
       before presenting a change. Report what was tested and what remains unverified.
-- [ ] Preview source, permission and schema changes. Test upgrades and recovery
+- [x] Preview source, permission and schema changes. [Test upgrades and recovery](scripts/upgrade-rehearsal.test.mjs)
       against a copy of existing data before introducing app-level version history.
 
 ## P3 — Adria Embedded: Kool.dev proof of concept

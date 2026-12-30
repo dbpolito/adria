@@ -104,7 +104,40 @@ priv fn app_metrics(w:kit.Widget,elapsed:u64) -> str {
     "\"mountMicros\":$elapsed,\"widgetBytes\":${widget_json(w).len()},\"detailNodes\":${m.nodes},\"depth\":${m.depth},\"actions\":${m.actions},\"accessibility\":${std.json.encode(m.accessibility)}"
 }
 
-priv fn preview_diff(old:kit.Widget,next:kit.Widget,revision:i64) -> str fails { kit.InvalidBoard,std.json.Bad } {
+// Report actual staged schema operations even when the source diff is
+// truncated. Keep seed records and credentials out of this summary.
+priv fn preview_tables(id:str,pending:Vec<DbChange>) -> str fails { std.json.Bad } {
+    let out=std.json.Writer.new()
+    out.begin_array()
+    for change in pending {
+        if change.app!=id { continue }
+        let bytes=std.bytes.of_str(change.query)
+        let q=std.json.Cursor.new(bytes.view_of())
+        if q.field("op")?.as_str()?!="migrate" { continue }
+        let steps=q.field("steps")?
+        while steps.next_elem()? is .Some(step) {
+            if step.field("op")?.as_str()?!="create" { continue }
+            let fields=step.field("columns")?
+            let readers=fields.field("id")?.get_field("readers")?
+            out.begin_object()
+            out.field_str("migration",q.field("filename")?.as_str()?)
+            out.field_str("name",step.field("name")?.as_str()?)
+            out.field_bool("bound",step.field("bound")?.as_bool()?)
+            out.field_raw("readers",if readers is .Some(list) { raw(list)? } else { "[]" })?
+            out.key("columns")
+            out.begin_object()
+            while fields.next_field()? is .Some(field) {
+                out.field_str(field.key_str()?,field.value.field("type")?.as_str()?)
+            }
+            out.end_object()
+            out.end_object()
+        }
+    }
+    out.end_array()
+    std.json.Writer.finish(move out)
+}
+
+priv fn preview_diff(old:kit.Widget,next:kit.Widget,revision:i64,pending:Vec<DbChange>) -> str fails { kit.InvalidBoard,std.json.Bad } {
     let diff=""
     diff_source(mut diff,"index.js",inspect_text(old,"Script"),inspect_text(next,"Script"))
     diff_source(mut diff,"layout",widget_json(old,true),widget_json(next,true))
@@ -121,7 +154,7 @@ priv fn preview_diff(old:kit.Widget,next:kit.Widget,revision:i64) -> str fails {
     }
     let truncated=diff.len()>12000
     if truncated { diff=diff[0..diff.floor_char_boundary(12000)].clone() }
-    "{\"revision\":$revision,\"diff\":${std.json.encode(diff)},\"truncated\":$truncated,\"layout\":${widget_json(next,true)}}"
+    "{\"revision\":$revision,\"diff\":${std.json.encode(diff)},\"truncated\":$truncated,\"layout\":${widget_json(next,true)},\"createdTables\":${preview_tables(next.id,pending)?}}"
 }
 
 priv fn component_suggestions(input:str) -> str fails { std.json.Bad,kit.InvalidBoard } {

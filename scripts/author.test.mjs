@@ -177,6 +177,14 @@ export const defaults = {"draft":""}`
   }
   const preview=await reader("preview_changes",{id,source:source.replace('"Add"','"Create"'),wide:true})
   assert.match(preview.diff,/Create/)
+  assert.deepEqual(preview.createdTables,[])
+  const migration='2026_12_28_000002_plans.js'
+  const upgrade=await reader('preview_changes',{id,source,files:[...files,{path:'migrations/'+migration,
+    content:`export default function Plans({schema}){
+      schema.create("plans",t=>{t.id();t.string("label");t.shareWith("report")})
+    }`}]})
+  assert.deepEqual(upgrade.createdTables,[{migration,name:'plans',bound:false,readers:['report'],columns:{id:'integer',label:'string'}}])
+  assert.doesNotMatch(JSON.stringify(await reader('database_schema',{id})),/plans/)
   assert.equal(preview.layout.wide,true)
   assert.equal((await reader("get_canvas")).revision,revision)
   assert.ok((await reader("suggest_components",{query:"invoice"})).names.includes("toCents"))

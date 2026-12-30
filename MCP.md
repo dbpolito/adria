@@ -241,7 +241,10 @@ stay deferred. Additional checks run with external tools disabled:
   No confirmation bypass or external calls are available.
 - `preview_changes({id,source,files,position,dimensions,wide})` validates an
   edit offline and returns a source and layout diff (12,000 bytes maximum),
-  `truncated` and the proposed layout. Layout changes use `update_canvas`.
+  `truncated`, the proposed layout and `createdTables`. Each new table lists
+  `migration`, `name`, `columns` (types), `bound` and `readers` (app IDs
+  receiving read access). An empty readers list means private. Integration
+  grants are managed separately. Layout changes use `update_canvas`.
 - `inspect_component({id,key})` takes the original key, including punctuation
   or Unicode. For `simulate_action` and `test_workflow` copy the rendered
   script, which percent-encodes the key. Inspection returns the node as `node`;
