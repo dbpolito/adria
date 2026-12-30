@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs'
 import {splitPage} from '../scripts/page-source.mjs'
 import {openWindow} from '../docs/assets/live/window.js'
 import {EV,EDIT_OP,STROKE,STROKE_KIND,STRIDE} from '../docs/assets/live/abi.js'
-import {runPage,previewDatabase} from '../docs/assets/live/programs.js'
+import {runPage,runRequest,previewDatabase} from '../docs/assets/live/programs.js'
+import {checkScene,checkWorker,fixtureWidget,scenarios} from '../scripts/behavior-fixtures.mjs'
 import {entries} from '../scripts/catalog.mjs'
 import {gallerySource} from '../scripts/large-page.mjs'
 
@@ -25,6 +26,42 @@ const run=(widget,action='mount',field='')=>{
   if(!databases.has(widget.id)) databases.set(widget.id,previewDatabase(host))
   return runPage(e,widget,action,field,databases.get(widget.id))
 }
+test('standalone worker matches native callback and binding fixtures',()=>checkWorker(request=>{
+  const e=new WebAssembly.Instance(script).exports
+  e.__wasm_call_ctors?.()
+  return runRequest(e,request)
+}))
+
+for(const width of [470,1080]) test(`baseline form validates, cancels and confirms at ${width}`,async t=>{
+  const scenario=scenarios.find(s=>s.id==='entry')
+  const widget=run(fixtureWidget(scenario))
+  const w=await openWindow(ui,width,790,true)
+  t.after(()=>w.close())
+  w.scene(JSON.stringify({title:'Test',widgets:[widget]}),false)
+  let time=0,frame=w.step(++time)
+  function click(control){
+    const [x,y,b,h]=control.rect
+    for(const kind of [EV.down,EV.up]) frame=w.step(++time,kind,0,(x+b/2)*16,(y+h/2)*16)
+  }
+  const button=name=>click(frame.controls.find(c=>c.name===name))
+  button('Save')
+  assert.ok(frame.runs.some(r=>r.text==='Required: name'))
+  assert.ok(!frame.snapshot.action)
+  const input=frame.controls[0]
+  click(input)
+  assert.ok(w.edit(++time,input.id,EDIT_OP.paste,0,0,scenario.edit.name))
+  frame=w.step(++time)
+  button('Save')
+  assert.ok(!frame.snapshot.action)
+  button('Cancel')
+  assert.deepEqual(frame.snapshot.state,{...scenario.initial,...scenario.edit})
+  assert.ok(!frame.snapshot.action)
+  button('Save')
+  button('Confirm')
+  assert.equal(frame.snapshot.action,scenario.action)
+  checkScene(run({...widget,state:frame.snapshot.state},frame.snapshot.action),scenario,true)
+})
+
 test('both browser modules have zero imports',()=>{
   for(const mod of [new WebAssembly.Module(ui),script])
     assert.deepEqual(WebAssembly.Module.imports(mod),[])

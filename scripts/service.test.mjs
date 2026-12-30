@@ -5,8 +5,10 @@ import {createInterface} from 'node:readline'
 import {mkdtemp,rm,writeFile,mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {app} from './native.mjs'
+import {app,run} from './native.mjs'
 import {adria} from '../api/client.ts'
+import {checkScene,checkWorker,scenarios} from './behavior-fixtures.mjs'
+import {pageSource} from './page-source.mjs'
 
 async function launch(t,setup){
   const dir=await mkdtemp(join(tmpdir(),'adria-server-'))
@@ -28,6 +30,42 @@ async function launch(t,setup){
   })
   return {request,link,root,env}
 }
+
+test('native worker returns the baseline tree and sparse callback patch',()=>checkWorker(run))
+
+test('connected actions match native fixtures across stale requests and disk round trips',async t=>{
+  const {request,link,root,env}=await launch(t,async dir=>{
+    const page=[]
+    for(const {id,program,initial} of scenarios){
+      const path=join(dir,id+'.js')
+      await writeFile(path,pageSource(program,initial))
+      page.push(path)
+    }
+    return {page}
+  })
+  const {token}=await (await request('pair',link.hash.slice(1),{})).json()
+  const read=async()=> (await request('workspace',token)).json()
+  const find=(board,id)=>board.widgets.find(w=>w.id===id)
+  let current=await read()
+  for(const scenario of scenarios){
+    const {id,action,edit}=scenario
+    checkScene(find(current.connected,id),scenario,false)
+    const body={id,action,state:edit,revision:current.revision,confirmed:id==='entry'}
+    if(id==='entry'){
+      assert.equal((await request('actions',token,{...body,state:{name:{invalid:true}}})).status,422)
+      assert.deepEqual(await read(),current)
+    }
+    const reply=await request('actions',token,body)
+    assert.equal(reply.status,200)
+    current=await reply.json()
+    checkScene(find(current.connected,id),scenario,true)
+    assert.equal(current.revision,body.revision+1)
+    assert.equal((await request('actions',token,body)).status,409)
+    assert.equal((await read()).revision,current.revision)
+  }
+  const saved=JSON.parse(execFileSync(app,['--compile-workspace',root],{env}))
+  for(const scenario of scenarios) checkScene(find(saved,scenario.id),scenario,true)
+})
 
 test('headless workspace authenticates, streams changes, rejects stale actions and persists', {timeout:30000},async t=>{
   const {request,link,root,env}=await launch(t)

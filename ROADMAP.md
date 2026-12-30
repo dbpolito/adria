@@ -17,10 +17,10 @@ Keep each extraction separate from feature work.
 
 ### 1. Capture current behavior
 
-- [ ] Trace one page from PsychoScript through `app/board.blood`, `kit/model.blood`
+- [x] [Trace one page](docs/development/page-lifecycle.md) from PsychoScript through `app/board.blood`, `kit/model.blood`
       and Kit rendering, then trace an input edit and a callback back to state.
       Record where desktop, connected and standalone WASM execution differ.
-- [ ] Use existing tests and synthetic fixtures to capture the component tree,
+- [x] Use existing tests and [synthetic fixtures](scripts/behavior-fixtures.mjs) to capture the component tree,
       changed bindings and resulting state for a counter, a form and a table.
       Cover invalid input, cancelled confirmation and a stale server revision.
 - [ ] Record baseline screenshots and interaction results at narrow and wide
