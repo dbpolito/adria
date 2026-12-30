@@ -283,8 +283,7 @@ priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Proce
     s.saved=old.saved.clone()
     s.manifest=old.manifest.clone()
     s.revision=old.revision
-    s.tool_due=old.tool_due.clone()
-    s.background_apps=old.background_apps.clone()
+    s.schedule=old.schedule.clone()
     s.bound_tables=old.bound_tables.clone()
     s.read_plan=old.read_plan.clone()
     s.ai.undo_revision=0

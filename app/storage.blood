@@ -339,8 +339,8 @@ priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
         w.detail=before.detail.clone()
         w.sources=before.sources.clone()
         reuse.push(w.id.clone())
-        if s.tool_due.lookup(w.id) is .Some(due) { next.tool_due.insert(w.id.clone(),due) }
-        if s.background_apps.lookup(w.id).is_some() { next.background_apps.insert(w.id.clone(),true) }
+        if s.schedule.due.lookup(w.id) is .Some(due) { next.schedule.due.insert(w.id.clone(),due) }
+        if s.schedule.background.lookup(w.id).is_some() { next.schedule.background.insert(w.id.clone(),true) }
         if s.read_plan.lookup(w.id) is .Some(plan) { next.read_plan.insert(w.id.clone(),plan.clone()) }
     }
     for table in s.bound_tables { if reuse.contains(table.app) { next.bound_tables.push(table.clone()) } }
@@ -363,8 +363,7 @@ priv fn refresh_author(mut feed:Feed,mut s:State,now:u64) -> bool
     if !s.camera.manual { fit(mut s) }
     s.revision=next.revision
     s.manifest=next.manifest.clone()
-    s.tool_due=next.tool_due.clone()
-    s.background_apps=next.background_apps.clone()
+    s.schedule=next.schedule.clone()
     s.read_plan=next.read_plan.clone()
     s.bound_tables=next.bound_tables.clone()
     s.saved=board_json(s.board)

@@ -29,13 +29,17 @@ priv fn respond(mut p:Peer,status:u16,text:str) {
     p.output.push_str("HTTP/1.1 $status Response\r\nConnection: close\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Length: ${text.len()}\r\n\r\n$text")
 }
 
-priv fn snapshot(s:State,dialog:str="") -> str {
+priv fn refresh_delays(schedule:RefreshSchedule,now:u64) -> Map<str,u64> {
     let delays=Map.new<str,u64>()
-    let now=std.perf.now_ns()
-    for key in s.tool_due.keys() {
-        let due=s.tool_due.lookup(key) ?? continue
+    for key in schedule.due.keys() {
+        let due=schedule.due.lookup(key) ?? continue
         delays.insert(key.clone(),if due>now { (due-now)/1_000_000+100 } else { 200 })
     }
+    move delays
+}
+
+priv fn snapshot(s:State,dialog:str="") -> str {
+    let delays=refresh_delays(s.schedule,std.perf.now_ns())
     let extra=if dialog.is_empty() { "" } else { ",\"cardDialog\":$dialog" }
     "{\"revision\":${s.revision},\"refresh\":${std.json.encode(delays)},\"connected\":${s.saved}$extra}"
 }
@@ -60,8 +64,7 @@ priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.Invali
         result_field:args.str_or("resultField","")?,tool_confirmed:args.opt_bool("confirmed")? ?? false,
         tool_wait:action=="mount",connected:true,tool_config:s.tool_config.clone(),mcp:s.mcp.clone(),
         executable:s.executable.clone(),save_path:s.save_path.clone(),revision:s.revision,manifest:s.manifest.clone(),saved:s.saved.clone(),
-        bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),tool_due:s.tool_due.clone(),
-        background_apps:s.background_apps.clone() }
+        bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),schedule:s.schedule.clone() }
     let patch=std.json.Writer.new()
     patch.begin_object()
     patch.field_str("update",id)
@@ -100,8 +103,7 @@ priv fn commit_action(mut s:State,mut job:State)
     }
     s.bound_tables=job.bound_tables.clone()
     s.read_plan=job.read_plan.clone()
-    s.background_apps=job.background_apps.clone()
-    s.tool_due=job.tool_due.clone()
+    s.schedule=job.schedule.clone()
     s.data_notice=job.data_notice.clone()
 }
 
@@ -190,7 +192,7 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
         keys(args,["revision","widgets"])?
         let widgets=args.field("widgets")?
         let job=State { board:s.board.clone(),save_path:s.save_path.clone(),revision:s.revision,manifest:s.manifest.clone(),saved:s.saved.clone(),
-            bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),tool_due:s.tool_due.clone(),background_apps:s.background_apps.clone() }
+            bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),schedule:s.schedule.clone() }
         let ids:Vec<str>=[]
         while widgets.next_elem()? is .Some(item) {
             keys(item,["id","group","position","dimensions"])?
@@ -254,7 +256,7 @@ priv fn route(mut p:Peer,req:http.WireRequest,rx:[u8],mut server:Service,mut s:S
             p.output.push_str("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n")
             service_event(mut p,server,s,now)
         } else if path=="/api/v1/jobs" {
-            respond(mut p,200,"{\"paused\":${s.jobs_paused},\"apps\":${std.json.encode(s.background_apps.keys())},\"status\":${std.json.encode(s.job_status)}}")
+            respond(mut p,200,"{\"paused\":${s.jobs_paused},\"apps\":${std.json.encode(s.schedule.background.keys())},\"status\":${std.json.encode(s.job_status)}}")
         } else if path=="/api/v1/connections" {
             let report=s.mcp.report.clone()
             report.config=""

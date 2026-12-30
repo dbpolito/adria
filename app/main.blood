@@ -78,6 +78,12 @@ priv struct WindowAppearance {
     accent: str = ""
 }
 
+// Only refresh deadlines and opt-ins transfer with staged renders.
+priv struct RefreshSchedule {
+    due: Map<str,u64> = Map.new()
+    background: Map<str,bool> = Map.new()
+}
+
 priv struct State {
     backups:Backups = Backups {}
     views:CanvasViews = CanvasViews {}
@@ -110,8 +116,7 @@ priv struct State {
     tool_wait: bool = false
     query_fixtures:str = ""
     tool_confirmed: bool = false
-    tool_due: Map<str,u64> = Map.new()
-    background_apps: Map<str,bool> = Map.new()
+    schedule: RefreshSchedule = RefreshSchedule {}
     background_read: bool = false
     jobs_paused: bool = false
     desktop_alerts: bool = false
@@ -1161,8 +1166,8 @@ pub fn main() -> u8 {
             }
             if !state.busy && !state.mcp.open && !state.inspect && !state.palette && state.pending_action.is_none() &&
                 state.overlay.is_none() && state.popovers.is_empty() && state.selected is .Some(i) &&
-                state.tool_due.lookup(state.board.widgets[i].id) is .Some(due) && now >= due {
-                let _ = state.tool_due.remove(state.board.widgets[i].id)
+                state.schedule.due.lookup(state.board.widgets[i].id) is .Some(due) && now >= due {
+                let _ = state.schedule.due.remove(state.board.widgets[i].id)
                 state.stage = .Script
                 state.request = "mount"
                 state.result_field = ""

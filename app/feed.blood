@@ -79,7 +79,7 @@ priv fn mount_with_tools(mut s:State,reuse:Vec<str>,mut tools:Option<std.sys.IoC
     // Keep all renders private until the last page succeeds.
     let staging = State { board:s.board.clone(),executable:s.executable.clone(),scripts:true,save_path:s.save_path.clone(),revision:s.revision,
         tool_config:s.tool_config.clone(),tool_wait:s.tool_wait,mcp:s.mcp.clone(),connected:s.connected,
-        tool_due:s.tool_due.clone(),background_apps:s.background_apps.clone(),bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone() }
+        schedule:s.schedule.clone(),bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone() }
     let worker: Option<std.sys.IoChild> = .None
     defer {
         if move worker is .Some(child) { std.sys.IoChild.abort(move child) }
@@ -111,8 +111,7 @@ priv fn mount_with_tools(mut s:State,reuse:Vec<str>,mut tools:Option<std.sys.IoC
     }
     s.board = std.mem.replace(mut staging.board,Board { title:"",widgets:[] })
     s.pending_db = std.mem.replace(mut staging.pending_db,[])
-    s.tool_due = std.mem.replace(mut staging.tool_due,Map.new())
-    s.background_apps = std.mem.replace(mut staging.background_apps,Map.new())
+    s.schedule = std.mem.replace(mut staging.schedule,RefreshSchedule {})
     s.read_plan = std.mem.replace(mut staging.read_plan,Map.new())
     s.bound_tables = std.mem.replace(mut staging.bound_tables,[])
     fit(mut s)

@@ -230,11 +230,11 @@ priv fn poll_mcp(mut s:State,mut job:Option<std.sys.IoChild>,mut pending:Option<
     if op != "list" {
         if report.active.contains("*") || s.mcp.report.active.contains("*") {
             for w in s.board.widgets {
-                if named_page_program(w.program) { s.tool_due.insert(w.id.clone(),0) }
+                if named_page_program(w.program) { s.schedule.due.insert(w.id.clone(),0) }
             }
         } else {
-            for id in s.mcp.report.active { s.tool_due.insert(id.clone(),0) }
-            for id in report.active { s.tool_due.insert(id.clone(),0) }
+            for id in s.mcp.report.active { s.schedule.due.insert(id.clone(),0) }
+            for id in report.active { s.schedule.due.insert(id.clone(),0) }
         }
     }
     s.mcp.form.op = ""
@@ -247,8 +247,8 @@ priv fn poll_mcp(mut s:State,mut job:Option<std.sys.IoChild>,mut pending:Option<
     if op!="list" {
         for w in s.board.widgets {
             if named_page_program(w.program) && tools_enabled(s,w.id) {
-                s.background_apps.insert(w.id.clone(),true)
-            } else { let _=s.background_apps.remove(w.id) }
+                s.schedule.background.insert(w.id.clone(),true)
+            } else { let _=s.schedule.background.remove(w.id) }
         }
     }
     true

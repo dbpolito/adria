@@ -68,13 +68,13 @@ priv fn remote_board(mut s:State,data:std.json.Cursor,initial:bool) fails { std.
         }
     }
     s.revision=revision
-    s.tool_due=Map.new()
+    s.schedule.due=Map.new()
     if data.get_field("refresh")? is .Some(values) {
         let delays=values
         let now=std.perf.now_ns()
         while delays.next_field()? is .Some(f) {
             let ms=f.value.as_u64()?
-            if ms<=86401000 { s.tool_due.insert(f.key_str()?,now+ms*1_000_000) }
+            if ms<=86401000 { s.schedule.due.insert(f.key_str()?,now+ms*1_000_000) }
         }
     }
     s.saved=board_json(s.board)
@@ -317,7 +317,7 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
     }
     if s.held.is_some() || s.mcp.open || s.palette { return false }
     if !s.busy && s.selected is .Some(i) && !s.inspect && s.overlay.is_none() && s.popovers.is_empty() &&
-        s.pending_action.is_none() && s.tool_due.lookup(s.board.widgets[i].id) is .Some(due) && now>=due {
+        s.pending_action.is_none() && s.schedule.due.lookup(s.board.widgets[i].id) is .Some(due) && now>=due {
         s.stage=.Script
         s.busy=true
         s.request="mount"
