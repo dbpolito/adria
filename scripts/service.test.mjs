@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync,spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {createServer} from 'node:http'
 import {createInterface} from 'node:readline'
 import {mkdtemp,rm,writeFile,mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -81,6 +83,66 @@ test('baseline unconfirmed tool write leaves the service and disk unchanged',asy
   await assert.rejects(client.action({id,action,revision:before.revision}),/Writes require a confirmed/)
   assert.deepEqual(await client.workspace(),before)
   assert.deepEqual(JSON.parse(execFileSync(app,['--compile-workspace',root],{env})).widgets[0].state,initial)
+})
+
+test('connected client reloads after a lost write response without replaying the action',
+  {skip:!process.env.ADRIA_CHROMIUM,timeout:30000},async t=>{
+  const {chromium,expect}=await import('@playwright/test')
+  const writes=[]
+  const fixture=createServer((req,res)=>{
+    writes.push([req.method,req.url])
+    req.resume()
+    res.writeHead(200,{'Content-Type':'application/json'})
+    res.end('{"ok":true}')
+  })
+  fixture.listen(0,'127.0.0.1')
+  await once(fixture,'listening')
+  t.after(()=>fixture.close())
+  const {link}=await launch(t,async dir=>{
+    const page=await writeFixture(dir,{...permission,program:`export default function Permission({ui,state,tools}){
+      return ui.button("Send "+state.count).key("send").confirm("Send?").onClick(async()=>{
+        await tools.demo.send({})
+        state.count++
+      })
+    }`})
+    const config=join(dir,'tools.json')
+    await writeFile(config,JSON.stringify({
+      api:{demo:{send:{url:`http://127.0.0.1:${fixture.address().port}/send`,method:'POST'}}},
+      apps:{[permission.id]:{write:['demo.send']}}
+    }))
+    return {page,flags:['--tools',config]}
+  })
+  const browser=await chromium.launch({executablePath:process.env.ADRIA_CHROMIUM,args:['--disable-gpu']})
+  t.after(()=>browser.close())
+  const page=await browser.newPage({reducedMotion:'reduce'})
+  await page.clock.install()
+  await page.goto(link.href)
+  await page.waitForSelector('#server')
+  const {width,height}=page.viewportSize()
+  await page.mouse.click(width/2,height/2)
+  const button=name=>page.getByRole('button',{name,exact:true}).first()
+  await button('Send 0').evaluate(el=>el.click())
+  const attempts=[]
+  let committed
+  await page.route('**/api/v1/actions',async route=>{
+    attempts.push(route.request().postDataJSON())
+    // Let the server finish the write, then lose only the reply to the browser.
+    if(attempts.length===1) committed=await route.fetch()
+    await route.abort('connectionreset')
+  })
+  const [recovered]=await Promise.all([
+    page.waitForResponse('**/api/v1/workspace',{timeout:5000}),
+    button('Confirm').evaluate(el=>el.click())
+  ])
+  const snapshot=await recovered.json()
+  assert.equal(committed.status(),200)
+  assert.equal(snapshot.revision,attempts[0].revision+1)
+  assert.equal(snapshot.connected.widgets[0].state.count,1)
+  await expect(button('Send 1')).toBeVisible()
+  await page.clock.fastForward(10000)
+  await expect(page.locator('#error')).toBeHidden()
+  assert.deepEqual(attempts.map(a=>[a.action,a.confirmed]),[[permission.action,true]])
+  assert.deepEqual(writes,[['POST','/send']])
 })
 
 test('baseline failed SQLite action rolls back before retry and reload',async t=>{

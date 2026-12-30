@@ -1,0 +1,84 @@
+namespace adria
+
+priv fn staged_commit(s:State) -> State {
+    let job=State { board:s.board.clone(),persistence:action_persistence(s.persistence),data:staged_data(s.data) }
+    job.board.title="Uncommitted"
+    job.data.pending.push(DbChange { app:"orders",query:"""
+        {"op":"migrate","filename":"001.js","steps":[
+            {"op":"create","name":"items","bound":false,"columns":{"id":{"type":"integer"}}}
+        ]}
+        """ })
+    move job
+}
+
+test "failed service commit rolls back earlier SQL and leaves the live board and revision unpublished" {
+    provide { std.sys.Host } {
+        std.test.with_temp_dir("adria-commit-failure",{ dir =>
+            let root="$dir/team"
+            let s=State { board:Board { title:"",widgets:[] } }
+            assert workspace_command(["--init-workspace",root.clone()],mut s)==.Some(0)
+            let before=board_json(s.board)
+            let job=staged_commit(s)
+            job.data.pending.push(DbChange { app:"orders",query:"""
+                {"op":"insert","name":"missing","fields":{}}
+                """ })
+            let rejected=try {
+                commit_action(mut s,mut job)?
+                false
+            } catch { kit.InvalidBoard { message } => message=="Unknown table: missing", _ => ? }
+            assert rejected
+            assert board_json(s.board)==before && s.persistence.saved==before && s.persistence.revision==1
+            assert s.data.pending.is_empty() && !std.sys.Fs.exists("$root/.adria-revision")?
+            assert workspace_file("$root/workspace.json")?==s.persistence.manifest
+            let db=bsqlite.Database.open_rw("$root/state.sqlite")?
+            defer bsqlite.Database.close(move db)
+            assert database_revision(mut db)?==1
+            assert db.query("SELECT * FROM adria_migration_runs")?.len()==0
+            assert db.query("SELECT name FROM sqlite_master WHERE name='app_orders__items'")?.len()==0
+        })?
+    }
+}
+
+test "service commit detects a newer SQLite revision before the other writer signals it" {
+    provide { std.sys.Host } {
+        std.test.with_temp_dir("adria-commit-stale",{ dir =>
+            let root="$dir/team"
+            let s=State { board:Board { title:"",widgets:[] } }
+            assert workspace_command(["--init-workspace",root.clone()],mut s)==.Some(0)
+            let before=board_json(s.board)
+            let job=staged_commit(s)
+            // Keep the manifest identical so only the transaction's revision check can reject the job.
+            let writer=State { board:s.board.clone(),persistence:action_persistence(s.persistence) }
+            persist_workspace(mut writer,before.clone())?
+            let rejected=try {
+                commit_action(mut s,mut job)?
+                false
+            } catch { kit.InvalidBoard { message } => message.contains("Another window"), _ => ? }
+            assert rejected
+            assert board_json(s.board)==before && s.persistence.saved==before && s.persistence.revision==1
+            assert s.data.pending.is_empty() && !std.sys.Fs.exists("$root/.adria-revision")?
+            assert workspace_file("$root/workspace.json")?==s.persistence.manifest
+            let db=bsqlite.Database.open_rw("$root/state.sqlite")?
+            defer bsqlite.Database.close(move db)
+            assert database_revision(mut db)?==2
+            assert db.query("SELECT * FROM adria_migration_runs")?.len()==0
+            assert db.query("SELECT name FROM sqlite_master WHERE name='app_orders__items'")?.len()==0
+        })?
+    }
+}
+
+test "unchanged service action skips persistence and revision publication" {
+    provide { std.sys.Host } {
+        std.test.with_temp_dir("adria-commit-noop",{ dir =>
+            let root="$dir/team"
+            let s=State { board:Board { title:"",widgets:[] } }
+            assert workspace_command(["--init-workspace",root.clone()],mut s)==.Some(0)
+            let job=State { board:s.board.clone(),persistence:action_persistence(s.persistence) }
+            commit_action(mut s,mut job)?
+            assert s.persistence.revision==1 && !std.sys.Fs.exists("$root/.adria-revision")?
+            let db=bsqlite.Database.open_rw("$root/state.sqlite")?
+            defer bsqlite.Database.close(move db)
+            assert database_revision(mut db)?==1
+        })?
+    }
+}

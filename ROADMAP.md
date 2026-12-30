@@ -87,7 +87,7 @@ Keep each extraction separate from feature work.
       revision publication. Document where simulation must stop.
 - [ ] Share the common steps. Keep binding resolution, validation and
       deterministic action handling independent of drawing.
-- [ ] Test cancellation, failed commits, stale revisions and lost responses.
+- [x] Test cancellation, [failed commits, stale revisions](app/commit_baseline_tests.blood) and [lost responses](scripts/service.test.mjs).
       Publish revisions only after a successful local commit. Never replay an
       external write automatically when its outcome is unknown.
 
