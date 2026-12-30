@@ -134,7 +134,7 @@ Keep each extraction separate from feature work.
       through explicit host operations with permission and confirmation checks.
 - [ ] Test denied and unavailable operations with fixtures. Verify that
       credentials and integration execution remain on the host.
-- [ ] Isolate the upstream `ui.web` source edits in `web/build.mjs`. Retain
+- [x] [Isolate the upstream `ui.web` source edits](web/ui-web.mjs) in `web/build.mjs`. Retain
       version checks, test the affected browser behavior and replace individual
       edits with supported upstream hooks as they become available.
 

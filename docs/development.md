@@ -391,6 +391,12 @@ The renderer uses `--wasm-stack-size 4194304` for nested layouts. Discard an
 instance after an exception escapes a WASM export: even freeing a buffer can
 trap again. A normal page validation error leaves the instance reusable.
 
+`web/ui-web.mjs` adapts the upstream `window.js` and `host.js` modules at
+build time. Each expected hook must occur exactly once. When updating Blood,
+check whether upstream covers the behavior before adjusting a hook. Rebuild
+with `make web` and test search shortcuts, modal focus, accessible field
+labels, scene updates and glass rendering.
+
 ## Maintaining the docs
 
 Install the Blood toolchain described in [Run Adria](index.md), Clang with WebAssembly support and a compatible `wasm-ld` (tested with LLVM 22 and LLD 23). Set `BLOOD_CC` and `BLOOD_WASM_LD` to explicit executable paths if needed. The first build fetches the pinned packages and PsychoScript source.
