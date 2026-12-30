@@ -7,7 +7,7 @@ link with a device you trust with those permissions.
 
 ## Start
 
-Build from the project root with the [desktop dependencies](README.md) plus
+Build from the project root with the [desktop dependencies](GUIDE.md#run) plus
 Clang with WebAssembly support and a compatible `wasm-ld`. Set `BLOOD_WASM_LD`
 if the linker is outside `PATH`.
 
@@ -79,7 +79,7 @@ The native client accepts HTTP on 127.0.0.1 and HTTPS for remote hosts.
   the agent advertises them.
 - Edit source files and manage attachments, migrations, templates and backups
   on the server. The connected UI does not provide all standalone desktop
-  editors. Use the [backup and restore commands](README.md#checkpoints-and-portable-workspaces)
+  editors. Use the [backup and restore commands](GUIDE.md#checkpoints-and-portable-workspaces)
   and a separate destination for recovery.
 
 ## HTTP API

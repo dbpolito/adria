@@ -199,12 +199,12 @@ for(const [block,source] of app.matchAll(/^```js\n([\s\S]*?)^```/gm)){
   const {text}=await formatScript(program)
   app=app.replace(block,()=>`\`\`\`js\n${pageSource(text,defaults)}\`\`\``)
 }
-const overview=read('README.md')
+const overview=read('GUIDE.md')
 // Compile complete guide examples as well as the generated component pages.
 if(validate){
   const dir=mkdtempSync(join(tmpdir(),'adria-guides-'))
   try {
-    for(const guide of [overview,app,read('docs/index.md')]){
+    for(const guide of [read('README.md'),overview,app,read('docs/index.md')]){
       const modules=new Set()
       for(const [,folder,name,source] of guide.matchAll(/^`((?:\w+\/)?(?:migrations|pages))\/(\w+)\.js`\s+```js\n([\s\S]*?)^```/gm)){
         mkdirSync(join(dir,folder),{recursive:true})
@@ -229,7 +229,7 @@ Click the button and watch **Live values** in **State**. Set \`clicks\` to 10 in
 ${playground('button','button',catalog.button.height,'..')}
 
 `+app.slice(app.indexOf('## Custom components'),app.indexOf('## Additional component reference'))
-  .replace('README.md#updates-and-bounds','schema.md')
+  .replace('GUIDE.md#updates-and-bounds','schema.md')
   .replace(/\[([^\]]+)\]\(((?:scripts|tools)\/[^)]+|kitmodel\/primitives.blood)\)/g,'$1 (`$2`)').trimEnd()+'\n')
 write('data.md','# Data sources\n\n'+overview.split('## Integrate a local data source\n')[1].split('## Native snapshot format')[0]+'\n## HTTP data producer\n'+app.split('### HTTP data producer')[1])
 const clickNotes = app.slice(app.indexOf('Use `ui.badge("Beta").onHover'),app.indexOf('### Records, planning')).split(/^.*`onSubmit`/m)[0]

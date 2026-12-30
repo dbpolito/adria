@@ -616,7 +616,7 @@ return batch(
 ```
 
 The target `summary` must exist. Keep the new tree within the [scene
-limits](README.md#updates-and-bounds). A rejected script update keeps the
+limits](GUIDE.md#updates-and-bounds). A rejected script update keeps the
 previous scene. The Blood worker expands keyed replacements to complete
 views before Blood validates the updates.
 

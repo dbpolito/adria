@@ -43,7 +43,7 @@ pins and host packages aligned with `test.yml`.
 
 ## Local run
 
-Install the [desktop prerequisites](../README.md), Node 24 and Blood 0.0.28.
+Install the [desktop prerequisites](../GUIDE.md#run), Node 24 and Blood 0.0.28.
 For the full build add Clang with WebAssembly support and `wasm-ld` as in
 [SERVER.md](../SERVER.md). Run one Blood build or test at a time per checkout.
 

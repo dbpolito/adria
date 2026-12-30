@@ -155,7 +155,7 @@ Adria MCP tool catalog for every harness. The harness's own tools remain
 subject to its own policy.
 
 Each writable Genesis turn starts with a private workspace backup. See
-[checkpoints and undo](README.md#checkpoints-and-portable-workspaces).
+[checkpoints and undo](GUIDE.md#checkpoints-and-portable-workspaces).
 Standalone MCP clients can use `--backup-workspace` before editing.
 Watch the canvas update as tools save changes. Stop or Esc ends the run;
 the same happens after ten minutes. Completed writes stay saved, including
