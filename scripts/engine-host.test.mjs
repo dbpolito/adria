@@ -21,7 +21,7 @@ function fixture(){
     audit:record=>audit.push(record),
     storage(team,app){
       const t=teams.get(team)
-      return {workspace:()=>({id:app,title:team}),action:args=>args}
+      return {workspace:()=>({id:app,title:team}),runAction:args=>args}
     },
     share:({team},app,{user,allow})=>{
       const readers=teams.get(team).readers
@@ -83,6 +83,18 @@ test('sharing grants only run access and changing membership invalidates existin
   for(const op of ['create','load','save','share','generate','invoke']) await assert.rejects(guest.request(op))
   await owner.request('share',{user:'guest',allow:false})
   await assert.rejects(guest.request('workspace'))
+})
+
+test('run refuses raw service clients and retires callback access when dispatch ends',async()=>{
+  const {engine,host}=fixture()
+  const page=await engine.open('one','costs')
+  let called=false,access
+  host.storage=()=>({action(){called=true}})
+  await assert.rejects(page.request('run'),/Access denied/)
+  assert.equal(called,false)
+  host.storage=()=>({runAction(body,scope){access=scope}})
+  await page.request('run')
+  await assert.rejects(access.call('kool.read',{project:1},'read'),/Access denied/)
 })
 
 test('confirmation binds to an unchanged grant and uncertain writes are never retried',async()=>{

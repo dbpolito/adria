@@ -25,6 +25,8 @@ for(const button of document.querySelectorAll('button')) button.onclick=async()=
 export async function koolHost(t,teams){
   const session=randomUUID()
   const allowed=new Set(Object.keys(teams))
+  const costsAllowed=new Set(allowed)
+  const stores=new Map(Object.entries(teams).map(([team,target])=>[team,target.attach()]))
   const frame=(await readFile('web/demo/index.html','utf8'))
     .replace('<html lang="en">','<html lang="en" data-adria-embed="app">')
     .replace('demo.js','connected.js').replace('Examples · Adria','Project costs')
@@ -35,8 +37,10 @@ export async function koolHost(t,teams){
   const engine=createEngine({
     version:1,
     identify:view=>view===active && allowed.has(view.team)?{user:'member',team:view.team}:null,
-    authorize:({team},app,op)=>app===teams[team].id && ['workspace','run'].includes(op),
-    storage:team=>teams[team].client,
+    authorize:({team},app,op)=>app===teams[team].id && ['workspace','run','discover','invoke'].includes(op),
+    tools:({team},app)=>[{name:'kool.project_costs',mode:'read',allowed:costsAllowed.has(team),
+      granted:app===teams[team].id,call:teams[team].readCosts}],
+    storage:team=>stores.get(team),
     limits:()=>({concurrency:2,perMinute:120}),
     audit:event=>audit.push(event)
   })
@@ -114,6 +118,7 @@ export async function koolHost(t,teams){
   t.after(()=>{invalidate();server.close();server.closeAllConnections()})
   return {
     origin,audit,cookie:{name:'session',value:session,url:origin,httpOnly:true,sameSite:'Strict'},
+    revokeCosts(team){costsAllowed.delete(team)},
     revoke(team){allowed.delete(team);if(active?.team===team) invalidate()},
     disconnect(){for(const stream of active.streams) stream.end()}
   }

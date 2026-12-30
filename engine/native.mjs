@@ -1,4 +1,7 @@
 import {execFile,spawn} from 'node:child_process'
+import {randomUUID} from 'node:crypto'
+import {once} from 'node:events'
+import {createServer} from 'node:http'
 import {mkdtemp,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {isAbsolute,join} from 'node:path'
@@ -6,6 +9,65 @@ import {createInterface} from 'node:readline'
 import {adria} from '../api/client.ts'
 
 const timeout=15000
+
+// One authenticated loopback MCP endpoint per execution. The worker sees
+// the advertised names; only the host can resolve a name to a live tool.
+async function withTools(app,access,run){
+  const catalog=await access.catalog()
+  if(!catalog.length) return run({})
+  const namespaces=new Map()
+  const grants={read:[],write:[]}
+  for(const {name,mode} of catalog){
+    const [ns,tool]=name.split('.')
+    if(!/^[A-Za-z_][\w-]*\.[A-Za-z_][\w-]*$/.test(name)) throw Error('Invalid tool name')
+    if(!namespaces.has(ns)) namespaces.set(ns,new Map())
+    namespaces.get(ns).set(tool,mode)
+    grants[mode].push(name)
+  }
+  const authorization='Bearer '+randomUUID()
+  const server=createServer(async(req,res)=>{
+    const ns=req.url.slice(1)
+    const tools=namespaces.get(ns)
+    if(!tools || req.method!=='POST' || req.headers.authorization!==authorization)
+      return res.writeHead(403).end()
+    try{
+      let body=''
+      for await(const chunk of req.setEncoding('utf8')){
+        body+=chunk
+        if(body.length>524288) return res.writeHead(413).end()
+      }
+      const {id,method,params}=JSON.parse(body)
+      if(id==null) return res.writeHead(202).end()
+      let result
+      if(method==='initialize'){
+        result={protocolVersion:params.protocolVersion,capabilities:{tools:{}},serverInfo:{name:'Adria host',version:'1'}}
+      }else if(method==='tools/list'){
+        result={tools:Array.from(tools,([name,mode])=>({
+          name,inputSchema:{type:'object'},annotations:{readOnlyHint:mode==='read'}
+        }))}
+      }else if(method==='tools/call' && tools.has(params.name)){
+        const value=await access.call(ns+'.'+params.name,params.arguments,tools.get(params.name))
+        result={content:[{type:'text',text:JSON.stringify(value)}]}
+      }else return res.writeHead(403).end()
+      res.setHeader('Content-Type','application/json')
+      res.end(JSON.stringify({jsonrpc:'2.0',id,result}))
+    }catch{
+      // Never forward host errors, credentials or grant details into the VM.
+      res.writeHead(403).end()
+    }
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  try{
+    const servers=Object.fromEntries([...namespaces.keys()].map(ns=>[ns,{
+      type:'remote',url:`http://127.0.0.1:${server.address().port}/${ns}`,headers:{Authorization:authorization}
+    }]))
+    return await run({mcp:{servers},apps:{[app]:grants}})
+  }finally{
+    server.close()
+    server.closeAllConnections()
+  }
+}
 
 function batch(binary,args,options,input=''){
   return new Promise((resolve,reject)=>{
@@ -53,12 +115,12 @@ async function connected(binary,args,options,request){
 export function nativeWorkspace({binary,root}){
   if(!isAbsolute(binary)||!isAbsolute(root)) throw TypeError('Absolute binary and workspace paths required')
 
-  async function run(operation,fn){
+  async function run(operation,fn,tools={}){
     try{
       const home=await mkdtemp(join(tmpdir(),'adria-engine-'))
       try{
         const config=join(home,'tools.json')
-        await writeFile(config,'{}')
+        await writeFile(config,JSON.stringify(tools),{mode:0o600})
         const options={cwd:home,env:{HOME:home,USERPROFILE:home,PATH:''},timeout,killSignal:'SIGKILL'}
         return await fn(['--tools',config],options)
       }finally{
@@ -70,8 +132,8 @@ export function nativeWorkspace({binary,root}){
     }
   }
 
-  const serve=(operation,request)=>run(operation,(flags,options)=>
-    connected(binary,[...flags,'serve','--workspace',root,'--port','0'],options,request))
+  const serve=(operation,request,tools)=>run(operation,(flags,options)=>
+    connected(binary,[...flags,'serve','--workspace',root,'--port','0'],options,request),tools)
 
   return {
     initialize:()=>run('initialization',async(flags,options)=>{
@@ -90,6 +152,7 @@ export function nativeWorkspace({binary,root}){
       return reply.result.structuredContent
     }),
     workspace:()=>serve('snapshot',client=>client.workspace()),
+    runAction:(body,access)=>withTools(body.id,access,tools=>serve('action',client=>client.action(body),tools)),
     action:body=>serve('action',client=>{
       if(!body||typeof body!=='object'||Array.isArray(body)) throw TypeError()
       // Submit exactly once, using the caller's revision even on conflict.

@@ -19,6 +19,9 @@ workspace reads the revised amount without sending another prompt.
    checks the session cookie, current URL and active membership. POSTs also
    require the host origin. The fixture limits actions to the filter,
    refresh and mount. It blocks workspace administration and arbitrary APIs.
+   The service's `project_costs` MCP handler routes reads through the active
+   Engine `runAction` scope. Revoking cost access stops subsequent reads
+   while the app remains open. See `scripts/kool-host.test.mjs`.
 2. Serve the Canvas assets alongside a document with `data-adria-embed="app"` on
    its root. The connected client uses relative `api/v1/workspace`,
    `api/v1/actions` and `api/v1/events` URLs. The `;` surface prefix requires

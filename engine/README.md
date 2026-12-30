@@ -45,11 +45,23 @@ requires a new handle.
   `workspace`, `render` and `run`. `share(identity,app,args)` changes the
   host ACL. An existing handle loses access on the next check. An in-flight
   external write may have completed before access changed.
-- `storage(team,app)` returns a dedicated `{call,workspace,action}` adapter.
+- `storage(team,app)` returns a dedicated `{call,workspace,runAction}` adapter.
   Keep paths, service tokens and streams private. Never point a single-app
-  handle at a multi-app workspace. The native adapter uses a temporary home,
-  empty tool configuration and a 15-second process timeout. A host can use
-  an already-running scoped service instead, as in the [Kool test](../scripts/kool-host.mjs).
+  handle at a multi-app workspace. The native adapter uses a temporary home
+  and a 15-second process timeout. Authoring and snapshot calls use an
+  empty tool configuration. For `run`, the adapter starts an authenticated
+  loopback MCP bridge scoped to this execution. The worker gets a catalog
+  of names and modes. Each `tools/call` resolves its handler on the host.
+- **Custom stores:** replace `action(body)` with `runAction(body,access)`.
+  Raw service clients are rejected because their integration calls bypass
+  host authorization. `await access.catalog()` returns the initial app
+  catalog. Route every actual invocation to `await access.call(name,params,mode)`
+  using the advertised `read` or `write` mode. Never send the access object
+  to app code. It expires when `runAction` settles. Bind it to a single
+  execution; do not share a dispatcher across users or background jobs.
+  The [Kool fixture](../scripts/kool-fixture.mjs) serializes actions for a
+  dedicated single-user service with no background jobs. Independent jobs
+  need their own authorization context.
 - `tools(identity,app,audience)` returns fresh descriptors with `name`,
   `mode` (`read` or `write`), `allowed` (host policy), `granted` (app
   grant), `version` and `call(params)`. The host must bind credentials,
@@ -63,8 +75,11 @@ requires a new handle.
   `confirm(identity,app,name,params)` to return `true`, then rechecks access
   and the grant version. Change the version on any destination, permission
   or account change. A confirmed `run` asks the host to approve `action`
-  with its revision, callback and state. Show the user the exact proposed
-  operation. The app cannot supply the confirmation hook. `queueRead` returns
+  with its revision, callback and state. Every callback integration call
+  checks `run`, `invoke`, `discover` and the current tool permissions.
+  Writes also require host approval of the actual arguments and a fresh
+  grant check after approval. Show the user the exact proposed operation.
+  The app cannot supply the confirmation hook. `queueRead` returns
   a task that checks current access at execution and rejects writes.
 - `limits(team)` supplies `concurrency` and `perMinute` (defaults 2 and
   120). Limits are per engine process. `audit` receives the identity, app,

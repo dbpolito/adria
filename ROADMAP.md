@@ -200,7 +200,7 @@ MCP tools without another model call.
 - [x] Define a [versioned host API](engine/index.mjs) for identity, authorization, storage, AI
       providers and MCP integrations. Keep standalone defaults available.
 - [x] Let hosts configure which tools Genesis can discover and which tools
-      each app can invoke. Recheck host permissions and app grants on every
+      each app can invoke. [Recheck host permissions and app grants](scripts/native-engine.test.mjs) on every
       call. Keep credentials on the host and require explicit confirmation
       for external writes.
 

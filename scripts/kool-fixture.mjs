@@ -1,4 +1,5 @@
 import {execFileSync,spawn} from 'node:child_process'
+import {randomUUID} from 'node:crypto'
 import {once} from 'node:events'
 import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
@@ -21,8 +22,12 @@ export async function launchKool(t,{project='Atlas',cents=12500}={}){
   const root=join(dir,'Kool.workspace'),config=join(dir,'tools.json'),log=join(dir,'prompts.jsonl')
   const env={...process.env,HOME:dir,USERPROFILE:dir,ADRIA_CREDENTIAL_STORE:'sqlite'}
   let child,reads=0
+  const authorization='Bearer '+randomUUID()
+  const readCosts=()=>{reads++;return [{project,cents}]}
+  let hosted=false,dispatch
   const mcp=createServer(async(req,res)=>{
-    if(req.method!=='POST' || req.url!=='/mcp') return res.writeHead(404).end()
+    if(req.method!=='POST' || req.url!=='/mcp' || req.headers.authorization!==authorization)
+      return res.writeHead(404).end()
     let body=''
     for await(const chunk of req) body+=chunk
     let message
@@ -34,8 +39,13 @@ export async function launchKool(t,{project='Atlas',cents=12500}={}){
     if(method==='tools/list') return send({result:{tools:[tool]}})
     if(method!=='tools/call' || params?.name!==tool.name || Object.keys(params.arguments??{}).length)
       return send({error:{code:-32602,message:'Only project_costs({}) is available'}})
-    reads++
-    send({result:{content:[{type:'text',text:JSON.stringify([{project,cents}])}]}})
+    if(hosted && !dispatch) return send({error:{code:-32000,message:'No active action'}})
+    try{
+      const rows=hosted?await dispatch.call('kool.project_costs',{},'read'):readCosts()
+      send({result:{content:[{type:'text',text:JSON.stringify(rows)}]}})
+    }catch{
+      send({error:{code:-32000,message:'Tool access denied'}})
+    }
   })
   async function stop(){
     if(child && child.exitCode===null && child.signalCode===null){
@@ -56,11 +66,26 @@ export async function launchKool(t,{project='Atlas',cents=12500}={}){
   await mkdir(join(dir,'.adria'))
   await writeFile(join(dir,'.adria','agents.json'),JSON.stringify({Kool:[process.execPath,provider,log]}))
   await writeFile(join(dir,'.adria','selected-agent'),'Kool')
-  await writeFile(config,JSON.stringify({mcp:{servers:{kool:{type:'remote',url}}},apps:{costs:{read:['kool.project_costs']}}}))
+  await writeFile(config,JSON.stringify({mcp:{servers:{kool:{type:'remote',url,headers:{Authorization:authorization}}}},apps:{costs:{read:['kool.project_costs']}}}))
   execFileSync(app,['--init-workspace',root],{env})
 
   const fixture={
     root,id:'costs',get reads(){return reads},
+    readCosts,
+    // This fixture owns one service per team, with no scheduled jobs.
+    // Once attached, even an unscoped direct request must fail closed.
+    attach(){
+      hosted=true
+      return {
+        workspace:()=>fixture.client.workspace(),
+        async runAction(body,access){
+          if(dispatch) throw Error('Team service busy')
+          dispatch=access
+          try{return await fixture.client.action(body)}
+          finally{dispatch=undefined}
+        }
+      }
+    },
     setCents(value){cents=value},
     async prompts(){return (await readFile(log,'utf8')).trim().split('\n').map(line=>JSON.parse(line))},
     async reopen(){

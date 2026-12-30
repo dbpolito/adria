@@ -48,21 +48,21 @@ export function createEngine(host){
             (tool.mode==='read' || (audience==='app' && tool.mode==='write')))
         }
         const discover=async audience=>(await tools(audience)).map(({name,mode})=>({name,mode}))
-        const invoke=async(audience,name,params)=>{
+        const invoke=async(audience,name,params,scope)=>{
           await check('invoke')
           const find=async()=>(await tools(audience)).find(t=>t.name===name)??deny()
-          const tool=await find()
+          const {mode,version}=await find()
+          if(scope && (scope.mode!==mode || !scope.active())) deny()
           const payload=structuredClone(params)
-          if(tool.mode==='write'){
-            if(typeof tool.version!=='string' || !tool.version) deny()
-            if(background || await host.confirm(owner,app,name,structuredClone(payload))!==true) deny()
-            const current=await find()
-            if(current.mode!=='write' || current.version!==tool.version) deny()
-            await check('invoke')
-            return current.call(payload)
+          if(mode==='write'){
+            if(typeof version!=='string' || !version) deny()
+            if(background || (scope && !scope.write) || await host.confirm(owner,app,name,structuredClone(payload))!==true) deny()
           }
+          if(scope) await check('run')
           await check('invoke')
-          return tool.call(payload)
+          const current=await find()
+          if(current.mode!==mode || current.version!==version || (scope && !scope.active())) deny()
+          return current.call(payload)
         }
         async function dispatch(){
           if(operation==='discover') return discover('genesis')
@@ -85,12 +85,28 @@ export function createEngine(host){
           if(operation==='workspace') return store.workspace()
           if(operation==='run'){
             const {revision,action,state}=args
+            if(typeof store.runAction!=='function') deny()
             const confirmed=args.confirmed===true && typeof action==='string' && action!=='mount'
             if(confirmed){
               if(await host.confirm(owner,app,'action',{revision,action,state:structuredClone(state)})!==true) deny()
               await check(operation)
             }
-            return store.action({id:app,revision,action,state,confirmed})
+            // A plain HTTP action client cannot mediate the worker's tool
+            // calls. Require an adapter that routes dispatch through this scope.
+            let active=true
+            const write=confirmed && /^(onClick|onSubmit|onCardMove|onMove):/.test(action)
+            const access={
+              async catalog(){
+                if(!active) deny()
+                return host.tools?discover('app'):[]
+              },
+              async call(name,params,mode){
+                if(!active) deny()
+                return invoke('app',name,params,{mode,write,active:()=>active})
+              }
+            }
+            try{return await store.runAction({id:app,revision,action,state,confirmed},access)}
+            finally{active=false}
           }
           if(operation==='create' || (operation==='validate' && !args.id)){
             const name=args.source?.trim().match(/^export default function ([A-Za-z_][A-Za-z_0-9]*)\s*\(/)?.[1]

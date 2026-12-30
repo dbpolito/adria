@@ -3,6 +3,33 @@ import assert from 'node:assert/strict'
 import {launchKool} from './kool-fixture.mjs'
 import {koolHost} from './kool-host.mjs'
 
+test('a connected refresh stops reaching Kool after tool revocation while the app stays open',async t=>{
+  const Alpha=await launchKool(t)
+  const host=await koolHost(t,{Alpha})
+  const headers={Origin:host.origin,Cookie:`session=${host.cookie.value}`,'Content-Type':'application/json'}
+  const selection=await fetch(host.origin+'/select/Alpha',{method:'POST',headers})
+  const base=host.origin+await selection.text()+'api/v1/'
+  const load=async(path,body)=>{
+    const response=await fetch(base+path,{headers,method:body?'POST':'GET',body:JSON.stringify(body)})
+    assert.equal(response.status,200)
+    return response.json()
+  }
+  async function refresh({revision}){
+    const clicked=await load('actions',{id:'costs',revision,action:'onClick:refresh'})
+    return load('actions',{id:'costs',revision:clicked.revision,action:'mount'})
+  }
+  const before=Alpha.reads
+  Alpha.setCents(12345)
+  const saved=await refresh(await load('workspace'))
+  assert.match(JSON.stringify(saved.connected.widgets[0].detail),/\$123\.45/)
+  assert.equal(Alpha.reads,before+1)
+  host.revokeCosts('Alpha')
+  Alpha.setCents(99999)
+  const denied=await refresh(saved)
+  assert.doesNotMatch(JSON.stringify(denied.connected.widgets[0].detail),/\$999\.99/)
+  assert.equal(Alpha.reads,before+1)
+})
+
 test('host can mount Genesis or a collection with independent routes and Kit tokens',
   {skip:!process.env.ADRIA_CHROMIUM,timeout:30000},async t=>{
   const Alpha=await launchKool(t)

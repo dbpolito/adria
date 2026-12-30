@@ -12,6 +12,86 @@ test('native workspace requires absolute host paths',()=>{
   assert.throws(()=>nativeWorkspace({binary,root:'tenant'}),/Absolute/)
 })
 
+test('saved callbacks recheck the host policy and app grant at every worker tool call',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'adria-callback-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const store=nativeWorkspace({binary,root:join(dir,'Tenant.workspace')})
+  await store.initialize()
+  let allowed=true,granted=true,revoke=false
+  const calls=[]
+  const host={version:1,identify:()=>({team:'team',user:'owner'}),authorize:()=>true,
+    storage:()=>store,limits:()=>({}),audit:()=>{},
+    tools:()=>[{name:'kool.cost',mode:'read',allowed,granted,call({project}){
+      calls.push(project)
+      if(revoke) allowed=false
+      return {cents:12}
+    }}]}
+  const {request}=await createEngine(host).open('session','costs')
+  const source=`export default function Costs({ui,state,tools}){
+    return ui.button("Refresh "+state.total).key("refresh").onClick(async()=>{
+      const first=await tools.kool.cost({project:"A"})
+      const second=await tools.kool.cost({project:"B"})
+      state.total+=first.cents+second.cents
+    })
+  }
+export const defaults = {"total":0}`
+  const created=await request('create',{source,revision:1})
+  const click=revision=>request('run',{revision,action:'onClick:refresh'})
+  const saved=await click(created.revision)
+  assert.equal(saved.connected.widgets[0].state.total,24)
+  assert.deepEqual(calls,['A','B'])
+  revoke=true
+  await assert.rejects(click(saved.revision),/Native workspace action failed/)
+  assert.deepEqual(calls,['A','B','A'])
+  await assert.rejects(click(saved.revision))
+  allowed=true
+  granted=false
+  await assert.rejects(click(saved.revision))
+  assert.deepEqual(calls,['A','B','A'])
+  const snapshot=await request('workspace')
+  assert.equal(snapshot.revision,saved.revision)
+  assert.equal(snapshot.connected.widgets[0].state.total,24)
+})
+
+test('a confirmed callback rechecks the write grant after the host approves its arguments',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'adria-confirm-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const store=nativeWorkspace({binary,root:join(dir,'Tenant.workspace')})
+  await store.initialize()
+  let granted=true,revoke=true
+  const writes=[],prompts=[]
+  const {request}=await createEngine({
+    version:1,identify:()=>({team:'team',user:'owner'}),authorize:()=>true,
+    storage:()=>store,limits:()=>({}),audit:()=>{},
+    tools:()=>[{name:'kool.send',mode:'write',version:'1',allowed:true,granted,
+      call(params){writes.push(params);return {ok:true}}}],
+    confirm(owner,app,name,params){
+      prompts.push(name)
+      if(name==='kool.send'){
+        assert.deepEqual(params,{project:'A'})
+        if(revoke) granted=false
+      }
+      return true
+    }
+  }).open('session','send')
+  const source=`export default function Send({ui,tools}){
+    return ui.button("Send").key("send").confirm("Send?").onClick(async()=>{
+      await tools.kool.send({project:"A"})
+    })
+  }`
+  const {revision}=await request('create',{source,revision:1})
+  const click=confirmed=>request('run',{revision,action:'onClick:send',confirmed})
+  await assert.rejects(click(false))
+  assert.deepEqual(prompts,[])
+  await assert.rejects(click(true))
+  assert.deepEqual(prompts,['action','kool.send'])
+  assert.deepEqual(writes,[])
+  granted=true
+  revoke=false
+  await click(true)
+  assert.deepEqual(writes,[{project:'A'}])
+})
+
 test('native authoring saves, workflows roll back and an action persists once',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'adria-native-test-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
