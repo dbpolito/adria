@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {once} from 'node:events'
 import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
+import {createEngine} from '../engine/index.mjs'
 
 const shell=`<!doctype html><title>Kool projects</title>
 <style>body{margin:0}nav{height:48px;display:flex;align-items:center;gap:12px;padding-inline:16px}
@@ -30,6 +31,15 @@ export async function koolHost(t,teams){
     .replace('Adria workspace','Project costs')
   const assets=new Set(['host.js','window.js','editor.js','render.js','abi.js','trap.js','attachment.js','surface.wasm','ui.wgsl'])
   let active,origin
+  const audit=[]
+  const engine=createEngine({
+    version:1,
+    identify:view=>view===active && allowed.has(view.team)?{user:'member',team:view.team}:null,
+    authorize:({team},app,op)=>app===teams[team].id && ['workspace','run'].includes(op),
+    storage:team=>teams[team].client,
+    limits:()=>({concurrency:2,perMinute:120}),
+    audit:event=>audit.push(event)
+  })
   function invalidate(){
     const old=active
     active=null
@@ -48,6 +58,7 @@ export async function koolHost(t,teams){
       const team=path.slice(8)
       if(!allowed.has(team)) return deny()
       active={team,prefix:`/app/${randomUUID()}/`,streams:new Set()}
+      active.engine=await engine.open(active,teams[team].id)
       return res.end(active.prefix)
     }
     const view=active
@@ -76,7 +87,7 @@ export async function koolHost(t,teams){
         return res.end()
       }
       let result
-      if(!post && route==='api/v1/workspace') result=await target.client.workspace()
+      if(!post && route==='api/v1/workspace') result=await view.engine.request('workspace')
       else if(post && route==='api/v1/actions'){
         let body=''
         for await(const chunk of req.setEncoding('utf8')){
@@ -86,7 +97,7 @@ export async function koolHost(t,teams){
         const {id,revision,action,state={}}=JSON.parse(body)
         if(view!==active || id!==target.id || ![undefined,'mount','onClick:refresh'].includes(action) ||
            Object.keys(state).some(key=>key!=='filter') || (state.filter!==undefined && typeof state.filter!=='string')) return deny()
-        result=await target.client.action({id,revision,action,state})
+        result=await view.engine.request('run',{id,revision,action,state})
       }else return deny()
       if(view!==active || result.connected.widgets.length!==1 || result.connected.widgets[0].id!==target.id) return deny()
       json(200,result)
@@ -100,7 +111,7 @@ export async function koolHost(t,teams){
   origin=`http://127.0.0.1:${server.address().port}`
   t.after(()=>{invalidate();server.close();server.closeAllConnections()})
   return {
-    origin,cookie:{name:'session',value:session,url:origin,httpOnly:true,sameSite:'Strict'},
+    origin,audit,cookie:{name:'session',value:session,url:origin,httpOnly:true,sameSite:'Strict'},
     revoke(team){allowed.delete(team);if(active?.team===team) invalidate()},
     disconnect(){for(const stream of active.streams) stream.end()}
   }

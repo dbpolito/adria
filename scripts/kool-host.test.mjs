@@ -59,5 +59,7 @@ test('Kool embeds a single app and retires the prior team on switch or revocatio
   assert.equal((await page.request.get(second.url)).status(),403)
   await page.getByRole('button',{name:'Beta'}).click()
   await expect(page.locator('main')).toHaveText('Access denied')
+  assert.ok(host.audit.some(e=>e.team==='Alpha' && e.operation==='run' && e.outcome==='ok'))
+  assert.doesNotMatch(JSON.stringify(host.audit),/Atlas|Beacon|Atl|filter/)
   assert.deepEqual(errors,[])
 })

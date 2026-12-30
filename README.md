@@ -469,6 +469,9 @@ and waits for submission. Example request:
 
 ## Integrate a local data source
 
+For a host-managed app, see the [headless Engine API](engine/README.md)
+and [Kool embedding rehearsal](engineering/kool-embedding.md).
+
 ```sh
 ./adria --dump-demo > playground.json
 ./adria --dump-kit > kit.json

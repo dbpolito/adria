@@ -194,24 +194,24 @@ MCP tools without another model call.
 
 ### Reusable host integration
 
-- [ ] Build on phases 5, 7 and 8 to expose a headless Adria Engine package.
+- [x] Build on phases 5, 7 and 8 to expose a [headless Adria Engine package](engine/README.md).
       Define how a host creates, validates, saves, loads and runs an app
       independently of the desktop workspace.
-- [ ] Define a versioned host API for identity, authorization, storage, AI
+- [x] Define a [versioned host API](engine/index.mjs) for identity, authorization, storage, AI
       providers and MCP integrations. Keep standalone defaults available.
-- [ ] Let hosts configure which tools Genesis can discover and which tools
+- [x] Let hosts configure which tools Genesis can discover and which tools
       each app can invoke. Recheck host permissions and app grants on every
       call. Keep credentials on the host and require explicit confirmation
       for external writes.
 
 ### Tenant isolation and ownership
 
-- [ ] Derive the user and team from the authenticated host session. Define who
+- [x] Derive the user and team from the authenticated host session. Define who
       can create, run, edit and share each app, including after access changes.
-- [ ] Isolate app data, Genesis conversations, credentials, caches, jobs and
+- [x] [Isolate app data, Genesis conversations, credentials, caches, jobs](scripts/engine-host.test.mjs) and
       event streams by tenant. Test two teams with overlapping resource IDs,
       revoked access and a background job queued before revocation.
-- [ ] Set per-tenant execution limits and track usage and audit events without
+- [x] Set per-tenant execution limits and track usage and audit events without
       logging private payloads or credentials.
 
 ### Embedded experience and delivery
