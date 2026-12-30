@@ -29,9 +29,9 @@ Keep each extraction separate from feature work.
 - [ ] Reuse the fixtures across desktop, server, WASM and headless tests as
       each path becomes available. Cover navigation, permission denial,
       transaction rollback and snapshot round trips where supported.
-- [ ] Measure board cloning, serialization, action latency and save time on
+- [x] [Measure board cloning, serialization, action latency and save time](docs/development/workspace-benchmark.md) on
       small and large synthetic workspaces. Record inputs and repeatable commands.
-- [ ] Restore a backup into a temporary workspace and verify records after an
+- [x] [Restore a backup](scripts/recovery-baseline.test.mjs) into a temporary workspace and verify records after an
       interrupted save. Keep older SDK examples and sandbox denial cases in CI.
 
 ### 2. Consolidate component metadata

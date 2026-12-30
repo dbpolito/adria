@@ -1,0 +1,59 @@
+namespace adria
+
+// Opt in with a fresh temporary results directory. See
+// docs/development/workspace-benchmark.md for the workload and units.
+test "native workspace performance baseline" {
+    provide { std.sys.Host } {
+        let output = std.sys.Env.var_non_empty("ADRIA_BENCHMARK_DIR") ?? return
+        assert std.sys.Fs.exists(worker_path())?
+        assert !std.sys.Fs.exists("$output/workspace.csv")?
+        std.test.with_temp_dir("adria-benchmark",{ dir =>
+            let rows: Vec<str> = ["pages,sample,bytes,clone_ns,serialize_ns,action_ns,save_ns"]
+            for pages in [2u64,32u64] {
+                let s = State { board:Board { title:"",widgets:[] } }
+                assert workspace_command(["--init-workspace","$dir/board-$pages"],mut s) == .Some(0)
+                for i in 0..pages {
+                    let code = """
+                        export default function Counter$i({ui,state}) {
+                          return ui.column(
+                            ui.text(String(state.count)),
+                            ui.button("Add").key("add").onClick(()=>{state.count+=1})
+                          )
+                        }
+                        """
+                    stage_page(mut s,code,.None,r#"{"state":{"count":0}}"#)?
+                    author_render(mut s)?
+                }
+                assert s.board.widgets.len() == pages
+                assert save_workspace(mut s) && s.source == "Saved"
+                s.selected = .Some(0)
+                // Exclude initial publication and one complete warm-up cycle.
+                for sample in 0..11 {
+                    let start = std.perf.now_ns()
+                    let copy = s.board.clone()
+                    let cloned = std.perf.now_ns()
+                    let snapshot = board_json(s.board)
+                    let serialized = std.perf.now_ns()
+                    assert snapshot == s.saved
+
+                    let revision = s.revision
+                    let action = kit.Action { kind:"script",name:"onClick:add" }
+                    let dispatch = std.perf.now_ns()
+                    let _ = on(mut s,.Act(0,move action),ui.Cmds.new<Msg>())
+                    author_render(mut s)?
+                    let rendered = std.perf.now_ns()
+                    let saved = save_workspace(mut s)
+                    let finished = std.perf.now_ns()
+
+                    assert saved && s.source == "Saved" && s.revision == revision+1
+                    assert kit.number(s.board.widgets[0].state,"count") == sample.to_i64()+1
+                    assert board_json(copy) == snapshot
+                    if sample > 0 {
+                        rows.push("$pages,$sample,${snapshot.len()},${cloned-start},${serialized-cloned},${rendered-dispatch},${finished-rendered}")
+                    }
+                }
+            }
+            write_document("$output/workspace.csv","${std.text.join(rows,"\n")}\n")?
+        })?
+    }
+}
