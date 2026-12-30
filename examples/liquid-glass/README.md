@@ -1,6 +1,6 @@
 # Glass widget experiment (macOS)
 
-From the repository root with Blood 0.0.26, Metal and Xcode Command Line Tools:
+From the repository root with Blood 0.0.27, Metal and Xcode Command Line Tools:
 
 ```sh
 sh examples/liquid-glass/build.sh

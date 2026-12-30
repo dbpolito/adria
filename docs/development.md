@@ -56,7 +56,7 @@ If generation cannot start, check that the selected ACP command is on PATH for t
 
 ## Checks
 
-On Windows, run `npm ci` and `npm run test:windows` from the repository root with Blood 0.0.26.
+On Windows, run `npm ci` and `npm run test:windows` from the repository root with Blood 0.0.27.
 
 On macOS and Linux, with Node 24.2+ and the [native prerequisites](index.md):
 
@@ -376,6 +376,21 @@ wide sizes. Check hover, pointer exit, keyboard focus, selection and open menus.
 Open both panels over text, resize, then dismiss them. Check the first frame
 on Metal and verify that the underlying controls still work after dismissal.
 
+## Blood 0.0.27 runtime choices
+
+The native HTTP client explicitly selects `tls.Unaudited` to retain the
+self-contained TLS implementation. Blood warns that this backend is
+unaudited and unsuitable for production. The workspace grants filesystem
+and network access to `tls.io` through `http` from the Blood registry.
+SQLite now requires `.Random` on the package dependency. Adria does not use
+SQL `random()` or `randomblob()` or expose host randomness to page scripts.
+
+The MCP server keeps its 4 MiB message limit and validates structured tool
+responses as objects before converting them to `mcp.JsonValue` for older clients.
+The renderer uses `--wasm-stack-size 4194304` for nested layouts. Discard an
+instance after an exception escapes a WASM export: even freeing a buffer can
+trap again. A normal page validation error leaves the instance reusable.
+
 ## Maintaining the docs
 
 Install the Blood toolchain described in [Run Adria](index.md), Clang with WebAssembly support and a compatible `wasm-ld` (tested with LLVM 22 and LLD 23). Set `BLOOD_CC` and `BLOOD_WASM_LD` to explicit executable paths if needed. The first build fetches the pinned packages and PsychoScript source.
@@ -394,7 +409,7 @@ The development server listens on all IPv4 interfaces (`0.0.0.0`). Use it on a t
 
 ### How previews work
 
-`node web/build.mjs` compiles the current Adria sources and `web/surface.txt` with Blood 0.0.26 and `ui.web`. It copies the locked browser host and WGSL shader and adds scene loading and state reporting. WebGPU renders shapes when available, with Canvas 2D fallback. `node scripts/build-worker.mjs --wasm` compiles the same PsychoScript interpreter, SDK and update validator as the desktop app using the workspace toolchain.
+`node web/build.mjs` compiles the current Adria sources and `web/surface.txt` with Blood 0.0.27 and `ui.web`. It copies the locked browser host and WGSL shader and adds scene loading and state reporting. WebGPU renders shapes when available, with Canvas 2D fallback. `node scripts/build-worker.mjs --wasm` compiles the same PsychoScript interpreter, SDK and update validator as the desktop app using the workspace toolchain.
 
 The editor runs one page in a dedicated browser worker with a fresh Wasm instance per evaluation, 2,000,000 interpreter steps, a 32 MiB interpreter heap and a five-second worker deadline. Scripts cannot access the DOM, network or filesystem. Each example gets its initial state from the catalog. The generator embeds these values in the JavaScript `defaults` export. Invalid edits leave the last working preview available. The link example includes a read-only destination. Browser previews accept text for native panels, substitute text glyphs for system symbols and do not contact OpenCode.
 

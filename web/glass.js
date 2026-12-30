@@ -34,6 +34,8 @@ function glassLayer(surface) {
         canvas.setAttribute('aria-hidden', 'true')
         canvas.id = 'aurora'
         surface.prepend(canvas)
+      }
+      if (!optics) {
         const bytes = Uint8Array.from(atob('GLASS_BINARY'), c => c.charCodeAt(0))
         optics = new WebAssembly.Instance(new WebAssembly.Module(bytes), {env:{sinf:Math.sin}}).exports
       }
@@ -45,14 +47,21 @@ function glassLayer(surface) {
         canvas.width = w
         canvas.height = h
       }
-      optics.start(width, height, paper.slotId & 7)
-      for (const p of frame.surfaces) {
-        // Rounded overlays still use the optical rim. Flush frost needs
-        // only the DOM blur, so leave the moving panes behind it intact.
-        if (p.visible && p.slotId >= 0x80000008 && ((p.slotId & 7) !== 0 || p.radii[0] > 0))
-          optics.place(...p.rect, p.radii[0], p.slotId >= 0xc0000000 ? 8 : p.slotId & 7, ...p.clip, p.opacity)
+      let ptr
+      try {
+        optics.start(width, height, paper.slotId & 7)
+        for (const p of frame.surfaces) {
+          // Rounded overlays still use the optical rim. Flush frost needs
+          // only the DOM blur, so leave the moving panes behind it intact.
+          if (p.visible && p.slotId >= 0x80000008 && ((p.slotId & 7) !== 0 || p.radii[0] > 0))
+            optics.place(...p.rect, p.radii[0], p.slotId >= 0xc0000000 ? 8 : p.slotId & 7, ...p.clip, p.opacity)
+        }
+        ptr = optics.paint(w, h)
+      } catch (error) {
+        // An exception escaping a Wasm export can leave an abandoned frame.
+        optics = null
+        throw error
       }
-      const ptr = optics.paint(w, h)
       if (ptr) {
         const rgba = new Uint8ClampedArray(optics.memory.buffer, ptr, w*h*4)
         canvas.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0)

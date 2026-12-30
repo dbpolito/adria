@@ -24,14 +24,14 @@ Explore the [live gallery](gallery.md), browse the [component reference](compone
 
 ## Run Adria
 
-Use Git, Node.js 24.2+ and Blood 0.0.26. See the [platform prerequisites](https://github.com/dbpolito/adria#run). The first build fetches upstream source.
+Use Git, Node.js 24.2+ and Blood 0.0.27. See the [platform prerequisites](https://github.com/dbpolito/adria#run). The first build fetches upstream source.
 
 On Windows, run `npm ci`, `npm run build:windows` and `.\adria.exe` in PowerShell. Use Ctrl for ⌘ shortcuts on Windows and Linux.
 
 On macOS and Linux, install the compiler and launch Adria:
 
 ```sh
-blood toolchain install 0.0.26
+blood toolchain install 0.0.27
 ./run.sh
 ```
 

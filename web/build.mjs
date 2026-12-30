@@ -97,16 +97,10 @@ if (process.argv.includes('--worker')) {
 }
 // Nested sidebar, split and card layouts exceed Blood's default 1 MiB
 // Wasm stack. Reserve more space for the renderer only.
-const rendererEnv = {...env}
-if (process.platform !== 'win32') {
-  const linker = join(src, 'surface-ld')
-  writeFileSync(linker, '#!/bin/sh\nexec "$ADRIA_WASM_LD" "$@" -z stack-size=4194304\n', {mode:0o755})
-  rendererEnv.ADRIA_WASM_LD = env.BLOOD_WASM_LD || 'wasm-ld'
-  rendererEnv.BLOOD_WASM_LD = linker
-}
 execFileSync('blood', [
   'build', 'adria', '--emit', 'cdylib', '--target', 'wasm32-unknown-unknown', '-o', join(out, 'surface.wasm'),
-], {cwd: src, env:rendererEnv, stdio: 'inherit'})
+  '--wasm-stack-size', '4194304',
+], {cwd: src, env, stdio: 'inherit'})
 if (!uiOnly) buildWorker()
 
 // Use the exact host and shader shipped with the locked compiler packages.
@@ -137,10 +131,10 @@ for (const name of hostModules) {
       ensurePlane(planes.input, data.length)
       const p = planes.input.ptr
       new Uint8Array(e.memory.buffer,p,data.length).set(data)
-      if (!guard(() => e.load_scene(handle,p,data.length,+light))) throw Error('Invalid component or state. Check the schema below.')
+      if (!callExport(() => e.load_scene(handle,p,data.length,+light))) throw Error('Invalid component or state. Check the schema below.')
     },`)
     splice('const hv = new DataView', `ensurePlane(planes.input, 589824)
-        const n = e.read_state(handle,planes.input.ptr,589824)
+        const n = callExport(() => e.read_state(handle,planes.input.ptr,589824))
         if (!n) throw Error('State snapshot exceeds 576 KiB')
         const snapshot = JSON.parse(decoder.decode(new Uint8Array(e.memory.buffer,planes.input.ptr,n)))
         const hv = new DataView`)
@@ -163,17 +157,38 @@ for (const name of hostModules) {
     splice('  let modalOpen = false', '  let findingApps = false, modalOpen = false')
     splice('  let announcer = createAnnouncer(null, null)', `  let lastNotice = ''
   let announcer = createAnnouncer(null, null)`)
-    splice('    const wasPointer = !!(getPointerMode && getPointerMode())', `    if (modalOpen && e.key === 'Tab') {
+    const keyGuard = `    const wasPointer = !!(getPointerMode && getPointerMode())
+    if (isTextTarget(e.target)) {
+      if (isNodeComposing(e.target) || e.keyCode === 229) {
+        noteTab(false)
+        return
+      }`
+    splice(keyGuard, `    const wasPointer = !!(getPointerMode && getPointerMode())
+    if (e.keyCode === 229 || (isTextTarget(e.target) && isNodeComposing(e.target))) {
+      noteTab(false)
+      return
+    }
+    if (modalOpen && e.key === 'Tab') {
       const controls = [...accessOverlay.querySelectorAll('button,input')]
         .filter(b => !b.disabled && b.tabIndex >= 0 && b.dataset.offscreen !== '1')
       const first = controls[0], last = controls.at(-1)
       if (!first || e.target === accessOverlay || e.target === (e.shiftKey ? first : last)) {
+        noteTab(false)
+        setClass('pointer-focus', false)
         e.preventDefault()
         ;(e.shiftKey ? last : first)?.focus()
         return
       }
     }
-    const wasPointer = !!(getPointerMode && getPointerMode())`)
+    if (accessOverlay.contains(e.target) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')
+        && (findingApps || !isTextTarget(e.target) || e.target.getAttribute('aria-label') === 'Search options')) {
+      noteTab(false)
+      setClass('pointer-focus', false)
+      e.preventDefault()
+      send(ev.key, 0, e.key === 'ArrowUp' ? 63232 : 63233)
+      return
+    }
+    if (isTextTarget(e.target)) {`)
     splice('      const noMod = !e.metaKey && !e.ctrlKey && !e.altKey', `      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !e.isComposing &&
           !e.defaultPrevented && e.key.toLowerCase() === 'p' && lastFrame?.snapshot?.canFindApps &&
           (inSurface(e.target) || isRootTarget(e.target))) {
@@ -206,15 +221,6 @@ for (const name of hostModules) {
           else b.removeAttribute('aria-invalid')
         }`)
     splice("const desc = !input && c.value", "const desc = input ? (field?.error || field?.help || '') : c.value")
-    // Blood forwards Return and Escape. Also navigate the open search list.
-    splice("    if (isTextTarget(e.target)) {\n      if (e.target.isComposing?.() || e.keyCode === 229) return", `    if (e.target.isComposing?.() || e.keyCode === 229) return
-    if (accessOverlay.contains(e.target) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')
-        && (findingApps || !isTextTarget(e.target) || e.target.getAttribute('aria-label') === 'Search options')) {
-      e.preventDefault()
-      send(ev.key, 0, e.key === 'ArrowUp' ? 63232 : 63233)
-      return
-    }
-    if (isTextTarget(e.target)) {`)
     splice("if (frame.wakeup.kind === 'now') {", "if (frame.snapshot.moving || frame.wakeup.kind === 'now') {")
     splice('  runtimeReady = true', `  runtimeReady = true
   opts.ready?.((scene,light) => { ui.scene(scene,light); if (width) send() })`)

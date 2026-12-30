@@ -24,7 +24,7 @@ See [maintaining the docs](docs/development.md).
 
 ## Run
 
-Use Git, Node.js 24.2+ and Blood 0.0.26. For Windows, follow the [Windows instructions](#windows).
+Use Git, Node.js 24.2+ and Blood 0.0.27. For Windows, follow the [Windows instructions](#windows).
 On macOS and Linux, install Make.
 On macOS, use Apple Silicon, macOS 15+ and Xcode Command Line Tools 16.3+.
 On Linux, see the dependencies below.
@@ -34,7 +34,7 @@ such as OpenCode, Codex ACP, Claude Agent ACP or Gemini CLI. The application and
 share the toolchain pinned in `workspace.blood`. From a trusted checkout:
 
 ```sh
-blood toolchain install 0.0.26
+blood toolchain install 0.0.27
 ./run.sh
 ```
 
@@ -86,8 +86,8 @@ The file picker shares only filenames and has no built-in media preview.
 Windows support is experimental. Use x64 Windows 10 or 11 with Direct3D 12,
 Git for Windows (including Bash), Node.js 24.2+, LLVM with `clang` and `lld-link`,
 and Visual Studio Build Tools with the C++ desktop workload and Windows SDK.
-Follow [Blood's Windows guide](https://github.com/anomalyco/blood/blob/v0.0.26/docs/windows-bootstrap.md)
-to install 0.0.26.
+Follow [Blood's Windows guide](https://github.com/anomalyco/blood/blob/v0.0.27/docs/windows-bootstrap.md)
+to install 0.0.27.
 
 From PowerShell in the repository root:
 

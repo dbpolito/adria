@@ -110,7 +110,7 @@ priv fn tool_http(input:str,cancel:Option<std.tasks.CancelToken> = .None) -> str
     r.timeout = http.ClientTimeout { total_ms:20000,headers_ms:15000 }
     if !req.body.is_empty() { r = r.with_text_body(req.body) }
     for key in req.headers.keys() { r = r.with_header(key,req.headers.lookup(key) ?? "")? }
-    provide { http.DnsLookup,http.tls.Live,std.tasks.Tasks.Deterministic } {
+    provide { tls.Unaudited,http.DnsLookup,http.tls.Live,std.tasks.Tasks.Deterministic } {
         let opts=http.StreamConfig { allow_http:true,allow_private_ips:true,max_body_bytes:.Some(4194304) }
         let stream = if cancel is .Some(token) { http.HttpStream.open_with_cancel(r,opts,token)? }
             else { http.HttpStream.open(r,opts)? }

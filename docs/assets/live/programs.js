@@ -1,6 +1,24 @@
 const encoder=new TextEncoder()
 const decoder=new TextDecoder()
 const maxReply=512*1024
+const retired=new WeakMap()
+
+export function isRetired(e) {
+  return retired.has(e)
+}
+
+// Host exceptions can escape an export without setting Blood's trap record.
+// Remember the first failure even when callers retain the exports object.
+function call(e,method,...args) {
+  if(!e) throw Error('Database host unavailable.')
+  if(retired.has(e)) throw retired.get(e)
+  try {
+    return e[method](...args)
+  } catch(error) {
+    retired.set(e,error)
+    throw error
+  }
+}
 
 // Both the workspace and single-page playground use the native worker protocol.
 export function runRequest(e,request) {
@@ -10,19 +28,28 @@ export function runRequest(e,request) {
 function invoke(e,method,request) {
   const bytes=encoder.encode(JSON.stringify(request))
   if(bytes.length>576*1024) throw Error('Worker request exceeds 576 KiB.')
-  const input=e.blood_alloc(bytes.length,16)
-  const output=e.blood_alloc(maxReply,16)
+  const input=call(e,'blood_alloc',bytes.length,16)
+  const output=call(e,'blood_alloc',maxReply,16)
+  function release() {
+    if(input) call(e,'blood_free',input,bytes.length)
+    if(output) call(e,'blood_free',output,maxReply)
+  }
+  let reply
   try {
     if(!input || !output) throw Error('Could not allocate page buffers.')
     new Uint8Array(e.memory.buffer,input,bytes.length).set(bytes)
-    const size=e[method](input,bytes.length,output,maxReply)
-    const reply=decoder.decode(new Uint8Array(e.memory.buffer,output,size))
+    const size=call(e,method,input,bytes.length,output,maxReply)
+    reply=decoder.decode(new Uint8Array(e.memory.buffer,output,size))
     if(!size || reply.startsWith('!')) throw Error(reply.slice(1)||(method==='preview_query'?'Database query failed. Check columns, unique values and references.':'Page returned no output.'))
-    return reply
-  } finally {
-    if(input) e.blood_free(input,bytes.length)
-    if(output) e.blood_free(output,maxReply)
+  } catch(error) {
+    // A protocol error still owns live buffers. Preserve it if cleanup traps.
+    if(!isRetired(e)) {
+      try { release() } catch {}
+    }
+    throw error
   }
+  release()
+  return reply
 }
 
 // Single-page editors have no workspace host. Keep successful operations
