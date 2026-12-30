@@ -345,7 +345,12 @@ key name and split component. After correcting those assumptions both saved
 sequences passed 61/61 replay checks. Each had three narrow-screen wrap
 warnings across twelve views. This is one run per model.
 
-GitHub Actions builds Linux, macOS and Windows. To enable publishing on pushes
+GitHub Actions builds Linux, macOS and Windows. After the Linux and macOS
+jobs pass on `main`, **Native and web** publishes the [documentation](https://dbpolito.github.io/adria/)
+to GitHub Pages. To check the project path locally, run `npm run docs:refresh`
+then `npm run docs:pages`. Only `site-pages/` is uploaded to Pages.
+
+To enable separate Cloudflare publishing on pushes
 to `main`, configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID`
 and a scoped `CLOUDFLARE_API_TOKEN`, and set the repository variable
 `ADRIA_DEPLOY` to `true`. The publishing job uses the tested Linux artifacts

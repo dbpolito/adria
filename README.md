@@ -1,8 +1,20 @@
-# Adria
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/Adria-Logo.svg">
+    <img src="docs/assets/brand/Adria-Light.svg" width="112" alt="Adria">
+  </picture>
+</h1>
 
-Build small apps and dashboards in JavaScript and arrange them on a native desktop canvas. Each widget opens into a full app, with editable source files and local SQLite storage.
+<p align="center">
+  A native desktop canvas for JavaScript apps and dashboards.<br>
+  <a href="https://adria-demo.dbpolito.dev/"><strong>Try the demo</strong></a> ·
+  <a href="https://dbpolito.github.io/adria/">Documentation</a> ·
+  <a href="#run">Quick start</a> ·
+  <a href="examples/">Examples</a> ·
+  <a href="ROADMAP.md">Roadmap</a>
+</p>
 
-**[Try the live demo](https://adria-demo.dbpolito.dev/)** · [Documentation](https://adria.dbpolito.dev/) · [Examples](examples/) · [Roadmap](ROADMAP.md)
+Arrange widgets on the canvas and open any one to work in the full app. Edit the JavaScript yourself or ask an AI agent to change it. Adria keeps your records in SQLite on your computer.
 
 ![Adria workspace with nine widgets for customers, revenue, projects and team planning](examples/previews/canvas.png)
 

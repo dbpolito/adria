@@ -53,6 +53,12 @@ jobs:
           node web/embed.mjs
           make rebuild
           ADRIA_CHROMIUM="$(node -p "require('@playwright/test').chromium.executablePath()")" node --test scripts/service.test.mjs scripts/kool-host.test.mjs
+      - if: runner.os == 'Linux'
+        run: npm run docs:pages
+      - if: runner.os == 'Linux' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site-pages
       - if: failure() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
@@ -65,6 +71,20 @@ jobs:
           path: |
             site-web
             site-demo
+  pages:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    concurrency: github-pages
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ADRIA_DEPLOY == 'true'

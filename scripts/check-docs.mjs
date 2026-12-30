@@ -4,15 +4,19 @@ import {dirname,resolve} from 'node:path'
 import {entries} from './catalog.mjs'
 import {helpers} from './helpers.mjs'
 import {splitPage} from './page-source.mjs'
+import pagesConfig from '../docmd.pages.mjs'
 
-const search = JSON.parse(readFileSync('site-web/_docmd-search/search-index.json'))
+const pagesBuild=process.argv.includes('--pages')
+const online=pagesBuild?'site-pages':'site-web'
+const prefix=pagesBuild?new URL(pagesConfig.url).pathname:'/'
+const search = JSON.parse(readFileSync(`${online}/_docmd-search/search-index.json`))
 const documents = new Set(Object.values(search.documentIds))
 if(!documents.has('components/helpers/')) throw Error('Missing JavaScript helpers in search')
 for (const {key} of entries) {
   const path = `components/${key.toLowerCase()}/`
   if (!documents.has(path)) throw Error(`Missing search entry: ${path}`)
 }
-for (const site of ['site','site-web']) {
+for (const site of pagesBuild?[online]:['site',online]) {
   const live = `${site}/assets/live`
   const preview = readFileSync(`${live}/preview.html`,'utf8')
   if(site==='site'){
@@ -48,7 +52,9 @@ for (const site of ['site','site-web']) {
     const html = readFileSync(page,'utf8')
     for(const [,url,anchor] of html.matchAll(/(?:href|src)="([^"?#]+)(?:\?[^"#]*)?(?:#([^"]+))?"/g)) {
       if(url.includes(':') || url.startsWith('//')) continue
-      const path = site==='site-web' && url.startsWith('/') ? resolve(site,url.slice(1)) : resolve(dirname(page),url)
+      if(pagesBuild && url.startsWith('/') && !url.startsWith(prefix))
+        throw Error(`${page}: link outside the GitHub Pages project: ${url}`)
+      const path = site===online && url.startsWith('/') ? resolve(site,url.slice(prefix.length)) : resolve(dirname(page),url)
       if(!existsSync(path)) throw Error(`${page}: broken link ${url}`)
       if(anchor) {
         const target=url.endsWith('/')?resolve(path,'index.html'):path

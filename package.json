@@ -17,6 +17,7 @@
     "docs:build": "npm run docs:editor && node web/build.mjs --if-needed && rm -rf site-web/components site/components && DOCMD_PROJECT_OUT=site-web docmd build --strict && docmd build --offline --strict && node web/offline.mjs && node scripts/check-docs.mjs",
     "demos": "node scripts/docs.mjs --validate",
     "docs:refresh": "npm run demos && npm run docs:wasm && npm run docs:build",
+    "docs:pages": "rm -rf site-pages && DOCMD_PROJECT_OUT=site-pages docmd build --config docmd.pages.mjs --strict && node scripts/check-docs.mjs --pages",
     "test": "node --test scripts/*.test.mjs",
     "test:visual": "playwright test --config web/visual.config.mjs",
     "bench:fluent": "node scripts/benchmark-fluent.mjs",
