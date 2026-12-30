@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import {execFileSync,spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdtemp,rm} from 'node:fs/promises'
+import {get} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
+import {gunzipSync} from 'node:zlib'
 import {app} from './native.mjs'
 
 const {values:{build,desktop,api}}=parseArgs({options:{
@@ -50,7 +52,18 @@ async function checkServer(workspace,env){
       console.log('Checking embedded web client')
       assert.match(await (await request('/')).text(),/src="connected\.js"/)
       assert.ok((await (await request('/connected.js')).text()).includes('/api/v1/'))
-      assert.ok(WebAssembly.validate(await (await request('/surface.wasm')).arrayBuffer()))
+      // Node 24's fetch parser can assert on EOF while a large response is paused.
+      const wasm=await new Promise((resolve,reject)=>{
+        get(link.origin+'/surface.wasm',{signal:AbortSignal.timeout(10000)},res=>{
+          const chunks=[]
+          res.on('error',reject)
+          res.on('data',chunk=>chunks.push(chunk))
+          res.on('end',()=>resolve({status:res.statusCode,encoding:res.headers['content-encoding'],bytes:Buffer.concat(chunks)}))
+        }).on('error',reject)
+      })
+      assert.equal(wasm.status,200)
+      assert.equal(wasm.encoding,'gzip')
+      assert.ok(WebAssembly.validate(gunzipSync(wasm.bytes)))
     }
     console.log('Checking authentication, status and counter action')
     const code=link.hash.slice(1)

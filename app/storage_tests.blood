@@ -65,7 +65,8 @@ test "desktop backup panel compares and restores a separate workspace" {
             assert s.backups.diff.contains("Later")
             let _=on(mut s,.Backup("restore",""),ui.Cmds.new<Msg>())
             process_backup(mut s)
-            assert s.backups.restored.starts_with("$root-restored-")
+            let resolved=std.sys.Fs.resolve(root)?
+            assert s.backups.restored.starts_with("$resolved-restored-")
             let copy=State { board:Board { title:"",widgets:[] },persistence:Persistence { save_path:s.backups.restored.clone() } }
             read_workspace(mut copy)?
             assert copy.board.title=="Adria" && s.board.title=="Later"

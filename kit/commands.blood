@@ -35,8 +35,9 @@ pub fn command_palette<Msg:std.Clone>(mut v:ui.View<Msg>,t:Theme,key:str,wallpap
                 return
             }
             v.on_key(.Enter,ui.Mods {},items[active].action.clone())
-            v.key(.Down,ui.Mods {},select((active+1)%count))
-            v.key(.Up,ui.Mods {},select((active+count-1)%count))
+            // Own these keys on search: macOS fields otherwise use them for caret movement.
+            v.on_key(.Down,ui.Mods {},select((active+1)%count))
+            v.on_key(.Up,ui.Mods {},select((active+count-1)%count))
             v.scroll("results",ui.Box { h:.Fill }) { mut v =>
                 for i in 0..count {
                     command_item(mut v,t,items[i],width,i==active)
