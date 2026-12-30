@@ -1,6 +1,9 @@
 # Data sources
 
 
+For a host-managed app, see the [headless Engine API](https://github.com/dbpolito/adria/blob/main/engine/README.md)
+and [Kool embedding rehearsal](https://github.com/dbpolito/adria/blob/main/engineering/kool-embedding.md).
+
 ```sh
 ./adria --dump-demo > playground.json
 ./adria --dump-kit > kit.json

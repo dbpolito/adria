@@ -66,7 +66,7 @@ If generation cannot start, check that the selected ACP command is on PATH for t
 
 ## Checks
 
-On Windows, run `npm ci` and `npm run test:windows` from the repository root with Blood 0.0.27.
+On Windows, run `npm ci` and `npm run test:windows` from the repository root with Blood 0.0.28.
 
 On macOS and Linux, with Node 24.2+ and the [native prerequisites](index.md):
 
@@ -386,7 +386,13 @@ wide sizes. Check hover, pointer exit, keyboard focus, selection and open menus.
 Open both panels over text, resize, then dismiss them. Check the first frame
 on Metal and verify that the underlying controls still work after dismissal.
 
-## Blood 0.0.27 runtime choices
+## Blood 0.0.28 runtime choices
+
+Native scroll regions use Blood's discrete wheel easing. The browser adapter
+marks line and page deltas as notches when the surface captures scrolling.
+Pixel input stays direct. Page deltas scale to the nested scroll region.
+Inline previews keep synchronous scrolling so unconsumed events can reach
+the containing page. Blood respects reduced motion when applying notches.
 
 The native HTTP client explicitly selects `tls.Unaudited` to retain the
 self-contained TLS implementation. Blood warns that this backend is
@@ -425,7 +431,7 @@ The development server listens on all IPv4 interfaces (`0.0.0.0`). Use it on a t
 
 ### How previews work
 
-`node web/build.mjs` compiles the current Adria sources and `web/surface.txt` with Blood 0.0.27 and `ui.web`. It copies the locked browser host and WGSL shader and adds scene loading and state reporting. WebGPU renders shapes when available, with Canvas 2D fallback. `node scripts/build-worker.mjs --wasm` compiles the same PsychoScript interpreter, SDK and update validator as the desktop app using the workspace toolchain.
+`node web/build.mjs` compiles the current Adria sources and `web/surface.txt` with Blood 0.0.28 and `ui.web`. It copies the locked browser host and WGSL shader and adds scene loading and state reporting. WebGPU renders shapes when available, with Canvas 2D fallback. `node scripts/build-worker.mjs --wasm` compiles the same PsychoScript interpreter, SDK and update validator as the desktop app using the workspace toolchain.
 
 The editor runs one page in a dedicated browser worker with a fresh Wasm instance per evaluation, 2,000,000 interpreter steps, a 32 MiB interpreter heap and a five-second worker deadline. Scripts cannot access the DOM, network or filesystem. Each example gets its initial state from the catalog. The generator embeds these values in the JavaScript `defaults` export. Invalid edits leave the last working preview available. The link example includes a read-only destination. Browser previews accept text for native panels, substitute text glyphs for system symbols and do not contact OpenCode.
 

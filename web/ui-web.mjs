@@ -25,6 +25,13 @@ export function adaptBrowserModule(name, code, glass) {
     splice('          abi,', '          abi, snapshot,')
   }
   if (name === 'host') {
+    // Blood ui.engine.WHEEL_NOTCH / WHEEL_PAGE. Embedded previews use
+    // synchronous frame changes to decide whether to scroll the outer page.
+    splice('  function dispatchScroll(movePt, sx, sy) {', `  function dispatchScroll(movePt, sx, sy, mode = 0) {
+    const notch = captureScroll && (mode === 1 || mode === 2)
+    const wheelMods = (notch ? 0x00800000 : 0) | (mode === 2 ? 0x01000000 : 0)`)
+    splice('send(ev.scroll, 0, sx, sy, now)', 'send(ev.scroll, wheelMods, sx, sy, now)')
+    splice('dispatchScroll(readPoint(e), sx, sy)', 'dispatchScroll(readPoint(e), sx, sy, e.deltaMode)')
     splice('  const fixedHeight = surface.dataset.height', `  const glass = glassLayer(surface)
   const fixedHeight = surface.dataset.height`)
     splice('  function paint(frame) {', `  function paint(frame) {

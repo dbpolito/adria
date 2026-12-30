@@ -500,6 +500,37 @@ test('virtual component rows scroll under a fixed header and preserve row action
   w.step(4,EV.down,0,70*16,80*16)
   assert.equal(w.step(5,EV.up,0,70*16,80*16).snapshot.action,'onClick:Row1')
 })
+test('notched wheel input eases inside a Kit scroll region and respects reduced motion',async t=>{
+  const program=`export default function Rows({ui}){
+    return ui.scroll(Array.from({length:32},(_,i)=>ui.text("Line "+i))).height(160)
+  }`
+  const widget=run({...catalog.card.widgets[0],program})
+  for(const reduced of [false,true]){
+    const w=await openWindow(ui,480,480,reduced)
+    t.after(()=>w.close())
+    w.scene(JSON.stringify({title:'Rows',widgets:[widget]}),false)
+    const y=frame=>frame.runs.find(r=>r.text==='Line 3').y
+    const start=y(w.step(1))
+    w.step(2,EV.move,0,70*16,80*16)
+    const first=y(w.step(3,EV.scroll,0x00800000,0,-64*16))
+    // Blood anchors the easing curve on the first animation frame.
+    assert.equal(y(w.step(19)),first)
+    const middle=y(w.step(35))
+    const end=y(w.step(600))
+    assert.ok(Math.abs(start-end-64)<1)
+    if(reduced) assert.equal(first,end)
+    else assert.ok(first>middle && middle>end,JSON.stringify({first,middle,end}))
+    // A page is the height of the nested region, not the 480px window.
+    const offset=frame=>{
+      const [a,b]=frame.runs.filter(r=>r.text.startsWith('Line '))
+      return Number(a.text.slice(5))*(b.y-a.y)-a.y
+    }
+    const beforePage=offset(w.step(610))
+    w.step(620,EV.scroll,0x01800000,0,-480*16)
+    w.step(636)
+    assert.ok(Math.abs(offset(w.step(1200))-beforePage-160)<1)
+  }
+})
 test('horizontal panels keep their widths and allow clicks after scrolling',async t=>{
   const w=await openWindow(ui,480,420,true)
   t.after(()=>w.close())

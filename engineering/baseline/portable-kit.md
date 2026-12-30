@@ -70,7 +70,7 @@ has no host capabilities. `app/board.blood` moves the validated fields into
 `node scripts/check-kitmodel.mjs` builds these two packages in isolation
 and checks decoding and edits on native and WASM.
 
-`workspace.blood` pins Blood 0.0.27. Its shared namespace support lets a
+`workspace.blood` pins Blood 0.0.28. Its shared namespace support lets a
 portable package and the existing renderer package both contribute to
 `namespace kit`. Define each model type once in the portable package. Have
 the renderer depend on it, keeping `motion`, `ui`, FFI and relayout callbacks
@@ -83,7 +83,7 @@ and `state_json` with the model. `kitmodel/state.blood`'s `apply` and `edit` als
 operate on plain bindings. `scene/board.blood` additionally calls constructors
 such as `kit.text` and `kit.toast`, component lists, variant predicates, date
 parsing and callback checks. Those helpers must be reachable without drawing
-for a headless decoder. Blood 0.0.27 resolves dot calls on `Node` in its
+for a headless decoder. Blood 0.0.28 resolves dot calls on `Node` in its
 declaring package. `kitmodel/fluent.blood` therefore contains the constructors,
 modifiers and state inference. `kit/fluent.blood` owns `mount(...,theme)`
 and `Widget.view(...,ui.View)`.

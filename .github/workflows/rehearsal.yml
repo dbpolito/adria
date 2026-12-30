@@ -11,11 +11,11 @@ jobs:
         include:
           - os: ubuntu-24.04
             target: linux-x86_64
-            sha: cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a
+            sha: 6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b
             flags: ''
           - os: macos-15
             target: macos-arm64
-            sha: cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a
+            sha: 67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1
             flags: --desktop
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -37,7 +37,7 @@ jobs:
       - name: Install Blood
         run: |
           cd "$RUNNER_TEMP"
-          curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-${{ matrix.target }}.tar.gz -o blood.tar.gz
+          curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-${{ matrix.target }}.tar.gz -o blood.tar.gz
           echo '${{ matrix.sha }}  blood.tar.gz' | shasum -a 256 -c -
           mkdir compiler
           tar -xzf blood.tar.gz -C compiler

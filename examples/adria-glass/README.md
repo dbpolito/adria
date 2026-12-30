@@ -1,6 +1,6 @@
 # Adria Glass
 
-A standalone macOS experiment with stock Blood 0.0.27. Run these commands from this directory on an Apple silicon Mac with Metal and the Xcode command line tools.
+A standalone macOS experiment with stock Blood 0.0.28. Run these commands from this directory on an Apple silicon Mac with Metal and the Xcode command line tools.
 
     sh build.sh
     ../../.adria-build/adria-glass
