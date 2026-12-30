@@ -36,7 +36,12 @@ test('headless actions, navigation, validation and previews stay speculative',{t
   })
   const root=join(dir,'Test.workspace')
   const env={...process.env,HOME:dir,USERPROFILE:dir}
-  const pages=await Promise.all([...scenarios,transaction,permission].map(s=>writeFixture(dir,s)))
+  const renderGuard={...transaction,id:'guard',initial:{count:0},program:`export default function Guard({ui,db,state,share}){
+    if(state.count===1) db.table("entries").insert({name:"Render"})
+    if(state.count===2) share("counter",{state:{count:42}})
+    return ui.button("Run").key("run").onClick(()=>{state.count++})
+  }`}
+  const pages=await Promise.all([...scenarios,transaction,permission,renderGuard].map(s=>writeFixture(dir,s)))
   execFileSync(app,['--init-workspace',root,...pages],{env})
   const compile=()=>JSON.parse(execFileSync(app,['--compile-workspace',root],{env}))
   const before=compile()
@@ -78,6 +83,11 @@ test('headless actions, navigation, validation and previews stay speculative',{t
     assert.match(result.content[0].text,pattern)
   }
   await call('simulate_action',{id:permission.id,action:permission.action,fixtures:permission.fixtures},denied(/Offline fixtures cannot call tools/))
+  // The worker renders before and after dispatch, even on non-mount requests.
+  for(const count of [0,1,2]){
+    await call('simulate_action',{id:'guard',action:'onClick:run',state:{count}},
+      denied(count===2?/Share changes in an event handler/:/Write records in an event handler/))
+  }
   const {id,action,commit}=transaction
   await call('simulate_action',{id,action},denied(/Ledger rejected/))
   await call('simulate_action',{id,action:commit},result=>checkLedger(result.structuredContent.widget,1))

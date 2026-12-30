@@ -35,8 +35,11 @@ function renderPage(Page, context) {
   let scrolls = []
   let page = {}
   const writes = []
-  const share = (target,fields) => writes.push(update(fields,target))
   let handling=false,notification
+  const share = (target,fields) => {
+    if(!handling) throw Error("Share changes in an event handler")
+    return writes.push(update(fields,target))
+  }
   const notify=(message,body)=>{
     if(handling) notification=notificationText(message,body)
     else if(context.loaderNotice) context.loaderNotice(notificationText(message,body))

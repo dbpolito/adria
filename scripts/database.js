@@ -92,7 +92,7 @@ const db={
     function query(where={},order="",desc=false,limit=100,offset=0,search=null) {
       function run(op,fields={},column=order) {
         if(owner && !["count","get","sum"].includes(op)) throw Error("Related tables are read-only")
-        if(["insert","update","delete"].includes(op) && event==="mount") throw Error("Write records in an event handler")
+        if(["insert","update","delete"].includes(op) && !handling) throw Error("Write records in an event handler")
         if((op==="update"||op==="delete") && !Object.keys(where).length) throw Error("Missing where clause")
         for(const key of Object.keys(fields)) check(key)
         const statement={op,name,where,order:column,desc,limit,offset,fields,search}
