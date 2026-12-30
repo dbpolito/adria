@@ -996,6 +996,7 @@ pub fn main() -> u8 {
         let other: Option<State> = .None
         let scrolls = Map.new<str,f32>()
         let chat_bottom:Option<f32>=.None
+        let resume_prompt=false
         let page = ""
         let announced = ""
         let cursor=ui.PointerCursor.Default
@@ -1066,6 +1067,15 @@ pub fn main() -> u8 {
                 let notice = latest_notice(state)
                 if !notice.is_empty() && notice != announced { let _ = window.a11y_announce(notice,true) }
                 announced = move notice
+            }
+            // The prompt is absent during generation. Wait for the new
+            // controls to be registered before restoring keyboard input.
+            if resume_prompt {
+                resume_prompt=false
+                if state.palette && state.ai.picker.is_empty() && !state.busy {
+                    let id=ui.key("root").child("shade").child("palette").child("prompt")
+                    scene.input_with(mut state,.Focus { id },draw,on)
+                }
             }
             let corner = resize_target(state,scene)
             if state.resize_hover != corner {
@@ -1183,6 +1193,7 @@ pub fn main() -> u8 {
                 let old=std.mem.replace(mut pending,.None)
                 if move old is .Some(child) { std.sys.IoChild.abort(move child) }
                 changed=poll_agent(mut state,mut agent,mut generation,mut feed)
+                resume_prompt=!state.busy && state.palette
             } else if background.is_some() {
                 changed=poll_background(mut state,mut background,mut pending,now)
             } else if state.busy {
