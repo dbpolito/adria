@@ -17,7 +17,7 @@ Keep each extraction separate from feature work.
 
 ### 1. Capture current behavior
 
-- [x] [Trace one page](engineering/baseline/page-lifecycle.md) from PsychoScript through `app/board.blood`, `kit/model.blood`
+- [x] [Trace one page](engineering/baseline/page-lifecycle.md) from PsychoScript through `scene/board.blood`, `kit/model.blood`
       and Kit rendering, then trace an input edit and a callback back to state.
       Record where desktop, connected and standalone WASM execution differ.
 - [x] Use existing tests and [synthetic fixtures](scripts/behavior-fixtures.mjs) to capture the component tree,
@@ -98,10 +98,10 @@ Keep each extraction separate from feature work.
 - [x] [Identify which fields](engineering/baseline/portable-kit.md) in `Node`, `Widget`, `Binding`, `Action` and their
       dependent types describe application data, and which hold drawing or
       interaction state.
-- [ ] Extract the portable types into a Blood package that builds without
+- [x] Extract the portable types into a [Blood package](kitmodel) that builds without
       Blood UI. Keep existing `kit.*` constructors and public types usable
       by callers, including the [standalone counter](examples/counter/main.blood).
-- [ ] Separate scene decoding and validation from renderer initialization.
+- [x] Separate [scene decoding and validation](scene/board.blood) from renderer initialization.
       Test existing snapshots, defaults, opaque IDs and custom fields against
       the baseline. Preserve the saved scene format.
 - [x] Add a [build check](scripts/check-kitmodel.mjs) that exercises the portable model on native and WASM
@@ -119,7 +119,7 @@ Keep each extraction separate from feature work.
 
 #### Connect the existing clients
 
-- [ ] Use the shared model and behavior in desktop and WASM Kit rendering.
+- [x] Use the shared model and behavior in desktop and WASM Kit rendering.
       Keep drawing, control styling and platform fallbacks in Kit.
 - [ ] Verify that connected clients still send only changed bindings and
       preserve revision checks, cancellation and recovery after a lost response.

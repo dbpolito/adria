@@ -10,7 +10,7 @@ When adding, changing or removing a public API, update every affected surface
 in the same change. A working `ui.*` function is incomplete if an agent cannot
 find it, inspect its arguments and run its example.
 
-- **Native components:** keep `kitmodel/primitives.blood`, `app/board.blood`, Kit
+- **Native components:** keep `kitmodel/primitives.blood`, `scene/board.blood`, Kit
   rendering and events, `scripts/catalog.mjs` and the gallery example aligned.
 - **JavaScript helpers:** implement in `scripts/recipes.js` or `scripts/sdk.js`.
   Register the signature, behavior, bindings and runnable example in

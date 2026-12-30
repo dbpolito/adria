@@ -154,7 +154,7 @@ selection separately requires a named page, no fixtures or result field and
   Intervals are 10–86,400 seconds or five-field UTC cron. Loading normally
   requests another mount after 150 ms. Optional `ADRIA_QUERY_CACHE=1`
   enables scoped disk caching for eligible connections.
-- `app/board.blood` and the ordinary worker cap page source at 128 KiB,
+- `scene/board.blood` and the ordinary worker cap page source at 128 KiB,
   canvas/update at 512 KiB and worker input at 576 KiB. Page VM limits
   include 350 ms (700 ms for rerender), 32 MiB heap, 100,000 array entries
   and depth 64. The tools controller has separate limits. Native exchange

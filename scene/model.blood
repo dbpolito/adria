@@ -1,0 +1,27 @@
+namespace adria
+
+pub struct Scene { title:str,widgets:Vec<SceneWidget> }
+
+pub struct SceneWidget {
+    id: str
+    title: str
+    group: str = ""
+    x: f32
+    y: f32
+    depth: f32
+    color: str
+    wide: bool
+    dimensions: Vec<f32> = []
+    state: Vec<kit.Binding>
+    // Pages retain their defaults even when a native control mutates state in place.
+    initial_state: str = ""
+    schema: str = ""
+    program: str = ""
+    drop: str = ""
+    compact: kit.Node
+    preview: kit.Node
+    detail: kit.Node
+    // Preserve concise author syntax for inspection and edits. The renderer
+    // only sees compiled nodes; it never parses JSON on an animation frame.
+    sources: Vec<str>
+}

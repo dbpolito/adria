@@ -1,0 +1,108 @@
+namespace adria
+
+priv fn read_lists(mut n:kit.Node,c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,mut count:u64,location:str) fails { kit.InvalidBoard,std.json.Bad } {
+    n.item_height=c.field("itemHeight")?.as_f64()?.to_f32()
+    if !(n.item_height>=24.0 && n.item_height<=1000.0) { fail kit.InvalidBoard { message:"Use an item height from 24 to 1000." } }
+    if c.get_field("onMove")? is .Some(action) {
+        let a=read_action(action,state)?
+        if a.kind!="script" || !a.name.starts_with("onMove:") { fail kit.InvalidBoard {} }
+        if c.get_field("confirmMove")? is .Some(prompt) {
+            a.confirm=prompt.as_str()?
+            if a.confirm.trim().is_empty() { fail kit.InvalidBoard { message:"Provide a move confirmation message." } }
+            validate_text(a.confirm,state)?
+        }
+        n.change=.Some(move a)
+    }
+    if c.get_field("onItemClick")? is .Some(click) {
+        n.action=read_action(click,state)?
+        if n.action.kind!="script" || !n.action.name.starts_with("onItemClick:") { fail kit.InvalidBoard {} }
+    }
+    let lists=c.field("lists")?
+    while lists.next_elem()? is .Some(list) {
+        let path="$location.lists[${n.lanes.len()}]"
+        keys(list,["id","header","group","items","sortable","template","handle"])?
+        n.handles.push(list.bool_or("handle",false)?)
+        let id=list.field("id")?.as_str()?
+        if id.trim().is_empty() || n.lane_ids.contains(id) { fail kit.InvalidBoard {} }
+        n.lane_ids.push(move id)
+        n.drag_groups.push(list.str_or("group","")?)
+        n.sortable.push(list.bool_or("sortable",false)?)
+        if list.get_field("header")? is .Some(header) {
+            n.headers.push(read_node(header,state,depth+1,false,mut count,"$path.header")?)
+        } else { n.headers.push(kit.Node { kind:"" }) }
+        let rows=list.field("items")?
+        let lane:Vec<u64>=[]
+        if list.get_field("template")? is .Some(template) {
+            n.templates.push(.Some(n.kids.len()))
+            n.kids.push(read_node(template,state,depth+1,false,mut count,"$path.template")?)
+            while rows.next_elem()? is .Some(row) {
+                let values=row.decode<Vec<str>>()?
+                for value in values {
+                    if value.contains("{") || value.contains("}") { fail kit.InvalidBoard {} }
+                }
+                lane.push(n.rows.len())
+                n.rows.push(move values)
+            }
+        } else {
+            n.templates.push(.None)
+            while rows.next_elem()? is .Some(row) {
+                let item=read_node(row,state,depth+1,false,mut count,"$path.items[${lane.len()}]")?
+                lane.push(n.kids.len())
+                n.kids.push(move item)
+            }
+        }
+        n.lane_rows=std.num.max(n.lane_rows,lane.len())
+        n.lanes.push(move lane)
+    }
+    n.columns=n.lanes.len()
+    if n.columns==0 { fail kit.InvalidBoard {} }
+}
+
+priv fn read_kanban(mut n: kit.Node,state: Vec<kit.Binding>) fails { kit.InvalidBoard,std.json.Bad } {
+    let .Some(c) = kit.state_index(state,n.bind) else { fail kit.InvalidBoard { message:"Kanban: missing columns binding." } }
+    let .Some(t) = kit.state_index(state,n.text) else { fail kit.InvalidBoard { message:"Kanban: missing tasks binding." } }
+    if c == t { fail kit.InvalidBoard { message:"Kanban: columns and tasks need separate state arrays." } }
+    let cols = std.bytes.of_str(state[c].json)
+    let bytes = std.bytes.of_str(state[t].json)
+    read_card_rows(mut n,std.json.Cursor.new(cols.view_of()),std.json.Cursor.new(bytes.view_of()))?
+}
+
+priv fn read_card_rows(mut n:kit.Node,cols:std.json.Cursor,records:std.json.Cursor) fails { kit.InvalidBoard,std.json.Bad } {
+    let columns=cols
+    let index:Map<str,u64> = Map.new()
+    while columns.next_elem()? is .Some(item) {
+        let id = item.field("id")?.as_str()?
+        let name = item.field("name")?.as_str()?
+        let row=n.lanes.len()+1
+        // External record IDs are opaque data. Only the state binding names
+        // need to be Adria identifiers; preserve IDs exactly for moves.
+        if id.trim().is_empty() { fail kit.InvalidBoard { message:"Kanban: column $row needs a nonblank string ID." } }
+        if index.lookup(id).is_some() { fail kit.InvalidBoard { message:"Kanban: column $row has a duplicate ID." } }
+        index.insert(id.clone(),n.lanes.len())
+        if name.trim().is_empty() || name.len()>80 { fail kit.InvalidBoard { message:"Kanban: column $row needs a nonblank name up to 80 bytes." } }
+        n.lane_ids.push(move id)
+        n.lane_names.push(move name)
+        n.lanes.push([])
+    }
+    n.columns = n.lanes.len()
+    if n.columns == 0 { fail kit.InvalidBoard { message:"Kanban: provide at least one column." } }
+    let tasks=records
+    let ids:Map<str,bool> = Map.new()
+    while tasks.next_elem()? is .Some(task) {
+        let id = task.field("id")?.as_str()?
+        let name = task.field("name")?.as_str()?
+        let description = task.str_or("description","")?
+        let column = task.field("column")?.as_str()?
+        let row=ids.len()+1
+        if id.trim().is_empty() { fail kit.InvalidBoard { message:"Kanban: task $row needs a nonblank string ID." } }
+        if ids.lookup(id).is_some() { fail kit.InvalidBoard { message:"Kanban: task $row has a duplicate ID." } }
+        if name.trim().is_empty() || name.len()>160 { fail kit.InvalidBoard { message:"Kanban: task $row needs a nonblank name up to 160 bytes." } }
+        if description.len()>480 { fail kit.InvalidBoard { message:"Kanban: task $row description exceeds 480 bytes." } }
+        let j=index.lookup(column) ?? fail kit.InvalidBoard { message:"Kanban: task $row refers to an unknown column." }
+        n.lanes[j].push(ids.len())
+        n.lane_rows=std.num.max(n.lane_rows,n.lanes[j].len())
+        ids.insert(move id,true)
+        n.options.push(move name)
+        n.descriptions.push(move description)
+    }
+}

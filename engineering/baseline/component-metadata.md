@@ -51,7 +51,7 @@ the runtime default. The example has no user callback.
   disables automatic refresh. An explicit `.key("level").onChange(fn)`
   registers `onChange:level` instead. The handler reads `state.value`;
   the slider supplies no separate value or index payload.
-- **Parser.** `app/board.blood` reads integer `min`, `max`, `step` with
+- **Parser.** `scene/board.blood` reads integer `min`, `max`, `step` with
   defaults `0`, `100`, `1`. It requires `0 ≤ min < max ≤ 100` and
   `1 ≤ step ≤ 100`. The slider field goes into `n.text`; it must resolve to
   a numeric binding with ceiling at most 100. The parser installs a `set`
@@ -88,7 +88,7 @@ button, slider and Kanban callbacks in isolation.
 | Repeated fact | First change |
 | --- | --- |
 | Integer field in catalog prose, guide signature heuristic and parser checks | Give the slider entry a structured argument (`field`, integer, maximum binding ceiling 100). Derive the signature and schema from it. Keep example state independent. |
-| Range defaults in `kit/model.blood` and `app/board.blood`; limits also in `kitmodel/fluent.blood`’s `Node.range` | Define shared range descriptors in the catalog with defaults, bounds and `min < max`. Generate reference help and boundary fixtures. Have the parser use Kit node defaults for omitted values. Preserve fluent clamping and parser rejection as separate behaviors. |
+| Range defaults in `kitmodel/node.blood` and `scene/board.blood`; limits also in `kitmodel/fluent.blood`’s `Node.range` | Define shared range descriptors in the catalog with defaults, bounds and `min < max`. Generate reference help and boundary fixtures. Have the parser use Kit node defaults for omitted values. Preserve fluent clamping and parser rejection as separate behaviors. |
 | Change support in the modifier table and Kit reactive list; release timing in catalog prose, modifier help, state guide and renderer | Record `onChange` with automatic refresh, release timing, binding updated first and no event arguments. Derive the slider method group and help from this record. Check Kit membership and event behavior against it. |
 
 Keep drawing, input handling and validation in Blood.

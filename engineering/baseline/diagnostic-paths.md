@@ -15,7 +15,7 @@ determines who sees it (see [execution hosts](execution-hosts.md)).
 2. `scripts/sdk.js:renderPage` returns the tree. `poll_script` drives
    `exchange_script` → `finish_script` → `action_result` → `script_result`.
    `app/updates.blood:updated` checks the proposed change. In
-   `app/board.blood:read_component`, `kit.binding` misses and raises
+   `scene/board.blood:read_component`, `kit.binding` misses and raises
    `kit.InvalidBoard` with `ui.input needs a string binding. Initialize the named field in defaults.`
    A numeric field instead yields the same first sentence followed by
    `Check the live state and defaults.`

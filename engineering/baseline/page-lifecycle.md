@@ -25,7 +25,7 @@ not echo it in the patch.
    constructs the page, registers closures and serializes the button handler
    as `{"script":"onClick:save"}`. Closures stay inside the evaluation.
 2. `script_result` calls `updated` in `app/updates.blood` to validate the
-   proposed board. `app/board.blood` decodes bindings and component data
+   proposed board. `scene/board.blood` decodes bindings and component data
    (`read_state`, `read_node`, `read_component`, `read_action`). The widget
    holds `Vec<kit.Binding>` and a detail `kit.Node` with three children.
    The input's `text` names `name`; the button carries a `kit.Action` with

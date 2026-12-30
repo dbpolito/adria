@@ -14,10 +14,11 @@ function blood(...args) {
 
 try {
   // No Adria workspace, package lock, renderer or downloaded packages.
-  cpSync(new URL('../kitmodel/', import.meta.url), join(cwd, 'kitmodel'), {recursive: true})
+  for (const member of ['kitmodel','scene'])
+    cpSync(new URL(`../${member}/`, import.meta.url), join(cwd, member), {recursive: true})
   cpSync(new URL('./fixtures/kitmodel/', import.meta.url), join(cwd, 'probe'), {recursive: true})
   writeFileSync(join(cwd, 'workspace.blood'),
-    `Workspace { toolchain:"${toolchain}", members:["kitmodel","probe"] }\n`)
+    `Workspace { toolchain:"${toolchain}", members:["kitmodel","scene","probe"] }\n`)
   blood('load', '--stage-only', '.')
 
   const exe = join(cwd, process.platform === 'win32' ? 'native.exe' : 'native')
@@ -27,7 +28,7 @@ try {
   assert.equal(native.signal, null, `Native probe terminated by ${native.signal}`)
 
   const wasm = join(cwd, 'probe.wasm')
-  blood('build', 'probe', '--emit', 'cdylib', '--target', 'wasm32-unknown-unknown', '-o', wasm)
+  blood('build', 'probe', '--emit', 'cdylib', '--target', 'wasm32-unknown-unknown', '--wasm-stack-size', '4194304', '-o', wasm)
   const {instance} = await WebAssembly.instantiate(readFileSync(wasm))
   instance.exports.__wasm_call_ctors?.()
   const status = instance.exports.check_model()

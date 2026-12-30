@@ -293,34 +293,9 @@ priv fn toolkit_node(w: Widget, n: Node, i: u64, key: str, width: f32, scale: f3
     true
 }
 
-pub fn month_days(year: u64, month: u64) -> u64 {
-    if month == 2 {
-        if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) { return 29 }
-        return 28
-    }
-    if month == 4 || month == 6 || month == 9 || month == 11 { return 30 }
-    31
-}
-
 priv fn month_name(month: u64) -> str {
     let names = ["January","February","March","April","May","June","July","August","September","October","November","December"]
     names[month - 1].clone()
-}
-
-pub fn iso_date(year: u64,month: u64,day: u64) -> str {
-    "$year-${two_digits(month.to_i64())}-${two_digits(day.to_i64())}"
-}
-
-pub fn parse_date(text: str) -> Option<(u64,u64,u64)> {
-    if text.len() != 10 { return .None }
-    let fields = parts(text,45)
-    if fields.len() != 3 { return .None }
-    let year = std.num.parse_u64(fields[0]) ?? 0
-    let month = std.num.parse_u64(fields[1]) ?? 0
-    let day = std.num.parse_u64(fields[2]) ?? 0
-    if year < 1900 || year > 2400 || month < 1 || month > 12 || day < 1 ||
-        day > month_days(year,month) || iso_date(year,month,day) != text { return .None }
-    .Some((year,month,day))
 }
 
 priv fn month_offset(n: Node) -> u64 {

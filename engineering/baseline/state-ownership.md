@@ -50,7 +50,7 @@ peers. `connected` is true on both sides (`service.serve_workspace`,
 
 ### What crosses the storage boundary
 
-[`board.widget_json`](../../app/board.blood#L840) has two projections.
+[`board.widget_json`](../../app/board.blood#L28) has two projections.
 `board_json(board)` includes programs, live bindings, distinct defaults and
 serialized roots; it drives comparisons and connected snapshots. Layout mode
 feeds `workspace.json`: IDs, titles, geometry, groups, schema, other widget

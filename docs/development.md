@@ -13,10 +13,20 @@ let w = kit.mount(kit.column([
 
 Retain `w` in application state. Draw with `w.view(width,mut v)` and handle `.Act(_,action)` with `kit.apply(mut w.state,action)`. See `kit/README.md` for more events and integration details. `blood test kit` exercises the constructors and renderer independently.
 
+## Portable packages
+
+`kitmodel` owns the fluent constructors, binding edits and action checks.
+`scene` depends on it to decode saved scenes, validate component trees and
+hydrate page defaults. Both packages build without Blood UI. Run
+`node scripts/check-kitmodel.mjs` with `wasm-ld` available to check both
+native and WASM targets. `app/board.blood` mounts validated scene data in
+`kit.Widget` and writes snapshots. Add drawing and platform gestures in
+`kit`, then translate events in `app/components.blood`.
+
 ## How a scene reaches the screen
 
 1. `main.blood` selects the CLI mode. `feed.blood` reads a local scene or watches a producer. `author.blood` serves MCP. Inspect the standalone component catalog with `./adria guide components`.
-2. `app/board.blood` validates the document and bindings. `kitmodel/primitives.blood` lists the component names shared by the SDK, MCP and the documentation. The original JSON for each supplied view is kept for serialization.
+2. `scene/board.blood` validates the document and bindings. `kitmodel/primitives.blood` lists the component names shared by the SDK, MCP and the documentation. The original JSON for each supplied view is kept for serialization.
 3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. `app/components.blood` maps Kit events into Adria messages. `kit/components.blood` dispatches to specialized renderers. `kit/design.blood` holds appearance tokens. `app/package.blood` selects the platform bridge for window geometry, native panels and gallery launching: `pinch.m`, `linux.c` or `windows.c`.
 4. Input updates local bindings or dispatches an action. `scripts.blood` exchanges JSON with a separate `adria --worker` process for script actions. The host validates returned updates before installing them. See [runtime boundaries](scripting.md).
 

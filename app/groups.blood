@@ -38,12 +38,6 @@ priv fn group_label(board:Board,i:u64) -> bool {
     true
 }
 
-priv fn valid_group(name:str) -> bool {
-    if name.len()>48 || name!=name.trim() { return false }
-    for i in 0..name.len() { if name.byte(i)<32 { return false } }
-    true
-}
-
 priv fn pick_member(mut s:State,i:u64) {
     let w=s.board.widgets[i]
     s.grouping.error=""

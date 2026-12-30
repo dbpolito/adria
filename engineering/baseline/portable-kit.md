@@ -62,6 +62,14 @@ on the renderer side.
 
 ## Package boundary
 
+`scene` depends only on `kitmodel`. `adria.decode_scene` validates a
+snapshot and returns a `Scene` containing `SceneWidget` values. This step
+has no host capabilities. `app/board.blood` moves the validated fields into
+`kit.Widget`, where theme, drag and scrolling state have renderer defaults.
+`widget_json` still writes the saved format from the original root sources.
+`node scripts/check-kitmodel.mjs` builds these two packages in isolation
+and checks decoding and edits on native and WASM.
+
 `workspace.blood` pins Blood 0.0.27. Its shared namespace support lets a
 portable package and the existing renderer package both contribute to
 `namespace kit`. Define each model type once in the portable package. Have
@@ -72,7 +80,7 @@ the need to declare dependencies.
 
 Keep `InvalidBoard.{message,path}`, binding lookup, interpolation, `bound`
 and `state_json` with the model. `kitmodel/state.blood`'s `apply` and `edit` also
-operate on plain bindings. `app/board.blood` additionally calls constructors
+operate on plain bindings. `scene/board.blood` additionally calls constructors
 such as `kit.text` and `kit.toast`, component lists, variant predicates, date
 parsing and callback checks. Those helpers must be reachable without drawing
 for a headless decoder. Blood 0.0.27 resolves dot calls on `Node` in its
@@ -84,7 +92,7 @@ Keep the public call pattern in `examples/counter/main.blood`: build with
 
 ## Serialization and regression checks
 
-- **Scene round trip.** `app/board.blood` reads actions and nodes from each
+- **Scene round trip.** `scene/board.blood` reads actions and nodes from each
   root. `widget_json` writes `position: [x,y,depth]` and `write_roots` emits
   nonempty `sources`, preserving concise JSON syntax. Missing `compact`
   compiles to a title fallback but stays absent on save. A fluent mount has

@@ -113,10 +113,6 @@ priv fn badge_width(n:Node,b:ButtonState,scale:f32,mut v:ui.View<Msg>) -> f32 {
     v.measure_text(b.label,ui.Font.sized(badge_size(n,scale),ui.FACE_SEMIBOLD)) + 20.0 * scale + icon_span(b,scale)
 }
 
-pub fn wrap_item(kind:str) -> bool {
-    one_of(kind,["text","badge","button","iconButton","dialog","drawer","dropdown","popover","toggle"])
-}
-
 priv fn compact_width(w:Widget,child:Node,scale:f32,mut v:ui.View<Msg>) -> f32 {
     if child.kind=="iconButton" { return if control_size(child.size) { control_height(child.size) } else { 38.0 } }
     if child.kind=="badge" {
@@ -165,15 +161,6 @@ pub fn grid_columns(n:Node,width:f32) -> u64 {
     if width>=900.0 && n.large_columns>0 { return n.large_columns }
     if width>=560.0 && n.medium_columns>0 { return n.medium_columns }
     n.columns
-}
-
-pub fn menu_toolbar(n:Node) -> bool {
-    if n.kids.len()<2 || !one_of(n.kids[0].kind,["text","badge","input"]) || n.kids[1].kind!="space" { return false }
-    for j in 2..n.kids.len() {
-        let child=n.kids[j]
-        if child.kind!="button" || child.text.trim().is_empty() { return false }
-    }
-    true
 }
 
 // Reserve the leading control and keep actions in source order. The menu

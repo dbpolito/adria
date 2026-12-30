@@ -367,8 +367,6 @@ pub fn split_left(n:Node,width:f32,value:i64) -> f32 {
     available*std.num.clamp(value,20,80).to_f32()*0.01
 }
 
-priv fn two_digits(n: i64) -> str { if n < 10 { "0$n" } else { "$n" } }
-
 pub fn time_value(value: str,field: u64,amount: i64) -> str {
     let tokens = parts(value,58)
     let vals: Vec<i64> = [0,0]

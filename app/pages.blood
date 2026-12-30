@@ -179,20 +179,6 @@ priv fn stage_state_edit(mut s: State,i: u64,text: str) fails { kit.InvalidBoard
     stage_mount(mut s,move draft,i,true)
 }
 
-priv fn page_name(code: str) -> str fails { kit.InvalidBoard } {
-    let prefix = "export default function "
-    check_program(code)?
-    if code.is_empty() { fail kit.InvalidBoard { message:"No page source received." } }
-    if !code.starts_with(prefix) { fail kit.InvalidBoard { message:"Start the page with export default function Name({ ui, state }) { … }" } }
-    let end = code.find("(") ?? 0
-    if end <= prefix.len() { fail kit.InvalidBoard { message:"Expected a function name and parameter list after export default function." } }
-    let name = code[prefix.len()..end].trim()
-    if !identifier(name) || name.contains("-") || (name.byte(0) >= 48 && name.byte(0) <= 57) {
-        fail kit.InvalidBoard { message:"Use 1–40 ASCII letters, digits or underscores for the function name. Start with a letter or underscore." }
-    }
-    move name
-}
-
 priv fn stage_page(mut s: State,source: str,index: Option<u64>,inputs: str = "{}",protect: bool = false) fails { kit.InvalidBoard,std.json.Bad } {
     let draft = page_draft(s.board,source,index,inputs)?
     let target = index ?? (draft.widgets.len() - 1)

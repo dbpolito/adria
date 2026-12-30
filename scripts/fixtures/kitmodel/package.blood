@@ -2,6 +2,6 @@ Package {
     name:"probe"
     entry:"probe.main"
     caps:[]
-    deps:[Dep { name:"kitmodel" }]
+    deps:[Dep { name:"kitmodel" },Dep { name:"scene" }]
     ffi:.Some { value:Ffi { symbols:["check_model"] } }
 }

@@ -20,7 +20,20 @@ priv fn check() -> u8 {
     if !kit.apply(mut state,root.kids[2].action) || kit.number(state,"count") != 42 { return 8 }
     if !kit.apply(mut state,root.kids[3].action) { return 9 }
     if kit.bound("{summary}",state) != "Ada: 42" { return 10 }
-    0
+    let scene=adria.decode_scene("""
+        {"title":"Canvas","widgets":[{"id":"demo","title":"Demo","position":[0,0,0],
+        "program":"export default function Demo({ui}) { return ui.text(1) }",
+        "initialState":{"name":"New","rows":[]},
+        "state":{"rows":[{"id":"a/b: 01","custom":{"ok":true}}]},
+        "preview":{"text":"Demo"},"detail":{"input":"name"}}]}
+        """) ?? return 11
+    let w=scene.widgets[0]
+    if w.detail.kind!="input" || w.compact.text!="Demo" || !w.sources[0].is_empty() { return 12 }
+    if kit.bound("{name}",w.state)!="New" { return 13 }
+    let i=kit.state_index(w.state,"rows") ?? return 14
+    if w.state[i].json!=r#"[{"id":"a/b: 01","custom":{"ok":true}}]"# { return 15 }
+    let _=adria.decode_scene(r#"{"title":"Invalid","widgets":[]}"#) ?? return 0
+    16
 }
 
 pub fn main() -> u8 { check() }

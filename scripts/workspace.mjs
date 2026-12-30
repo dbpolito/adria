@@ -2,7 +2,7 @@ import {copyFileSync, cpSync, globSync, mkdirSync, unlinkSync, readFileSync, wri
 import {join} from 'node:path'
 
 const root = join(import.meta.dirname, '..')
-const members=['app','kit','kitmodel']
+const members=['app','kit','kitmodel','scene']
 const patterns=members.map(member=>`${member}/*.blood`)
 export const sources = ['workspace.blood', ...globSync(patterns, {cwd: root})
   .filter(name => !name.endsWith('_tests.blood')).map(name=>name.replaceAll('\\','/'))]

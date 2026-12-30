@@ -3,5 +3,5 @@ Workspace {
     grants: [
         Grant { via:["http","tls.io"],source:.Blood,caps:[.Fs,.Net] }
     ]
-    members: ["app", "kit", "kitmodel", "glass", "examples/counter", ".adria-build/runtime/worker", ".adria-build/runtime/psychoscript", ".adria-build/runtime/pkg/*"]
+    members: ["app", "kit", "kitmodel", "scene", "glass", "examples/counter", ".adria-build/runtime/worker", ".adria-build/runtime/psychoscript", ".adria-build/runtime/pkg/*"]
 }

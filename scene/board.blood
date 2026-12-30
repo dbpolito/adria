@@ -1,0 +1,875 @@
+namespace adria
+
+pub const MAX_WIDGETS: u64 = 32
+pub const MAX_JSON: u64 = 524288
+pub const MAX_PROGRAM: u64 = 131072
+pub const MAX_NODES: u64 = 512
+pub const MAX_FIELDS: u64 = 128
+priv const MAX_CHOICES: u64 = 512
+
+priv fn count_node(depth:u64,mut count:u64) fails { kit.InvalidBoard } {
+    if depth > 9 { fail kit.InvalidBoard { message:"Component depth exceeds 9. Flatten the layout." } }
+    count += 1
+    if count > MAX_NODES { fail kit.InvalidBoard { message:"Page exceeds $MAX_NODES nodes across compact, preview and detail." } }
+}
+
+pub fn check_program(code:str) fails { kit.InvalidBoard } {
+    if code.len() > MAX_PROGRAM {
+        fail kit.InvalidBoard { message:"Page source is ${code.len()} bytes. Maximum: $MAX_PROGRAM UTF-8 bytes." }
+    }
+}
+
+pub fn check_canvas(text:str) fails { kit.InvalidBoard } {
+    if text.len() > MAX_JSON {
+        fail kit.InvalidBoard { message:"Canvas or update is ${text.len()} bytes. Maximum: $MAX_JSON bytes." }
+    }
+}
+
+pub fn identifier(name: str,limit:u64=40) -> bool {
+    if name.is_empty() || name.len() > limit { return false }
+    for j in 0..name.len() {
+        let b = name.byte(j)
+        if !((b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 95 || b == 45) { return false }
+    }
+    true
+}
+
+priv fn validate_text(text: str, state: Vec<kit.Binding>) fails { kit.InvalidBoard } {
+    if text.len() > 480 { fail kit.InvalidBoard { message:"Component text exceeds 480 bytes." } }
+    let _ = kit.interpolate(text, state)?
+}
+
+pub fn read_state(c: std.json.Cursor, mut state: Vec<kit.Binding>, selects: Vec<str>) fails { kit.InvalidBoard, std.json.Bad } {
+    let fields = c
+    let seen: Vec<str> = []
+    while fields.next_field()? is .Some(f) {
+        let name = f.key_str()?
+        let entry = kit.Binding { name: name.clone() }
+        if kit.one_of(name,selects) { entry.ceiling = MAX_CHOICES.to_i64() - 1 }
+        if f.value.raw()?[0] == 34 {
+            let text = f.value.as_str()?
+            if text.len() <= 1024 { entry.text = .Some(move text) }
+            else { entry.json = raw(f.value)? }
+        } else {
+            let scalar = f.value.as_i64() ?? -1
+            if scalar >= 0 && scalar <= entry.ceiling { entry.value = scalar }
+            else { entry.json = raw(f.value)? }
+        }
+        if !identifier(name) || kit.one_of(name, seen) { fail kit.InvalidBoard {} }
+        seen.push(name.clone())
+        if kit.state_index(state, name) is .Some(i) { state[i] = move entry }
+        else { state.push(move entry) }
+        if state.len() > MAX_FIELDS { fail kit.InvalidBoard { message:"Page state exceeds $MAX_FIELDS top-level fields." } }
+    }
+}
+
+pub fn keys(c: std.json.Cursor, allowed: Vec<str>) fails { kit.InvalidBoard, std.json.Bad } {
+    let fields = c
+    let seen: Vec<str> = []
+    while fields.next_field()? is .Some(f) {
+        let key = f.key_str()?
+        if !kit.one_of(key, allowed) || kit.one_of(key, seen) { fail kit.InvalidBoard {} }
+        seen.push(move key)
+    }
+}
+
+priv fn read_action(c: std.json.Cursor, state: Vec<kit.Binding>) -> kit.Action fails { kit.InvalidBoard, std.json.Bad } {
+    if c.get_field("toast")? is .Some(message) {
+        keys(c,["toast","undo","progress"])?
+        let toast = kit.toast(message.as_str()?)
+        if toast.name.trim().is_empty() { fail kit.InvalidBoard {} }
+        validate_text(toast.name,state)?
+        if c.get_field("undo")? is .Some(undo) {
+            keys(undo,["set","to","clear","increment","by","toggle"])?
+            toast.undo.push(read_action(undo,state)?)
+        }
+        toast.progress = c.str_or("progress","")?
+        if !toast.progress.is_empty() && !kit.numeric(state,toast.progress) { fail kit.InvalidBoard {} }
+        return move toast
+    }
+    keys(c, ["increment","by","set","to","toggle","ask","open","notify","toast","clear","script"])?
+    let action = kit.Action {}
+    let fields = c
+    while fields.next_field()? is .Some(f) {
+        let kind = f.key_str()?
+        if kind == "by" || kind == "to" { continue }
+        if !action.kind.is_empty() { fail kit.InvalidBoard {} }
+        action.kind = move kind
+        action.name = f.value.as_str()?
+    }
+    if action.kind.is_empty() || action.name.trim().is_empty() { fail kit.InvalidBoard {} }
+    if action.kind == "script" {
+        if action.name.len() > 8192 { fail kit.InvalidBoard {} }
+    } else if action.kind == "ask" || action.kind == "notify" { validate_text(action.name, state)? }
+    else if action.kind == "open" {
+        if !identifier(action.name) { fail kit.InvalidBoard {} }
+    } else if action.kind == "clear" || action.kind == "set" {
+        if kit.binding(state, action.name).is_none() { fail kit.InvalidBoard {} }
+    } else if !kit.numeric(state, action.name) { fail kit.InvalidBoard {} }
+    if action.kind == "increment" {
+        keys(c, ["increment","by"])?
+        action.amount = c.i64_or("by", 1)?
+    } else if action.kind == "set" {
+        keys(c, ["set","to"])?
+        if kit.numeric(state, action.name) {
+            action.amount = c.field("to")?.as_i64()?
+            if action.amount < 0 { fail kit.InvalidBoard {} }
+        } else {
+            let value = c.field("to")?.as_str()?
+            validate_text(value, state)?
+            action.text = .Some(move value)
+        }
+    } else { keys(c, [action.kind.clone()])? }
+    let ceiling = if action.kind == "set" { state[kit.binding(state,action.name) ?? 0].ceiling } else { 100 }
+    if action.amount < -100 || action.amount > ceiling { fail kit.InvalidBoard {} }
+    move action
+}
+
+pub fn valid_color(color: str) -> bool {
+    if color.len() == 7 && color.starts_with("#") {
+        for j in 1..7u64 { if !std.text.is_ascii_hexdigit(color.byte(j)) { return false } }
+        return true
+    }
+    kit.one_of(color, ["ink","muted","mint","lilac","amber","blue","rose","accent","success","info","warning","danger","red","green"])
+}
+
+priv fn container_kind(kind:str) -> bool {
+    kit.one_of(kind, ["row","column","grid","stack","scroll","canvas","card","section","accordion","tabs",
+        "dialog","drawer","popover","contextMenu","hoverCard","split","sidebar","appShell","sticky","dropdown","buttonGroup"])
+}
+
+priv fn grouped_options(options:std.json.Cursor) -> bool fails { std.json.Bad } {
+    let array = options
+    let .Some(first) = array.next_elem()? else { return false }
+    first.raw()?[0] == 123
+}
+
+// Discover index bindings before validating references in any of the three views.
+// Other integers above 100 remain opaque JSON, as before.
+priv fn select_bindings(c:std.json.Cursor,mut selects:Vec<str>,depth:u64,mut count:u64) fails { kit.InvalidBoard,std.json.Bad } {
+    count_node(depth,mut count)?
+    let fields = c
+    while fields.next_field()? is .Some(field) {
+        let kind = field.key_str()?
+        if kind == "onHover" && field.value.raw()?[0] == 123 && field.value.get_field("popover")?.is_some() {
+            select_bindings(field.value,mut selects,depth+1,mut count)?
+        } else if field.value.raw()?[0] == 91 && container_kind(kind) {
+            let kids = field.value
+            while kids.next_elem()? is .Some(child) { select_bindings(child,mut selects,depth+1,mut count)? }
+        } else if kind == "page" && c.get_field("totalRows")?.is_some() {
+            selects.push(field.value.as_str()?)
+        } else if kind == "select" && c.get_field("options")? is .Some(options) && grouped_options(options)? {
+            selects.push(field.value.as_str()?)
+        }
+    }
+}
+
+pub fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shapes: bool, mut count: u64, location:str) -> kit.Node fails { kit.InvalidBoard, std.json.Bad } {
+    count_node(depth,mut count)?
+    let kind = ""
+    let fields = c
+    let seen: Vec<str> = []
+    while fields.next_field()? is .Some(f) {
+        let name = f.key_str()?
+        if kit.one_of(name, seen) { fail kit.InvalidBoard {} }
+        seen.push(name.clone())
+        if kit.one_of(name, ["key","pad","radius","height","breakpoint","minWidth","style","tone","color","gap","align","size","weight","label","columns","onClick","onChange","onSubmit","disabled","loading",
+            "bind","options","filter","sort","page","limit","totalRows","show","equals","hint","description","error","prefix","suffix","min","max","step","confirm","year","month","required",
+            "icon","trailingIcon","readOnly","clearable","copyable","panelWidth","descriptions","confirmDiscard","disabledDates","sundayFirst","shortcut","icons","badges","presence",
+            "selection","visible","widths","editable","expanded","rowActions","columnDefs","title","primary","secondary","actionsAlign","dismissible","variant","searchable","onHover","onCardClick","trail",
+            "width","maxWidth","horizontal","lists","itemHeight","onMove","onCardMove","confirmMove",
+            "onColumnMove","onItemClick","fillHeight","tracks","wrap","selected","overflow","sidebarWidth","mobile"]) { continue }
+        if !kind.is_empty() { fail kit.InvalidBoard {} }
+        kind = move name
+    }
+    if kind.is_empty() { fail kit.InvalidBoard {} }
+    read_component(c,state,depth,shapes,mut count,kind,seen,location) catch {
+        kit.InvalidBoard { message,path } => {
+            if !path.is_empty() { fail kit.InvalidBoard { message:move message,path:move path } }
+            if !message.is_empty() { fail kit.InvalidBoard { message:move message,path:location.clone() } }
+            let component=if kit.one_of(kind,kit.component_keys()) { kind.clone() } else { "unknown" }
+            fail kit.InvalidBoard { path:location.clone(),message:"Invalid component properties or state bindings: $component at depth $depth. Check describe_component for ui.$component and initialize bindings in defaults." }
+        }
+        std.json.Bad { .. } => {
+            let component=if kit.one_of(kind,kit.component_keys()) { kind.clone() } else { "unknown" }
+            fail kit.InvalidBoard { path:location.clone(),message:"Missing or mistyped component data at depth $depth. Check the ui.$component signature and modifier types." }
+        }
+    }
+}
+
+pub fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes:bool,mut count:u64,kind:str,seen:Vec<str>,location:str) -> kit.Node fails { kit.InvalidBoard,std.json.Bad } {
+    if c.opt_str("key")? is .Some(key) {
+        if key.trim().is_empty() || key.len()>512 {
+            fail kit.InvalidBoard { message:"Component key must use 1–512 UTF-8 bytes and contain non-whitespace text." }
+        }
+        for j in 0..key.len() {
+            if key.byte(j)<32 || key.byte(j)==127 { fail kit.InvalidBoard { message:"Component key must use text without ASCII control characters." } }
+        }
+    }
+    let payload=c.field(kind)?
+    if seen.contains("tracks") && kind!="row" { fail kit.InvalidBoard { message:"Use .tracks() on a row." } }
+    let responsive=kind=="grid" && seen.contains("columns") && c.field("columns")?.raw()?[0]==123
+    let n = kit.Node {
+        kind: kind.clone(),key:c.str_or("key","")?, color: c.str_or("color", "ink")?, label: c.str_or("label", "")?,
+        size: c.str_or("size", "")?, align: c.str_or("align", "start")?, weight: c.str_or("weight", "")?,
+        gap: c.f64_or("gap", 12.0)?.to_f32(), columns: if responsive { 1 } else { c.u64_or("columns", 2)? }
+        bind: c.str_or("bind","")?, filter: c.str_or("filter","")?, sort: c.str_or("sort","")?,
+        page: c.str_or("page","")?, limit: c.u64_or("limit",8)?, hint: c.str_or("hint","")?,
+        show: c.str_or("show","")?, equals: c.i64_or("equals",1)?,
+        min: c.i64_or("min",kit.RANGE_MIN)?, max: c.i64_or("max",kit.RANGE_MAX)?, step: c.i64_or("step",kit.RANGE_STEP)?
+        year: c.u64_or("year",2026)?, month: c.u64_or("month",1)?
+        pad:c.f64_or("pad",16.0)?.to_f32(),radius:c.f64_or("radius",10.0)?.to_f32(),
+        height:c.f64_or("height",200.0)?.to_f32(),breakpoint:c.f64_or("breakpoint",540.0)?.to_f32()
+        explicit_breakpoint:seen.contains("breakpoint")
+        disabled:c.str_or("disabled","")?,loading:c.str_or("loading","")?
+    }
+    if responsive {
+        let cols=c.field("columns")?
+        keys(cols,["sm","md","lg"])?
+        n.columns=cols.u64_or("sm",0)?
+        n.medium_columns=cols.u64_or("md",n.columns)?
+        n.large_columns=cols.u64_or("lg",n.medium_columns)?
+        if n.medium_columns<1 || n.medium_columns>6 || n.large_columns<1 || n.large_columns>6 {
+            fail kit.InvalidBoard { message:"Use .columns({sm:1,md:2,lg:3}) with counts from 1 to 6." }
+        }
+    }
+    if seen.contains("sidebarWidth") || seen.contains("mobile") {
+        if kind!="split" { fail kit.InvalidBoard {} }
+        if seen.contains("sidebarWidth") {
+            n.sidebar_width=c.field("sidebarWidth")?.as_f64()?.to_f32()
+            if !(n.sidebar_width>=120.0 && n.sidebar_width<=900.0) { fail kit.InvalidBoard { message:"Use .sidebarWidth(120–900)." } }
+        }
+        if seen.contains("mobile") {
+            n.mobile_pane=c.field("mobile")?.as_str()?
+            if !kit.numeric(state,n.mobile_pane) || n.mobile_pane==n.bind {
+                fail kit.InvalidBoard { message:"Use .mobile(\"pane\") with a separate numeric binding, 0 for list or 1 for detail." }
+            }
+        }
+    }
+    if seen.contains("overflow") {
+        if kind!="row" || c.field("overflow")?.as_str()?!="menu" || seen.contains("tracks") || seen.contains("wrap") {
+            fail kit.InvalidBoard { message:"Use .overflow(\"menu\") on a toolbar without tracks or wrap." }
+        }
+        n.menu_overflow=true
+    }
+    if seen.contains("horizontal") || seen.contains("lists") || seen.contains("onMove") || seen.contains("itemHeight") {
+        if kind!="scroll" || (n.key.is_empty() && (c.bool_or("horizontal",false)? || seen.contains("lists"))) { fail kit.InvalidBoard {} }
+        n.horizontal=c.bool_or("horizontal",false)?
+        if !seen.contains("lists") && (seen.contains("onMove") || seen.contains("itemHeight")) { fail kit.InvalidBoard {} }
+        n.text="scroll-${n.key}"
+    }
+    if seen.contains("width") || seen.contains("maxWidth") {
+        if kind!="column" && kind!="scroll" { fail kit.InvalidBoard {} }
+        n.max_width=c.f64_or("maxWidth",1800.0)?.to_f32()
+        if seen.contains("width") {
+            n.preferred_width=c.field("width")?.as_f64()?.to_f32()
+            if !(n.preferred_width>=40.0 && n.preferred_width<=1800.0) { fail kit.InvalidBoard {} }
+        }
+        if !(n.max_width>=40.0 && n.max_width<=1800.0) { fail kit.InvalidBoard {} }
+    }
+    if kind=="column" {
+        n.min_width=0.0
+        n.fixed_height=seen.contains("height")
+    }
+    if kind=="chart" { n.fixed_height=seen.contains("height") }
+    if (seen.contains("rowActions") || seen.contains("columnDefs")) && kind != "table" { fail kit.InvalidBoard {} }
+    if seen.contains("totalRows") {
+        n.total_rows = c.field("totalRows")?.as_u64()?
+        if kind != "table" || n.page.is_empty() || n.total_rows > 9007199254740991 { fail kit.InvalidBoard {} }
+    }
+    if seen.contains("trail") {
+        n.trail = c.field("trail")?.decode<Vec<str>>()?
+        if depth != 0 || n.trail.len() > 8 { fail kit.InvalidBoard { message:"Use ui.pages at the detail root, up to eight levels deep." } }
+        for title in n.trail {
+            if title.trim().is_empty() || title.len() > 256 || title.contains("\n") { fail kit.InvalidBoard { message:"Invalid child page title." } }
+        }
+    }
+    if seen.contains("readOnly") || seen.contains("clearable") || seen.contains("copyable") {
+        let code=kind=="code" && !seen.contains("readOnly") && !seen.contains("clearable")
+        if (!code && !kit.one_of(kind,kit.entry_keys())) || (seen.contains("clearable") && kind != "input") { fail kit.InvalidBoard {} }
+        n.read_only = c.bool_or("readOnly",false)?
+        n.clearable = c.bool_or("clearable",false)?
+        n.copyable = c.bool_or("copyable",false)?
+    }
+    if seen.contains("shortcut") {
+        let letter = c.field("shortcut")?.as_str()?
+        if !kit.one_of(kind,["button","input"]) || !kit.valid_shortcut(letter) { fail kit.InvalidBoard {} }
+        n.shortcut = std.text.lower(letter)
+    }
+    if seen.contains("icon") || seen.contains("trailingIcon") {
+        if !kit.one_of(kind,["button","badge","input","number","dropdown","dialog","drawer","popover"]) ||
+            (seen.contains("trailingIcon") && kit.one_of(kind,kit.entry_keys())) { fail kit.InvalidBoard {} }
+        n.icon = c.str_or("icon","")?
+        n.trailing_icon = c.str_or("trailingIcon","")?
+        for icon in [n.icon.clone(),n.trailing_icon.clone()] {
+            if icon.len() > 80 || icon.contains("\n") || icon.contains("\r") { fail kit.InvalidBoard {} }
+        }
+    }
+    if seen.contains("description") || seen.contains("error") {
+        if !kit.one_of(kind,kit.feedback_keys()) { fail kit.InvalidBoard {} }
+        n.description = c.str_or("description","")?
+        n.error = c.str_or("error","")?
+        validate_text(n.description,state)?
+        validate_text(n.error,state)?
+    }
+    if seen.contains("prefix") || seen.contains("suffix") {
+        if !kit.one_of(kind,kit.entry_keys()) { fail kit.InvalidBoard {} }
+        n.prefix = c.str_or("prefix","")?
+        n.suffix = c.str_or("suffix","")?
+        for part in [n.prefix.clone(),n.suffix.clone()] {
+            if part.len() > 48 || part.contains("\n") || part.contains("\r") { fail kit.InvalidBoard {} }
+        }
+    }
+    if c.get_field("onHover")? is .Some(hover) {
+        if shapes { fail kit.InvalidBoard {} }
+        if hover.get_field("popover")?.is_some() {
+            n.hover_panel.push(read_node(hover,state,depth+1,false,mut count,"$location.onHover")?)
+        } else {
+            n.hover_action = .Some(read_action(hover,state)?)
+        }
+    }
+    if seen.contains("searchable") {
+        if kind != "select" { fail kit.InvalidBoard {} }
+        n.searchable = c.field("searchable")?.as_bool()?
+    }
+    if seen.contains("selected") {
+        if kind!="card" { fail kit.InvalidBoard { message:"Use .selected(boolean) on a card." } }
+        n.selected=c.field("selected")?.as_bool()?
+    }
+    if seen.contains("wrap") {
+        if kind!="row" { fail kit.InvalidBoard {} }
+        n.wrap=c.field("wrap")?.as_bool()?
+        if n.wrap && seen.contains("tracks") { fail kit.InvalidBoard { message:"Choose either .wrap() or .tracks() on a row." } }
+    }
+    if kind=="card" {
+        n.variant=c.str_or("variant","surface")?
+        if !kit.card_variant(n.variant) { fail kit.InvalidBoard { message:"Choose surface, outline, plain or tinted for a card." } }
+    } else if seen.contains("variant") {
+        n.variant = c.field("variant")?.as_str()?
+        if !kit.one_of(kind,["button","iconButton","dropdown","popover","toggle","dialog","drawer"]) ||
+            !kit.button_variant(n.variant) { fail kit.InvalidBoard {} }
+        if n.variant == "subtle" && !seen.contains("color") { n.color = "muted" }
+    }
+    if kind == "callout" {
+        let level = c.str_or("tone","info")?
+        let fallback = if level == "info" { n.callout_prefix = "ⓘ   "; "blue" }
+            else if level == "warning" { n.callout_prefix = "⚠   "; "amber" }
+            else if level == "error" { n.callout_prefix = "⊗   "; "rose" }
+            else if level == "success" { n.callout_prefix = "✓   "; "mint" }
+            else if level == "neutral" { "ink" }
+            else { fail kit.InvalidBoard {} }
+        if !seen.contains("color") { n.color = fallback }
+    } else if seen.contains("tone") { fail kit.InvalidBoard {} }
+    if c.get_field("minWidth")? is .Some(minimum) {
+        if kind != "row" && kind != "grid" && kind!="column" { fail kit.InvalidBoard {} }
+        n.min_width = minimum.as_f64()?.to_f32()
+        if !(n.min_width >= 40.0 && n.min_width <= 1800.0) { fail kit.InvalidBoard { message:"Use .minWidth(40–1800) in points." } }
+        if n.min_width>n.max_width { fail kit.InvalidBoard { message:".minWidth cannot exceed .maxWidth." } }
+    }
+    if c.get_field("style")? is .Some(style) {
+        n.list_style = style.as_str()?
+        if kind != "list" || !kit.one_of(n.list_style,["bullets","numbered","logs","chips"]) { fail kit.InvalidBoard {} }
+        if (n.list_style == "chips") != !n.bind.is_empty() { fail kit.InvalidBoard {} }
+    }
+    if !valid_color(n.color) { fail kit.InvalidBoard { message:"Use a supported .color name or a six-digit hex color such as #2563EB." } }
+    if !kit.one_of(n.size, ["","small","body","title","display"]) && !kit.control_size(n.size) { fail kit.InvalidBoard { message:"Check .size: text uses small, body, title or display; controls use sm, md or lg." } }
+    if !kit.one_of(n.align, ["start","center","end"]) { fail kit.InvalidBoard { message:"Use .align with start, center or end." } }
+    if !kit.one_of(n.weight, ["","regular","medium"]) { fail kit.InvalidBoard { message:"Use .weight with regular or medium." } }
+    if !(n.gap >= 0.0 && n.gap <= 40.0) { fail kit.InvalidBoard { message:"Use .gap(0–40) in points." } }
+    if n.columns < 1 || n.columns > 6 { fail kit.InvalidBoard { message:"Use .columns(1–6)." } }
+    validate_text(n.label, state)?
+    if kind == "dialog" || kind == "drawer" {
+        n.confirm_discard = c.str_or("confirmDiscard","")?
+        validate_text(n.confirm_discard,state)?
+        if seen.contains("panelWidth") {
+            n.panel_width = c.field("panelWidth")?.as_f64()?.to_f32()
+            if !(n.panel_width >= 200.0 && n.panel_width <= 1200.0) { fail kit.InvalidBoard {} }
+        }
+        n.dialog_title = c.str_or("title",n.label)?
+        n.dismissible = c.bool_or("dismissible",true)?
+        validate_text(n.dialog_title,state)?
+        n.actions_align = c.str_or("actionsAlign","right")?
+        if !kit.one_of(n.actions_align,["left","right","split"]) { fail kit.InvalidBoard {} }
+        for role in ["secondary","primary"] {
+            if c.get_field(role)? is .Some(spec) {
+                let btn = kit.Node { kind:"button" }
+                if role == "secondary" && spec.raw()?[0] == 34 {
+                    count_node(depth + 1,mut count)?
+                    btn.text = spec.as_str()?
+                    validate_text(btn.text,state)?
+                } else {
+                    btn = read_node(spec,state,depth + 1,false,mut count,"$location.$role")?
+                    if btn.kind != "button" { fail kit.InvalidBoard {} }
+                    btn.action.dismiss_layer = true
+                }
+                if btn.text.trim().is_empty() { fail kit.InvalidBoard {} }
+                if role == "primary" && spec.get_field("variant")?.is_none() { btn.variant = "primary" }
+                btn.kind = role.clone()
+                n.footer.push(move btn)
+            }
+        }
+    } else {
+        for prop in ["title","primary","secondary","actionsAlign","dismissible","panelWidth","confirmDiscard"] {
+            if kit.one_of(prop,seen) { fail kit.InvalidBoard {} }
+        }
+    }
+    if !(n.pad >= 0.0 && n.pad <= 64.0 && n.radius >= 0.0 && n.radius <= 60.0 &&
+        n.height >= 48.0 && n.height <= 1000.0 && n.breakpoint >= 200.0 && n.breakpoint <= 1800.0) { fail kit.InvalidBoard {} }
+    if n.year < 1900 || n.year > 2400 || n.month < 1 || n.month > 12 { fail kit.InvalidBoard {} }
+    if seen.contains("disabledDates") || seen.contains("sundayFirst") {
+        if !kit.one_of(kind,["calendar","dateRange","datePicker","dateTimePicker"]) { fail kit.InvalidBoard {} }
+        n.sunday_first = c.bool_or("sundayFirst",false)?
+        if c.get_field("disabledDates")? is .Some(dates) {
+            n.disabled_dates = dates.decode<Vec<str>>()?
+            if n.disabled_dates.len() > 100 { fail kit.InvalidBoard {} }
+            for date in n.disabled_dates { if kit.parse_date(date).is_none() { fail kit.InvalidBoard {} } }
+        }
+    }
+    if n.limit == 0 || n.limit > 24 || n.hint.len() > 200 || n.min < kit.RANGE_MIN || n.max > kit.RANGE_MAX ||
+        n.min >= n.max || n.step < kit.RANGE_STEP || n.step > kit.RANGE_MAX { fail kit.InvalidBoard {} }
+    if !n.show.is_empty() && !kit.numeric(state,n.show) { fail kit.InvalidBoard {} }
+    if c.get_field("options")? is .Some(options) {
+        if kind == "select" && grouped_options(options)? {
+            let groups = options
+            while groups.next_elem()? is .Some(group) {
+                keys(group,["label","options"])?
+                let label = group.field("label")?.as_str()?
+                validate_text(label,state)?
+                let choices = group.field("options")?.decode<Vec<str>>()?
+                if label.trim().is_empty() || choices.is_empty() || n.options.len()+choices.len() > MAX_CHOICES { fail kit.InvalidBoard {} }
+                n.groups.push(kit.OptionGroup { label:move label,first:n.options.len() })
+                for choice in choices {
+                    if choice.trim().is_empty() { fail kit.InvalidBoard {} }
+                    n.options.push(choice.clone())
+                }
+            }
+        } else {
+            n.options = options.decode<Vec<str>>()?
+            if n.options.is_empty() || n.options.len() > 20 { fail kit.InvalidBoard {} }
+        }
+        for option in n.options { validate_text(option,state)? }
+    }
+    if seen.contains("presence") {
+        n.presence = c.field("presence")?.as_str()?
+        if kind != "avatar" || !kit.one_of(n.presence,["online","away","busy","offline"]) { fail kit.InvalidBoard {} }
+    }
+    for prop in ["icons","badges"] {
+        if !seen.contains(prop) { continue }
+        if kind != "tabs" && kind != "sidebar" { fail kit.InvalidBoard {} }
+        let values = c.field(prop)?.decode<Vec<str>>()?
+        if values.len() != n.options.len() { fail kit.InvalidBoard {} }
+        for value in values { validate_text(value,state)? }
+        if prop == "icons" { n.icons = move values } else { n.badges = move values }
+    }
+    if seen.contains("descriptions") {
+        n.descriptions = c.field("descriptions")?.decode<Vec<str>>()?
+        if kind != "select" || n.descriptions.len() != n.options.len() { fail kit.InvalidBoard {} }
+        for line in n.descriptions { validate_text(line,state)? }
+    }
+    let clickable = kind == "button" || kind == "iconButton"
+    if seen.contains("fillHeight") {
+        n.reserve=c.field("fillHeight")?.as_f64()?.to_f32()
+        if !(n.reserve>=0.0 && n.reserve<=4096.0) || !kit.one_of(kind,["kanban","scroll","column","sticky","split"]) { fail kit.InvalidBoard {} }
+        if kind=="column" { n.fixed_height=true }
+    }
+    if seen.contains("onItemClick") && !seen.contains("lists") { fail kit.InvalidBoard {} }
+    if c.get_field("onColumnMove")? is .Some(column_action) {
+        let a=read_action(column_action,state)?
+        if (kind!="kanban" && !seen.contains("lists")) || a.kind!="script" || !a.name.starts_with("onColumnMove:") {
+            fail kit.InvalidBoard { message:"Use onColumnMove with a board or grouped lists." }
+        }
+        n.column_move=.Some(move a)
+    }
+    if c.get_field("onCardMove")? is .Some(move_action) {
+        let a=read_action(move_action,state)?
+        if kind!="kanban" || a.kind!="script" || !a.name.starts_with("onCardMove:") {
+            fail kit.InvalidBoard { message:"Use onCardMove with a Kanban callback." }
+        }
+        if c.get_field("confirmMove")? is .Some(prompt) {
+            a.confirm=prompt.as_str()?
+            if a.confirm.trim().is_empty() { fail kit.InvalidBoard { message:"Provide a move confirmation message." } }
+            validate_text(a.confirm,state)?
+        }
+        n.card_move=.Some(move a)
+    } else if seen.contains("confirmMove") && !seen.contains("onMove") { fail kit.InvalidBoard { message:"confirmMove requires onCardMove or onMove." } }
+    if c.get_field("onCardClick")? is .Some(action) {
+        if kind!="kanban" { fail kit.InvalidBoard { message:"onCardClick requires a Kanban board." } }
+        n.action=read_action(action,state)?
+    }
+    if !clickable && c.get_field("onClick")? is .Some(click) {
+        if !kit.one_of(kind,["card","section","row","column"]) { fail kit.InvalidBoard {} }
+        n.action=read_action(click,state)?
+    }
+    if !clickable && (c.get_field("required")?.is_some() || c.get_field("confirm")?.is_some() ||
+        (kind != "dropdown" && (!n.disabled.is_empty() || !n.loading.is_empty()))) { fail kit.InvalidBoard {} }
+    for flag in [n.disabled.clone(),n.loading.clone()] { if !flag.is_empty() && !kit.numeric(state,flag) { fail kit.InvalidBoard { message:"Pass a numeric state binding name to .disabled or .loading. Initialize it with 0 or 1." } } }
+    if c.get_field("onChange")? is .Some(action) {
+        if !kit.supports_change(kind) { fail kit.InvalidBoard {} }
+        let after = read_action(action,state)?
+        after.keep_parent = kind == "select" || kit.is_date_picker(kind)
+        n.change = .Some(move after)
+    }
+    if c.get_field("onSubmit")? is .Some(action) {
+        if !kit.supports_submit(kind) { fail kit.InvalidBoard {} }
+        n.submit = .Some(read_action(action,state)?)
+    }
+    if shapes {
+        if !kit.one_of(kind, ["line","circle"]) { fail kit.InvalidBoard {} }
+        n.points = payload.decode<Vec<f32>>()?
+        if n.points.len() != (if kind == "line" { 4 } else { 3 }) { fail kit.InvalidBoard {} }
+        for p in n.points { if !(p >= 0.0 && p <= 100.0) { fail kit.InvalidBoard {} } }
+        if kind == "circle" && (n.points[2] <= 0.0 || n.points[2] > 50.0) { fail kit.InvalidBoard {} }
+    } else if seen.contains("lists") {
+        if raw(payload)?!="[]" { fail kit.InvalidBoard {} }
+        read_lists(mut n,c,state,depth,mut count,location)?
+    } else if container_kind(kind) {
+        if kind == "dropdown" && n.label.trim().is_empty() { fail kit.InvalidBoard {} }
+        let has_action = false
+        let array = payload
+        while array.next_elem()? is .Some(child) {
+            let item = read_node(child, state, depth + 1, kind == "canvas", mut count,"$location.$kind[${n.kids.len()}]")?
+            if kind == "dropdown" {
+                if !kit.one_of(item.kind,["button","dropdown","divider"]) ||
+                    (item.kind == "button" && item.text.trim().is_empty()) { fail kit.InvalidBoard {} }
+                if item.kind != "divider" { has_action = true }
+                item.action.keep_parent = true
+                for step in mut item.action.sequence { step.keep_parent = true }
+            }
+            if kind == "buttonGroup" && !kit.one_of(item.kind,["button","iconButton","dropdown"]) { fail kit.InvalidBoard {} }
+            if n.wrap && !kit.wrap_item(item.kind) { fail kit.InvalidBoard { message:"Use .wrap() for text, badges and buttons. For panels use .minWidth() or .tracks()." } }
+            if !item.key.is_empty() {
+                for sibling in n.kids { if sibling.key == item.key { fail kit.InvalidBoard {} } }
+            }
+            n.kids.push(move item)
+        }
+        if n.kids.is_empty() || (kind == "dropdown" && !has_action) { fail kit.InvalidBoard {} }
+        if n.menu_overflow && !kit.menu_toolbar(n) {
+            fail kit.InvalidBoard { message:"Use ui.toolbar(title, ...buttons).overflow(\"menu\") with a text, badge or input and labeled buttons." }
+        }
+        if seen.contains("tracks") {
+            let tracks=c.field("tracks")?
+            while tracks.next_elem()? is .Some(track) {
+                let size=if track.raw()?[0]==34 {
+                    let token=track.as_str()?
+                    let weight=if token.ends_with("fr") { std.num.parse_u64(token[0..token.len()-2]) ?? 0 } else { 0u64 }
+                    if weight<1 || weight>100 { fail kit.InvalidBoard { message:"Flexible row tracks use 1fr–100fr." } }
+                    -weight.to_f32()
+                } else {
+                    let points=track.as_f64()?.to_f32()
+                    if !(points>=40.0 && points<=1800.0) { fail kit.InvalidBoard { message:"Fixed row tracks use 40–1800 points." } }
+                    points
+                }
+                n.tracks.push(size)
+            }
+            if n.tracks.len()!=n.kids.len() { fail kit.InvalidBoard { message:"Provide one row track per child, excluding null and false." } }
+        }
+        if kit.one_of(kind, ["accordion","tabs"]) && !kit.numeric(state,n.bind) { fail kit.InvalidBoard {} }
+        if kind == "tabs" && n.options.len() != n.kids.len() { fail kit.InvalidBoard {} }
+        if kind == "split" && (n.kids.len() != 2 || !kit.numeric(state,n.bind)) { fail kit.InvalidBoard {} }
+        if kind == "appShell" && n.kids.len() != 2 { fail kit.InvalidBoard {} }
+        if kind == "sticky" && n.kids.len()!=2 && n.kids.len()!=3 { fail kit.InvalidBoard {} }
+        if kind == "sidebar" && (n.options.len() != n.kids.len() || !kit.numeric(state,n.bind)) { fail kit.InvalidBoard {} }
+    } else if kit.one_of(kind,["multiLine","stackedBars","scatter","bubble","radar","funnel","treemap","candlestick","waterfall","gantt","network"]) {
+        n.series = payload.decode<Vec<Vec<u64>>>()?
+        if n.series.is_empty() || n.series.len() > 64 { fail kit.InvalidBoard {} }
+        let len = n.series[0].len()
+        if len < 2 || len > 64 { fail kit.InvalidBoard {} }
+        for row in n.series {
+            if row.len() != len { fail kit.InvalidBoard {} }
+            for value in row { if value > 1000000 { fail kit.InvalidBoard {} } }
+        }
+        if kind == "candlestick" && len != 4 { fail kit.InvalidBoard {} }
+        if kind == "bubble" && len != 3 { fail kit.InvalidBoard {} }
+        if kind == "radar" && len < 3 { fail kit.InvalidBoard {} }
+        if !n.bind.is_empty() && !kit.numeric(state,n.bind) { fail kit.InvalidBoard {} }
+    } else if kind == "virtualList" {
+        n.options = payload.decode<Vec<str>>()?
+        if n.options.is_empty() || n.options.len() > 1000 || kit.binding(state,n.page).is_none() || kit.numeric(state,n.page) { fail kit.InvalidBoard {} }
+        for item in n.options { validate_text(item,state)? }
+    } else if kind == "jsonViewer" {
+        n.text = payload.as_str()?
+        if n.text != "state" { fail kit.InvalidBoard {} }
+        if !kit.numeric(state,n.bind) { fail kit.InvalidBoard {} }
+    } else if kind == "kanban" {
+        if !n.options.is_empty() || c.get_field("columns")?.is_some() || !n.hint.is_empty() { fail kit.InvalidBoard {} }
+        if payload.raw()?[0]==123 {
+            if !n.bind.is_empty() || n.key.is_empty() { fail kit.InvalidBoard {} }
+            keys(payload,["tasks","columns"])?
+            n.text="board-${n.key}"
+            read_card_rows(mut n,payload.field("columns")?,payload.field("tasks")?)?
+        } else {
+          n.text = payload.as_str()?
+          read_kanban(mut n,state) catch {
+            kit.InvalidBoard { message } => { fail kit.InvalidBoard { message:move message } }
+            std.json.Bad { .. } => { fail kit.InvalidBoard { message:"Kanban: check the columns and tasks arrays. IDs, names, descriptions and column references must be strings." } }
+          }
+        }
+    } else if kit.one_of(kind,["combo","multiSelect","colorPicker","timePicker","datePicker","dateTimePicker","command","transfer","reorder","sheet","drawing","workflow","console",
+        "textarea","codeEditor","image","gallery","compare","attachment","pdf","audio","video","map","dateRange","monthPicker","richText"]) {
+        n.text = payload.as_str()?
+        if kit.binding(state,n.text).is_none() || kit.numeric(state,n.text) { fail kit.InvalidBoard {} }
+        if kit.one_of(kind,["combo","multiSelect","command","transfer","reorder","sheet"]) && n.options.is_empty() { fail kit.InvalidBoard {} }
+        if kind == "command" && !kit.numeric(state,n.bind) { fail kit.InvalidBoard {} }
+        if kind == "console" && (kit.binding(state,n.bind).is_none() || kit.numeric(state,n.bind) || n.bind == n.text) { fail kit.InvalidBoard {} }
+        if kind == "sheet" && n.columns < 2 { fail kit.InvalidBoard {} }
+        if kind == "sheet" && n.options.len() > 6 { fail kit.InvalidBoard {} }
+        if kind == "workflow" && (n.options.len() < 2 || !kit.numeric(state,n.bind)) { fail kit.InvalidBoard {} }
+    } else if kit.one_of(kind,["tooltip","spinner","delta","kpi","swatch"]) {
+        n.text = payload.as_str()?
+        validate_text(n.text,state)?
+    } else if kit.one_of(kind, ["chart","sparkline","bars","donut","heatmap","histogram","pie","area"]) {
+        let array = payload
+        while array.next_elem()? is .Some(item) {
+            if item.raw()?[0] == 34 {
+                let template = item.as_str()?
+                validate_text(template,state)?
+                if !template.contains("{") { fail kit.InvalidBoard {} }
+                let value = std.num.parse_u64(kit.bound(template,state)) catch { _ => fail kit.InvalidBoard {} }
+                n.dynamic_samples.push((n.samples.len(),move template))
+                n.samples.push(value)
+            } else { n.samples.push(item.as_u64()?) }
+        }
+        if n.samples.len() < 2 || n.samples.len() > 64 { fail kit.InvalidBoard {} }
+        if !n.bind.is_empty() && !kit.numeric(state,n.bind) { fail kit.InvalidBoard {} }
+    } else if kind == "space" || kind == "divider" || kind == "skeleton" {
+        if !payload.as_bool()? { fail kit.InvalidBoard {} }
+    } else if kind == "rings" {
+        let array = payload
+        while array.next_elem()? is .Some(item) {
+            let text = item.as_str()?
+            validate_text(text, state)?
+            if (std.num.parse_u64(kit.bound(text, state)) ?? 101) > 100 { fail kit.InvalidBoard {} }
+            n.kids.push(kit.Node { kind: "ring", text: move text })
+        }
+        if n.kids.is_empty() || n.kids.len() > 5 { fail kit.InvalidBoard {} }
+    } else if kit.one_of(kind, ["table","keyValue","timeline","diff","feed"]) {
+        n.rows = payload.decode<Vec<Vec<str>>>()?
+        if n.rows.is_empty() || n.rows.len() > 101 || n.rows[0].is_empty() || n.rows[0].len() > 8 { fail kit.InvalidBoard {} }
+        if kind != "table" && n.rows[0].len() != 2 { fail kit.InvalidBoard {} }
+        if kind == "table" && !n.options.is_empty() {
+            if n.options.len() != n.rows[0].len() { fail kit.InvalidBoard {} }
+            for format in n.options { if !kit.one_of(format,["text","number","usd","status"]) { fail kit.InvalidBoard {} } }
+        }
+        if kind == "table" {
+            if c.get_field("columnDefs")? is .Some(items) {
+                let defs = items
+                while defs.next_elem()? is .Some(d) {
+                    let col = kit.TableColumn {
+                        width:d.u64_or("width",100)?,align:d.str_or("align","")?,
+                        sortable:d.bool_or("sortable",true)?,searchable:d.bool_or("searchable",true)?
+                    }
+                    if !kit.valid_column(col) || n.column_defs.len() >= n.rows[0].len() { fail kit.InvalidBoard {} }
+                    if d.get_field("cells")? is .Some(values) {
+                        let cells = values
+                        while cells.next_elem()? is .Some(child) {
+                            let cell="$location.columnDefs[${n.column_defs.len()}].cells[${col.cells.len()}]"
+                            col.cells.push(read_node(child,state,depth+1,false,mut count,cell)?)
+                        }
+                        if col.cells.len()+1 != n.rows.len() { fail kit.InvalidBoard { message:"Expected one cell per table record." } }
+                    }
+                    n.column_defs.push(move col)
+                }
+                if n.column_defs.len() != n.rows[0].len() { fail kit.InvalidBoard { message:"Expected one definition per table column." } }
+            }
+            if c.get_field("rowActions")? is .Some(items) {
+                let controls = items
+                while controls.next_elem()? is .Some(child) {
+                    let item = read_node(child,state,depth+1,false,mut count,"$location.rowActions[${n.kids.len()}]")?
+                    if !kit.row_action_kind(item.kind) { fail kit.InvalidBoard { message:"Use buttons, button groups or dropdowns for table actions." } }
+                    n.kids.push(move item)
+                }
+                if n.kids.len()+1 != n.rows.len() { fail kit.InvalidBoard { message:"Expected one action control per table record." } }
+            }
+            n.selection = c.str_or("selection","")?
+            n.visible = c.str_or("visible","")?
+            n.widths = c.str_or("widths","")?
+            n.editable = c.bool_or("editable",false)?
+            for name in [n.selection.clone(),n.visible.clone(),n.widths.clone()] {
+                if !name.is_empty() && (kit.binding(state,name).is_none() || kit.numeric(state,name)) { fail kit.InvalidBoard {} }
+            }
+            if c.get_field("expanded")? is .Some(details) {
+                n.expanded = details.decode<Vec<str>>()?
+                if n.bind.is_empty() || n.expanded.len() + 1 != n.rows.len() { fail kit.InvalidBoard {} }
+                for line in n.expanded { validate_text(line,state)? }
+            }
+        }
+        for row in n.rows {
+            if row.len() != n.rows[0].len() { fail kit.InvalidBoard {} }
+            for cell in row { validate_text(cell,state)? }
+        }
+        if !n.filter.is_empty() && (kit.binding(state,n.filter).is_none() || kit.numeric(state,n.filter)) { fail kit.InvalidBoard {} }
+        for name in [n.sort.clone(),n.page.clone(),n.bind.clone()] {
+            if !name.is_empty() && !kit.numeric(state,name) { fail kit.InvalidBoard {} }
+        }
+    } else if kind == "list" {
+        n.options = payload.decode<Vec<str>>()?
+        if n.options.is_empty() || n.options.len() > 50 { fail kit.InvalidBoard {} }
+        for item in n.options { validate_text(item,state)? }
+        if !n.bind.is_empty() && !kit.numeric(state,n.bind) { fail kit.InvalidBoard {} }
+    } else if kit.one_of(kind, ["input","stepper","rating","radio","select","segmented","pagination","calendar","number","switch"]) {
+        n.text = payload.as_str()?
+        let expected=if kind=="input" { "string" } else { "numeric" }
+        let .Some(j) = kit.binding(state,n.text) else { fail kit.InvalidBoard { message:"ui.$kind needs a $expected binding. Initialize the named field in defaults." } }
+        if kit.numeric(state,n.text) == (kind == "input") { fail kit.InvalidBoard { message:"ui.$kind needs a $expected binding. Check the live state and defaults." } }
+        if n.groups.is_empty() && state[j].ceiling > 100 { fail kit.InvalidBoard {} }
+        if kit.one_of(kind, ["radio","select","segmented"]) && n.options.is_empty() { fail kit.InvalidBoard { message:"ui.$kind needs .options with a nonempty array of labels." } }
+    } else if kit.one_of(kind, ["text","badge","code","button","iconButton","toggle","checkbox","slider","progress","ring",
+        "avatar","status","symbol","gauge","callout","link","markdown"]) {
+        n.text = payload.as_str()?
+        if kind == "markdown" {
+            if n.text.len() > 2048 { fail kit.InvalidBoard {} }
+            n.options = kit.parts(n.text,10)
+            if n.options.len() > 40 { fail kit.InvalidBoard {} }
+            for line in n.options { validate_text(line,state)? }
+        } else if kind == "code" {
+            if n.text.len()>32768 || (!n.copyable && n.text.len()>2048) {
+                fail kit.InvalidBoard { message:"Code accepts 2048 UTF-8 bytes, or 32768 with .copyable() for a shortened preview." }
+            }
+        } else { validate_text(n.text, state)? }
+        if kind == "symbol" && (n.text.contains("/") || n.text.len() > 80) { fail kit.InvalidBoard {} }
+        if kind == "link" && !identifier(n.bind) { fail kit.InvalidBoard {} }
+        if kit.one_of(kind, ["slider","toggle","checkbox"]) {
+            if !kit.numeric(state, n.text) || state[kit.binding(state,n.text) ?? 0].ceiling > 100 { fail kit.InvalidBoard {} }
+            n.action = kit.Action { kind: if kind == "slider" { "set" } else { "toggle" }, name: n.text.clone() }
+        }
+        if clickable {
+            if kind == "iconButton" && (n.text.contains("/") || n.text.len() > 80) { fail kit.InvalidBoard {} }
+            let click = c.field("onClick")?
+            if click.raw()?[0] == 91 {
+                let steps = click
+                n.action.kind = "sequence"
+                while steps.next_elem()? is .Some(step) {
+                    if n.action.sequence.len() >= 12 { fail kit.InvalidBoard {} }
+                    n.action.sequence.push(read_action(step,state)?)
+                }
+                if n.action.sequence.is_empty() { fail kit.InvalidBoard {} }
+                for j in 0..n.action.sequence.len() - 1 {
+                    if !kit.one_of(n.action.sequence[j].kind,["set","clear","increment","toggle","toast"]) { fail kit.InvalidBoard {} }
+                }
+            } else { n.action = read_action(click,state)? }
+            if c.get_field("required")? is .Some(names) {
+                n.action.required = names.decode<Vec<str>>()?
+                if n.action.required.len() > 32 { fail kit.InvalidBoard {} }
+                for name in n.action.required {
+                    if kit.binding(state,name).is_none() { fail kit.InvalidBoard {} }
+                }
+            }
+            n.action.confirm = c.str_or("confirm","")?
+            validate_text(n.action.confirm,state)?
+        }
+        if kit.one_of(kind, ["ring","progress","gauge"]) && (std.num.parse_u64(kit.bound(n.text, state)) ?? 101) > 100 { fail kit.InvalidBoard {} }
+    } else { fail kit.InvalidBoard {} }
+    move n
+}
+
+pub fn raw(c: std.json.Cursor) -> str fails { std.json.Bad } {
+    std.json.Value.parse_bytes(c.raw()?)?.encode()
+}
+
+pub fn named_page_program(program: str) -> bool {
+    !program.is_empty() && !(page_name(program.trim()) ?? "").is_empty()
+}
+
+pub fn decode_widget(c: std.json.Cursor,hydrate: bool = true) -> SceneWidget fails { kit.InvalidBoard, std.json.Bad } {
+    keys(c, ["id","title","group","position","color","wide","dimensions","state","initialState","compact","preview","detail","program","schema","drop"])?
+    let group=c.str_or("group","")?
+    if !valid_group(group) { fail kit.InvalidBoard { message:"Use a single-line group name of up to 48 bytes." } }
+    let dimensions: Vec<f32> = if c.get_field("dimensions")? is .Some(d) { d.decode<Vec<f32>>()? } else { [] }
+    if !dimensions.is_empty() && (dimensions.len() != 2 || !(dimensions[0] >= 180.0 && dimensions[0] <= 900.0 &&
+        dimensions[1] >= 100.0 && dimensions[1] <= 700.0)) { fail kit.InvalidBoard {} }
+    let program = c.str_or("program","")?
+    check_program(program)?
+    let id = c.field("id")?.as_str()?
+    let title = c.field("title")?.as_str()?
+    let color = c.str_or("color","lilac")?
+    let pos = c.field("position")?.decode<Vec<f32>>()?
+    if !identifier(id) || title.trim().is_empty() || title.len() > 64 || !valid_color(color) ||
+        pos.len() != 3 || !(std.f32.abs(pos[0]) <= 50000.0 && std.f32.abs(pos[1]) <= 50000.0 &&
+        pos[2] >= 0.0 && pos[2] <= 1.0) { fail kit.InvalidBoard {} }
+    let state: Vec<kit.Binding> = []
+    let selects: Vec<str> = []
+    if c.get_field("state")?.is_some() || c.get_field("initialState")?.is_some() {
+        let scanned: u64 = 0
+        for view_name in ["compact","preview","detail"] {
+            if c.get_field(view_name)? is .Some(tree) { select_bindings(tree,mut selects,0,mut scanned)? }
+        }
+    }
+    if c.get_field("state")? is .Some(fields) { read_state(fields,mut state,selects)? }
+    let page = named_page_program(program)
+    let initial_state = if c.get_field("initialState")? is .Some(fields) {
+        if !page || fields.raw()?[0] != 123 { fail kit.InvalidBoard {} }
+        let defaults: Vec<kit.Binding> = []
+        read_state(fields,mut defaults,[])?
+        let snapshot = kit.state_json(defaults)
+        if hydrate {
+            let merged = std.text.into_bytes(hydrate_state(snapshot,kit.state_json(state))?)
+            state.clear()
+            read_state(std.json.Cursor.new(merged.view_of()),mut state,selects)?
+        }
+        move snapshot
+    } else if page { kit.state_json(state) } else { "" }
+    let schema = if c.get_field("schema")? is .Some(spec) {
+        validate_model(spec,c,state)?
+        raw(spec)?
+    } else { "" }
+    let drop = c.str_or("drop","")?
+    if !drop.is_empty() && (kit.binding(state,drop).is_none() || kit.numeric(state,drop)) { fail kit.InvalidBoard {} }
+    let count: u64 = 0
+    let sources: Vec<str> = []
+    let compact = kit.text(title).size("small").align("center")
+    if c.get_field("compact")? is .Some(part) {
+        compact = read_node(part, state, 0, false, mut count,"compact")?
+        sources.push(raw(part)?)
+    } else { sources.push("") }
+    let preview = c.field("preview")?
+    let detail = c.field("detail")?
+    sources.push(raw(preview)?)
+    sources.push(raw(detail)?)
+    let small = read_node(preview, state, 0, false, mut count,"preview")?
+    let full = read_node(detail, state, 0, false, mut count,"detail")?
+    SceneWidget {
+        id: move id, title: move title, group:move group, color: move color, wide: c.bool_or("wide",false)?,dimensions:move dimensions,
+        x: pos[0], y: pos[1], depth: pos[2], state: move state, initial_state: move initial_state, compact: move compact,
+        preview: move small, detail: move full, sources: move sources,program:move program,schema:move schema,drop:move drop
+    }
+}
+
+pub fn valid_group(name:str) -> bool {
+    if name.len()>48 || name!=name.trim() { return false }
+    for i in 0..name.len() { if name.byte(i)<32 { return false } }
+    true
+}
+
+pub fn page_name(code: str) -> str fails { kit.InvalidBoard } {
+    let prefix = "export default function "
+    check_program(code)?
+    if code.is_empty() { fail kit.InvalidBoard { message:"No page source received." } }
+    if !code.starts_with(prefix) { fail kit.InvalidBoard { message:"Start the page with export default function Name({ ui, state }) { … }" } }
+    let end = code.find("(") ?? 0
+    if end <= prefix.len() { fail kit.InvalidBoard { message:"Expected a function name and parameter list after export default function." } }
+    let name = code[prefix.len()..end].trim()
+    if !identifier(name) || name.contains("-") || (name.byte(0) >= 48 && name.byte(0) <= 57) {
+        fail kit.InvalidBoard { message:"Use 1–40 ASCII letters, digits or underscores for the function name. Start with a letter or underscore." }
+    }
+    move name
+}
+
+pub fn decode_scene(text: str,allow_empty:bool = false) -> Scene fails { kit.InvalidBoard, std.json.Bad } {
+    check_canvas(text)?
+    let bytes = std.bytes.of_str(text)
+    let docs = std.json.Cursor.new(bytes.view_of())
+    let .Some(c) = docs.next_doc()? else { fail kit.InvalidBoard {} }
+    keys(c, ["title","widgets"])?
+    let board = Scene { title: c.field("title")?.as_str()?, widgets: [] }
+    if board.title.trim().is_empty() || board.title.len() > 64 { fail kit.InvalidBoard {} }
+    let ids:Vec<str>=[]
+    let array = c.field("widgets")?
+    while array.next_elem()? is .Some(item) {
+        let w = decode_widget(item)?
+        if board.widgets.len() >= MAX_WIDGETS || ids.contains(w.id) { fail kit.InvalidBoard {} }
+        ids.push(w.id.clone())
+        board.widgets.push(move w)
+    }
+    if (!allow_empty && board.widgets.is_empty()) || docs.next_doc()?.is_some() { fail kit.InvalidBoard {} }
+    move board
+}
