@@ -23,7 +23,7 @@ Keep each extraction separate from feature work.
 - [x] Use existing tests and [synthetic fixtures](scripts/behavior-fixtures.mjs) to capture the component tree,
       changed bindings and resulting state for a counter, a form and a table.
       Cover invalid input, cancelled confirmation and a stale server revision.
-- [ ] Record baseline screenshots and interaction results at narrow and wide
+- [x] [Record baseline screenshots and interaction results](docs/development/baseline-visual/README.md) at narrow and wide
       sizes for the workspace and an example app on desktop and WASM. Use
       `./run.sh --showcase` or a temporary workspace.
 - [ ] Reuse the fixtures across desktop, server, WASM and headless tests as
