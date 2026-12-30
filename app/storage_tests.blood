@@ -1,5 +1,40 @@
 namespace adria
 
+test "desktop backup panel compares and restores a separate workspace" {
+    provide { std.sys.Host } {
+        std.test.with_temp_dir("adria-history",{ dir =>
+            let root="$dir/Team"
+            let s=State { board:Board { title:"",widgets:[] } }
+            assert workspace_command(["--init-workspace",root.clone()],mut s)==.Some(0)
+            s.saved=board_json(s.board)
+            let _=on(mut s,.Backup("list",""),ui.Cmds.new<Msg>())
+            process_backup(mut s)
+            assert s.backups.entries.is_empty() && s.ai.picker=="backups"
+            let _=on(mut s,.Backup("create",""),ui.Cmds.new<Msg>())
+            process_backup(mut s)
+            assert s.backups.entries.len()==1
+            let name=s.backups.entries[0].0.clone()
+            s.board.title="Later"
+            let snapshot=board_json(s.board)
+            persist_workspace(mut s,move snapshot)?
+            let _=on(mut s,.Backup("compare",move name),ui.Cmds.new<Msg>())
+            process_backup(mut s)
+            assert s.backups.diff.contains("Later")
+            let _=on(mut s,.Backup("restore",""),ui.Cmds.new<Msg>())
+            process_backup(mut s)
+            assert s.backups.restored.starts_with("$root-restored-")
+            let copy=State { board:Board { title:"",widgets:[] },save_path:s.backups.restored.clone() }
+            read_workspace(mut copy)?
+            assert copy.board.title=="Adria" && s.board.title=="Later"
+            let _=on(mut s,.Back,ui.Cmds.new<Msg>())
+            process_backup(mut s)
+            let _=on(mut s,.Backup("compare","../Team"),ui.Cmds.new<Msg>())
+            process_backup(mut s)
+            assert s.backups.diff.is_empty() && !s.backups.status.is_empty()
+        })?
+    }
+}
+
 test "undo restores two changes from one writer and rejects mixed revisions" {
     provide { std.sys.Host } {
         std.test.with_temp_dir("adria-undo",{ dir =>

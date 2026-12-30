@@ -229,8 +229,14 @@ The desktop MCP panel shows the last 12 background checks
 in this session. “Checked” means the page ran; inspect its query errors
 for the outcome of individual remote reads.
 
+On a local saved canvas, open **⋯ → Backups** to create a checkpoint or
+compare one of the latest 50 checkpoints with the current workspace.
+**Restore a copy** writes a separate folder beside the original. Copy its
+path and open it with `adria --workspace "PATH"`. The original stays open.
+The panel is unavailable in the temporary showcase and connected clients.
+
 Genesis saves a full checkpoint under `DIR/.adria-history/` before each
-turn. Expand a tool summary in the chat to inspect individual calls.
+editable turn. Expand a tool summary in the chat to inspect individual calls.
 **Changes** shows the latest source and layout differences.
 **Undo turn** restores source, layout and bindings if no other writer
 intervened. Applied migrations, database records and removed app directories

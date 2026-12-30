@@ -254,6 +254,9 @@ priv fn canvas_menu(s:State,zoom:bool) -> Vec<(str,str,Msg)> {
     if !s.toolkit && !s.busy {
         if s.board.widgets.len()>1 { items.push(("Group apps","group",.Group("start"))) }
         if !s.mcp.scope.is_empty() { items.push(("MCP servers","plug",.Mcp("open",""))) }
+        if !s.connected && !s.showcase && !s.save_path.is_empty() && !(std.os.target() is .Wasm) {
+            items.push(("Backups","archive",.Backup("list","")))
+        }
     }
     move items
 }
@@ -603,6 +606,50 @@ priv fn change_summary(text:str,t:kit.Theme,mut v:ui.View<Msg>) {
     if !block.is_empty() { v.text_box("diff-$index",block,.Fill,.Hug,kit.font(mut v,12.0,color,false)) }
 }
 
+priv fn checkpoint_label(name:str,modified:i64) -> str {
+    let parts=name.split("-")
+    if parts.len()!=3 || !name.starts_with("r") || modified<=0 { return name.clone() }
+    let revision=std.text.parse_i64(parts[0][1..parts[0].len()]) ?? return name.clone()
+    let minute=modified.to_u64()/60_000_000_000
+    let days=minute/1440
+    let year=1970u64
+    let month=1u64
+    while days>=kit.month_days(year,month) {
+        days-=kit.month_days(year,month)
+        month+=1
+        if month==13 { month=1; year+=1 }
+    }
+    let mm=if minute%60<10 { "0${minute%60}" } else { "${minute%60}" }
+    "Revision $revision · ${kit.iso_date(year,month,days+1)}  ${minute/60%24}:$mm UTC"
+}
+
+priv fn backup_panel(b:Backups,t:kit.Theme,optical:bool,mut v:ui.View<Msg>) {
+    if !b.status.is_empty() { v.text_box("status",b.status,.Fill,.Hug,kit.font(mut v,13.0,t.text,true)) }
+    if !b.restored.is_empty() {
+        v.text_box("path",b.restored,.Fill,.Hug,kit.font(mut v,13.0,t.text,false))
+        kit.panel_button(mut v,"copy","Copy path",false,.Backup("copy",""),t,optical)
+        return
+    }
+    if !b.selected.is_empty() {
+        v.text_box("name",b.selected,.Fill,.Hug,kit.font(mut v,14.0,t.text,true))
+        if b.diff.is_empty() { return }
+        v.text_box("description","Changes since this checkpoint. Rows and attachments are omitted from the comparison.",.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
+        v.scroll("comparison",ui.Box { h:.Fill,gap:4.0 }) { mut v => change_summary(b.diff,t,mut v) }
+        v.text_box("safe","Restore apps, data and attachments to a new folder beside this workspace. The current workspace stays open.",.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
+        kit.panel_button(mut v,"restore","Restore a copy",true,.Backup("restore",""),t,optical)
+        return
+    }
+    v.text_box("description","Genesis creates a checkpoint before each edit. Copies include app data and attachments. Keep them private.",.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
+    kit.panel_button(mut v,"create","Create checkpoint",true,.Backup("create",""),t,optical)
+    v.text("recent",if b.entries.is_empty() { "No checkpoints yet" } else { "Recent checkpoints" },kit.font(mut v,14.0,t.text,true))
+    v.scroll("entries",ui.Box { h:.Fill,gap:6.0 }) { mut v =>
+        for j in 0..std.num.min(b.entries.len(),50u64) {
+            let name=b.entries[j].0
+            kit.status_action(mut v,t,"entry-$j",checkpoint_label(name,b.entries[j].1),"Compare",t.accent,.Backup("compare",name.clone()))
+        }
+    }
+}
+
 priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
     let shade = v.style(ui.Style { overlay:true })
     let inset=8.0f32
@@ -630,7 +677,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
         kit.card_frame(mut v,"palette", ui.Box { w: .Fixed(panel_width), h:.Fixed(rect.h),gap:12.0, style: panel },false) { mut v =>
             v.row("heading", ui.Box { align: .Center,gap:8.0 }) { mut v =>
                 if width>=440.0 { brand_mark(mut v,s.bloody) }
-                v.text("title","Genesis",kit.font(mut v,19.0,t.text,true))
+                v.text("title",if s.ai.picker=="backups" { "Backups" } else { "Genesis" },kit.font(mut v,19.0,t.text,true))
                 if s.ai.picker.is_empty() {
                     if s.busy { v.text("agent",s.ai.names[s.ai.index],kit.font(mut v,13.0,t.muted,false)) }
                     else { kit.select_field(mut v,t,"agent",s.ai.names[s.ai.index],kit.control_height("sm"),.Some(.AgentPicker("agent")),"",optical) }
@@ -639,9 +686,10 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 if s.busy || !s.ai.picker.is_empty() { v.space() }
                 if s.busy && s.ai.picker.is_empty() { kit.panel_button(mut v,"hide","Hide",false,.ToggleChat,t,optical) }
                 else if s.ai.picker.is_empty() { workspace_icon(mut v,s,t,"close","x","Close Genesis",false,.Back) }
-                else { kit.panel_button(mut v,"close","Back",false,.Back,t,optical) }
+                else { kit.panel_button(mut v,"close",if s.ai.picker=="backups" && s.backups.selected.is_empty() { "Close" } else { "Back" },false,.Back,t,optical) }
             }
             if !s.ai.picker.is_empty() {
+                if s.ai.picker=="backups" { backup_panel(s.backups,t,optical,mut v); return }
                 if s.ai.picker=="diagnostics" || s.ai.picker=="error" {
                     let error=s.ai.picker=="error"
                     v.text_box("review",if error { "Error details · Review for private information before sharing." } else { "Review before sharing. Includes app IDs and error summaries. No prompts, source, or issue records." },.Fill,.Hug,kit.font(mut v,13.0,t.muted,false))
@@ -702,7 +750,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 if s.ai.expanded && !s.ai.changes.is_empty() {
                     change_summary(s.ai.changes,t,mut v)
                 }
-                if s.busy { v.text("working","Working…",kit.font(mut v,12.0,t.accent,true)) }
+                if s.busy { v.text_box("working",if s.ai.status.is_empty() { "Working…" } else { s.ai.status.clone() },.Fill,.Hug,kit.font(mut v,12.0,t.accent,true)) }
                 v.rect("end",ui.Box { h:.Fixed(1.0) })
             }
             if !s.ai.messages.is_empty() {

@@ -68,6 +68,60 @@ priv fn checkpoint(s:State) -> str needs { std.sys.Fs }
     move path
 }
 
+priv fn backup_request(mut s:State,op:str) needs { std.sys.Fs }
+    fails { std.sys.IoError,kit.InvalidBoard,bsqlite.Error,std.json.Bad,std.Malformed } {
+    let history="${s.save_path}/.adria-history"
+    require_directory(s.save_path)?
+    if op=="create" {
+        if !s.pending_db.is_empty() || board_json(s.board)!=s.saved { fail kit.InvalidBoard { message:"Save pending edits before creating a checkpoint." } }
+        let _=checkpoint(s)?
+        s.backups.status="Saved revision ${s.revision}."
+    }
+    if op=="list" || op=="create" {
+        s.backups.entries.clear()
+        if !std.sys.Fs.exists(history)? { return }
+        require_directory(history)?
+        for file in std.sys.Fs.list(history)? {
+            if !migration_stem(file.name) { continue }
+            let path="$history/${file.name}"
+            let info=std.sys.Fs.lstat(path) ?? continue
+            if info.kind!=.Dir { continue }
+            let manifest=std.sys.Fs.lstat("$path/workspace.json") ?? continue
+            if manifest.kind==.File { s.backups.entries.push((file.name.clone(),info.modified.ns)) }
+        }
+        s.backups.entries.sort_by { a,b => if a.1>b.1 { .Less } else if a.1<b.1 { .Greater } else { .Equal } }
+        return
+    }
+    let name=s.backups.selected
+    if !migration_stem(name) { fail kit.InvalidBoard { message:"Invalid checkpoint name." } }
+    require_directory(history)?
+    let path="$history/$name"
+    require_directory(path)?
+    if op=="compare" {
+        s.backups.diff=turn_changes(s,path)?
+    } else if op=="restore" && !s.backups.diff.is_empty() && s.backups.restored.is_empty() {
+        let (pid,nonce)=std.sys.Fs.temp_seed("restore")
+        let target="${std.sys.Fs.resolve(s.save_path)?}-restored-$pid-$nonce"
+        copy_workspace(path,target,0)?
+        s.backups.restored=move target
+        s.backups.status="Restored a separate copy. Open it with adria --workspace and the path below."
+    }
+}
+
+priv fn process_backup(mut s:State) needs { std.sys.Fs,std.sys.Stdio } {
+    let op=std.mem.replace(mut s.backups.request,"")
+    if s.ai.picker!="backups" || s.connected || s.toolkit || s.showcase || s.busy || s.save_path.is_empty() { return }
+    s.backups.status=""
+    if op=="compare" { s.backups.diff="" }
+    backup_request(mut s,op) catch {
+        kit.InvalidBoard { message } => { s.backups.status=if message.is_empty() { "Invalid workspace or checkpoint." } else { message.clone() } }
+        _ => {
+            std.sys.Stdio.eprintln("Backup operation failed: $op")
+            s.backups.status="Could not complete the backup operation. Check the workspace files, permissions and free space."
+        }
+    }
+}
+
 priv fn diff_source(mut out:str,path:str,old:str,next:str) {
     if old==next || out.len()>12000 { return }
     out.push("\n$path\n")

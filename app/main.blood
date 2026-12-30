@@ -56,7 +56,17 @@ priv fn chat(mut ai:Assistant,role:str,text:str) {
     ai.messages.push(ChatLine { role:role.clone(),text:text.clone(),serial:ai.serial })
 }
 
+priv struct Backups {
+    request:str = ""
+    entries:Vec<(str,i64)> = []
+    selected:str = ""
+    diff:str = ""
+    status:str = ""
+    restored:str = ""
+}
+
 priv struct State {
+    backups:Backups = Backups {}
     preview: bool = false
     titlebar_left: f32 = 0.0
     quad_frost: bool = false
@@ -211,6 +221,7 @@ priv enum Msg {
     ToggleChanges
     Disclosure(str)
     UndoTurn
+    Backup(str,str)
     RetryTurn
     Permission(bool)
     Inspect
@@ -646,6 +657,19 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .ToggleChanges => s.ai.expanded=!s.ai.expanded
         .Disclosure(_) => ()
         .UndoTurn => s.ai.undo=true
+        .Backup(op,name) => {
+            if s.busy || s.connected || s.toolkit || s.showcase || s.save_path.is_empty() { return move cmds }
+            if op=="copy" {
+                if !s.backups.restored.is_empty() { s.copy_source=.Some(s.backups.restored.clone()) }
+                return move cmds
+            }
+            if op=="list" { s.backups=Backups {} }
+            else if s.ai.picker!="backups" { return move cmds }
+            if op=="compare" { s.backups.selected=move name }
+            s.backups.request=move op
+            s.palette=true
+            s.ai.picker="backups"
+        }
         .RetryTurn => {
             for j in 0..s.ai.messages.len() {
                 let line=s.ai.messages[s.ai.messages.len()-1-j]
@@ -693,6 +717,12 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.selected = .None
         }
         .Back => {
+            if s.ai.picker=="backups" {
+                if !s.backups.selected.is_empty() { return on(mut s,.Backup("list",""),move cmds) }
+                s.ai.picker=""
+                s.palette=false
+                return move cmds
+            }
             if s.palette && !s.popovers.is_empty() && chat_select(s.popovers[s.popovers.len()-1]) { close_popover(mut s,mut cmds); return move cmds }
             if s.palette && s.ai.picker=="apps" { s.palette=false; s.ai.picker=""; return move cmds }
             if s.grouping.open { s.grouping=Grouping {}; return move cmds }
@@ -1107,6 +1137,10 @@ pub fn main() -> u8 {
                 state.busy = true
             }
             let changed = false
+            if !state.backups.request.is_empty() {
+                process_backup(mut state)
+                scene.invalidate()
+            }
             if state.ai.undo && !state.busy {
                 background=.None
                 state.ai.undo=false
