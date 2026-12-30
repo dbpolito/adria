@@ -161,18 +161,7 @@ priv fn remote_change(s:State) -> str fails { std.json.Bad,kit.InvalidBoard } {
         let pos:Vec<f32>=[w.x,w.y,w.depth]
         output.field("position",pos)
         output.field("dimensions",w.dimensions)
-        let before=std.bytes.of_str(kit.state_json(old.state))
-        let after=std.bytes.of_str(kit.state_json(w.state))
-        let fields=std.json.Cursor.new(after.view_of())
-        output.key("state")
-        output.begin_object()
-        while fields.next_field()? is .Some(f) {
-            let key=f.key_str()?
-            let value=raw(f.value)?
-            if std.json.Cursor.new(before.view_of()).get_field(key)? is .Some(v) && raw(v)?==value { continue }
-            output.field_raw(key,value)?
-        }
-        output.end_object()
+        output.field_raw("state",binding_patch(old.state,w.state)?)?
         output.end_object()
         return std.json.Writer.finish(move output)
     }

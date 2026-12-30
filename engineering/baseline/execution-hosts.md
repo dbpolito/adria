@@ -1,5 +1,22 @@
 # Execution hosts and action lifecycle
 
+## Execution boundary after extraction
+
+`app/execution.blood` validates a reply against the live board, optional
+draft, bound tables, worker exchange and `ResultPolicy`. The host chooses
+the target, response size limit and whether notifications or dialogs are
+allowed. No window, database handle or integration credentials enter this
+step. `ExecutionResult` distinguishes rejected replies (public feedback
+and a separate diagnostic), background notices, and accepted updates.
+Only an accepted update can carry a proposed board, new table bindings,
+pending SQL operations or a dialog. `changed_bindings` computes the sparse
+patch for one app on demand using the same wire comparison as the connected
+desktop. The host installs the proposal and commits separately.
+
+`complete_background` resolves a finished job by app ID on the current
+board. Results for removed apps are ignored. Reordering cannot redirect a
+refresh to the app now occupying an old index.
+
 This is a source trace of current behavior for [roadmap §§5, 6 and 8](../../ROADMAP.md).
 The key distinction is **which `State` receives the result**. `finish_script`
 can install a board and append pending database operations without saving

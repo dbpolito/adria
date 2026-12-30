@@ -8,7 +8,9 @@ test "execution replies stage writes and notifications until the host accepts th
     let reply=r#"{"patches":[{"update":"orders","state":{"query":"Updated"}}],"notification":"Saved"}"#
     let result=execution_result(board,PageEditing {},[],exchange,policy,reply)
     let .Accepted(update)=move result else { assert false; return }
-    assert update.notice=="Saved" && update.bindings==["rows"] && update.writes.len()==1
+    assert update.notice=="Saved" && update.table_bindings==["rows"] && update.writes.len()==1
+    assert changed_bindings(update,board,"orders")?==r#"{"query":"Updated"}"#
+    assert changed_bindings(update,board,"analytics")?=="{}"
     assert kit.bound("{query}",update.board.widgets[0].state)=="Updated"
     assert board_json(board)==before
     let denied=result_policy("mount",.Some(0),false,false,false)

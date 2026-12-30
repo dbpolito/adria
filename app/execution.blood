@@ -19,11 +19,36 @@ priv fn result_policy(action:str,selected:Option<u64>,draft:bool,background:bool
 
 priv struct ExecutionUpdate {
     board:Board
-    bindings:Vec<str>
+    table_bindings:Vec<str>
     writes:Vec<DbChange>
     notice:str = ""
     panel:Option<kit.Node> = .None
     dialog:str = ""
+}
+
+// Compute a sparse patch on demand. Compare wire values so that editor-only
+// constraints (e.g. a changed select ceiling) never appear as user changes.
+priv fn binding_patch(before:Vec<kit.Binding>,after:Vec<kit.Binding>) -> str fails { std.json.Bad } {
+    let prior=std.bytes.of_str(kit.state_json(before))
+    let current=std.bytes.of_str(kit.state_json(after))
+    let fields=std.json.Cursor.new(current.view_of())
+    let output=std.json.Writer.new()
+    output.begin_object()
+    while fields.next_field()? is .Some(f) {
+        let key=f.key_str()?
+        let value=raw(f.value)?
+        if std.json.Cursor.new(prior.view_of()).get_field(key)? is .Some(v) && raw(v)?==value { continue }
+        output.field_raw(key,value)?
+    }
+    output.end_object()
+    std.json.Writer.finish(move output)
+}
+
+priv fn changed_bindings(update:ExecutionUpdate,previous:Board,id:str) -> str fails { std.json.Bad,kit.InvalidBoard } {
+    let i=find_widget(update.board,id) ?? fail kit.InvalidBoard {}
+    let after=update.board.widgets[i].state
+    let j=find_widget(previous,id) ?? return kit.state_json(after)
+    binding_patch(previous.widgets[j].state,after)?
 }
 
 priv enum ExecutionResult {
@@ -64,7 +89,7 @@ priv fn validate_reply(live:Board,editing:PageEditing,tables:Vec<BoundTable>,exc
         let bytes=std.bytes.of_str(dialog)
         panel=.Some(read_card_dialog(next,i,std.json.Cursor.new(bytes.view_of()))?)
     }
-    .Accepted(ExecutionUpdate { board:move next,bindings:exchange.bindings.clone(),writes:exchange.changes.clone(),
+    .Accepted(ExecutionUpdate { board:move next,table_bindings:exchange.bindings.clone(),writes:exchange.changes.clone(),
         notice:move notice,panel:move panel,dialog:move dialog })
 }
 
@@ -108,7 +133,7 @@ priv fn finish_script(mut s:State,reply:str) -> bool {
 
 priv fn install_execution(mut s:State,move update:ExecutionUpdate) {
     s.editing.draft=.None
-    for key in update.bindings {
+    for key in update.table_bindings {
         let known=false
         for table in s.data.bound_tables {
             if table.app==s.execution.exchange.app && table.name==key { known=true; break }
