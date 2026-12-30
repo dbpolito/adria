@@ -45,7 +45,7 @@ test "background reads warm the connected cache without installing page patches"
         s.request="mount"
         s.busy=true
         let _=finish_database_action(mut s,mut worker)
-        assert s.board.widgets[0].detail.text=="42" && s.pending_db.is_empty() && s.data_notice.is_empty()
+        assert s.board.widgets[0].detail.text=="42" && s.data.pending.is_empty() && s.data_notice.is_empty()
     }
 }
 

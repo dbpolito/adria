@@ -30,7 +30,7 @@ priv fn read_table(s:State,w:kit.Widget,move view:TableView) -> TableView needs 
     if s.persistence.revision == 0 {
         db_catalog(mut db)?
         let changed = false
-        for item in s.pending_db {
+        for item in s.data.pending {
             if item.app == w.id { let _ = db_query(mut db,w.id,item.query,mut changed)? }
         }
         // Include direct Kanban gestures in this private snapshot.

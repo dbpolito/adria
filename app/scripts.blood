@@ -186,11 +186,11 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
         let options=tool_request(s.execution,s.inspect && s.code.part=="Tools",s.editing.draft.is_some(),s.connected,s.persistence.revision,s.persistence.save_path)
         let bytes = if s.editing.draft is .Some((board,index)) {
                 s.execution.exchange.app = board.widgets[index].id.clone()
-                script_input(board,index,"mount","",s.execution.exchange.answers,s.bound_tables,options)
+                script_input(board,index,"mount","",s.execution.exchange.answers,s.data.bound_tables,options)
             }
             else if s.selected is .Some(i) {
                 s.execution.exchange.app = s.board.widgets[i].id.clone()
-                script_input(s.board,i,s.request,s.execution.result_field,s.execution.exchange.answers,s.bound_tables,options)
+                script_input(s.board,i,s.request,s.execution.result_field,s.execution.exchange.answers,s.data.bound_tables,options)
             }
             else { s.busy = false; return true }
         if s.execution.exchange.answers.is_empty() { s.execution.exchange.started = now }
@@ -328,7 +328,7 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
 priv fn action_result(s:State,reply:str,mut notice:str,mut panel:Option<kit.Node>,mut dialog:str) -> Option<Board> fails { kit.InvalidBoard,std.json.Bad } {
     if !reply.contains("\"notification\":") && !reply.contains("\"cardDialog\":") {
         if s.execution.background_read { return .None }
-        return .Some(script_result(s.board,s.editing,s.bound_tables,s.execution.exchange,reply)?)
+        return .Some(script_result(s.board,s.editing,s.data.bound_tables,s.execution.exchange,reply)?)
     }
     let bytes=std.bytes.of_str(reply)
     let result=std.json.Cursor.new(bytes.view_of())
@@ -342,7 +342,7 @@ priv fn action_result(s:State,reply:str,mut notice:str,mut panel:Option<kit.Node
     if !notice.is_empty() || card.is_some() {
         keys(result,["patches","notification","cardDialog"])?
         if s.execution.background_read { return .None }
-        let next=script_result(s.board,s.editing,s.bound_tables,s.execution.exchange,"{\"patches\":${raw(result.field("patches")?)?}}")?
+        let next=script_result(s.board,s.editing,s.data.bound_tables,s.execution.exchange,"{\"patches\":${raw(result.field("patches")?)?}}")?
         if card is .Some(data) {
             if !(s.request.starts_with("onCardClick:") || s.request.starts_with("onItemClick:") || s.request.starts_with("onClick:")) || s.editing.draft.is_some() { fail kit.InvalidBoard {} }
             let i=s.selected ?? fail kit.InvalidBoard {}
@@ -352,7 +352,7 @@ priv fn action_result(s:State,reply:str,mut notice:str,mut panel:Option<kit.Node
         return .Some(move next)
     }
     if s.execution.background_read { return .None }
-    .Some(script_result(s.board,s.editing,s.bound_tables,s.execution.exchange,reply)?)
+    .Some(script_result(s.board,s.editing,s.data.bound_tables,s.execution.exchange,reply)?)
 }
 
 // Preserve the public feedback string for author and service callers. Only
@@ -392,13 +392,13 @@ priv fn finish_script(mut s: State,reply:str) -> bool {
     s.editing.draft = .None
     for key in s.execution.exchange.bindings {
         let known = false
-        for table in s.bound_tables {
+        for table in s.data.bound_tables {
             if table.app == s.execution.exchange.app && table.name == key { known = true; break }
         }
-        if !known { s.bound_tables.push(BoundTable { app:s.execution.exchange.app.clone(),name:key.clone() }) }
+        if !known { s.data.bound_tables.push(BoundTable { app:s.execution.exchange.app.clone(),name:key.clone() }) }
     }
     for change in s.execution.exchange.changes {
-        s.pending_db.push(DbChange { app:change.app.clone(),query:change.query.clone() })
+        s.data.pending.push(DbChange { app:change.app.clone(),query:change.query.clone() })
     }
     let hovered = s.hover_action
     install(mut s,move next,"PsychoScript")

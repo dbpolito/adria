@@ -261,7 +261,7 @@ test "showcase accepts Genesis edits, keeps agent layout and restores the checkp
             let root="$dir/Showcase.workspace"
             let s=State { board:demo_board(),showcase:true,executable:worker_path() }
             assert workspace_command(["--workspace",root.clone()],mut s).is_none()
-            assert s.persistence.revision==1 && s.persistence.saved==board_json(s.board) && s.pending_db.is_empty()
+            assert s.persistence.revision==1 && s.persistence.saved==board_json(s.board) && s.data.pending.is_empty()
             assert s.board.widgets.len()==31 && s.board.widgets[0].group=="Sales"
             s.ai.prompt="Move Customers"
             let _=on(mut s,.Generate,ui.Cmds.new<Msg>())

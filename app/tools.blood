@@ -18,7 +18,7 @@ priv fn start_background(s:State,now:u64) -> Option<State> {
     .Some(State { board:s.board.clone(),selected:target,request:"mount",busy:true,
         execution:Execution { background_read:true,tool_worker:true },
         mcp:execution_access(s.mcp),executable:s.executable.clone(),
-        persistence:Persistence { save_path:s.persistence.save_path.clone(),revision:s.persistence.revision },bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone() })
+        persistence:Persistence { save_path:s.persistence.save_path.clone(),revision:s.persistence.revision },data:staged_data(s.data) })
 }
 
 priv fn poll_background(mut s:State,mut active:Option<State>,mut worker:Option<std.sys.IoChild>,now:u64) -> bool

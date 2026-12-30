@@ -15,12 +15,12 @@ test "OpenCode stages inline defaults before mount and preserves live edits" {
     let .Some((draft,i)) = s.editing.draft else { assert false; return }
     assert draft.widgets[i].program == code
     assert kit.number(draft.widgets[i].state,"goal") == 40
-    let mounted = script_result(s.board,s.editing,s.bound_tables,s.execution.exchange,"{\"update\":\"savings\",\"detail\":{\"slider\":\"goal\"}}")?
+    let mounted = script_result(s.board,s.editing,s.data.bound_tables,s.execution.exchange,"{\"update\":\"savings\",\"detail\":{\"slider\":\"goal\"}}")?
     let live = updated(mounted,"{\"update\":\"savings\",\"state\":{\"goal\":77}}")?
     let edit = State { board:move live }
     let change = "```js\n$code\nexport const defaults = {\"goal\":0,\"rows\":[],\"newField\":3}\n```"
     stage_generated_page(mut edit,change,.Some(0))?
-    let next = script_result(edit.board,edit.editing,edit.bound_tables,edit.execution.exchange,"{\"update\":\"savings\",\"state\":{\"goal\":77}}")?
+    let next = script_result(edit.board,edit.editing,edit.data.bound_tables,edit.execution.exchange,"{\"update\":\"savings\",\"state\":{\"goal\":77}}")?
     assert kit.number(next.widgets[0].state,"goal") == 77
     assert kit.number(next.widgets[0].state,"newField") == 3
     assert kit.state_json(next.widgets[0].state).contains("é ```")
@@ -28,7 +28,7 @@ test "OpenCode stages inline defaults before mount and preserves live edits" {
     assert kit.number(reset,"goal") == 0 && kit.number(reset,"newField") == 3 && kit.number(reset,"kept") == 8
     for patch in ["{\"goal\":0}","{\"inline\":1}"] {
         let rejected = try {
-            let _ = script_result(edit.board,edit.editing,edit.bound_tables,edit.execution.exchange,"{\"update\":\"savings\",\"state\":$patch}")?
+            let _ = script_result(edit.board,edit.editing,edit.data.bound_tables,edit.execution.exchange,"{\"update\":\"savings\",\"state\":$patch}")?
             false
         } catch { kit.InvalidBoard { message } => message.contains("during render"), _ => ? }
         assert rejected

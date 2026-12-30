@@ -70,14 +70,14 @@ priv fn service_action(s:State,args:std.json.Cursor) -> State fails { kit.Invali
         execution:Execution { result_field:args.str_or("resultField","")?,tool_confirmed:args.opt_bool("confirmed")? ?? false,
             tool_wait:action=="mount" },connected:true,mcp:execution_access(s.mcp),
         executable:s.executable.clone(),persistence:action_persistence(s.persistence),
-        bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),schedule:s.schedule.clone() }
+        data:staged_data(s.data),schedule:s.schedule.clone() }
     let patch=std.json.Writer.new()
     patch.begin_object()
     patch.field_str("update",id)
     for key in ["state","position","dimensions"] {
         if args.get_field(key)? is .Some(value) {
             if key=="state" {
-                for table in s.bound_tables {
+                for table in s.data.bound_tables {
                     if table.app==id && value.get_field(table.name)?.is_some() { fail kit.InvalidBoard { message:"Use an app action to update database records." } }
                 }
             }
@@ -99,7 +99,7 @@ priv fn commit_action(mut s:State,mut job:State)
     fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError,bsqlite.Error,std.Malformed } {
     if !job.feedback.is_empty() { fail kit.InvalidBoard { message:job.feedback.clone() } }
     let json=board_json(job.board)
-    if needs_commit(s.persistence,json,job.pending_db) {
+    if needs_commit(s.persistence,json,job.data.pending) {
         persist_workspace(mut job,move json)?
         publish_revision(job.persistence)
         s.persistence.saved=job.persistence.saved.clone()
@@ -107,8 +107,8 @@ priv fn commit_action(mut s:State,mut job:State)
         s.persistence.revision=job.persistence.revision
         s.board=std.mem.replace(mut job.board,Board { title:"",widgets:[] })
     }
-    s.bound_tables=job.bound_tables.clone()
-    s.read_plan=job.read_plan.clone()
+    s.data.bound_tables=job.data.bound_tables.clone()
+    s.data.read_plan=job.data.read_plan.clone()
     s.schedule=job.schedule.clone()
     s.data_notice=job.data_notice.clone()
 }
@@ -198,7 +198,7 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
         keys(args,["revision","widgets"])?
         let widgets=args.field("widgets")?
         let job=State { board:s.board.clone(),persistence:action_persistence(s.persistence),
-            bound_tables:s.bound_tables.clone(),read_plan:s.read_plan.clone(),schedule:s.schedule.clone() }
+            data:staged_data(s.data),schedule:s.schedule.clone() }
         let ids:Vec<str>=[]
         while widgets.next_elem()? is .Some(item) {
             keys(item,["id","group","position","dimensions"])?

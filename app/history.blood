@@ -275,7 +275,7 @@ priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Proce
     old.persistence.revision=s.persistence.revision
     old.persistence.manifest=s.persistence.manifest.clone()
     old.persistence.saved=s.persistence.saved.clone()
-    if mount_workspace(mut old).is_some() || !old.pending_db.is_empty() { fail kit.InvalidBoard { message:"Checkpoint needs a separate restore." } }
+    if mount_workspace(mut old).is_some() || !old.data.pending.is_empty() { fail kit.InvalidBoard { message:"Checkpoint needs a separate restore." } }
     let _=checkpoint(s)?
     let snapshot=board_json(old.board)
     persist_workspace(mut old,move snapshot)?
@@ -284,8 +284,8 @@ priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Proce
     s.persistence.manifest=old.persistence.manifest.clone()
     s.persistence.revision=old.persistence.revision
     s.schedule=old.schedule.clone()
-    s.bound_tables=old.bound_tables.clone()
-    s.read_plan=old.read_plan.clone()
+    s.data.bound_tables=old.data.bound_tables.clone()
+    s.data.read_plan=old.data.read_plan.clone()
     s.ai.undo_revision=0
     s.ai.changes=""
     s.ai.reset=true

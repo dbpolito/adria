@@ -7,9 +7,13 @@ test "save and history distinguish a private draft from live edits and queued SQ
     draft.title="Staged"
     s.editing.draft=.Some((move draft,0))
     assert !unsaved_workspace(s)
-    s.pending_db.push(DbChange { app:"orders",query:"fixture" })
+    s.data.pending.push(DbChange { app:"orders",query:"fixture" })
     assert unsaved_workspace(s)
-    s.pending_db.clear()
+    s.data.read_plan.insert("orders",["read"])
+    let staged=staged_data(s.data)
+    assert staged.pending.is_empty() && staged.read_plan.lookup("orders").is_some()
+    assert s.data.pending.len()==1
+    s.data.pending.clear()
     assert !unsaved_workspace(s)
     s.board.title="Published"
     assert unsaved_workspace(s)
@@ -186,7 +190,7 @@ test "CRM reuses SQLite reads and keeps the latest text during a search" {
         for action in ["onClick:open-co1","back:0"] {
             s.request = action.clone()
             s.busy = true
-            let size = script_input(s.board,i,action,"",[],s.bound_tables).len()
+            let size = script_input(s.board,i,action,"",[],s.data.bound_tables).len()
             assert size < 24576
             let queries = finish_database_action(mut s,mut worker)
             assert s.feedback.is_empty() && queries <= 4
@@ -267,11 +271,11 @@ test "workspace queries commit with UI state and discard writes on render errors
         assert s.feedback.is_empty() && s.board.widgets[0].sources[2].contains("1:2")
         assert save_workspace(mut s) && s.source == "Saved"
         database_action(mut s,"onClick:add")
-        assert !s.feedback.is_empty() && s.pending_db.is_empty()
+        assert !s.feedback.is_empty() && s.data.pending.is_empty()
         database_action(mut s,"onClick:edit")
         assert s.feedback.is_empty() && save_workspace(mut s) && s.source == "Saved"
         database_action(mut s,"onClick:fail")
-        assert s.feedback.contains("stop") && s.pending_db.is_empty()
+        assert s.feedback.contains("stop") && s.data.pending.is_empty()
         let opened = State { board:s.board.clone(),persistence:Persistence { save_path:root.clone() },scripts:true }
         read_workspace(mut opened)?
         assert mount_workspace(mut opened).is_none()

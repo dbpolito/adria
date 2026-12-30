@@ -323,7 +323,7 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     if s.persistence.revision > 0 && database_revision(mut db)? != s.persistence.revision { fail kit.InvalidBoard { message:"Another window saved this workspace. Reopen it." } }
     db_catalog(mut db)?
     let ignored = false
-    for item in s.pending_db {
+    for item in s.data.pending {
         let _ = db_query(mut db,item.app,item.query,mut ignored)?
     }
     for item in s.execution.exchange.changes { let _ = db_query(mut db,app,item.query,mut ignored)? }
@@ -336,7 +336,7 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     // together in the next catalog transaction to avoid one VM run per cell.
     let extra = ""
     if op == "catalog" && (s.editing.draft.is_none() || s.editing.protect_draft_state) {
-        if s.read_plan.lookup(app) is .Some(plan) {
+        if s.data.read_plan.lookup(app) is .Some(plan) {
             let reads:Vec<str> = []
             let size = 0u64
             for sql in plan {
@@ -348,7 +348,7 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
             extra = ",\"reads\":[${std.text.join(reads,",")}]"
         }
     } else if kit.one_of(op,["get","sum","count"]) && query.len() <= 1024 && q.get_field("search")? is .Some(search) && search.raw()?[0] == 110 {
-        remember_read(mut s,app,query)
+        remember_read(mut s.data,app,query)
     }
     if op == "bound" { s.execution.exchange.bindings.push(q.field("name")?.as_str()?) }
     else if changed && op != "migrate" && (s.editing.draft.is_some() || s.request == "mount") {
@@ -367,10 +367,10 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     s.execution.exchange.answers.push("{\"query\":$query,\"value\":$result$extra}")
 }
 
-priv fn remember_read(mut s:State,app:str,query:str) {
-    let plan = s.read_plan.lookup(app) ?? []
+priv fn remember_read(mut data:WorkspaceData,app:str,query:str) {
+    let plan = data.read_plan.lookup(app) ?? []
     if plan.contains(query) { return }
     if plan.len() >= 16 { let _ = plan.remove(0) ?? "" }
     plan.push(query.clone())
-    s.read_plan.insert(app.clone(),move plan)
+    data.read_plan.insert(app.clone(),move plan)
 }

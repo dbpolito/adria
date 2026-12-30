@@ -100,7 +100,7 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
         let gallery = root.field("samples")?.decode<Map<str,GallerySample>>()?
         other = .Some(State { board:move showcase,appearance:WindowAppearance { light },scripts:true,external:true,gallery:move gallery })
         let pending_db = if root.get_field("database")? is .Some(ops) { ops.decode<Vec<DbChange>>()? } else { [] }
-        return State { board:move board,pending_db:move pending_db,appearance:WindowAppearance { light },scripts:true,external:true,demo_grid:true,source:"Web demo" }
+        return State { board:move board,data:WorkspaceData { pending:move pending_db },appearance:WindowAppearance { light },scripts:true,external:true,demo_grid:true,source:"Web demo" }
     }
     if root.get_field("gallery")? is .Some(samples) {
         keys(root,["gallery","scene","part"])?
@@ -327,7 +327,7 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
             }
             json.end_array()
         } else if p.app.busy && p.app.selected is .Some(i) {
-            let input = script_input(p.app.board,i,p.app.request,p.app.execution.result_field,p.app.execution.exchange.answers,p.app.bound_tables)
+            let input = script_input(p.app.board,i,p.app.request,p.app.execution.result_field,p.app.execution.exchange.answers,p.app.data.bound_tables)
             json.field_raw("request",std.text.from_utf8_slice(input.view_of()) ?? "{}") ?? ()
         }
     }

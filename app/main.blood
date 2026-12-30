@@ -109,6 +109,17 @@ priv struct Persistence {
     revision: i64 = 0
 }
 
+priv struct WorkspaceData {
+    pending: Vec<DbChange> = []
+    bound_tables: Vec<BoundTable> = []
+    read_plan: Map<str,Vec<str>> = Map.new()
+}
+
+// Each staged execution owns its own write queue, even with a shared read plan.
+priv fn staged_data(data:WorkspaceData) -> WorkspaceData {
+    WorkspaceData { bound_tables:data.bound_tables.clone(),read_plan:data.read_plan.clone() }
+}
+
 priv struct State {
     backups:Backups = Backups {}
     views:CanvasViews = CanvasViews {}
@@ -128,10 +139,8 @@ priv struct State {
     connected:bool = false
     scripts: bool = false
     execution:Execution = Execution {}
-    pending_db: Vec<DbChange> = []
+    data: WorkspaceData = WorkspaceData {}
     viewer: TableView = TableView {}
-    bound_tables: Vec<BoundTable> = []
-    read_plan: Map<str,Vec<str>> = Map.new()
     typing: str = ""
     retype: bool = false
     mcp: McpPanel = McpPanel {}

@@ -42,12 +42,12 @@ priv fn author_mount(mut host:AuthorHost,mut s:State,i:u64)
     needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } fails { kit.InvalidBoard } {
     let id=s.board.widgets[i].id.clone()
     if host.reads.revision==s.persistence.revision && host.reads.app==id {
-        s.read_plan.insert(id.clone(),host.reads.queries.clone())
+        s.data.read_plan.insert(id.clone(),host.reads.queries.clone())
     }
     let draft=s.board.clone()
     stage_mount(mut s,move draft,i,true)
     author_render(mut s)?
-    host.reads=AuthorReads { revision:s.persistence.revision,queries:s.read_plan.lookup(id) ?? [],app:move id }
+    host.reads=AuthorReads { revision:s.persistence.revision,queries:s.data.read_plan.lookup(id) ?? [],app:move id }
 }
 
 // The standalone CLI and get_guide resolve the same embedded catalog. Neither
