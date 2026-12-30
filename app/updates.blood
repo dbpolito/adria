@@ -95,7 +95,7 @@ priv fn install(mut s: State, move board: Board, source: str) {
     s.front = front
     if refit && !s.camera.manual { fit(mut s) }
     s.palette = false
-    s.prompt = ""
+    s.ai.prompt = ""
     s.source = source.clone()
     s.notice = ""
     clear_motion(mut s)

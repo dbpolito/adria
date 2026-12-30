@@ -167,7 +167,7 @@ test "JavaScript regex quotes stay inside the pattern in the Learn inspector" {
 
 test "Gallery opens as a page and returns to the same canvas" {
     for width in [470.0f32,1080.0f32] {
-        let s = State { board:demo_board(),showcase:true,appearance:WindowAppearance { titlebar_left:96.0 },prompt:"Unsaved draft" }
+        let s = State { board:demo_board(),showcase:true,appearance:WindowAppearance { titlebar_left:96.0 },ai:Assistant { prompt:"Unsaved draft" } }
         let scene = ui.Scene.open<Msg>(256,width,790.0)
         let shell = ui.FakeShell {}
         let head = ui.key("root").child("hud").child("head")
@@ -194,7 +194,7 @@ test "Gallery opens as a page and returns to the same canvas" {
             assert s.appearance.titlebar_left == 96.0
             assert s.selected.is_none() && !s.open_gallery && s.toolkit == kit && !s.scripts
             assert board_json(s.board) == before
-            assert s.prompt == "Unsaved draft"
+            assert s.ai.prompt == "Unsaved draft"
         }
     }
 }
@@ -449,7 +449,7 @@ test "activity values survive inspecting and cancelling a remix" {
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
     assert state.inspect
     scene.input_with(mut state, .Activate { id: nav.child("remix") }, draw, on)
-    assert state.palette && !state.busy && state.prompt.starts_with("Edit only “Activity goals”")
+    assert state.palette && !state.busy && state.ai.prompt.starts_with("Edit only “Activity goals”")
     for _ in 0..2u64 {
         let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
         scene.input_with(mut state, .Key { key: .Escape }, draw, on)
@@ -483,11 +483,11 @@ test "native controls update the same panel, preview and reviewed follow-up" {
     assert w.state[1].value == 1
     scene.input_with(mut state, .Activate { id: body.child("n3") }, draw, on)
     assert state.palette && !state.busy
-    assert state.prompt.contains("55% invited")
+    assert state.ai.prompt.contains("55% invited")
     let _ = scene.step_with(state, mut shell, ui.OutlineText {}, draw)
     scene.input_with(mut state, .Key { key: .Enter }, draw, on)
-    assert state.busy && state.request == state.prompt
-    assert state.generation_target == .Some(1)
+    assert state.busy && state.request == state.ai.prompt
+    assert state.ai.generation_target == .Some(1)
 }
 
 test "reject invalid component edges, actions, coordinates and bindings" {
@@ -665,7 +665,7 @@ test "Genesis replaces the sharp backdrop during prompts and streaming" {
 
 test "Genesis backdrop dismisses without opening a widget or cancelling work" {
     for busy in [false,true] {
-        let s=State { board:demo_board(),palette:!busy,busy,stage:.GenerateBoard,prompt:"Keep draft" }
+        let s=State { board:demo_board(),palette:!busy,busy,stage:.GenerateBoard,ai:Assistant { prompt:"Keep draft" } }
         let scene=ui.Scene.new<Msg>(1080.0,790.0)
         let shell=ui.FakeShell {}
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
@@ -683,13 +683,13 @@ test "Genesis backdrop dismisses without opening a widget or cancelling work" {
         scene.input_with(mut s,.Down { x,y },draw,on)
         scene.input_with(mut s,.Up { x,y },draw,on)
         assert !chat_visible(s) && s.flight.is_none() && s.selected.is_none()
-        assert s.prompt=="Keep draft" && s.busy==busy && !s.cancel_agent
+        assert s.ai.prompt=="Keep draft" && s.busy==busy && !s.ai.cancel_agent
     }
 }
 
 test "Command P filters and navigates the app palette from the canvas and an app" {
     for width in [360.0f32,1080.0] {
-        let s=State { board:demo_board(),prompt:"Draft" }
+        let s=State { board:demo_board(),ai:Assistant { prompt:"Draft" } }
         let scene=ui.Scene.new<Msg>(width,700.0)
         let shell=ui.FakeShell {}
         let palette=ui.key("root").child("commands").child("palette")
@@ -717,7 +717,7 @@ test "Command P filters and navigates the app palette from the canvas and an app
         scene.input_with(mut s,.Key { key:.Enter },draw,on)
         assert s.palette
         scene.input_with(mut s,.Key { key:.Escape },draw,on)
-        assert !s.palette && s.selected==.Some(1) && s.prompt=="Draft"
+        assert !s.palette && s.selected==.Some(1) && s.ai.prompt=="Draft"
     }
 }
 
@@ -735,7 +735,7 @@ test "palette gives focus to the prompt and closes with Escape" {
 }
 
 test "Genesis filters Kit options and returns focus to the draft on a narrow screen" {
-    let s=State { board:demo_board(),palette:true,prompt:"A chart" }
+    let s=State { board:demo_board(),palette:true,ai:Assistant { prompt:"A chart" } }
     s.ai.models=["Alpha","Beta"]
     s.ai.model="Alpha"
     let scene=ui.Scene.new<Msg>(390.0,670.0)
@@ -756,11 +756,11 @@ test "Genesis filters Kit options and returns focus to the draft on a narrow scr
     assert scene.rect_of(rows.child("choice-0")).is_none()
     scene.input_with(mut s,.Key { key:.Enter },draw,on)
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-    assert s.ai.model=="Beta" && s.prompt=="A chart" && scene.focused()==panel.child("prompt")
+    assert s.ai.model=="Beta" && s.ai.prompt=="A chart" && scene.focused()==panel.child("prompt")
 }
 
 test "Genesis switches ACP agents without discarding the prompt" {
-    let s=State { board:demo_board(),palette:true,prompt:"A chart",session:"first" }
+    let s=State { board:demo_board(),palette:true,ai:Assistant { prompt:"A chart",session:"first" } }
     let scene=ui.Scene.open<Msg>(128,540.0,620.0)
     let shell=ui.FakeShell {}
     let panel=ui.key("root").child("shade").child("palette")
@@ -775,8 +775,8 @@ test "Genesis switches ACP agents without discarding the prompt" {
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     assert scene.rect_of(menu.child("items").child("choice-2")).is_none()
     scene.input_with(mut s,.Activate { id:menu.child("items").child("choice-1") },draw,on)
-    assert s.ai.index==1 && s.ai.reset && s.ai.picker.is_empty() && s.session.is_empty()
-    assert s.prompt=="A chart" && s.palette
+    assert s.ai.index==1 && s.ai.reset && s.ai.picker.is_empty() && s.ai.session.is_empty()
+    assert s.ai.prompt=="A chart" && s.palette
 }
 
 test "fit centers a distant saved app without moving it and arrangement respects locks" {
@@ -812,7 +812,7 @@ test "Genesis picks a keyed child at the rendered position without invoking its 
         s.progress=1.0
         s.palette=true
         s.ai.picker="pick"
-        s.prompt="Change the label"
+        s.ai.prompt="Change the label"
         let scene=ui.Scene.open<Msg>(256,width,790.0)
         let shell=ui.FakeShell {}
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
@@ -820,7 +820,7 @@ test "Genesis picks a keyed child at the rendered position without invoking its 
         let .Some(r)=scene.rect_of(body.child("kit").child("content").child("key-add")) else { assert false; return }
         assert !select_at(mut s,scene,kit.Point {})
         assert select_at(mut s,scene,kit.Point { x:r.x+r.w*0.5,y:r.y+r.h*0.5 })
-        assert s.prompt=="For detail.column[1] (button · add): Change the label"
+        assert s.ai.prompt=="For detail.column[1] (button · add): Change the label"
         assert !s.busy && s.palette && s.ai.picker.is_empty()
     }
 }
@@ -931,7 +931,7 @@ test "Genesis edits multiline drafts, selects across lines, scrolls and sends wi
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         scene.input_with(mut s,.Commit { text:"Second" },draw,on)
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-        assert !s.busy && s.prompt=="First\nSecond"
+        assert !s.busy && s.ai.prompt=="First\nSecond"
         let .Some(box)=scene.rect_of(id) else { assert false; return }
         assert box.h==first.h+20.0
         scene.input_with(mut s,.Down { x:box.x+10.0,y:box.y+18.0 },draw,on)
@@ -940,11 +940,11 @@ test "Genesis edits multiline drafts, selects across lines, scrolls and sends wi
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         scene.input_with(mut s,.Up { x:box.x+160.0,y:box.y+40.0 },draw,on)
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-        assert s.ai.draft.selection.start()==0 && s.ai.draft.selection.end()==s.prompt.len()
+        assert s.ai.draft.selection.start()==0 && s.ai.draft.selection.end()==s.ai.prompt.len()
         let lines="One\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight"
         scene.input_with(mut s,.Commit { text:lines.clone() },draw,on)
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
-        assert s.prompt==lines
+        assert s.ai.prompt==lines
         let .Some(full)=scene.rect_of(id) else { assert false; return }
         assert full.h==first.h+100.0
         scene.input_with(mut s,.Wheel { x:full.x+40.0,y:full.y+40.0,dy:-20.0 },draw,on)
@@ -970,7 +970,7 @@ test "Genesis replies support mouse selection and copy while streaming" {
     scene.input_with(mut s,.Up { x:box.x+100.0,y:box.y+25.0 },draw,on)
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     scene.input_with(mut s,.Key { key:.Char { ch:'c' },mods:ui.Mods { cmd:true } },draw,on)
-    assert s.copy_source==.Some("Hello\nworld") && s.busy && !s.cancel_agent
+    assert s.copy_source==.Some("Hello\nworld") && s.busy && !s.ai.cancel_agent
 }
 
 test "palette requires a workspace before Return starts generation" {

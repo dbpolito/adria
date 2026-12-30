@@ -224,7 +224,7 @@ priv fn remote_result(mut s:State,mut client:Remote,path:str,reply:str) fails { 
         s.ai.permission=data.str_or("permission","")?
         s.ai.status=data.str_or("status","")?
         s.busy=data.field("busy")?.as_bool()?
-        if !s.busy && client.prompting { client.prompting=false; s.palette=true; s.prompt=""; s.cancel_agent=false }
+        if !s.busy && client.prompting { client.prompting=false; s.palette=true; s.ai.prompt=""; s.ai.cancel_agent=false }
     } else if path=="connections" && !data.field("pending")?.as_bool()? {
         s.mcp.report=data.field("report")?.decode<McpReport>()?
         s.jobs_paused=data.field("paused")?.as_bool()?
@@ -296,10 +296,10 @@ priv fn remote_step(mut s:State,mut client:Remote,pipe:ToolPipe,now:u64,edited:b
     if s.busy && s.stage is .GenerateBoard {
         if !client.prompting {
             client.prompting=true
-            let id=if s.generation_target is .Some(i) { s.board.widgets[i].id.clone() } else { "" }
+            let id=if s.ai.generation_target is .Some(i) { s.board.widgets[i].id.clone() } else { "" }
             return remote_send(mut client,pipe,"session/prompt","{\"id\":${std.json.encode(id)},\"revision\":${s.persistence.revision},\"agent\":${std.json.encode(s.ai.names[s.ai.index])},\"readonly\":${s.ai.readonly},\"model\":${std.json.encode(s.ai.model)},\"prompt\":${std.json.encode(s.request)}}")
         }
-        if s.cancel_agent { s.cancel_agent=false; return remote_send(mut client,pipe,"session/cancel","{}") }
+        if s.ai.cancel_agent { s.ai.cancel_agent=false; return remote_send(mut client,pipe,"session/cancel","{}") }
         if !s.ai.decision.is_empty() {
             let allow=std.mem.replace(mut s.ai.decision,"")=="allow"
             return remote_send(mut client,pipe,"session/permission","{\"allow\":$allow}")

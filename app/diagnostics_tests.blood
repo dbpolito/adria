@@ -53,7 +53,7 @@ test "worker failure keeps the public Script prefix and excludes private text fr
 }
 
 test "ACP failure content, fallback and tool titles cannot inject private diagnostics" {
-    let s=State { board:demo_board(),session:"abc" }
+    let s=State { board:demo_board(),ai:Assistant { session:"abc" } }
     let run=AgentRun { method:"session/prompt",seq:1 }
     for event in [
         r#"{"sessionUpdate":"tool_call","toolCallId":"a","title":"adria_validate_app"}"#,

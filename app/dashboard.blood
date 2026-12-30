@@ -801,7 +801,7 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                 }
             }
             if s.busy { return }
-            prompt_box(s,t,panel_width-40.0,mut v)
+            prompt_box(s.ai,s.selected.is_some(),optical,t,panel_width-40.0,mut v)
             if !s.busy && s.selected is .Some(index) {
                 v.row("context",ui.Box { gap:8.0 }) { mut v =>
                     kit.panel_button(mut v,"element","Select element",false,.AgentPicker("element"),t,optical)

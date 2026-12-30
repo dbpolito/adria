@@ -71,6 +71,6 @@ test "Edit code stages changes without touching the live page" {
     let before = board_json(state.board)
     stage_page(mut state,"export default function Page({ui}) { return ui.text('Demo') }",.Some(1))?
     assert state.busy && state.editing.draft.is_some()
-    assert state.session.is_empty() && state.selected == .Some(1)
+    assert state.ai.session.is_empty() && state.selected == .Some(1)
     assert board_json(state.board) == before
 }

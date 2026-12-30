@@ -24,11 +24,11 @@ priv enum DraftInput {
     Mark(str)
 }
 
-priv fn draft_input(mut s:State,move input:DraftInput) {
-    let d=move s.ai.draft
-    if d.doc.text()!=s.prompt {
-        d=Draft { doc:ui.doc.Document.new(s.prompt.clone(),ui.doc.HistoryLimit {}),
-            selection:ui.doc.Selection { anchor:s.prompt.len(),caret:s.prompt.len() },focused:d.focused }
+priv fn draft_input(mut ai:Assistant,move input:DraftInput) {
+    let d=move ai.draft
+    if d.doc.text()!=ai.prompt {
+        d=Draft { doc:ui.doc.Document.new(ai.prompt.clone(),ui.doc.HistoryLimit {}),
+            selection:ui.doc.Selection { anchor:ai.prompt.len(),caret:ai.prompt.len() },focused:d.focused }
     }
     let edit:Option<ui.doc.Edit>=.None
     match move input {
@@ -45,17 +45,17 @@ priv fn draft_input(mut s:State,move input:DraftInput) {
     if move edit is .Some(op) {
         let rev=d.doc.rev()
         if d.doc.apply(rev,op) is .Some(change) {
-            s.prompt=d.doc.to_str()
-            let caret=ui.doc.boundary(s.prompt,change.at+change.inserted_len,.After)
+            ai.prompt=d.doc.to_str()
+            let caret=ui.doc.boundary(ai.prompt,change.at+change.inserted_len,.After)
             d.selection=ui.doc.Selection { anchor:caret,caret }
             d.scroll=.None
             d.marked=""
-            s.ai.hint=""
-        } else if op is .Replace { selection,text } && !selection.is_empty() && text==s.prompt[selection.start()..selection.end()] {
+            ai.hint=""
+        } else if op is .Replace { selection,text } && !selection.is_empty() && text==ai.prompt[selection.start()..selection.end()] {
             d.selection=ui.doc.Selection { anchor:selection.end(),caret:selection.end() }
         }
     }
-    s.ai.draft=move d
+    ai.draft=move d
 }
 
 priv const LINE_HEIGHT:f32=20.0
@@ -192,11 +192,11 @@ priv fn draft_key(key:ui.KeyIn,mods:ui.Mods,text:str,sel:ui.doc.Selection,map:Te
     .Send(.DraftInput(.Select(ui.doc.Selection { anchor:if mods.shift { sel.anchor } else { caret },caret })))
 }
 
-priv fn prompt_box(s:State,t:kit.Theme,width:f32,mut v:ui.View<Msg>) {
-    let d=s.ai.draft
-    let sel=if d.doc.text()==s.prompt { d.selection } else { ui.doc.Selection { anchor:s.prompt.len(),caret:s.prompt.len() } }
-    let marked=d.doc.text()==s.prompt && !d.marked.is_empty()
-    let text=if marked { "${s.prompt[0..sel.start()]}${d.marked}${s.prompt[sel.end()..s.prompt.len()]}" } else { s.prompt.clone() }
+priv fn prompt_box(ai:Assistant,selected:bool,optical:bool,t:kit.Theme,width:f32,mut v:ui.View<Msg>) {
+    let d=ai.draft
+    let sel=if d.doc.text()==ai.prompt { d.selection } else { ui.doc.Selection { anchor:ai.prompt.len(),caret:ai.prompt.len() } }
+    let marked=d.doc.text()==ai.prompt && !d.marked.is_empty()
+    let text=if marked { "${ai.prompt[0..sel.start()]}${d.marked}${ai.prompt[sel.end()..ai.prompt.len()]}" } else { ai.prompt.clone() }
     let visible=if marked { ui.doc.Selection { anchor:sel.start(),caret:sel.start()+d.marked.len() } } else { sel }
     let map=text_rows(text,width-24.0,mut v)
     let rows=map.rows
@@ -205,12 +205,11 @@ priv fn prompt_box(s:State,t:kit.Theme,width:f32,mut v:ui.View<Msg>) {
     let count=std.num.min(rows.len(),std.num.clamp((v.height()/110.0).to_u64(),2u64,6u64))
     let top=std.num.min(d.scroll ?? (if line>=count { line+1-count } else { 0 }),rows.len()-count)
     let height=kit.control_height("lg")+LINE_HEIGHT*(count-1).to_f32()
-    let optical=!s.appearance.wallpaper.is_none()
     let field=kit.field_surface(t,"",optical)
     field.clip_children=true
     if d.focused { field.border=.Some(kit.ink(t.accent)) }
     let style=v.style(field)
-    let hint=if s.selected.is_some() { "Change this page…" } else { "Build a new page…" }
+    let hint=if selected { "Change this page…" } else { "Build a new page…" }
     v.stack("prompt",ui.Box { w:.Fill,h:.Fixed(height),style }) { mut v =>
         if optical { kit.control_glass(mut v,.Field) }
         v.col("lines",ui.Box { w:.Fill,h:.Fill,pad:ui.Insets.xy(10.0,11.0) }) { mut v =>
@@ -250,7 +249,7 @@ priv fn prompt_box(s:State,t:kit.Theme,width:f32,mut v:ui.View<Msg>) {
                 .Send(.DraftInput(.Scroll(std.num.clamp(top.to_f32()+std.f32.round(step),0.0,(rows.len()-count).to_f32()).to_u64())))
             }
             .Key { .. } if marked => .Take
-            .Key { key, .. } => draft_key(key,ev.mods,s.prompt,sel,map,line)
+            .Key { key, .. } => draft_key(key,ev.mods,ai.prompt,sel,map,line)
             .Text { text } => .Send(.DraftInput(.Insert(text.clone())))
             .Composing { text, .. } => .Send(.DraftInput(.Mark(text.clone())))
             .Focus => .Send(.DraftInput(.Focus(true)))

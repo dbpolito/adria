@@ -131,7 +131,7 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
         respond(mut p,200,"{}")
         return
     }
-    if path=="/api/v1/session/cancel" { s.cancel_agent=s.busy; respond(mut p,200,"{}"); return }
+    if path=="/api/v1/session/cancel" { s.ai.cancel_agent=s.busy; respond(mut p,200,"{}"); return }
     if path=="/api/v1/session/permission" && !s.ai.permission.is_empty() {
         s.ai.decision=if args.field("allow")?.as_bool()? { "allow" } else { "deny" }
         respond(mut p,200,"{}")
@@ -152,7 +152,7 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
         return
     }
     if path=="/api/v1/session/prepare" {
-        if s.session.is_empty() {
+        if s.ai.session.is_empty() {
             s.ai.setup_error=""
             s.ai.preparing=true
         }
@@ -185,7 +185,7 @@ priv fn service_post(mut p:Peer,mut server:Service,mut s:State,path:str,body:[u8
         }
         let prompt=args.field("prompt")?.as_str()?
         if prompt.trim().is_empty() { fail kit.InvalidBoard {} }
-        s.generation_target=find_widget(s.board,args.str_or("id","")?)
+        s.ai.generation_target=find_widget(s.board,args.str_or("id","")?)
         s.request=prompt.clone()
         chat(mut s.ai,"You",prompt)
         s.stage=.GenerateBoard

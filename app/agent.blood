@@ -81,7 +81,7 @@ priv fn opencode_permissions() -> str fails { std.json.Bad } {
 priv fn agent_prompt(s:State) -> str {
     let access=if s.ai.readonly { "Read-only session. Explain proposed changes without saving." }
         else { "Validate proposed JavaScript with validate_app, fix errors and save with the current revision." }
-    let target=if s.generation_target is .Some(i) {
+    let target=if s.ai.generation_target is .Some(i) {
         "The selected app ID is ${s.board.widgets[i].id}. Edit it in place unless the user asks otherwise."
     } else { "The canvas is selected. Create a new app unless the request targets existing items." }
     """
@@ -158,23 +158,23 @@ priv fn acp_models(mut ai:Assistant,mut run:AgentRun,data:std.json.Cursor) fails
     }
 }
 
-priv fn acp_prompt(s:State,mut run:AgentRun) {
-    let id=std.json.encode(s.session)
-    if !run.model_key.is_empty() && s.ai.model!=run.model {
-        acp_request(mut run,"session/set_config_option","{\"sessionId\":$id,\"configId\":${std.json.encode(run.model_key)},\"value\":${std.json.encode(s.ai.model)}}")
+priv fn acp_prompt(ai:Assistant,mut run:AgentRun) {
+    let id=std.json.encode(ai.session)
+    if !run.model_key.is_empty() && ai.model!=run.model {
+        acp_request(mut run,"session/set_config_option","{\"sessionId\":$id,\"configId\":${std.json.encode(run.model_key)},\"value\":${std.json.encode(ai.model)}}")
         return
     }
     acp_request(mut run,"session/prompt","{\"sessionId\":$id,\"prompt\":[{\"type\":\"text\",\"text\":${std.json.encode(run.prompt)}}]}")
 }
 
-priv fn acp_permission(mut s:State,mut run:AgentRun,allow:bool) {
+priv fn acp_permission(mut ai:Assistant,mut run:AgentRun,allow:bool) {
     let result=if allow { "{\"outcome\":\"selected\",\"optionId\":${std.json.encode(run.allow_id)}}" }
         else { "{\"outcome\":\"cancelled\"}" }
     acp_send(mut run,"{\"jsonrpc\":\"2.0\",\"id\":${run.permission_id},\"result\":{\"outcome\":$result}}")
     run.permission_id=""
     run.allow_id=""
-    s.ai.permission=""
-    s.ai.decision=""
+    ai.permission=""
+    ai.decision=""
 }
 
 priv fn agent_tail(text:str,limit:u64) -> str {
@@ -309,7 +309,7 @@ priv fn agent_event(mut s:State,mut run:AgentRun,line:str) fails { std.json.Bad 
     if event.str_or("jsonrpc","")?!="2.0" { return }
     if event.opt_str("method")? is .Some(method) {
         let params=event.opt_field("params")? ?? event
-        let current=!s.session.is_empty() && params.str_or("sessionId","")?==s.session && run.cancelling==0
+        let current=!s.ai.session.is_empty() && params.str_or("sessionId","")?==s.ai.session && run.cancelling==0
         if event.opt_field("id")? is .Some(key) {
             let id=std.json.encode(key.decode<std.json.Value>()?)
             if method!="session/request_permission" {
@@ -355,8 +355,8 @@ priv fn agent_event(mut s:State,mut run:AgentRun,line:str) fails { std.json.Bad 
         let setup=run.setup.clone()
         acp_request(mut run,"session/new",setup)
     } else if run.method=="session/new" {
-        s.session=data.field("sessionId")?.as_str()?
-        if s.session.is_empty() { run.error="Missing ACP session ID."; return }
+        s.ai.session=data.field("sessionId")?.as_str()?
+        if s.ai.session.is_empty() { run.error="Missing ACP session ID."; return }
         acp_models(mut s.ai,mut run,data)?
         if s.ai.preparing {
             run.method=""
@@ -366,11 +366,11 @@ priv fn agent_event(mut s:State,mut run:AgentRun,line:str) fails { std.json.Bad 
             return
         }
         s.ai.status="${s.ai.names[s.ai.index]} is working…"
-        acp_prompt(s,mut run)
+        acp_prompt(s.ai,mut run)
     } else if run.method=="session/set_config_option" {
         run.model=s.ai.model.clone()
         acp_models(mut s.ai,mut run,data)?
-        acp_prompt(s,mut run)
+        acp_prompt(s.ai,mut run)
     } else if run.method=="session/prompt" {
         let reason=data.field("stopReason")?.as_str()?
         if reason!="end_turn" { run.answer="Agent stopped: $reason." }
@@ -401,7 +401,7 @@ priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
     if s.ai.preparing {
         s.ai.preparing=false
         s.ai.setup_error="Could not load models for ${s.ai.names[s.ai.index]}. Send to retry."
-        s.session=""
+        s.ai.session=""
         s.ai.models.clear()
         s.ai.model=""
         cleanup_agent(run)
@@ -409,7 +409,7 @@ priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
         return
     }
     s.busy=false
-    s.cancel_agent=false
+    s.ai.cancel_agent=false
     s.ai.permission=""
     s.ai.decision=""
     feed.workspace_next=0
@@ -432,11 +432,11 @@ priv fn agent_done(mut s:State,mut feed:Feed,mut run:AgentRun)
     if !run.error.is_empty() { chat(mut s.ai,"Error",run.error) }
     if saved || !run.error.is_empty() || run.answer.is_empty() { chat(mut s.ai,"Result",s.ai.status) }
     s.palette=!s.ai.minimized
-    s.prompt=""
+    s.ai.prompt=""
     if !run.error.is_empty() {
         cleanup_agent(run)
         run=AgentRun {}
-        s.session=""
+        s.ai.session=""
         s.ai.models.clear()
         s.ai.model=""
     }
@@ -482,7 +482,7 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
         s.ai.setup_error=""
         // Send during discovery joins the outstanding handshake. Its
         // session/new reply will dispatch the first prompt exactly once.
-        if pending.is_some() && !s.session.is_empty() { acp_prompt(s,mut run) }
+        if pending.is_some() && !s.ai.session.is_empty() { acp_prompt(s.ai,mut run) }
     }
     let old=std.mem.replace(mut pending,.None)
     let child=match move old {
@@ -494,19 +494,19 @@ priv fn poll_agent(mut s:State,mut run:AgentRun,mut pending:Option<std.sys.IoChi
             return true
         } }
     }
-    if !run.permission_id.is_empty() && (s.cancel_agent || !s.ai.decision.is_empty()) {
-        let allowed=!s.cancel_agent && s.ai.decision=="allow"
-        acp_permission(mut s,mut run,allowed)
+    if !run.permission_id.is_empty() && (s.ai.cancel_agent || !s.ai.decision.is_empty()) {
+        let allowed=!s.ai.cancel_agent && s.ai.decision=="allow"
+        acp_permission(mut s.ai,mut run,allowed)
     }
     if preparing && now-run.connecting>30_000_000_000 {
         run.error="ACP session setup timed out."
-    } else if !preparing && (s.cancel_agent || now-run.started>600_000_000_000) {
+    } else if !preparing && (s.ai.cancel_agent || now-run.started>600_000_000_000) {
         if run.method!="session/prompt" || (run.cancelling>0 && now-run.cancelling>2_000_000_000) {
             run.error="Agent stopped."
         } else if run.cancelling==0 {
             run.cancelling=now
             s.ai.status="Stopping…"
-            acp_send(mut run,"{\"jsonrpc\":\"2.0\",\"method\":\"session/cancel\",\"params\":{\"sessionId\":${std.json.encode(s.session)}}}")
+            acp_send(mut run,"{\"jsonrpc\":\"2.0\",\"method\":\"session/cancel\",\"params\":{\"sessionId\":${std.json.encode(s.ai.session)}}}")
         }
     }
     if run.sent<run.output.len() {

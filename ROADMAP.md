@@ -62,7 +62,7 @@ Keep each extraction separate from feature work.
       integrations, jobs, Genesis, navigation, editing and window state.
       Migrate one group at a time and narrow function inputs as callers move.
       Extracted so far: `State.appearance`, `State.schedule`, `State.execution`
-      `State.editing`, `State.navigation` and `State.persistence`.
+      `State.editing`, `State.navigation`, `State.persistence` and `State.ai`.
 - [x] [Verify that opening an overlay, cancelling a draft and switching pages](app/navigation_baseline_tests.blood)
       preserve the same selection, history and saved data as before.
 

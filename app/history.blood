@@ -289,7 +289,7 @@ priv fn restore_turn(mut s:State) needs { std.sys.Fs,std.sys.Stdio,std.sys.Proce
     s.ai.undo_revision=0
     s.ai.changes=""
     s.ai.reset=true
-    s.session=""
+    s.ai.session=""
     s.ai.models.clear()
     s.ai.model=""
     write_document("${s.persistence.save_path}/.adria-revision","${s.persistence.revision}")?

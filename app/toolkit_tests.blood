@@ -82,19 +82,19 @@ test "dynamic charts respond to edits and required form fields guard callbacks" 
     let graph = kit.resolve_samples(w.preview,w.state)
     assert graph.samples[0] == 10 && graph.samples[2] == 290
     let _ = on(mut state,.Act(2,move action),move cmds)
-    assert state.palette && !state.busy && state.prompt.contains("10 seats")
+    assert state.palette && !state.busy && state.ai.prompt.contains("10 seats")
 }
 
 test "feed merges data without disturbing local form values and rejects malformed refreshes" {
     let state = State { board: toolkit_board() }
     let feed = Feed {}
-    state.prompt = "Draft request"
+    state.ai.prompt = "Draft request"
     focus(mut state,2)
     state.progress = 1.0
     let _ = on(mut state,.Input(2,"name","Project X"),ui.Cmds.new<Msg>())
     assert apply_feed(mut feed,mut state,"{\"update\":\"brief\",\"state\":{\"seats\":12}}")
     assert kit.bound("{name} {mul:seats,29}",state.board.widgets[2].state) == "Project X 348"
-    assert state.selected == .Some(2) && state.prompt == "Draft request"
+    assert state.selected == .Some(2) && state.ai.prompt == "Draft request"
     let before = board_json(state.board)
     assert apply_feed(mut feed,mut state,"{\"update\":")
     assert before == board_json(state.board)

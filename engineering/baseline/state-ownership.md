@@ -15,6 +15,8 @@ with a staged render. Pause settings and job history stay on the host.
 `State.execution` owns the current worker exchange, result field, fixture
 input and tool flags. New runs start with confirmation off; staged mounts
 inherit only the wait flag.
+`State.ai` now owns the ACP session ID, prompt text, generation target and
+cancellation flag. Genesis and scripts still share `busy`, `stage` and `request`.
 
 **Lifetime rule:** assume memory local to one `State` unless a row or transfer
 below says otherwise. `main` creates a desktop or service instance; a connected

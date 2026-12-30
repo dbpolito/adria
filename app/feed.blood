@@ -152,8 +152,8 @@ priv fn apply_feed(mut feed: Feed,mut s: State,move json: str) -> bool {
             return true
         }
     }
-    let draft = std.mem.replace(mut s.prompt,"")
+    let draft = std.mem.replace(mut s.ai.prompt,"")
     install(mut s,move next,"Watching file")
-    s.prompt = move draft
+    s.ai.prompt = move draft
     true
 }

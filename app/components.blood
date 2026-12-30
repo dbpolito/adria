@@ -121,7 +121,7 @@ priv fn component_action(mut s: State, i: u64, a: kit.Action, mut cmds: ui.Cmds<
     }
     if a.kind == "ask" {
         let w = s.board.widgets[i]
-        s.prompt = "${kit.bound(a.name, w.state)} (from ${w.id})"
+        s.ai.prompt = "${kit.bound(a.name, w.state)} (from ${w.id})"
         s.notice = ""
         s.palette = true
         cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))

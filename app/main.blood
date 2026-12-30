@@ -4,6 +4,10 @@ namespace adria
 priv enum RequestStage { GenerateBoard, Script }
 
 priv struct Assistant {
+    session:str = ""
+    prompt:str = ""
+    generation_target:Option<u64> = .None
+    cancel_agent:bool = false
     pick_point:Option<kit.Point> = .None
     draft:Draft = Draft {}
     reading:Option<u64> = .None
@@ -180,13 +184,9 @@ priv struct State {
     phase: f32 = 0.0
     held: Option<u64> = .None
     wake: kit.Point = kit.Point {}
-    session: str = ""
     ai:Assistant = Assistant {}
-    cancel_agent: bool = false
     source: str = "Demo"
-    prompt: str = ""
     request: str = ""
-    generation_target: Option<u64> = .None
     notice: str = ""
     busy: bool = false
     stage: RequestStage = .GenerateBoard
@@ -284,7 +284,7 @@ priv fn reset_chat(mut s:State) {
     s.ai.expanded=false
     s.ai.changes=""
     s.ai.undo_revision=0
-    s.session=""
+    s.ai.session=""
     s.notice=""
     s.feedback=""
 }
@@ -322,7 +322,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
     if s.busy && s.stage is .GenerateBoard {
         if msg is .ToggleChat || msg is .Palette { s.ai.minimized=!s.ai.minimized }
         if msg is .ToggleChanges { s.ai.expanded=!s.ai.expanded }
-        if msg is .Back { s.cancel_agent=true }
+        if msg is .Back { s.ai.cancel_agent=true }
         if msg is .Permission(allow) && !s.ai.permission.is_empty() {
             s.ai.decision=if allow { "allow" } else { "deny" }
         }
@@ -626,7 +626,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .Remix => {
             if s.selected is .Some(i) && !s.busy {
                 let w = s.board.widgets[i]
-                s.prompt = "Edit only “${w.title}” (${w.id}). Add a new interactive control and show its value in the preview."
+                s.ai.prompt = "Edit only “${w.title}” (${w.id}). Add a new interactive control and show its value in the preview."
                 s.notice = ""
                 s.palette = true
                 cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
@@ -677,7 +677,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .PickPoint(p) => { if s.ai.picker=="pick" { s.ai.pick_point=.Some(p) } }
         .SelectElement(path) => {
             s.ai.picker=""
-            s.prompt="For $path: ${s.prompt}"
+            s.ai.prompt="For $path: ${s.ai.prompt}"
             cmds.focus(ui.key("root").child("shade").child("palette").child("prompt"))
         }
         .ToggleChanges => s.ai.expanded=!s.ai.expanded
@@ -699,7 +699,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         .RetryTurn => {
             for j in 0..s.ai.messages.len() {
                 let line=s.ai.messages[s.ai.messages.len()-1-j]
-                if line.role=="You" { s.prompt=line.text.clone(); break }
+                if line.role=="You" { s.ai.prompt=line.text.clone(); break }
             }
         }
         .PickModel(i) => {
@@ -775,16 +775,16 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
         }
         .Highlight(_,_,_) => {}
         .CopyChat(_) => {}
-        .DraftInput(input) => draft_input(mut s,move input)
+        .DraftInput(input) => draft_input(mut s.ai,move input)
         .Generate => {
             if s.busy { return move cmds }
-            let request = s.prompt.trim()
+            let request = s.ai.prompt.trim()
             if request.is_empty() { return move cmds }
             if (s.persistence.save_path.is_empty() && !s.connected) || s.toolkit {
                 s.ai.hint = "Open a workspace to generate and save apps (adria --workspace DIR)."
                 return move cmds
             }
-            s.generation_target = s.selected
+            s.ai.generation_target = s.selected
             if board_json(s.board).len() > MAX_JSON {
                 s.ai.hint = "Canvas exceeds $MAX_JSON bytes. Shorten form text or remove a widget."
                 return move cmds
@@ -796,7 +796,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.ai.expanded=false
             chat(mut s.ai,"You",s.request)
             s.palette = false
-            s.cancel_agent = false
+            s.ai.cancel_agent = false
             s.feedback = ""
             s.stage = .GenerateBoard
             s.busy = true
@@ -812,7 +812,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             fit(mut s)
             s.selected = .None
             clear_motion(mut s)
-            s.prompt = ""
+            s.ai.prompt = ""
             s.ai.draft=Draft {}
             s.source = "Demo"
             s.notice = ""
@@ -1124,12 +1124,12 @@ pub fn main() -> u8 {
                     state.ai.draft.clipboard=.None
                     if op is .Paste {
                         if window.clipboard_read() is .Some(text) && !text.is_empty() {
-                            draft_input(mut state,.Insert(text.replace("\r\n","\n").replace("\r","\n")))
+                            draft_input(mut state.ai,.Insert(text.replace("\r\n","\n").replace("\r","\n")))
                         }
                     } else {
                         let sel=state.ai.draft.selection
-                        if !sel.is_empty() && sel.end()<=state.prompt.len() && window.clipboard_write(state.prompt[sel.start()..sel.end()]) && op is .Cut {
-                            draft_input(mut state,.Insert(""))
+                        if !sel.is_empty() && sel.end()<=state.ai.prompt.len() && window.clipboard_write(state.ai.prompt[sel.start()..sel.end()]) && op is .Cut {
+                            draft_input(mut state.ai,.Insert(""))
                         }
                     }
                     scene.invalidate()
