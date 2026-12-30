@@ -257,8 +257,13 @@ pub fn panel_button<Msg>(mut v:ui.View<Msg>,key:str,label:str,primary:bool,move 
 }
 
 priv fn button_label<Msg>(mut v:ui.View<Msg>,id:str,text:str,color:Option<ui.Color>,size:f32,hug:bool) {
-    let label=v.style(ui.Style { color,font:ui.Font.aligned(size,ui.FACE_SEMIBOLD,.Center) })
-    if hug { v.text(id,text,label) }
+    let font=ui.Font.aligned(size,ui.FACE_SEMIBOLD,.Center)
+    let label=v.style(ui.Style { color,font })
+    // Canvas clips at the run bounds. Allow for wider system fonts as in nav_action.
+    if hug && std.os.target() is .Wasm {
+        let span=v.measure_text(text,font)*1.2
+        v.text_box(id,text,.Fixed(span),.Hug,label)
+    } else if hug { v.text(id,text,label) }
     else { v.text_box(id,text,.Fill,.Hug,label) }
 }
 

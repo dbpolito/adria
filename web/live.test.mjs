@@ -1383,6 +1383,24 @@ for(const [slug,label,field,value] of [
     assert.equal(w.step(20,EV.up,0,x,y).snapshot.state[field],value)
   })
 }
+for(const width of [470,1080]){
+  test(`Wasm / dialog footer reserves browser text widths at ${width}px`,async t=>{
+    const w=await openWindow(ui,width,790,true)
+    t.after(()=>w.close())
+    const widget=run(catalog.dialog.widgets[0])
+    widget.detail.primary.button='Add company'
+    w.scene(JSON.stringify({title:'Preview',widgets:[widget]}),false)
+    w.step(1)
+    w.step(2,EV.down,0,100*16,30*16)
+    const {runs}=w.step(3,EV.up,0,100*16,30*16)
+    // Chromium Canvas: 600 13px system-ui measures 42.63 and 85.95 CSS px.
+    const cancel=runs.find(r=>r.text==='Cancel')
+    const add=runs.find(r=>r.text==='Add company')
+    assert.ok(add?.w>=86,`Add company: ${add?.w}px`)
+    assert.ok(cancel?.w>=43,`Cancel: ${cancel?.w}px`)
+    assert.ok(cancel.x+cancel.w<=add.x && add.x+add.w<=width)
+  })
+}
 for(const kind of ['dialog','drawer']){
   test(`Wasm / ${kind} only dismisses on backdrop clicks when enabled`,async t=>{
     for(const [width,dismissible] of [[800,undefined],[360,true],[660,false]]){
