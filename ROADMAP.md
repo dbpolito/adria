@@ -17,26 +17,26 @@ Keep each extraction separate from feature work.
 
 ### 1. Capture current behavior
 
-- [x] [Trace one page](docs/development/page-lifecycle.md) from PsychoScript through `app/board.blood`, `kit/model.blood`
+- [x] [Trace one page](engineering/baseline/page-lifecycle.md) from PsychoScript through `app/board.blood`, `kit/model.blood`
       and Kit rendering, then trace an input edit and a callback back to state.
       Record where desktop, connected and standalone WASM execution differ.
 - [x] Use existing tests and [synthetic fixtures](scripts/behavior-fixtures.mjs) to capture the component tree,
       changed bindings and resulting state for a counter, a form and a table.
       Cover invalid input, cancelled confirmation and a stale server revision.
-- [x] [Record baseline screenshots and interaction results](docs/development/baseline-visual/README.md) at narrow and wide
+- [x] [Record baseline screenshots and interaction results](engineering/baseline/baseline-visual/README.md) at narrow and wide
       sizes for the workspace and an example app on desktop and WASM. Use
       `./run.sh --showcase` or a temporary workspace.
 - [ ] Reuse the fixtures across desktop, server, WASM and headless tests as
       each path becomes available. Cover navigation, permission denial,
       transaction rollback and snapshot round trips where supported.
-- [x] [Measure board cloning, serialization, action latency and save time](docs/development/workspace-benchmark.md) on
+- [x] [Measure board cloning, serialization, action latency and save time](engineering/baseline/workspace-benchmark.md) on
       small and large synthetic workspaces. Record inputs and repeatable commands.
 - [x] [Restore a backup](scripts/recovery-baseline.test.mjs) into a temporary workspace and verify records after an
       interrupted save. Keep older SDK examples and sandbox denial cases in CI.
 
 ### 2. Consolidate component metadata
 
-- [x] [Trace one component](docs/development/component-metadata.md) from `scripts/catalog.mjs` through the SDK, parser,
+- [x] [Trace one component](engineering/baseline/component-metadata.md) from `scripts/catalog.mjs` through the SDK, parser,
       modifiers, editor completions, documentation, gallery and MCP discovery.
       Identify properties or defaults maintained in more than one place.
 - [ ] Use the existing catalog to define shared properties, defaults, bindings,
@@ -56,7 +56,7 @@ Keep each extraction separate from feature work.
 
 ### 4. Split application state by responsibility
 
-- [x] [Map which parts of `State`](docs/development/state-ownership.md) in `app/main.blood` each subsystem reads,
+- [x] [Map which parts of `State`](engineering/baseline/state-ownership.md) in `app/main.blood` each subsystem reads,
       changes and persists. Identify fields shared across subsystem boundaries.
 - [ ] Extract cohesive groups for workspace data, persistence, execution,
       integrations, jobs, Genesis, navigation, editing and window state.
@@ -68,7 +68,7 @@ Keep each extraction separate from feature work.
 
 ### 5. Give each execution an explicit context
 
-- [x] [Compare the temporary `State` values](docs/development/execution-hosts.md) in `app/service.blood`,
+- [x] [Compare the temporary `State` values](engineering/baseline/execution-hosts.md) in `app/service.blood`,
       `app/tools.blood` and `app/author.blood`. Document the inputs and allowed
       effects for interactive, server, background, preview, validation and
       simulation runs.
@@ -81,7 +81,7 @@ Keep each extraction separate from feature work.
 
 ### 6. Share the action lifecycle
 
-- [x] [Trace desktop and server actions](docs/development/execution-hosts.md#from-input-to-dispatch) from input validation through permission
+- [x] [Trace desktop and server actions](engineering/baseline/execution-hosts.md#from-input-to-dispatch) from input validation through permission
       checks, confirmation, execution, result validation, local commit and
       revision publication. Document where simulation must stop.
 - [ ] Share the common steps. Keep binding resolution, validation and
@@ -150,7 +150,7 @@ Keep each extraction separate from feature work.
 
 ### 10. Clarify session and interaction state
 
-- [x] [Document the lifetime and owner](docs/development/state-ownership.md) of persistent data, client session state,
+- [x] [Document the lifetime and owner](engineering/baseline/state-ownership.md) of persistent data, client session state,
       drafts, renderer interactions and derived values. Preserve existing
       app-defined bindings and sharing behavior.
 - [ ] Exercise two connected clients against one temporary workspace. Verify

@@ -1,7 +1,7 @@
 namespace adria
 
 // Opt in with a fresh temporary results directory. See
-// docs/development/workspace-benchmark.md for the workload and units.
+// engineering/baseline/workspace-benchmark.md for the workload and units.
 test "native workspace performance baseline" {
     provide { std.sys.Host } {
         let output = std.sys.Env.var_non_empty("ADRIA_BENCHMARK_DIR") ?? return
