@@ -1,5 +1,11 @@
 name: Release rehearsal
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      upload_preview:
+        description: Upload publicly downloadable v0.1.0 preview artifacts for 7 days
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -44,3 +50,17 @@ jobs:
           dirname "$(find "$RUNNER_TEMP/compiler" -type f -name blood -print -quit)" >> "$GITHUB_PATH"
       - run: npm ci
       - run: node scripts/release-smoke.mjs --build ${{ matrix.flags }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install -y patchelf rsync
+      - name: Package and smoke-test extracted preview
+        run: bash scripts/release-preview.sh "${{ matrix.target }}"
+      - uses: actions/upload-artifact@v4
+        if: inputs.upload_preview
+        with:
+          name: adria-v0.1.0-preview-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/preview/*.tar.gz
+            ${{ runner.temp }}/preview/*.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

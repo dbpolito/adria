@@ -56,7 +56,7 @@ priv fn switch_gallery(mut s:State,mut other:Option<State>) -> bool {
 }
 
 priv fn compile_demo(s:State) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock } {
-    let .Some(page) = load_gallery("",s.executable) else { return 2 }
+    let .Some(page) = load_gallery(example_root(s.executable),s.executable) else { return 2 }
     let out = std.json.Writer.new()
     out.begin_object()
     out.field_bool("showcaseLayout",s.showcase)

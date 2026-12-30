@@ -38,8 +38,48 @@ architecture, tool versions and final smoke result. Require the existing
 [native and web checks](../.github/workflows/test.yml) for that same revision.
 The manual **Release rehearsal** workflow runs the commands below on Linux
 x64 (desktop and web) and macOS arm64 (desktop bundle). It has read-only
-repository access and no upload or deployment step. Keep its Blood archive
-pins and host packages aligned with `test.yml`.
+repository access and skips uploads by default. It never creates a tag,
+GitHub Release or deployment. Keep its Blood archive pins and host packages
+aligned with `test.yml`.
+
+## Optional v0.1.0 preview downloads
+
+In **Actions → Release rehearsal → Run workflow**, select a trusted, reviewed
+revision. Both jobs package and test the archives even when `upload_preview`
+is unchecked. Check it
+only when authorized to distribute public preview binaries. Anyone with read
+access to the repository can download the Actions artifacts while signed in.
+Each platform uploads independently after its own checks pass, so verify both
+jobs succeeded. Artifacts expire after seven days.
+
+Download `adria-v0.1.0-preview-linux-x86_64` or `adria-v0.1.0-preview-macos-arm64`
+from the run summary. Unzip the Actions download into an empty directory.
+Check the run's commit and compare the SHA-256 with the packaging log before
+extracting. The checksum beside the archive detects corruption; it does not
+authenticate the publisher.
+
+```sh
+# Linux x64
+sha256sum -c adria-v0.1.0-preview-linux-x86_64.tar.gz.sha256
+tar -xzf adria-v0.1.0-preview-linux-x86_64.tar.gz
+
+# macOS arm64
+shasum -a 256 -c adria-v0.1.0-preview-macos-arm64.tar.gz.sha256
+tar -xzf adria-v0.1.0-preview-macos-arm64.tar.gz
+```
+
+Linux targets Ubuntu 24.04 x64. Keep `adria` beside `lib/` and `examples/`; the package
+uses `patchelf` on a copy to resolve wgpu-native via `$ORIGIN/lib`. System
+desktop libraries and graphics drivers are still required. The macOS desktop
+preview contains an ad hoc signed `Adria.app` without notarization. Gatekeeper
+may block it. Neither platform's headless checks exercise a graphical session.
+
+`scripts/release-preview.sh` extracts the archive into a fresh directory,
+checks library resolution or the bundle signature and repeats the smoke test
+using `--binary` for the extracted executable. Archives include Adria's
+`LICENSE` and notices in `licenses/` for Blood (`LICENSE.txt`), Lucide/Feather,
+PsychoScript, @cfworker/json-schema and, on Linux, wgpu-native. Review notices
+and transitive dependency licenses before distribution and when updating pins.
 
 ## Local run
 

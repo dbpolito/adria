@@ -4,29 +4,31 @@ import {once} from 'node:events'
 import {mkdtemp,rm} from 'node:fs/promises'
 import {get} from 'node:http'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {dirname,join,resolve} from 'node:path'
 import {createInterface} from 'node:readline'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {gunzipSync} from 'node:zlib'
 import {app} from './native.mjs'
 
-const {values:{build,desktop,api}}=parseArgs({options:{
-  build:{type:'boolean'},desktop:{type:'boolean'},api:{type:'boolean'}
+const {values:{build,desktop,api,binary:external}}=parseArgs({options:{
+  build:{type:'boolean'},desktop:{type:'boolean'},api:{type:'boolean'},binary:{type:'string'}
 }})
 assert(!(desktop && api),'Choose only one of --desktop and --api')
-const cwd=fileURLToPath(new URL('../',import.meta.url))
+assert(external===undefined || (external && !build),'--binary requires a path and excludes --build')
+const root=fileURLToPath(new URL('../',import.meta.url))
 const bundle=build && process.platform==='darwin'
+const binary=external?resolve(external):bundle?join(root,'.adria-build/Adria.app/Contents/MacOS/Adria'):app
 if(build){
   assert(['linux','darwin'].includes(process.platform),'Use the platform build workflow instead')
-  const make=target=>execFileSync('make',[target],{cwd,stdio:'inherit'})
+  const make=target=>execFileSync('make',[target],{cwd:root,stdio:'inherit'})
   make(desktop || api?'rebuild':'web')
   if(bundle) make('mac-app')
 }
 
 async function checkServer(workspace,env){
-  const child=spawn(app,['serve','--workspace',workspace,'--port','0'],{
-    cwd,env,stdio:['ignore','pipe','ignore']
+  const child=spawn(binary,['serve','--workspace',workspace,'--port','0'],{
+    cwd:env.HOME,env,stdio:['ignore','pipe','ignore']
   })
   const lines=createInterface({input:child.stdout})
   const timeout=setTimeout(()=>child.kill('SIGKILL'),15000)
@@ -96,12 +98,16 @@ async function checkServer(workspace,env){
 const home=await mkdtemp(join(tmpdir(),'adria-smoke-'))
 try{
   const env={HOME:home,USERPROFILE:home,PATH:process.env.PATH,TMPDIR:home}
-  const binary=bundle?join(cwd,'.adria-build/Adria.app/Contents/MacOS/Adria'):app
-  const cli=(...args)=>execFileSync(binary,args,{cwd,env,encoding:'utf8',timeout:15000})
+  const cli=(...args)=>execFileSync(binary,args,{cwd:home,env,encoding:'utf8',timeout:15000})
   const workspace=join(home,'Test'),backup=join(home,'Backup'),restored=join(home,'Restored')
   const count=root=>JSON.parse(cli('--compile-workspace',root)).widgets[0].state.count
   console.log('Checking desktop workspace initialization and compilation')
-  cli('--init-workspace',workspace,'examples/counter.js')
+  const resources=binary.endsWith('/Contents/MacOS/Adria')?resolve(dirname(binary),'../Resources'):dirname(binary)
+  const demo=JSON.parse(cli('--compile-demo'))
+  assert.equal(demo.showcaseLayout,true)
+  assert.ok(demo.workspace.widgets.some(widget=>widget.id==='gallery'))
+  assert.ok(Object.keys(demo.samples).length>0)
+  cli('--init-workspace',workspace,join(resources,'examples/counter.js'))
   assert.equal(count(workspace),0)
   if(!desktop) await checkServer(workspace,env)
   console.log('Checking persistence, backup and restore')
