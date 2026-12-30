@@ -44,6 +44,7 @@ jobs:
         run: make mac-app
       - if: runner.os == 'Linux'
         run: |
+          node scripts/check-kitmodel.mjs
           npm run docs:refresh
           npm run demo:build
           git diff --exit-code -- docs examples docmd.config.json

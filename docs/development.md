@@ -16,7 +16,7 @@ Retain `w` in application state. Draw with `w.view(width,mut v)` and handle `.Ac
 ## How a scene reaches the screen
 
 1. `main.blood` selects the CLI mode. `feed.blood` reads a local scene or watches a producer. `author.blood` serves MCP. Inspect the standalone component catalog with `./adria guide components`.
-2. `app/board.blood` validates the document and bindings. `kit/primitives.blood` lists the component names shared by the SDK, MCP and the documentation. The original JSON for each supplied view is kept for serialization.
+2. `app/board.blood` validates the document and bindings. `kitmodel/primitives.blood` lists the component names shared by the SDK, MCP and the documentation. The original JSON for each supplied view is kept for serialization.
 3. `space.blood` manages the camera and placement. `dashboard.blood` switches between the spatial view and focused content. `app/components.blood` maps Kit events into Adria messages. `kit/components.blood` dispatches to specialized renderers. `kit/design.blood` holds appearance tokens. `app/package.blood` selects the platform bridge for window geometry, native panels and gallery launching: `pinch.m`, `linux.c` or `windows.c`.
 4. Input updates local bindings or dispatches an action. `scripts.blood` exchanges JSON with a separate `adria --worker` process for script actions. The host validates returned updates before installing them. See [runtime boundaries](scripting.md).
 
@@ -421,7 +421,7 @@ The editor runs one page in a dedicated browser worker with a fresh Wasm instanc
 
 `npm run docs:wasm` rebuilds both modules, verifies zero host imports, mounts every gallery page at 320, 420 and 660 pixels and checks text bounds, pointer events and worker callbacks. Use `node web/build.mjs --ui` or `node web/build.mjs --worker` to rebuild one module during development. The docs commands use `--if-needed` to skip compilation when the generated files are current.
 
-Edit the landing page, schema and this guide directly in `docs/`. The component entries in `scripts/catalog.mjs` supply the descriptions, schema notes, starting state and detail nodes. `scripts/docs.mjs` checks catalog coverage against `kit/primitives.blood`, writes the navigation, component pages, runnable PsychoScript and native fixtures, and imports the actions, scripting and data guides from README.md and APPLICATIONS.md.
+Edit the landing page, schema and this guide directly in `docs/`. The component entries in `scripts/catalog.mjs` supply the descriptions, schema notes, starting state and detail nodes. `scripts/docs.mjs` checks catalog coverage against `kitmodel/primitives.blood`, writes the navigation, component pages, runnable PsychoScript and native fixtures, and imports the actions, scripting and data guides from README.md and APPLICATIONS.md.
 
 ### Sharing a component demo
 

@@ -1,0 +1,29 @@
+namespace probe
+
+// Return the first failed step through either the process exit code or WASM.
+priv fn check() -> u8 {
+    let root:kit.Node = kit.column([
+        kit.input("name").key("editor"),
+        kit.stepper("count"),
+        kit.button("Add").on_click(kit.increment("count",2)),
+        kit.button("Save",kit.set_text("summary","{name}: {count}"))
+    ]).gap(8.0)
+    if root.kind != "column" || root.gap != 8.0 || root.kids.len() != 4 { return 1 }
+    if root.kids[0].key != "editor" || root.kids[2].kind != "button" { return 2 }
+
+    let state = kit.initial_bindings(root,[kit.number_binding("count",7)])
+    if state.len() != 3 || kit.number(state,"count") != 7 { return 3 }
+    if kit.bound("{name}|{summary}",state) != "|" { return 4 }
+    if !kit.edit(mut state,"name","Ada") { return 5 }
+    if kit.edit(mut state,"count","99") || kit.number(state,"count") != 7 { return 6 }
+    if !kit.edit(mut state,"count","40",true) || kit.number(state,"count") != 40 { return 7 }
+    if !kit.apply(mut state,root.kids[2].action) || kit.number(state,"count") != 42 { return 8 }
+    if !kit.apply(mut state,root.kids[3].action) { return 9 }
+    if kit.bound("{summary}",state) != "Ada: 42" { return 10 }
+    0
+}
+
+pub fn main() -> u8 { check() }
+
+@export("check_model")
+pub fn check_model() -> u32 { check().to_u32() }

@@ -3,8 +3,10 @@
 Kit provides fluent constructors for the 113 components Adria renders on desktop and in WebAssembly. The renderer depends on `ui`, `motion` and the local `kitmodel` package. The library has no application entry point and runs without Node, PsychoScript or OpenCode.
 
 Both packages contribute to `namespace kit`. Declare `kitmodel` directly
-when using `kit.Binding`, `kit.Action`, `kit.apply` or `kit.edit`. Scalar
-edits, validation and template interpolation have no UI dependency.
+when using `kit.Node`, fluent constructors, `kit.Binding`, `kit.Action`,
+`kit.apply` or `kit.edit`. `kit.initial_bindings(root, initial)` infers
+control defaults without a window. Run `node scripts/check-kitmodel.mjs`
+with `wasm-ld` on PATH or `BLOOD_WASM_LD` set to test native and WASM.
 
 ## Try the counter
 

@@ -42,7 +42,7 @@ neither requires the renderer's text selection or focus state.
 `TableColumn.cells`. Keep `TableColumn.{width,align,sortable,searchable}` and
 `OptionGroup.{label,first}` with the tree. `action` defaults to `Action {}`;
 the other action slots are optional. Preserve the generated `RANGE_MIN`,
-`RANGE_MAX`, `RANGE_STEP` defaults (0, 100, 1) from `kit/range_defaults.blood`.
+`RANGE_MAX`, `RANGE_STEP` defaults (0, 100, 1) from `kitmodel/range_defaults.blood`.
 The remaining fields use standard values, vectors, options and tuples.
 
 ## Drawing and live interaction
@@ -54,9 +54,9 @@ The remaining fields use standard values, vectors, options and tuples.
 | `Widget.card_drag` | Active gesture. `kit/kanban.blood` defines `CardDrag`; `app/kanban.blood` tracks it through movement and release. The copied `field`, `title`, `description`, `item`, `source`, `row`, `view: Vec<Node>` belong to the gesture along with `width`, `height`, `start: Point`, `x`, `y`, `moving`, `column`, `can_drag`, `target`, `slot`. `Point` is just two floats (`x`, `y`). Only committed moves change application data. |
 | `Widget.card_offsets` | Board and lane scroll positions (`Map<str,f32>`). `app/updates.blood` carries offsets across updates by widget identity. Preserve that continuity when moving them out of `Widget`; exclude them from saved scenes. |
 
-`opener` directly imports Blood UI. `Theme` and `CardDrag` pull in types
-defined alongside drawing code; `CardDrag.view` also points back into the
-tree. Removing the four fields breaks those dependencies. Keep measured
+`opener` carries only the opaque bits of the opener ID; the renderer
+converts to and from `ui.Id` at the layer boundary. `Theme` and `CardDrag`
+remain in the renderer. Keep measured
 geometry, animation, pointer events, focus commands and `kit.Msg` translation
 on the renderer side.
 
@@ -71,12 +71,14 @@ callers as well as from the new package; sharing a namespace does not remove
 the need to declare dependencies.
 
 Keep `InvalidBoard.{message,path}`, binding lookup, interpolation, `bound`
-and `state_json` with the model. `kit/state.blood`'s `apply` and `edit` also
+and `state_json` with the model. `kitmodel/state.blood`'s `apply` and `edit` also
 operate on plain bindings. `app/board.blood` additionally calls constructors
 such as `kit.text` and `kit.toast`, component lists, variant predicates, date
 parsing and callback checks. Those helpers must be reachable without drawing
-for a future headless decoder. `kit/fluent.blood` currently mixes construction
-and state inference with `mount(...,theme)` and `Widget.view(...,ui.View)`.
+for a headless decoder. Blood 0.0.27 resolves dot calls on `Node` in its
+declaring package. `kitmodel/fluent.blood` therefore contains the constructors,
+modifiers and state inference. `kit/fluent.blood` owns `mount(...,theme)`
+and `Widget.view(...,ui.View)`.
 Keep the public call pattern in `examples/counter/main.blood`: build with
 `kit.*`, mount a `kit.Widget`, draw with `w.view`, apply `.Act` to `w.state`.
 

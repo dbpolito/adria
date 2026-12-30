@@ -1,7 +1,6 @@
 namespace kit
 
 pub const CONTROL_RADIUS: f32 = 9.0
-pub const CONTROL_GAP: f32 = 6.0
 pub const CAPTION_SIZE: f32 = 13.0
 pub const BODY_SIZE: f32 = 14.0
 pub const TITLE_SIZE: f32 = 18.0
@@ -23,8 +22,6 @@ pub fn text_size(size:str,code:bool = false) -> f32 {
 pub fn control_height(size:str) -> f32 {
     if size == "sm" { 30.0 } else if size == "lg" { 42.0 } else { 36.0 }
 }
-
-pub fn control_size(size:str) -> bool { one_of(size,["sm","md","lg"]) }
 
 priv fn semantic(name:str) -> str {
     if name == "success" || name == "green" { "mint" } else if name == "warning" { "amber" }
@@ -159,8 +156,6 @@ pub fn field_line(t: Theme) -> ui.Color {
 pub fn surface(t: Theme,radius: f32) -> ui.Style {
     ui.Style { bg:.Some(ink(t.surface)),border:.Some(hairline(t)),border_w:1.0,radius }
 }
-
-pub fn card_variant(value:str) -> bool { one_of(value,["surface","outline","plain","tinted"]) }
 
 pub fn card_style(t:Theme,n:Node) -> ui.Style {
     let style=surface(t,n.radius)

@@ -1,0 +1,122 @@
+namespace kit
+
+pub struct TableColumn {
+    width: u64 = 100
+    align: str = ""
+    sortable: bool = true
+    searchable: bool = true
+    cells: Vec<Node> = []
+}
+
+pub struct Node {
+    horizontal:bool = false
+    preferred_width:f32 = 0.0
+    max_width:f32 = 1800.0
+    fixed_height:bool = false
+    item_height:f32 = 0.0
+    reserve:f32 = -1.0
+    column_move:Option<Action> = .None
+    templates:Vec<Option<u64>> = []
+    handles:Vec<bool> = []
+    headers:Vec<Node> = []
+    drag_groups:Vec<str> = []
+    sortable:Vec<bool> = []
+    column_defs: Vec<TableColumn> = []
+    trail: Vec<str> = []
+    dialog_title: str = ""
+    dismissible: bool = true
+    footer: Vec<Node> = []
+    actions_align: str = "right"
+    min_width: f32 = 88.0
+    // Positive tracks are fixed points; negative tracks are flex weights.
+    tracks: Vec<f32> = []
+    wrap: bool = false
+    selected: bool = false
+    list_style: str = ""
+    lane_ids: Vec<str> = []
+    lane_names: Vec<str> = []
+    descriptions: Vec<str> = []
+    lanes: Vec<Vec<u64>> = []
+    key: str = ""
+    kind: str
+    text: str = ""
+    label: str = ""
+    color: str = "ink"
+    callout_prefix: str = ""
+    variant: str = "outline"
+    size: str = ""
+    align: str = "start"
+    weight: str = ""
+    gap: f32 = 12.0
+    columns: u64 = 2
+    medium_columns:u64 = 0
+    large_columns:u64 = 0
+    menu_overflow:bool = false
+    sidebar_width:f32 = 0.0
+    mobile_pane:str = ""
+    lane_rows:u64 = 0
+    kids: Vec<Node> = []
+    samples: Vec<u64> = []
+    dynamic_samples: Vec<(u64,str)> = []
+    points: Vec<f32> = []
+    action: Action = Action {}
+    change: Option<Action> = .None
+    card_move:Option<Action> = .None
+    hover_action: Option<Action> = .None
+    hover_panel: Vec<Node> = []
+    submit: Option<Action> = .None
+    disabled: str = ""
+    loading: str = ""
+    bind: str = ""
+    options: Vec<str> = []
+    groups: Vec<OptionGroup> = []
+    searchable: bool = true
+    rows: Vec<Vec<str>> = []
+    filter: str = ""
+    selection: str = ""
+    visible: str = ""
+    widths: str = ""
+    editable: bool = false
+    expanded: Vec<str> = []
+    sort: str = ""
+    page: str = ""
+    limit: u64 = 8
+    total_rows: u64 = 0
+    show: str = ""
+    equals: i64 = 1
+    hint: str = ""
+    description: str = ""
+    error: str = ""
+    prefix: str = ""
+    suffix: str = ""
+    icon: str = ""
+    trailing_icon: str = ""
+    shortcut: str = ""
+    presence: str = ""
+    icons: Vec<str> = []
+    badges: Vec<str> = []
+    read_only: bool = false
+    clearable: bool = false
+    copyable: bool = false
+    panel_width: f32 = 0.0
+    disabled_dates: Vec<str> = []
+    sunday_first: bool = false
+    confirm_discard: str = ""
+    opener: u64 = 0
+    min: i64 = RANGE_MIN
+    max: i64 = RANGE_MAX
+    step: i64 = RANGE_STEP
+    pad: f32 = 16.0
+    radius: f32 = 14.0
+    height: f32 = 200.0
+    breakpoint: f32 = 540.0
+    explicit_breakpoint:bool = false
+    series: Vec<Vec<u64>> = []
+    year: u64 = 2026
+    month: u64 = 1
+}
+
+pub struct OptionGroup {
+    label: str
+    first: u64
+}

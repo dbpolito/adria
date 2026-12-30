@@ -43,7 +43,7 @@ the runtime default. The example has no user callback.
   this table and `modifierHelp` for chained completions and descriptions.
   No slider-specific completion branch is needed.
 - **SDK.** `scripts/primitives.js` reads `component_keys` and
-  `reactive_change_keys` from `kit/primitives.blood`. `embedSdk` injects the
+  `reactive_change_keys` from `kitmodel/primitives.blood`. `embedSdk` injects the
   modifier and reactive tables into `scripts/sdk.js`. The SDK creates builders
   from the modifier keys. The scalar builder stores `{slider:"value"}` and
   rejects extra constructor arguments. `register` supplies
@@ -76,7 +76,7 @@ The trace above describes the baseline. The integer controls now share
 It supplies argument and binding metadata, examples, supported properties
 and callback descriptions. Guide signatures use `constructorArgument` instead
 of inspecting prose. To change range defaults, update the field catalog,
-run `node scripts/range-defaults.mjs`, and check in `kit/range_defaults.blood`.
+run `node scripts/range-defaults.mjs`, and check in `kitmodel/range_defaults.blood`.
 The native parser and fluent Kit constructors use those constants.
 `scripts/field-catalog.test.mjs` compares generated gallery programs with
 the embedded examples, exercises native bounds and checks event support.
@@ -88,7 +88,7 @@ button, slider and Kanban callbacks in isolation.
 | Repeated fact | First change |
 | --- | --- |
 | Integer field in catalog prose, guide signature heuristic and parser checks | Give the slider entry a structured argument (`field`, integer, maximum binding ceiling 100). Derive the signature and schema from it. Keep example state independent. |
-| Range defaults in `kit/model.blood` and `app/board.blood`; limits also in `kit/fluent.blood`’s `Node.range` | Define shared range descriptors in the catalog with defaults, bounds and `min < max`. Generate reference help and boundary fixtures. Have the parser use Kit node defaults for omitted values. Preserve fluent clamping and parser rejection as separate behaviors. |
+| Range defaults in `kit/model.blood` and `app/board.blood`; limits also in `kitmodel/fluent.blood`’s `Node.range` | Define shared range descriptors in the catalog with defaults, bounds and `min < max`. Generate reference help and boundary fixtures. Have the parser use Kit node defaults for omitted values. Preserve fluent clamping and parser rejection as separate behaviors. |
 | Change support in the modifier table and Kit reactive list; release timing in catalog prose, modifier help, state guide and renderer | Record `onChange` with automatic refresh, release timing, binding updated first and no event arguments. Derive the slider method group and help from this record. Check Kit membership and event behavior against it. |
 
 Keep drawing, input handling and validation in Blood.

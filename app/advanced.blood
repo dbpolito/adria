@@ -8,7 +8,7 @@ priv fn close_layer(mut s:State,cancel:bool,mut cmds:ui.Cmds<Msg>) {
             return
         }
     }
-    if node.opener != ui.Id.none() { cmds.focus(node.opener) }
+    if node.opener != 0 { cmds.focus(ui.Id { bits:node.opener }) }
     if !s.drafts.is_empty() { let _ = s.drafts.pop() ?? [] }
     s.overlay = if s.parents.is_empty() { .None } else { .Some(s.parents.pop() ?? kit.Node { kind:"dialog" }) }
 }

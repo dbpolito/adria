@@ -1,0 +1,7 @@
+Package {
+    name:"probe"
+    entry:"probe.main"
+    caps:[]
+    deps:[Dep { name:"kitmodel" }]
+    ffi:.Some { value:Ffi { symbols:["check_model"] } }
+}

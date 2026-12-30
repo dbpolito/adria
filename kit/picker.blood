@@ -14,10 +14,6 @@ pub struct DateDraft {
     choosing_end: bool = false
 }
 
-pub fn is_date_picker(kind: str) -> bool {
-    kind == "datePicker" || kind == "dateTimePicker" || kind == "dateRange" || kind == "monthPicker"
-}
-
 priv fn valid_time(time: str) -> bool {
     time.len() == 5 && time_value(time,0,0) == time
 }

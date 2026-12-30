@@ -1,0 +1,19 @@
+namespace kit
+
+pub const CONTROL_GAP: f32 = 6.0
+
+pub fn control_size(size:str) -> bool { one_of(size,["sm","md","lg"]) }
+
+pub fn card_variant(value:str) -> bool { one_of(value,["surface","outline","plain","tinted"]) }
+
+pub fn button_variant(value:str) -> bool {
+    one_of(value,["outline","ghost","primary","subtle","filled","danger"])
+}
+
+pub fn valid_shortcut(value:str) -> bool {
+    value.len() == 1 && "abcdefghijklmnopqrstuvwxyz".contains(std.text.lower(value))
+}
+
+pub fn is_date_picker(kind: str) -> bool {
+    kind == "datePicker" || kind == "dateTimePicker" || kind == "dateRange" || kind == "monthPicker"
+}

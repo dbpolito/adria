@@ -41,14 +41,6 @@ priv fn button_ink(fill: ui.Color) -> ui.Color {
 @derive(Copy)
 pub enum Placement { Standalone, Grouped }
 
-pub fn button_variant(value:str) -> bool {
-    one_of(value,["outline","ghost","primary","subtle","filled","danger"])
-}
-
-pub fn valid_shortcut(value:str) -> bool {
-    value.len() == 1 && "abcdefghijklmnopqrstuvwxyz".contains(std.text.lower(value))
-}
-
 pub fn button_style(t: Theme,n: Node,b: ButtonState,live: bool,placement: Placement) -> ui.Style {
     let grouped = placement is .Grouped
     let violet=!t.light && t.accent==LILAC && n.variant=="primary" && n.color=="ink"
@@ -299,7 +291,7 @@ priv fn render_button(w: Widget,n: Node,b: ButtonState,i: u64,key: str,width: f3
         else if popover { .Some(popover_msg(i,n,id)) }
         else if panel {
             let layer=n.clone()
-            layer.opener=id
+            layer.opener=id.bits
             .Some(.Layer(move layer))
         } else if n.kind=="toggle" { .Some(toggle_control(i,n,b.on)) }
         else { .Some(.Act(i,n.action.clone())) }

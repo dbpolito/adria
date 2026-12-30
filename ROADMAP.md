@@ -104,7 +104,7 @@ Keep each extraction separate from feature work.
 - [ ] Separate scene decoding and validation from renderer initialization.
       Test existing snapshots, defaults, opaque IDs and custom fields against
       the baseline. Preserve the saved scene format.
-- [ ] Add a build check that exercises the portable model on native and WASM
+- [x] Add a [build check](scripts/check-kitmodel.mjs) that exercises the portable model on native and WASM
       targets without pulling in Blood UI.
 
 #### Separate application behavior from UI events
