@@ -37,7 +37,7 @@ function glassLayer(surface) {
       }
       if (!optics) {
         const bytes = Uint8Array.from(atob('GLASS_BINARY'), c => c.charCodeAt(0))
-        optics = new WebAssembly.Instance(new WebAssembly.Module(bytes), {env:{sinf:Math.sin}}).exports
+        optics = new WebAssembly.Instance(new WebAssembly.Module(bytes), {env:{sinf:Math.sin,powf:Math.pow}}).exports
       }
       canvas.hidden = false
       const ratio = Math.min(1, 1600 / width, 1200 / height)
@@ -50,6 +50,7 @@ function glassLayer(surface) {
       let ptr
       try {
         optics.start(width, height, paper.slotId & 7)
+        for (const halo of frame.snapshot?.halos ?? []) optics.halo(...halo)
         for (const p of frame.surfaces) {
           // Rounded overlays still use the optical rim. Flush frost needs
           // only the DOM blur, so leave the moving panes behind it intact.

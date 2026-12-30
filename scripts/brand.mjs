@@ -37,6 +37,26 @@ for(const [,d] of svg.matchAll(/<path [^>]*\bd="([^"]+)"/g)){
   for(const i of earcut(points)) triangles.push(points[i*2]-385,points[i*2+1]-1)
 }
 if(!triangles.length) throw Error('Missing mark geometry')
+// ui.web supports strokes but omits the native triangle plane. Intersect
+// the same mesh with pixel rows and merge adjacent spans at build time.
+const spans=[]
+for(let y=0.5;y<24;y++){
+  const rows=[]
+  for(let i=0;i<triangles.length;i+=6){
+    const xs=[]
+    for(let j=0;j<6;j+=2){
+      const a=i+j,b=i+(j+2)%6
+      const ya=triangles[a+1]/32,yb=triangles[b+1]/32
+      if((ya>y)!==(yb>y)) xs.push((triangles[a]+(triangles[b]-triangles[a])*(y-ya)/(yb-ya))/32)
+    }
+    if(xs.length) rows.push([Math.min(...xs),Math.max(...xs)])
+  }
+  for(const [x,end] of rows.sort((a,b)=>a[0]-b[0])){
+    const last=spans.at(-1)
+    if(last && last[0]===y && x<=last[2]+0.001) last[2]=Math.max(last[2],end)
+    else spans.push([y,x,end])
+  }
+}
 const lines=[]
 for(let i=0;i<triangles.length;i+=18) lines.push(triangles.slice(i,i+18).map(n=>n.toFixed(1)).join(','))
 writeFileSync('app/brand.blood',`namespace adria
@@ -55,10 +75,22 @@ priv fn brand_ink(ink:ui.Color,p:ui.canvas.Pt,shine:bool) -> ui.Color {
 
 priv fn brand_mark(mut v:ui.View<Msg>,bloody:bool=false,shine:bool=false) {
     v.canvas_static("brand",ui.Size { w:24.0,h:24.0 }) { mut c =>
+        let ink=kit.ink(if bloody { 0xef1848 } else { 0x${svg.match(/fill="#(\w+)"/)[1]} })
+        if std.os.target() is .Wasm {
+            let spans:Vec<f32>=[
+${spans.map(row=>'                '+row.map(n=>n.toFixed(2)).join(',')).join(',\n')}
+            ]
+            for i in 0..spans.len()/3 {
+                let j=i*3
+                let a=kit.pt(spans[j+1],spans[j])
+                let b=kit.pt(spans[j+2],spans[j])
+                c.line(a,b,ui.canvas.StrokeStyle { ink:brand_ink(ink,a,shine),width:1.0 })
+            }
+            return
+        }
         let points:Vec<f32>=[
 ${lines.map(line=>'            '+line).join(',\n')}
         ]
-        let ink=kit.ink(if bloody { 0xef1848 } else { 0x${svg.match(/fill="#(\w+)"/)[1]} })
         for i in 0..points.len()/6 {
             let j=i*6
             let a=kit.pt(points[j]/32.0,points[j+1]/32.0)

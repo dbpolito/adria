@@ -72,9 +72,17 @@ priv fn galaxy(s:State,cam:Camera,mut v:ui.View<Msg>) {
     v.canvas_static("stars",ui.Size { w:cam.width,h:cam.height }) { mut c => sky(s,cam,mut c) }
 }
 
+priv fn group_halos(s:State,cam:Camera,hovered:ui.Id) -> Vec<Drop> {
+    if s.preview || s.progress>=0.38 || (s.appearance.wallpaper.is_none() && !s.appearance.light) { return [] }
+    let fog=pools(s,cam,true,group_target(s,hovered))
+    for d in mut fog { d.strength*=if s.appearance.light { 0.095 } else { 0.028 } }
+    move fog
+}
+
 priv fn constellation_fog(s:State,cam:Camera,mut v:ui.View<Msg>) {
-    if s.preview || s.progress>=0.38 || (s.appearance.wallpaper.is_none() && !s.appearance.light) { return }
-    let fog=pools(s,cam,true,group_target(s,v.hovered()))
+    // ui.web omits vertex-colored triangles. The browser compositor draws these fields.
+    if std.os.target() is .Wasm { return }
+    let fog=group_halos(s,cam,v.hovered())
     let start=0u64
     while start<fog.len() {
         // Batch the lobes to stay within the per-canvas triangle budget.
@@ -86,10 +94,21 @@ priv fn constellation_fog(s:State,cam:Camera,mut v:ui.View<Msg>) {
                 let ry=1.0/d.inv_y
                 let p=d.center
                 if p.x+rx<0.0 || p.y+ry<0.0 || p.x-rx>cam.width || p.y-ry>cam.height { continue }
-                tinted_halo(mut c,p.x,p.y,rx,ry,d.tint.with_alpha((if s.appearance.light { 0.095 } else { 0.028 })*d.strength))
+                tinted_halo(mut c,p.x,p.y,rx,ry,d.tint.with_alpha(d.strength))
             }
         }
         start=end
+    }
+}
+
+priv fn sky_halos(s:State,width:f32,height:f32) -> Vec<Drop> {
+    let key=if s.appearance.bloody { 0xf11342u32 } else { 0x846affu32 }
+    if s.appearance.light {
+        [drop(kit.Point { x:width },width*0.34,height*0.38,0x93e5f5,0.14,0.0),
+         drop(kit.Point { y:height*0.82 },width*0.34,height*0.42,0xb097ff,0.16,0.0)]
+    } else {
+        [drop(kit.Point { x:width },width*0.23,height*0.28,if s.appearance.bloody { key } else { 0x00b58c },0.24,0.0),
+         drop(kit.Point { y:height*0.82 },width*0.24,height*0.32,key,0.18,0.0)]
     }
 }
 
@@ -97,13 +116,10 @@ priv fn sky(s: State, cam: Camera, mut c: ui.canvas.Ctx) {
     let width = cam.width
     let height = cam.height
     let page=s.preview || s.progress>=0.5
-    let key=if s.appearance.bloody { 0xf11342u32 } else { 0x846affu32 }
-    if s.appearance.light {
-        halo(mut c,width,0.0,width*0.34,height*0.38,0x93e5f5,0.14)
-        halo(mut c,0.0,height*0.82,width*0.34,height*0.42,0xb097ff,0.16)
-    } else {
-        halo(mut c, width, 0.0, width * 0.23, height * 0.28, if s.appearance.bloody { key } else { 0x00b58c }, 0.24)
-        halo(mut c, 0.0, height*0.82, width*0.24, height*0.32,key, 0.18)
+    if !(std.os.target() is .Wasm) {
+        for d in sky_halos(s,width,height) {
+            tinted_halo(mut c,d.center.x,d.center.y,1.0/d.inv_x,1.0/d.inv_y,d.tint.with_alpha(d.strength))
+        }
     }
     // Glass is already baked into the wallpaper. Keep the sharp foreground
     // stars off card labels and controls, including while panning.

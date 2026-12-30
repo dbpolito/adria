@@ -126,7 +126,7 @@ for (const name of hostModules) {
     execFileSync(env.BLOOD_CC || 'clang', ['--target=wasm32','-ffreestanding','-mbulk-memory','-O3',
       '-c',join(root,'glass/portable.c'),'-o',object])
     execFileSync(env.BLOOD_WASM_LD || 'wasm-ld', ['--no-entry','--allow-undefined',
-      '--export=start','--export=place','--export=paint',object,'-o',binary])
+      '--export=start','--export=place','--export=halo','--export=paint',object,'-o',binary])
     glass = read(join(web,'glass.js')).replace('GLASS_BINARY',readFileSync(binary).toString('base64'))
   }
   writeFileSync(join(out, `${name}.js`), adaptBrowserModule(name, source, glass))

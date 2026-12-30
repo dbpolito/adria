@@ -3,7 +3,25 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 
 const module = new WebAssembly.Module(readFileSync(new URL('build/glass.wasm', import.meta.url)))
-const open = () => new WebAssembly.Instance(module, {env:{sinf:Math.sin}}).exports
+const open = () => new WebAssembly.Instance(module, {env:{sinf:Math.sin,powf:Math.pow}}).exports
+
+test('fog fades toward the rim and clears its old footprint on move and removal',()=>{
+  const g=open()
+  function draw(x){
+    g.start(240,160,3)
+    if(x!==undefined) g.halo(x,80,32,24,1,0,0,.25)
+    const ptr=g.paint(240,160)
+    return ptr ? new Uint8Array(g.memory.buffer,ptr,240*160*4).slice() : null
+  }
+  const base=draw(), fog=draw(48)
+  const red=x=>(80*240+x)*4
+  assert.ok(fog[red(48)]>fog[red(72)] && fog[red(72)]>base[red(72)])
+  assert.equal(draw(48),null)
+  const moved=draw(192)
+  assert.equal(moved[red(48)],base[red(48)])
+  assert.ok(moved[red(192)]>base[red(192)])
+  assert.deepEqual(draw(),base)
+})
 
 test('a theme change refreshes the background and blurred panes without a resize', () => {
   const g=open()

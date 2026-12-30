@@ -363,7 +363,11 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
             if centered { v.space() }
             if width-left>1160.0 {
                 let temporary=s.showcase && kit.one_of(s.source,["Workspace","Saved","Updated by MCP","Undone"])
-                v.text("source",if temporary { "Temporary showcase" } else { s.source.clone() },kit.font(mut v,12.0,kit.tone(t,"mint"),true))
+                let source=if temporary { "Temporary showcase" } else { s.source.clone() }
+                let font=kit.font(mut v,12.0,kit.tone(t,"mint"),true)
+                // Leave room for browser fonts wider than the WASM text metrics.
+                let span=v.measure_text(source,ui.Font.sized(12.0,ui.FACE_SEMIBOLD))*1.2
+                v.text_box("source",source,if std.os.target() is .Wasm { .Fixed(span) } else { .Hug },.Hug,font)
             }
             if width-left>=324.0 || std.os.target() is .Wasm {
                 find_button(s,t,mut v)

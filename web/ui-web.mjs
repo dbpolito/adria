@@ -24,6 +24,27 @@ export function adaptBrowserModule(name, code, glass) {
         const hv = new DataView`)
     splice('          abi,', '          abi, snapshot,')
   }
+  if (name === 'render') {
+    // Blood reserves multiline bounds, but ui.web sends one string to fillText.
+    splice('      ink.fillText(text, tx, cy)', `      if (align === 1 && h >= size * 2 && text.includes(' ') && ink.measureText(text).width > w) {
+        const lines = []
+        let line = ''
+        for (const word of text.split(' ')) {
+          const next = line ? line + ' ' + word : word
+          if (line && ink.measureText(next).width > w) {
+            lines.push(line)
+            line = word
+          } else line = next
+        }
+        lines.push(line)
+        const step = h / lines.length
+        if (step >= size) {
+          lines.forEach((line, i) => ink.fillText(line, tx, cy + (i - (lines.length - 1) / 2) * step))
+          return
+        }
+      }
+      ink.fillText(text, tx, cy)`)
+  }
   if (name === 'host') {
     // Blood ui.engine.WHEEL_NOTCH / WHEEL_PAGE. Embedded previews use
     // synchronous frame changes to decide whether to scroll the outer page.

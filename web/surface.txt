@@ -323,6 +323,16 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
     let json = std.json.Writer.new()
     json.begin_object()
     let notice = latest_notice(p.app)
+    if !p.app.preview {
+        let cam=flight_camera(p.app,p.app.camera.width,p.app.camera.height)
+        let halos:Vec<Vec<f32>>=[]
+        for layer in [sky_halos(p.app,cam.width,cam.height),group_halos(p.app,cam,p.surface.win.hovered())] {
+            for d in layer {
+                halos.push([d.center.x,d.center.y,1.0/d.inv_x,1.0/d.inv_y,d.tint.r,d.tint.g,d.tint.b,d.strength])
+            }
+        }
+        json.field("halos",halos)
+    }
     if !notice.is_empty() { json.field_str("notice",notice) }
     if p.app.selected is .Some(i) && !p.app.busy {
         let w = p.app.board.widgets[i]

@@ -352,6 +352,49 @@ static void shade(Glass *g, Pane l, int leftPx, int topPx, int rightPx, int bott
     free(frost);
 #endif
 }
+#ifdef __wasm__
+// ui.web has no colored triangle plane. Blend the shared radial fields in
+// linear light over the glass texture, beneath the browser's labels.
+extern float powf(float, float);
+typedef struct { float x, y, rx, ry, rgb[3], alpha; } Halo;
+static Halo halos[MAX_PANES];
+static int halo_count, old_count;
+static float linear[256];
+static uint8_t srgb[4096];
+static void damage_halo(Glass *g, Halo a) {
+    damage(g, (Pane){.x=a.x-a.rx, .y=a.y-a.ry, .w=2*a.rx, .h=2*a.ry});
+}
+static void blend_halo(Glass *g, Halo a, int x0, int y0, int x1, int y1) {
+    if (!srgb[4095]) {
+        for (int i=0; i<256; i++) {
+            float v=i/255.f;
+            linear[i]=v<=.04045f ? v/12.92f : powf((v+.055f)/1.055f,2.4f);
+        }
+        for (int i=0; i<4096; i++) {
+            float v=i/4095.f;
+            srgb[i]=byte(v<=.0031308f ? v*12.92f : 1.055f*powf(v,1/2.4f)-.055f);
+        }
+    }
+    float sx=g->w/g->width, sy=g->h/g->height;
+    x0=maxf(x0,(a.x-a.rx)*sx);
+    y0=maxf(y0,(a.y-a.ry)*sy);
+    x1=minf(x1,(a.x+a.rx)*sx+1);
+    y1=minf(y1,(a.y+a.ry)*sy+1);
+    for (int j=y0; j<y1; j++) {
+        float y=(j+.5f-a.y*sy)/(a.ry*sy);
+        for (int i=x0; i<x1; i++) {
+            float x=(i+.5f-a.x*sx)/(a.rx*sx);
+            float alpha=a.alpha*(1-length2(x,y));
+            if (alpha<=0) continue;
+            Pixel *p=&g->out[j*g->w+i];
+            for (int k=0; k<3; k++) {
+                float v=mix(linear[p->c[k]],a.rgb[k],alpha);
+                p->c[k]=srgb[(int)(4095*sat(v)+.5f)];
+            }
+        }
+    }
+}
+#endif
 static Pixel *render(Glass *g, int w, int h) {
     if (w < 1 || h < 1 || w > MAX_PIXELS / h || !(g->width > 0 && g->height > 0))
         return 0;
@@ -382,21 +425,44 @@ static Pixel *render(Glass *g, int w, int h) {
         y1 = minf(h, g->bottom * h / g->height + 1);
     }
     g->dirty = 0;
+    if (x0 >= x1 || y0 >= y1) return 0;
     for (int j = y0; j < y1; j++)
         __builtin_memcpy(g->out + j * w + x0, g->paper + j * w + x0, (x1 - x0) * sizeof(Pixel));
     for (int i = 0; i < g->count; i++)
         shade(g, g->panes[i], x0, y0, x1, y1);
+#ifdef __wasm__
+    for (int i=0; i<halo_count; i++)
+        blend_halo(g,halos[i],x0,y0,x1,y1);
+#endif
     return g->out;
 }
 
 #ifdef __wasm__
 static Glass context;
-void start(float w, float h, int theme) { begin(&context, w, h, theme); }
+void start(float w, float h, int theme) {
+    begin(&context, w, h, theme);
+    halo_count=0;
+}
+void halo(float x,float y,float rx,float ry,float r,float g,float b,float alpha) {
+    if (halo_count>=MAX_PANES || !(rx>0 && ry>0 && alpha>0)) return;
+    Halo next={x,y,rx,ry,{r,g,b},alpha};
+    Halo *old=&halos[halo_count++];
+    if (halo_count>old_count || old->x!=x || old->y!=y || old->rx!=rx || old->ry!=ry ||
+        old->rgb[0]!=r || old->rgb[1]!=g || old->rgb[2]!=b || old->alpha!=alpha) {
+        if (halo_count<=old_count) damage_halo(&context,*old);
+        damage_halo(&context,next);
+        *old=next;
+    }
+}
 void place(float x, float y, float w, float h, float r, int kind, float cx, float cy, float cw, float ch,
            float opacity) {
     pane(&context, x, y, w, h, r, kind, cx, cy, cw, ch, opacity);
 }
-Pixel *paint(int w, int h) { return render(&context, w, h); }
+Pixel *paint(int w, int h) {
+    for (int i=halo_count; i<old_count; i++) damage_halo(&context,halos[i]);
+    old_count=halo_count;
+    return render(&context, w, h);
+}
 #else
 uint64_t adria_optics_open(void) { return (uintptr_t)calloc(1, sizeof(Glass)); }
 void adria_optics_close(uint64_t h) { free((void *)(uintptr_t)h); }

@@ -22,6 +22,7 @@ test('the shared canvas opens every example and retains edits across gallery nav
     'visible glass panels include the last canvas row')
   const find=text=>frame.runs.find(run=>run.text===text)
   function checkShowcase(width,height){
+    assert.equal(frame.snapshot.halos.length,2+widgets.length+groups.length)
     for(const name of groups) assert.ok(find(name)?.y>=52,`Hidden group: ${name}`)
     for(const {title} of widgets){
       const [x,y,w,h]=frame.controls.find(c=>c.name===title).rect
@@ -46,6 +47,7 @@ test('the shared canvas opens every example and retains edits across gallery nav
     click('Return to canvas')
   }
   click('Budget sheet')
+  assert.equal(frame.snapshot.halos.length,2,'only sky glows remain inside an app')
   const cells=frame.controls.filter(c=>['Discipline','Hours','Rate ($)'].includes(c.name))
   assert.equal(cells.length,9)
   for(const cell of cells) assert.ok(frame.surfaces.some(s=>s.visible && (s.slotId&7)===4 &&
