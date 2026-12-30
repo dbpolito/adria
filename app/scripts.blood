@@ -359,9 +359,11 @@ priv fn finish_script(mut s: State,reply:str) -> bool {
     let panel:Option<kit.Node>=.None
     let dialog=""
     let result = action_result(s,reply.trim(),mut notice,mut panel,mut dialog) catch {
-        kit.InvalidBoard { message } => {
+        kit.InvalidBoard { message,path } => {
             let feedback=if message.is_empty() { "Invalid component properties or state bindings. Nothing changed." } else { message }
-            return reject_script(mut s,feedback,classify_diagnostic(feedback,true))
+            let failure=classify_diagnostic(feedback,true)
+            failure.path=move path
+            return reject_script(mut s,feedback,failure)
         }
         std.json.Bad { .. } => {
             let feedback="Missing or mistyped component data. Nothing changed."

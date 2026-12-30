@@ -48,7 +48,7 @@ Keep each extraction separate from feature work.
 
 ### 3. Standardize diagnostics
 
-- [ ] Give internal errors a code, category and message. Attach the app ID,
+- [x] [Give internal execution errors](app/diagnostics.blood) a code, category and message. Attach the app ID,
       component path, source location and recovery guidance when known.
 - [x] [Trace an invalid binding and a failed callback](engineering/baseline/diagnostic-paths.md) through validation,
       execution and Genesis. Preserve existing public error formats and test

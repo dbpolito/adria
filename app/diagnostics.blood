@@ -105,7 +105,8 @@ priv fn report_failure(mut s:State,app:str,d:Diagnostic) {
     record_event(mut s,"$worker ${failure.phase} ${failure.app} failed: ${failure.message}")
     if !s.background_read && !s.ai.messages.is_empty() {
         let last=s.ai.messages[s.ai.messages.len()-1]
-        let text="${failure.app}: ${diagnostic_text(failure)}"
+        let target=if failure.path.is_empty() { failure.app.clone() } else { "${failure.app} ${failure.path}" }
+        let text="$target: ${diagnostic_text(failure)}"
         if last.role!="App error" || last.text!=text { chat(mut s.ai,"App error",text) }
     }
     s.diagnostics.latest=.Some(move failure)

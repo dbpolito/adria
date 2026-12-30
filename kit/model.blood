@@ -1,6 +1,6 @@
 namespace kit
 
-pub struct InvalidBoard { message: str = "" }
+pub struct InvalidBoard { message: str = "", path: str = "" }
 
 pub struct Binding {
     ceiling: i64 = 100

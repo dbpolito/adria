@@ -9,7 +9,12 @@ test "invalid input bindings preserve public feedback and give Genesis safe reco
     assert missing.code=="binding.missing" && missing.category=="validation"
     assert missing.component=="input" && missing.app=="orders" && missing.phase=="mount"
     assert s.feedback=="ui.input needs a string binding. Initialize the named field in defaults."
-    assert s.ai.messages[1].role=="App error" && s.ai.messages[1].text=="orders: ${s.feedback}"
+    assert missing.path=="detail"
+    assert s.ai.messages[1].role=="App error" && s.ai.messages[1].text=="orders detail: ${s.feedback}"
+    let _=finish_script(mut s,r#"{"update":"orders","detail":{"column":[{"text":"Hello"},{"row":[{"input":"privateRecord","key":"privateKey"}]}]}}"#)
+    let .Some(nested)=s.diagnostics.latest else { assert false; return }
+    assert nested.path=="detail.column[1].row[0]"
+    assert s.ai.messages[2].text=="orders detail.column[1].row[0]: ${s.feedback}"
     let _=finish_script(mut s,r#"{"update":"orders","state":{"privateRecord":1},"detail":{"input":"privateRecord"}}"#)
     let .Some(wrong)=s.diagnostics.latest else { assert false; return }
     assert wrong.code=="binding.type" && wrong.recovery=="Check the live state and defaults."

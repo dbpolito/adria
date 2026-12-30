@@ -169,7 +169,7 @@ priv fn select_bindings(c:std.json.Cursor,mut selects:Vec<str>,depth:u64,mut cou
     }
 }
 
-priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shapes: bool, mut count: u64) -> kit.Node fails { kit.InvalidBoard, std.json.Bad } {
+priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shapes: bool, mut count: u64, location:str) -> kit.Node fails { kit.InvalidBoard, std.json.Bad } {
     count_node(depth,mut count)?
     let kind = ""
     let fields = c
@@ -188,20 +188,21 @@ priv fn read_node(c: std.json.Cursor, state: Vec<kit.Binding>, depth: u64, shape
         kind = move name
     }
     if kind.is_empty() { fail kit.InvalidBoard {} }
-    read_component(c,state,depth,shapes,mut count,kind,seen) catch {
-        kit.InvalidBoard { message } => {
-            if !message.is_empty() { fail kit.InvalidBoard { message:move message } }
+    read_component(c,state,depth,shapes,mut count,kind,seen,location) catch {
+        kit.InvalidBoard { message,path } => {
+            if !path.is_empty() { fail kit.InvalidBoard { message:move message,path:move path } }
+            if !message.is_empty() { fail kit.InvalidBoard { message:move message,path:location.clone() } }
             let component=if kit.one_of(kind,kit.component_keys()) { kind.clone() } else { "unknown" }
-            fail kit.InvalidBoard { message:"Invalid component properties or state bindings: $component at depth $depth. Check describe_component for ui.$component and initialize bindings in defaults." }
+            fail kit.InvalidBoard { path:location.clone(),message:"Invalid component properties or state bindings: $component at depth $depth. Check describe_component for ui.$component and initialize bindings in defaults." }
         }
         std.json.Bad { .. } => {
             let component=if kit.one_of(kind,kit.component_keys()) { kind.clone() } else { "unknown" }
-            fail kit.InvalidBoard { message:"Missing or mistyped component data at depth $depth. Check the ui.$component signature and modifier types." }
+            fail kit.InvalidBoard { path:location.clone(),message:"Missing or mistyped component data at depth $depth. Check the ui.$component signature and modifier types." }
         }
     }
 }
 
-priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes:bool,mut count:u64,kind:str,seen:Vec<str>) -> kit.Node fails { kit.InvalidBoard,std.json.Bad } {
+priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes:bool,mut count:u64,kind:str,seen:Vec<str>,location:str) -> kit.Node fails { kit.InvalidBoard,std.json.Bad } {
     if c.opt_str("key")? is .Some(key) {
         if key.trim().is_empty() || key.len()>512 {
             fail kit.InvalidBoard { message:"Component key must use 1–512 UTF-8 bytes and contain non-whitespace text." }
@@ -327,7 +328,7 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
     if c.get_field("onHover")? is .Some(hover) {
         if shapes { fail kit.InvalidBoard {} }
         if hover.get_field("popover")?.is_some() {
-            n.hover_panel.push(read_node(hover,state,depth+1,false,mut count)?)
+            n.hover_panel.push(read_node(hover,state,depth+1,false,mut count,"$location.onHover")?)
         } else {
             n.hover_action = .Some(read_action(hover,state)?)
         }
@@ -402,7 +403,7 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
                     btn.text = spec.as_str()?
                     validate_text(btn.text,state)?
                 } else {
-                    btn = read_node(spec,state,depth + 1,false,mut count)?
+                    btn = read_node(spec,state,depth + 1,false,mut count,"$location.$role")?
                     if btn.kind != "button" { fail kit.InvalidBoard {} }
                     btn.action.dismiss_layer = true
                 }
@@ -525,13 +526,13 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
         if kind == "circle" && (n.points[2] <= 0.0 || n.points[2] > 50.0) { fail kit.InvalidBoard {} }
     } else if seen.contains("lists") {
         if raw(payload)?!="[]" { fail kit.InvalidBoard {} }
-        read_lists(mut n,c,state,depth,mut count)?
+        read_lists(mut n,c,state,depth,mut count,location)?
     } else if container_kind(kind) {
         if kind == "dropdown" && n.label.trim().is_empty() { fail kit.InvalidBoard {} }
         let has_action = false
         let array = payload
         while array.next_elem()? is .Some(child) {
-            let item = read_node(child, state, depth + 1, kind == "canvas", mut count)?
+            let item = read_node(child, state, depth + 1, kind == "canvas", mut count,"$location.$kind[${n.kids.len()}]")?
             if kind == "dropdown" {
                 if !kit.one_of(item.kind,["button","dropdown","divider"]) ||
                     (item.kind == "button" && item.text.trim().is_empty()) { fail kit.InvalidBoard {} }
@@ -666,7 +667,8 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
                     if d.get_field("cells")? is .Some(values) {
                         let cells = values
                         while cells.next_elem()? is .Some(child) {
-                            col.cells.push(read_node(child,state,depth+1,false,mut count)?)
+                            let cell="$location.columnDefs[${n.column_defs.len()}].cells[${col.cells.len()}]"
+                            col.cells.push(read_node(child,state,depth+1,false,mut count,cell)?)
                         }
                         if col.cells.len()+1 != n.rows.len() { fail kit.InvalidBoard { message:"Expected one cell per table record." } }
                     }
@@ -677,7 +679,7 @@ priv fn read_component(c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,shapes
             if c.get_field("rowActions")? is .Some(items) {
                 let controls = items
                 while controls.next_elem()? is .Some(child) {
-                    let item = read_node(child,state,depth+1,false,mut count)?
+                    let item = read_node(child,state,depth+1,false,mut count,"$location.rowActions[${n.kids.len()}]")?
                     if !kit.row_action_kind(item.kind) { fail kit.InvalidBoard { message:"Use buttons, button groups or dropdowns for table actions." } }
                     n.kids.push(move item)
                 }
@@ -821,15 +823,15 @@ priv fn read_widget(c: std.json.Cursor,hydrate: bool = true) -> kit.Widget fails
     let sources: Vec<str> = []
     let compact = kit.text(title).size("small").align("center")
     if c.get_field("compact")? is .Some(part) {
-        compact = read_node(part, state, 0, false, mut count)?
+        compact = read_node(part, state, 0, false, mut count,"compact")?
         sources.push(raw(part)?)
     } else { sources.push("") }
     let preview = c.field("preview")?
     let detail = c.field("detail")?
     sources.push(raw(preview)?)
     sources.push(raw(detail)?)
-    let small = read_node(preview, state, 0, false, mut count)?
-    let full = read_node(detail, state, 0, false, mut count)?
+    let small = read_node(preview, state, 0, false, mut count,"preview")?
+    let full = read_node(detail, state, 0, false, mut count,"detail")?
     kit.Widget {
         id: move id, title: move title, group:move group, color: move color, wide: c.bool_or("wide",false)?,dimensions:move dimensions,
         x: pos[0], y: pos[1], depth: pos[2], state: move state, initial_state: move initial_state, compact: move compact,

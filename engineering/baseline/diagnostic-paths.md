@@ -76,9 +76,11 @@ The native host attaches app ID and phase (`mount`, `action`, `background`).
 and component messages from bounded choices. Other keyword matches select
 fixed labels and can misclassify errors. The worker supplies no reliable
 indication of whether execution reached the handler. Reserve `callback.failed`
-for an explicit worker signal. A structural path needs view and child indices
-from `read_node` traversal. Source line and column need mapped VM locations.
-These optional fields stay empty until those producers supply them.
+for an explicit worker signal. `read_node` carries the view, known property
+names and zero-based indices into `InvalidBoard.path`. Genesis can identify
+`detail.column[1].row[0]` without including a user-defined key or binding.
+Failures before component decoding can lack a path. The worker supplies no
+mapped VM locations, so source line and column remain unset.
 
 ## Privacy boundaries
 

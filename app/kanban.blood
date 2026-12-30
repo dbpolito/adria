@@ -11,7 +11,7 @@ priv fn lifted_item(w:kit.Widget,i:u64,d:kit.CardDrag,mut v:ui.View<Msg>) {
     }
 }
 
-priv fn read_lists(mut n:kit.Node,c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,mut count:u64) fails { kit.InvalidBoard,std.json.Bad } {
+priv fn read_lists(mut n:kit.Node,c:std.json.Cursor,state:Vec<kit.Binding>,depth:u64,mut count:u64,location:str) fails { kit.InvalidBoard,std.json.Bad } {
     n.item_height=c.field("itemHeight")?.as_f64()?.to_f32()
     if !(n.item_height>=24.0 && n.item_height<=1000.0) { fail kit.InvalidBoard { message:"Use an item height from 24 to 1000." } }
     if c.get_field("onMove")? is .Some(action) {
@@ -30,6 +30,7 @@ priv fn read_lists(mut n:kit.Node,c:std.json.Cursor,state:Vec<kit.Binding>,depth
     }
     let lists=c.field("lists")?
     while lists.next_elem()? is .Some(list) {
+        let path="$location.lists[${n.lanes.len()}]"
         keys(list,["id","header","group","items","sortable","template","handle"])?
         n.handles.push(list.bool_or("handle",false)?)
         let id=list.field("id")?.as_str()?
@@ -38,13 +39,13 @@ priv fn read_lists(mut n:kit.Node,c:std.json.Cursor,state:Vec<kit.Binding>,depth
         n.drag_groups.push(list.str_or("group","")?)
         n.sortable.push(list.bool_or("sortable",false)?)
         if list.get_field("header")? is .Some(header) {
-            n.headers.push(read_node(header,state,depth+1,false,mut count)?)
+            n.headers.push(read_node(header,state,depth+1,false,mut count,"$path.header")?)
         } else { n.headers.push(kit.Node { kind:"" }) }
         let rows=list.field("items")?
         let lane:Vec<u64>=[]
         if list.get_field("template")? is .Some(template) {
             n.templates.push(.Some(n.kids.len()))
-            n.kids.push(read_node(template,state,depth+1,false,mut count)?)
+            n.kids.push(read_node(template,state,depth+1,false,mut count,"$path.template")?)
             while rows.next_elem()? is .Some(row) {
                 let values=row.decode<Vec<str>>()?
                 for value in values {
@@ -56,8 +57,9 @@ priv fn read_lists(mut n:kit.Node,c:std.json.Cursor,state:Vec<kit.Binding>,depth
         } else {
             n.templates.push(.None)
             while rows.next_elem()? is .Some(row) {
+                let item=read_node(row,state,depth+1,false,mut count,"$path.items[${lane.len()}]")?
                 lane.push(n.kids.len())
-                n.kids.push(read_node(row,state,depth+1,false,mut count)?)
+                n.kids.push(move item)
             }
         }
         n.lane_rows=std.num.max(n.lane_rows,lane.len())
@@ -70,7 +72,7 @@ priv fn read_lists(mut n:kit.Node,c:std.json.Cursor,state:Vec<kit.Binding>,depth
 priv fn read_card_dialog(board:Board,index:u64,data:std.json.Cursor) -> kit.Node fails { kit.InvalidBoard,std.json.Bad } {
     if index>=board.widgets.len() { fail kit.InvalidBoard {} }
     let count=0u64
-    let node=read_node(data,board.widgets[index].state,0,false,mut count)?
+    let node=read_node(data,board.widgets[index].state,0,false,mut count,"dialog")?
     if !kit.one_of(node.kind,["dialog","drawer"]) || (!node.dismissible && node.footer.is_empty()) {
         fail kit.InvalidBoard { message:"Return a dismissible ui.dialog or ui.drawer for card details." }
     }
