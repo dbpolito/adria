@@ -241,6 +241,10 @@ The [MCP guide tools](MCP.md#embedded-reference) use the same catalog.
 Choose **Find app** or press ⌘P (Ctrl+P on Linux and Windows) from the
 canvas or an open app. Search by title, app ID or group. Use ↑ and ↓ to
 select a match, Enter to open it, or Escape to dismiss the palette.
+In a desktop app, open Genesis and choose **Select element → Pick on page**.
+Click a visible control to add its path to your prompt. Escape returns to
+the element list, where you can also select children of composite controls.
+
 The desktop MCP panel shows the last 12 background checks
 in this session. “Checked” means the page ran; inspect its query errors
 for the outcome of individual remote reads.

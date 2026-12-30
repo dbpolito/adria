@@ -98,6 +98,19 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
         }
         if chat_visible(s) {
             if s.ai.picker=="apps" { find_apps(s,mut v) }
+            else if s.ai.picker=="pick" {
+                v.col("pick",ui.Box { h:.Fill,align:.Center,style:v.style(ui.Style { overlay:true }) }) { mut v =>
+                    v.key(.Escape,ui.Mods {},.Back)
+                    kit.topbar(mut v,"nav",s.header_height,std.num.max(16.0,s.titlebar_left)) { mut v =>
+                        let t=workspace_theme(s)
+                        v.text("help","Click an element",kit.font(mut v,14.0,t.text,true))
+                        v.space()
+                        kit.toolbar_button(mut v,"cancel","Cancel",false,.Back,t)
+                    }
+                    v.rect("surface",ui.Box.fill())
+                    v.on_drag { ev => if ev.kind is .End { .Some(.PickPoint(kit.Point { x:ev.x,y:ev.y })) } else { .None } }
+                }
+            }
             else { composer(s, width, mut v) }
             if s.palette && !s.popovers.is_empty() && chat_select(s.popovers[s.popovers.len()-1]) {
                 let p=s.popovers[s.popovers.len()-1]
@@ -459,6 +472,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
         let left = std.num.max(16.0,s.titlebar_left)
         let room=width-left
         kit.topbar(mut v,"nav",s.header_height,left) { mut v =>
+            if s.palette && s.ai.picker=="pick" { return }
             kit.topbar_leading(mut v,left,0.0) { mut v =>
                 if room>670.0 || !s.inspect {
                     kit.topbar_action(mut v,t,"home","Return to canvas",.Canvas) { shine,mut v =>
@@ -518,8 +532,19 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     }
 }
 
+priv fn select_at(mut s:State,scene:ui.Scene<Msg>,p:kit.Point) -> bool {
+    let i=s.selected ?? return false
+    if !s.palette || s.ai.picker!="pick" || s.busy || i>=s.board.widgets.len() { return false }
+    let body=ui.key("root").child("detail").child("page").child("body")
+    let rect=scene.rect_of(body) ?? return false
+    if !rect.contains(p.x,p.y) { return false }
+    let hit=kit.pick_node(scene,s.board.widgets[i].detail,body.child("kit"),"content",p,"detail") ?? return false
+    let _=on(mut s,.SelectElement(move hit),ui.Cmds.new<Msg>())
+    true
+}
+
 priv fn element_choices(node:kit.Node,path:str,t:kit.Theme,mut v:ui.View<Msg>) {
-    let label=if node.key.is_empty() { node.kind.clone() } else { "${node.kind} · ${node.key}" }
+    let label=kit.node_label(node)
     v.row(path,ui.Box { align:.Center,gap:8.0 }) { mut v =>
         kit.toolbar_button(mut v,"choose",label,false,.SelectElement("$path ($label)"),t)
         v.text_box("path",path,.Fill,.Hug,kit.font(mut v,12.0,t.muted,false))
@@ -713,6 +738,9 @@ priv fn composer(s: State, width: f32, mut v: ui.View<Msg>) {
                     return
                 }
                 if s.ai.picker=="element" && s.selected is .Some(i) {
+                    if !s.inspect && s.gallery.is_empty() && !(std.os.target() is .Wasm) {
+                        kit.panel_button(mut v,"pick","Pick on page",true,.AgentPicker("pick"),t,optical)
+                    }
                     v.scroll("elements",ui.Box { h:.Fill,gap:6.0 }) { mut v =>
                         element_choices(s.board.widgets[i].detail,"detail",t,mut v)
                     }

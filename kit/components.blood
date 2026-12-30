@@ -257,9 +257,42 @@ priv fn spaced_row(w: Widget,n: Node,i: u64,key: str,width: f32,scale: f32,mut v
     true
 }
 
+priv fn render_key(n:Node,fallback:str) -> str {
+    if n.key.is_empty() { fallback.clone() } else { "key-${n.key}" }
+}
+
+pub fn node_label(n:Node) -> str {
+    if n.key.is_empty() { n.kind.clone() } else { "${n.kind} · ${n.key}" }
+}
+
+// Hit-test only mounted nodes. Scroll clipping and responsive rows follow
+// the actual scene instead of estimating a second layout from the model.
+pub fn pick_node<Msg>(scene:ui.Scene<Msg>,n:Node,parent:ui.Id,fallback:str,p:Point,path:str) -> Option<str> {
+    let id=parent.child(render_key(n,fallback))
+    let rect=scene.rect_of(id) ?? return .None
+    if !rect.contains(p.x,p.y) { return .None }
+    let wrapped=has_hover(n) || (!n.action.kind.is_empty() && one_of(n.kind,["column","card","section","row"]))
+    let scope=if wrapped { id.child("target") } else { id }
+    let row=0u64
+    for j in 0..n.kids.len() {
+        let child=n.kids.len()-1-j
+        let next="$path.${n.kind}[$child]"
+        if pick_node(scene,n.kids[child],scope,"n$child",p,next) is .Some(hit) { return .Some(move hit) }
+        if n.kind=="grid" || n.kind=="row" {
+            while row<n.kids.len() {
+                let bounds=scene.rect_of(scope.index(row)) ?? break
+                if bounds.contains(p.x,p.y) { break }
+                row+=1
+            }
+            if pick_node(scene,n.kids[child],scope.index(row),"n$child",p,next) is .Some(hit) { return .Some(move hit) }
+        }
+    }
+    .Some("$path (${node_label(n)})")
+}
+
 pub fn render(w: Widget, n: Node, i: u64, fallback: str, width: f32, scale: f32, interactive: bool, mut v: ui.View<Msg>) {
     if !n.show.is_empty() && number(w.state,n.show) != n.equals { return }
-    let key = if n.key.is_empty() { fallback.clone() } else { "key-${n.key}" }
+    let key = render_key(n,fallback)
     if interactive && !n.action.kind.is_empty() && one_of(n.kind,["column","card","section","row"]) {
         v.col(key,ui.Box { w:.Hug }) { mut v =>
             v.on_click(.Act(i,n.action.clone()))

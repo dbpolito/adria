@@ -799,6 +799,30 @@ test "fit centers a distant saved app without moving it and arrangement respects
     assert !s.grouping.error.is_empty() && board_json(s.board)==before
 }
 
+test "Genesis picks a keyed child at the rendered position without invoking its action" {
+    for width in [470.0f32,1080.0] {
+        let s=State { board:demo_board() }
+        s.board.widgets[0].detail=kit.Node { kind:"column",kids:[
+            kit.Node { kind:"text",text:"Notes" },
+            kit.Node { kind:"button",key:"add",text:"Save",action:kit.Action { kind:"script",name:"save" } }
+        ] }
+        focus(mut s,0)
+        s.progress=1.0
+        s.palette=true
+        s.ai.picker="pick"
+        s.prompt="Change the label"
+        let scene=ui.Scene.open<Msg>(256,width,790.0)
+        let shell=ui.FakeShell {}
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+        let body=ui.key("root").child("detail").child("page").child("body")
+        let .Some(r)=scene.rect_of(body.child("kit").child("content").child("key-add")) else { assert false; return }
+        assert !select_at(mut s,scene,kit.Point {})
+        assert select_at(mut s,scene,kit.Point { x:r.x+r.w*0.5,y:r.y+r.h*0.5 })
+        assert s.prompt=="For detail.column[1] (button · add): Change the label"
+        assert !s.busy && s.palette && s.ai.picker.is_empty()
+    }
+}
+
 test "zoom stays anchored and fit brings the workspace back" {
     let state = State { board: demo_board() }
     let pivot = project(state.camera, state.board.widgets[0])

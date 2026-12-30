@@ -4,6 +4,7 @@ namespace adria
 priv enum RequestStage { GenerateBoard, Script }
 
 priv struct Assistant {
+    pick_point:Option<kit.Point> = .None
     draft:Draft = Draft {}
     reading:Option<u64> = .None
     dragging_text:bool = false
@@ -222,6 +223,7 @@ priv enum Msg {
     ToggleChat
     ToggleAccess
     SelectElement(str)
+    PickPoint(kit.Point)
     ToggleChanges
     Disclosure(str)
     UndoTurn
@@ -657,6 +659,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             s.ai.readonly=!s.ai.readonly
             reset_chat(mut s)
         }
+        .PickPoint(p) => { if s.ai.picker=="pick" { s.ai.pick_point=.Some(p) } }
         .SelectElement(path) => {
             s.ai.picker=""
             s.prompt="For $path: ${s.prompt}"
@@ -734,6 +737,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             }
             if s.palette && !s.popovers.is_empty() && chat_select(s.popovers[s.popovers.len()-1]) { close_popover(mut s,mut cmds); return move cmds }
             if s.palette && s.ai.picker=="apps" { s.palette=false; s.ai.picker=""; return move cmds }
+            if s.palette && s.ai.picker=="pick" { s.ai.picker="element"; return move cmds }
             if s.grouping.open { s.grouping=Grouping {}; return move cmds }
             if s.palette && !s.ai.picker.is_empty() { s.ai.picker=""; return move cmds }
             if s.pending_action.is_some() { s.pending_action = .None; return move cmds }
@@ -1096,6 +1100,10 @@ pub fn main() -> u8 {
                 if !window.route_event_with(events[i], mut scene, mut state, draw, on) {
                     running = false
                     break
+                }
+                if state.ai.pick_point is .Some(p) {
+                    state.ai.pick_point=.None
+                    if select_at(mut state,scene,p) { resume_prompt=true; scene.invalidate() }
                 }
                 if state.ai.draft.clipboard is .Some(op) {
                     state.ai.draft.clipboard=.None
