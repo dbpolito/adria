@@ -7,7 +7,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {app,run} from './native.mjs'
 import {adria} from '../api/client.ts'
-import {checkScene,checkWorker,scenarios} from './behavior-fixtures.mjs'
+import {checkLedger,checkScene,checkWorker,permission,scenarios,transaction,writeFixture} from './behavior-fixtures.mjs'
 import {pageSource} from './page-source.mjs'
 
 async function launch(t,setup){
@@ -35,12 +35,7 @@ test('native worker returns the baseline tree and sparse callback patch',()=>che
 
 test('connected actions match native fixtures across stale requests and disk round trips',async t=>{
   const {request,link,root,env}=await launch(t,async dir=>{
-    const page=[]
-    for(const {id,program,initial} of scenarios){
-      const path=join(dir,id+'.js')
-      await writeFile(path,pageSource(program,initial))
-      page.push(path)
-    }
+    const page=await Promise.all(scenarios.map(s=>writeFixture(dir,s)))
     return {page}
   })
   const {token}=await (await request('pair',link.hash.slice(1),{})).json()
@@ -65,6 +60,43 @@ test('connected actions match native fixtures across stale requests and disk rou
   }
   const saved=JSON.parse(execFileSync(app,['--compile-workspace',root],{env}))
   for(const scenario of scenarios) checkScene(find(saved,scenario.id),scenario,true)
+  const navigation=scenarios.find(s=>s.back)
+  const back=await adria(link.origin,token).action({id:navigation.id,action:navigation.back,revision:current.revision})
+  checkScene(find(back.connected,navigation.id),navigation,false)
+})
+
+test('baseline unconfirmed tool write leaves the service and disk unchanged',async t=>{
+  const {id,initial,action}=permission
+  const {request,link,root,env}=await launch(t,async dir=>{
+    const page=await writeFixture(dir,permission),config=join(dir,'tools.json')
+    await writeFile(config,JSON.stringify({
+      api:{demo:{send:{url:'http://127.0.0.1:1/send',method:'POST'}}},
+      apps:{[id]:{write:['demo.send']}}
+    }))
+    return {page,flags:['--tools',config]}
+  })
+  const {token}=await (await request('pair',link.hash.slice(1),{})).json()
+  const client=adria(link.origin,token)
+  const before=await client.workspace()
+  await assert.rejects(client.action({id,action,revision:before.revision}),/Writes require a confirmed/)
+  assert.deepEqual(await client.workspace(),before)
+  assert.deepEqual(JSON.parse(execFileSync(app,['--compile-workspace',root],{env})).widgets[0].state,initial)
+})
+
+test('baseline failed SQLite action rolls back before retry and reload',async t=>{
+  const {id,action,commit}=transaction
+  const {request,link,root,env}=await launch(t,async dir=>({page:await writeFixture(dir,transaction)}))
+  const {token}=await (await request('pair',link.hash.slice(1),{})).json()
+  const client=adria(link.origin,token)
+  const before=await client.workspace()
+  const reload=()=>JSON.parse(execFileSync(app,['--compile-workspace',root],{env})).widgets[0]
+  checkLedger(before.connected.widgets[0],0)
+  await assert.rejects(client.action({id,action,revision:before.revision}),/Ledger rejected/)
+  assert.deepEqual(await client.workspace(),before)
+  checkLedger(reload(),0)
+  const saved=await client.action({id,action:commit,revision:before.revision})
+  checkLedger(saved.connected.widgets[0],1)
+  checkLedger(reload(),1)
 })
 
 test('headless workspace authenticates, streams changes, rejects stale actions and persists', {timeout:30000},async t=>{

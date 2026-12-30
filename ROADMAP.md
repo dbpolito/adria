@@ -26,7 +26,7 @@ Keep each extraction separate from feature work.
 - [x] [Record baseline screenshots and interaction results](engineering/baseline/baseline-visual/README.md) at narrow and wide
       sizes for the workspace and an example app on desktop and WASM. Use
       `./run.sh --showcase` or a temporary workspace.
-- [ ] Reuse the fixtures across desktop, server, WASM and headless tests as
+- [x] Reuse the fixtures across desktop, server, WASM and [headless tests](scripts/author-baseline.test.mjs) as
       each path becomes available. Cover navigation, permission denial,
       transaction rollback and snapshot round trips where supported.
 - [x] [Measure board cloning, serialization, action latency and save time](engineering/baseline/workspace-benchmark.md) on

@@ -5,7 +5,7 @@ import {splitPage} from '../scripts/page-source.mjs'
 import {openWindow} from '../docs/assets/live/window.js'
 import {EV,EDIT_OP,STROKE,STROKE_KIND,STRIDE} from '../docs/assets/live/abi.js'
 import {runPage,runRequest,previewDatabase} from '../docs/assets/live/programs.js'
-import {checkScene,checkWorker,fixtureWidget,scenarios} from '../scripts/behavior-fixtures.mjs'
+import {checkLedger,checkScene,checkWorker,fixtureWidget,scenarios,transaction} from '../scripts/behavior-fixtures.mjs'
 import {entries} from '../scripts/catalog.mjs'
 import {gallerySource} from '../scripts/large-page.mjs'
 
@@ -31,6 +31,49 @@ test('standalone worker matches native callback and binding fixtures',()=>checkW
   e.__wasm_call_ctors?.()
   return runRequest(e,request)
 }))
+
+test('baseline SQLite preview rolls back and restores the committed snapshot',()=>{
+  const {program,migration,schema,action,commit,id}=transaction
+  // The preview receives linked files, while the service imports the migration from disk.
+  const linked=program.replace('{\n',`{\n// @adria-page migrations/${migration} auto\n${schema}\n// @adria-main\n`)
+  const widget=run(fixtureWidget({...transaction,program:linked}))
+  checkLedger(widget,0)
+  const snapshot=()=>structuredClone(databases.get(id).snapshot())
+  const before=snapshot()
+  assert.throws(()=>run(widget,action),/Ledger rejected/)
+  assert.deepEqual(snapshot(),before)
+  checkLedger(run(widget),0)
+  const saved=run(widget,commit)
+  checkLedger(saved,1)
+  databases.set(id,previewDatabase(host,JSON.parse(JSON.stringify(snapshot()))))
+  checkLedger(run(JSON.parse(JSON.stringify(saved))),1)
+  assert.deepEqual(rows(saved,'entries'),[{id:1,name:'Ada'}])
+})
+
+test('baseline scene snapshots preserve callback state through reload and navigation',async t=>{
+  const w=await openWindow(ui,470,790,true)
+  t.after(()=>w.close())
+  let time=0
+  for(const scenario of scenarios){
+    const widget=run(fixtureWidget(scenario))
+    const saved=run({...widget,state:{...widget.state,...scenario.edit}},scenario.action)
+    const scene=JSON.stringify({title:'Test',widgets:[saved]})
+    w.scene(scene,false)
+    const frame=w.step(++time)
+    assert.deepEqual(frame.snapshot.state,saved.state)
+    const restored=run({...JSON.parse(scene).widgets[0],state:frame.snapshot.state})
+    checkScene(restored,scenario,true)
+    assert.deepEqual(restored.initialState,scenario.initial)
+    if(scenario.back){
+      const [x,y,b,h]=frame.controls.find(c=>c.name==='Return').rect
+      const click=kind=>w.step(++time,kind,0,(x+b/2)*16,(y+h/2)*16)
+      click(EV.down)
+      const {action}=click(EV.up).snapshot
+      assert.equal(action,scenario.back)
+      checkScene(run(restored,action),scenario,false)
+    }
+  }
+})
 
 for(const width of [470,1080]) test(`baseline form validates, cancels and confirms at ${width}`,async t=>{
   const scenario=scenarios.find(s=>s.id==='entry')
