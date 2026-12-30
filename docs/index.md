@@ -1,6 +1,6 @@
 # Adria
 
-**[Open the interactive demo](https://dbpolito.github.io/adria/demo/)** to try 30 apps on one canvas. Press ⌘P or Ctrl+P to find an app. Changes reset when you reload the demo.
+**[Open the interactive showcase](https://dbpolito.github.io/adria/demo/)** to explore 30 apps in six groups. Open **Gallery** in **Getting started** to try individual components. Changes reset when you reload the demo.
 
 Adria is a native client for building dashboards and small applications on macOS, Linux and Windows (experimental). A scene describes the entire canvas. Each widget has a short preview and a focused page where you can edit values, explore data or run a script.
 

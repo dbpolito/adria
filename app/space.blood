@@ -28,7 +28,10 @@ priv fn depth_order(board: Board) -> Vec<u64> {
 priv fn window_size(w: kit.Widget, zoom: f32) -> WindowSize {
     let scale = (0.93 + w.depth * 0.14) * zoom
     if zoom < 0.28 { return WindowSize { width: 18.0, height: 18.0, scale } }
-    if zoom < 0.66 { return WindowSize { width: std.num.min(172.0,360.0 * zoom), height: 52.0, scale } }
+    if zoom < 0.66 {
+        let height=if w.group.is_empty() { 52.0 } else { std.num.clamp(138.0*zoom,40.0,52.0) }
+        return WindowSize { width: std.num.min(172.0,360.0 * zoom), height, scale }
+    }
     if !w.dimensions.is_empty() { return WindowSize { width:w.dimensions[0] * scale,height:w.dimensions[1] * scale,scale } }
     WindowSize { width: (if w.wide { 346.0 } else { 280.0 }) * scale, height: 186.0 * scale, scale }
 }
@@ -96,6 +99,14 @@ priv fn fit(mut s: State) {
     let y = (s.camera.height * 0.5 - 94.0) / radius_y
     s.camera.zoom = std.num.clamp(std.num.min(x, y), if grid { 0.29 } else { 0.001 }, 1.0)
     s.camera.pan = kit.Point { x: -center.x*s.camera.zoom,y: -center.y*s.camera.zoom }
+    // At minimum readable zoom, keep the first group handle below the toolbar.
+    if grid && s.showcase {
+        let top=s.appearance.header_height+GROUP_GAP+28.0
+        for w in s.board.widgets {
+            let edge=s.camera.height*0.5+w.y*s.camera.zoom-window_size(w,s.camera.zoom).height*0.5
+            s.camera.pan.y=std.num.max(s.camera.pan.y,top-edge)
+        }
+    }
 }
 
 priv fn project(camera: Camera, w: kit.Widget) -> kit.Point {

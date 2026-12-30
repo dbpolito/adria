@@ -11,13 +11,24 @@ test('the shared canvas opens every example and retains edits across gallery nav
   t.after(()=>w.close())
   const scene=read('workspace.json').toString()
   const {workspace:{widgets}}=JSON.parse(scene)
-  assert.equal(widgets.length,30)
+  assert.equal(widgets.length,31)
+  assert.equal(widgets.find(w=>w.id==='gallery').group,'Getting started')
+  const groups=['Finance','Getting started','Interface design','Operations','Productivity','Sales']
+  assert.deepEqual([...new Set(widgets.map(w=>w.group))].sort(),groups)
   w.scene(scene,false)
   let time=1,frame=w.step(time)
   assert.ok(frame.surfaces.some(s=>s.slotId===0x80000003),'galaxy backdrop')
   assert.ok(frame.surfaces.filter(s=>s.visible && s.slotId>0x80000000 && (s.slotId&7)===1 && s.opacity>0).length>=widgets.length,
     'visible glass panels include the last canvas row')
   const find=text=>frame.runs.find(run=>run.text===text)
+  function checkShowcase(width,height){
+    for(const name of groups) assert.ok(find(name)?.y>=52,`Hidden group: ${name}`)
+    for(const {title} of widgets){
+      const [x,y,w,h]=frame.controls.find(c=>c.name===title).rect
+      assert.ok(x>=0 && y>=52 && x+w<=width && y+h<=height && h>=39,`Clipped tile: ${title}`)
+    }
+  }
+  checkShowcase(1080,790)
   function click(text){
     const rect=(frame.controls.find(c=>c.overlay && c.name===text) ?? frame.controls.find(c=>c.name===text))?.rect
     const run=rect ? {x:rect[0],y:rect[1],w:rect[2],h:rect[3]} : find(text)
@@ -108,7 +119,7 @@ test('the shared canvas opens every example and retains edits across gallery nav
   assert.equal(zoom(),enlarged)
   frame=w.step(time+=32,EV.resize,0,1040*16,760*16)
   assert.equal(zoom(),enlarged)
-  assert.ok(!find('Gallery') && !find('Component kit'))
+  assert.ok(!find('Component kit'))
   function findApp(name) {
     click('Find app')
     const search=frame.controls.find(c=>c.name==='Search title, ID or group…')
@@ -150,6 +161,7 @@ test('the shared canvas opens every example and retains edits across gallery nav
   assert.equal(zoom(),'100%')
   click(zoom())
   click('Fit to canvas')
+  checkShowcase(390,844)
   for(const {title} of widgets) assert.ok(find(title),`Missing narrow preview: ${title}`)
   click('Settings')
   click('General')

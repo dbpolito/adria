@@ -5,7 +5,7 @@
 ## Build the demos and documentation
 
 After `make` and `npm ci`, run `npm run demo:build` and serve `site-demo/` over HTTP.
-The browser and desktop demos open the same canvas of 30 examples. Changes
+The browser demo and `./adria --showcase` open the same six groups of 30 examples plus the Gallery tile. Changes
 last until reload. Genesis and local file editing require the desktop app.
 
 For native Blood apps, see the [UI kit](kit/README.md). Try the standalone

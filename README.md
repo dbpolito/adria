@@ -20,7 +20,7 @@ Arrange widgets on the canvas and open any one to work in the full app. Edit the
 
 ## Try it
 
-Open **Sales analytics** in the demo and filter by region, or drag a task across the **Product roadmap**. Press **Esc** to return to the canvas. The browser demo resets on reload.
+Explore six groups of apps in the [showcase](https://dbpolito.github.io/adria/demo/). Open **Gallery** in **Getting started**, filter **Sales analytics** by region, or drag a task across the **Product roadmap**. Press **Esc** to return to the canvas. The demo resets on reload.
 
 | [Sales analytics](examples/insights.js) | [Product roadmap](examples/projects.js) |
 | --- | --- |

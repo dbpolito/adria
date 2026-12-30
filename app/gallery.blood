@@ -59,6 +59,7 @@ priv fn compile_demo(s:State) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Pro
     let .Some(page) = load_gallery("",s.executable) else { return 2 }
     let out = std.json.Writer.new()
     out.begin_object()
+    out.field_bool("showcaseLayout",s.showcase)
     out.field_raw("workspace",board_json(s.board)) ?? return 2
     out.field_raw("database",std.json.encode(s.data.pending)) ?? return 2
     out.field_raw("showcase",board_json(page.board)) ?? return 2

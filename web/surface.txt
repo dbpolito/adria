@@ -114,7 +114,8 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
         let gallery = root.field("samples")?.decode<Map<str,GallerySample>>()?
         other = .Some(State { board:move showcase,appearance:WindowAppearance { light },scripts:true,external:true,gallery:move gallery })
         let pending_db = if root.get_field("database")? is .Some(ops) { ops.decode<Vec<DbChange>>()? } else { [] }
-        return State { board:move board,data:WorkspaceData { pending:move pending_db },appearance:WindowAppearance { light },scripts:true,external:true,demo_grid:true,source:"Web demo" }
+        let grouped=root.opt_bool("showcaseLayout")? ?? false
+        return State { board:move board,data:WorkspaceData { pending:move pending_db },appearance:WindowAppearance { light },scripts:true,external:true,demo_grid:true,showcase:grouped,source:"Web demo" }
     }
     if root.get_field("gallery")? is .Some(samples) {
         keys(root,["gallery","scene","part"])?

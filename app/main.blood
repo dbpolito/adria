@@ -926,6 +926,7 @@ pub fn main() -> u8 {
                 if workspace_command(args,mut state) is .Some(code) { return code }
                 args = []
             } else if args.len() == 1 && kit.one_of(args[0],["--compile-demo","--gallery"]) {
+                state.showcase=args[0]=="--compile-demo"
                 if load_demo(mut state) is .Some(status) { return status }
                 if args[0] == "--compile-demo" { return compile_demo(state) }
                 state.open_gallery = args[0] == "--gallery"

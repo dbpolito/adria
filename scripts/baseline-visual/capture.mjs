@@ -11,8 +11,13 @@ const out = process.argv[2] ? resolve(process.argv[2]) : mkdtempSync(join(proces
 console.log('Capture directory:',out)
 mkdirSync(out, { recursive: true })
 const fixture = JSON.parse(readFileSync('site-demo/workspace.json'))
+// The three-card baseline predates the grouped showcase.
+delete fixture.showcaseLayout
 fixture.workspace.widgets = ['customers','analytics','projects'].map(id => fixture.workspace.widgets.find(w => w.id === id))
-fixture.workspace.widgets.forEach((w,i) => w.position = [400*i,0,0.5])
+fixture.workspace.widgets.forEach((w,i) => {
+  delete w.group
+  w.position = [400*i,0,0.5]
+})
 const json = JSON.stringify(fixture)
 const tmp = mkdtempSync(join(process.env.TMPDIR || '/tmp', 'adria-visual-'))
 
