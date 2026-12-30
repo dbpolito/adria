@@ -25,23 +25,26 @@ function snapshot(root){
 test('rehearse a schema and sharing upgrade on existing data and recover the prior workspace',t=>{
   const dir=mkdtempSync(join(tmpdir(),'adria-upgrade-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const cli=(...args)=>execFileSync(app,args,{cwd:dir,encoding:'utf8',timeout:10000,stdio:'pipe'})
+  const run=(binary,...args)=>execFileSync(binary,args,{cwd:dir,encoding:'utf8',timeout:10000,stdio:'pipe',
+    env:{...process.env,HOME:dir,USERPROFILE:dir}})
+  const cli=(...args)=>run(app,...args)
+  const previous=(...args)=>run(process.env.ADRIA_PREVIOUS_BINARY||app,...args)
   const compile=root=>JSON.parse(cli('--compile-workspace',root)).widgets
   const live=join(dir,'live'),backup=join(dir,'backup'),preview=join(dir,'preview'),recovered=join(dir,'recovered')
   const report=join(dir,'report.js')
   writeFileSync(report,'export default function Report({ui}) { return ui.text("Private") }')
-  cli('--init-workspace',live,fileURLToPath(new URL('../examples/directory.js',import.meta.url)),report)
+  previous('--init-workspace',live,fileURLToPath(new URL('../examples/directory.js',import.meta.url)),report)
   // A record added after setup distinguishes a restored database from a fresh install.
   database(live,db=>db.exec(`INSERT INTO app_directory__people(id,name,plan,status)
     VALUES(42,'Zoë','Team','Active')`))
   const people=root=>database(root,db=>db.prepare('SELECT * FROM app_directory__people ORDER BY id').all())
   const hasPlans=root=>database(root,db=>!!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='app_directory__plans'").get())
-  const before=compile(live)
+  const before=JSON.parse(previous('--compile-workspace',live)).widgets
   const rows=people(live)
   assert.match(JSON.stringify(before),/Zoë/)
   assert.equal(hasPlans(live),false)
   const original=snapshot(live)
-  cli('--backup-workspace',live,backup)
+  previous('--backup-workspace',live,backup)
   cli('--restore-workspace',backup,preview)
   cli('--checkpoint',preview,'before-upgrade')
 
@@ -76,6 +79,7 @@ test('rehearse a schema and sharing upgrade on existing data and recover the pri
   assert.throws(()=>compile(preview),/not shared/)
   cli('--restore-workspace',join(preview,'.adria-history','before-upgrade'),recovered)
   assert.deepEqual(compile(recovered),before)
+  assert.deepEqual(JSON.parse(previous('--compile-workspace',recovered)).widgets,before)
   assert.deepEqual(people(recovered),rows)
   assert.equal(hasPlans(recovered),false)
   assert.deepEqual(snapshot(live),original)

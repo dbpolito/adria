@@ -224,23 +224,23 @@ MCP tools without another model call.
 
 ## P4 — Production and distribution
 
-- [ ] Rehearse backup restoration, interrupted saves, upgrades and rollback
+- [x] [Rehearse backup restoration, interrupted saves, upgrades and rollback](engineering/release-rehearsal.md#compatibility-evidence)
       on disposable workspaces. Verify data integrity across supported releases.
-- [ ] Measure concurrent use, background job reliability and resource consumption
+- [x] [Measure concurrent use, background job reliability and resource consumption](engineering/service-load.md)
       before moving beyond the isolated embedding prototype.
-- [ ] Automate release builds and smoke tests for desktop and self-hosted
+- [x] [Automate release builds and smoke tests](.github/workflows/rehearsal.yml) for desktop and self-hosted
       deployments. Document health checks and recovery procedures.
 
 ## Checks for each implementation change
 
-- [ ] Run Blood builds and tests sequentially: `make`, `make test`, `make web`
+- [x] Run Blood builds and tests sequentially: `make`, `make test`, `make web`
       and `npm run demo:build`. Build and run the standalone Kit counter.
-- [ ] Compare desktop and WASM against the baseline at both sizes. Check
+- [x] Compare desktop and WASM against the baseline at both sizes. Check
       typing, focus, scrolling, dialogs, keyboard navigation and drag interactions.
       Investigate visual differences before updating any reference images.
-- [ ] Open and save a disposable copy of an existing workspace. Verify that
+- [x] Open and save a disposable copy of an existing workspace. Verify that
       apps, snapshots, record IDs and custom fields survive the round trip.
-- [ ] Confirm compatibility with the JavaScript SDK, Kit callers, Genesis,
+- [x] Confirm compatibility with the JavaScript SDK, Kit callers, Genesis,
       MCP and the server API. Run `git diff --check` and review `git status`.
 
 ## Deferred: semantic HTML
