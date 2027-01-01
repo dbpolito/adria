@@ -27,7 +27,7 @@ test('rehearse a schema and sharing upgrade on existing data and recover the pri
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const run=(binary,...args)=>execFileSync(binary,args,{cwd:dir,encoding:'utf8',timeout:10000,stdio:'pipe',
     env:{...process.env,HOME:dir,USERPROFILE:dir}})
-  const cli=(...args)=>run(app,...args)
+  const cli=(...args)=>run(process.env.ADRIA_CANDIDATE_BINARY||app,...args)
   const previous=(...args)=>run(process.env.ADRIA_PREVIOUS_BINARY||app,...args)
   const compile=root=>JSON.parse(cli('--compile-workspace',root)).widgets
   const live=join(dir,'live'),backup=join(dir,'backup'),preview=join(dir,'preview'),recovered=join(dir,'recovered')

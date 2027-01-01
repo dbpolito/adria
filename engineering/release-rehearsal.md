@@ -7,16 +7,19 @@ On Linux x64, the rehearsal used a separately built pre-extraction
 Candidate `a989848` restored it into a separate directory, added a table
 and reader permission, checked private-table denial and rolled back via a
 checkpoint. Both binaries read the recovered snapshot with the original
-records. The original directory stayed byte-identical. There were no
-published releases in the repository to include in a release matrix.
+records. The original directory stayed byte-identical.
+
+For each new preview, extract the previous release and the candidate into
+separate directories and point the upgrade test at both executables:
 
 ```sh
 ADRIA_PREVIOUS_BINARY=/absolute/path/to/previous/adria \
+  ADRIA_CANDIDATE_BINARY=/absolute/path/to/candidate/adria \
   node --test scripts/upgrade-rehearsal.test.mjs scripts/recovery-baseline.test.mjs
 ```
 
-Use only a trusted previous binary. Without the variable the upgrade test
-uses the current executable throughout. The recovery test separately
+Use only verified binaries. Each omitted path defaults to the checkout's
+executable. The recovery test separately
 exercises interrupted saves before and after the SQLite commit, opaque IDs
 and nested custom data.
 
@@ -50,7 +53,7 @@ repository access and skips uploads by default. It never creates a tag,
 GitHub Release or deployment. Keep its Blood archive pins and host packages
 aligned with `test.yml`.
 
-## Optional v0.1.0 preview downloads
+## Optional v0.1.1 preview downloads
 
 In **Actions → Release rehearsal → Run workflow**, select a trusted, reviewed
 revision. Both jobs package and test the archives even when `upload_preview`
@@ -65,7 +68,7 @@ action, persistence and recovery. Review the two installed Linux showcase
 captures as well as the browser tests. The macOS job verifies the ad hoc
 signature and version but cannot establish Gatekeeper acceptance.
 
-Download `adria-v0.1.0-preview-linux-x86_64` or `adria-v0.1.0-preview-macos-arm64`
+Download `adria-v0.1.1-preview-linux-x86_64` or `adria-v0.1.1-preview-macos-arm64`
 from the run summary. Unzip the Actions download into an empty directory.
 Check the run's commit and compare the SHA-256 with the packaging log before
 extracting. The checksum beside the archive detects corruption; it does not
@@ -73,12 +76,12 @@ authenticate the publisher.
 
 ```sh
 # Linux x64
-sha256sum -c adria-v0.1.0-preview-linux-x86_64.tar.gz.sha256
-tar -xzf adria-v0.1.0-preview-linux-x86_64.tar.gz
+sha256sum -c adria-v0.1.1-preview-linux-x86_64.tar.gz.sha256
+tar -xzf adria-v0.1.1-preview-linux-x86_64.tar.gz
 
 # macOS arm64
-shasum -a 256 -c adria-v0.1.0-preview-macos-arm64.tar.gz.sha256
-tar -xzf adria-v0.1.0-preview-macos-arm64.tar.gz
+shasum -a 256 -c adria-v0.1.1-preview-macos-arm64.tar.gz.sha256
+tar -xzf adria-v0.1.1-preview-macos-arm64.tar.gz
 ```
 
 Linux targets Ubuntu 24.04 x64. Keep `adria` beside `lib/` and `examples/`; the package

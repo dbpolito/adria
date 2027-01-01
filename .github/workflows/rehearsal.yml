@@ -3,11 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       upload_preview:
-        description: Upload publicly downloadable v0.1.0 preview artifacts for 7 days
+        description: Upload publicly downloadable preview artifacts for 7 days
         type: boolean
         default: false
 permissions:
   contents: read
+env:
+  PREVIEW_VERSION: 0.1.1
 jobs:
   smoke:
     strategy:
@@ -41,7 +43,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: inputs.upload_preview
         with:
-          name: adria-v0.1.0-preview-${{ matrix.target }}
+          name: adria-v${{ env.PREVIEW_VERSION }}-preview-${{ matrix.target }}
           path: |
             ${{ runner.temp }}/preview/*.tar.gz
             ${{ runner.temp }}/preview/*.sha256
@@ -72,7 +74,7 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@v4
         with:
-          name: adria-v0.1.0-preview-${{ matrix.target }}
+          name: adria-v${{ env.PREVIEW_VERSION }}-preview-${{ matrix.target }}
           path: ${{ runner.temp }}/downloads
       - if: runner.os == 'Linux'
         run: |
@@ -83,12 +85,12 @@ jobs:
         working-directory: ${{ runner.temp }}/downloads
         run: |
           set -euo pipefail
-          name=adria-v0.1.0-preview-${{ matrix.target }}
+          name=adria-v$PREVIEW_VERSION-preview-${{ matrix.target }}
           shasum -a 256 -c "$name.tar.gz.sha256"
           tar -xzf "$name.tar.gz"
           if [[ $RUNNER_OS == macOS ]]; then
             codesign --verify --strict "$name/Adria.app"
-            test "$(plutil -extract CFBundleShortVersionString raw "$name/Adria.app/Contents/Info.plist")" = 0.1.0
+            test "$(plutil -extract CFBundleShortVersionString raw "$name/Adria.app/Contents/Info.plist")" = "$PREVIEW_VERSION"
             node "$GITHUB_WORKSPACE/scripts/release-smoke.mjs" --api --binary "$PWD/$name/Adria.app/Contents/MacOS/Adria"
           else
             ldd "$name/adria"
@@ -103,7 +105,7 @@ jobs:
           export GDK_BACKEND=x11
           xvfb-run -a -s '-screen 0 1440x900x24' python3 - <<'PY'
           import os, subprocess as sp, time
-          with sp.Popen(['./adria-v0.1.0-preview-linux-x86_64/adria','--showcase']) as app:
+          with sp.Popen([f"./adria-v{os.environ['PREVIEW_VERSION']}-preview-linux-x86_64/adria",'--showcase']) as app:
               try:
                   window=sp.check_output(['xdotool','search','--sync','--onlyvisible','--name','Adria'],timeout=45,text=True).splitlines()[0]
                   for width in ['470','1080']:

@@ -5,7 +5,9 @@ target=${1:?expected a preview target}
 out=${RUNNER_TEMP:?}/preview
 stage=$(mktemp -d "$RUNNER_TEMP/adria-preview.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-name=adria-v0.1.0-preview-$target
+version=$(sed -n 's/.*<key>CFBundleShortVersionString<\/key><string>\([0-9.]*\)<\/string>.*/\1/p' deploy/Info.plist)
+[[ -n "$version" && "$version" == "${PREVIEW_VERSION:-$version}" ]] || { echo "Preview version mismatch" >&2; exit 1; }
+name=adria-v$version-preview-$target
 package=$stage/$name
 mkdir "$out" "$package" "$stage/check"
 cp INSTALL.md "$package/"
