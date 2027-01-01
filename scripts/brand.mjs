@@ -68,12 +68,7 @@ ${bytes.map(line=>'        '+line).join(',\n')}
     ]
 }
 
-priv fn brand_ink(ink:ui.Color,p:ui.canvas.Pt,shine:bool) -> ui.Color {
-    if !shine { return ink }
-    ui.Color.mix_srgb(ink,kit.ink(0xffffff),brand_light(p.x,p.y))
-}
-
-priv fn brand_mark(mut v:ui.View<Msg>,bloody:bool=false,shine:bool=false) {
+priv fn brand_mark(mut v:ui.View<Msg>,bloody:bool=false) {
     v.canvas_static("brand",ui.Size { w:24.0,h:24.0 }) { mut c =>
         let ink=kit.ink(if bloody { 0xef1848 } else { 0x${svg.match(/fill="#(\w+)"/)[1]} })
         if std.os.target() is .Wasm {
@@ -84,7 +79,7 @@ ${spans.map(row=>'                '+row.map(n=>n.toFixed(2)).join(',')).join(',\
                 let j=i*3
                 let a=kit.pt(spans[j+1],spans[j])
                 let b=kit.pt(spans[j+2],spans[j])
-                c.line(a,b,ui.canvas.StrokeStyle { ink:brand_ink(ink,a,shine),width:1.0 })
+                c.line(a,b,ui.canvas.StrokeStyle { ink,width:1.0 })
             }
             return
         }
@@ -96,7 +91,7 @@ ${lines.map(line=>'            '+line).join(',\n')}
             let a=kit.pt(points[j]/32.0,points[j+1]/32.0)
             let b=kit.pt(points[j+2]/32.0,points[j+3]/32.0)
             let d=kit.pt(points[j+4]/32.0,points[j+5]/32.0)
-            c.tri(a,b,d,brand_ink(ink,a,shine),brand_ink(ink,b,shine),brand_ink(ink,d,shine),0)
+            c.tri(a,b,d,ink,ink,ink,0)
         }
     }
 }

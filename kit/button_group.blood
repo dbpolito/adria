@@ -189,13 +189,20 @@ priv fn button_frame<Msg>(mut v:ui.View<Msg>,key:str,t:Theme,box:ui.Box,paint:ui
     body(mut v)
 }
 
-// Frameless toolbar actions highlight their content within a stable hit area.
-pub fn topbar_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,move action:Msg,body:|bool,mut ui.View<Msg>| -> ()) {
+// Keep the content unchanged and tint the entire hit area over the frosted bar.
+priv fn topbar_finish(t:Theme,hover:bool) -> ui.Style {
+    let paint=row_finish(t,hover,false,true)
+    if hover { paint.bg=.Some(ui.Color.from_rgb(t.text,0.065)) }
+    move paint
+}
+
+pub fn topbar_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,label:str,move action:Msg,body:|mut ui.View<Msg>| -> ()) {
     let hover=v.hover_within(v.scope_id().child(key))
-    let box=ui.Box { w:.Hug,h:.Fixed(control_height("md")),justify:.Center }
-    button_frame(mut v,key,t,box,ui.Style {},.None,.Some(move action),label,.None,false) { mut v =>
+    let paint=topbar_finish(t,hover)
+    let box=ui.Box { w:.Hug,h:.Fixed(control_height("md")),justify:.Center,pad:ui.Insets.xy(5.0,0.0) }
+    button_frame(mut v,key,t,box,paint,.None,.Some(move action),label,.None,false) { mut v =>
         v.describe_label(label)
-        body(hover,mut v)
+        body(mut v)
     }
 }
 

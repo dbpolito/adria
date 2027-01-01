@@ -32,6 +32,13 @@ priv fn map_wallpaper(mut fb:ui.engine.FrameBuffers,image:ui.ImageId,w:f32,h:f32
 
 priv fn desktop_frame(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut window:ui.Window) -> ui.engine.FrameKind
     needs { ui.WindowHost,ui.MacUnsafeHost,glass.Optics } {
+    let frame=desktop_content(mut o,mut s,mut scene,mut window)
+    if !(frame is .Idle) { kit.scroll_indicators(scene,workspace_theme(s.appearance),mut window) }
+    frame
+}
+
+priv fn desktop_content(mut o:Optics,mut s:State,mut scene:ui.Scene<Msg>,mut window:ui.Window) -> ui.engine.FrameKind
+    needs { ui.WindowHost,ui.MacUnsafeHost,glass.Optics } {
     let .Some(slot)=ui.ExternalSlot.new(1) else { return scene.step_host_with(s,mut window,draw) }
     let enabled=o.handle!=0
     let settings=glass.Settings { theme:glass_theme(s.appearance) }

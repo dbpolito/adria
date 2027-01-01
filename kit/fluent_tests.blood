@@ -1,5 +1,33 @@
 namespace kit
 
+test "topbar hover tints the frame without a gradient or content tint" {
+    for light in [false,true] {
+        let t=appearance(light,"mint")
+        let idle=topbar_finish(t,false)
+        let hot=topbar_finish(t,true)
+        assert idle.bg!=hot.bg && hot.gradient.is_none() && hot.color.is_none()
+        assert idle.radius==hot.radius && hot.pressed_bg!=hot.bg
+    }
+}
+
+test "floating card highlights follow the spring without replacing the selection rim" {
+    for optical in [false,true] {
+        let t=appearance(true,"mint")
+        let card=FloatingCard { accent:t.accent }
+        let idle=floating_surface(t,card,optical)
+        card.highlight=0.5
+        let mid=floating_surface(t,card,optical)
+        card.highlight=1.0
+        let hot=floating_surface(t,card,optical)
+        assert idle.bg!=mid.bg && mid.bg!=hot.bg && idle.radius==hot.radius
+        assert idle.border!=mid.border && mid.border!=hot.border
+        card.selected=true
+        let selected=floating_surface(t,card,optical)
+        card.highlight=0.0
+        assert selected.border==floating_surface(t,card,optical).border && selected.border_w==2.0
+    }
+}
+
 test "panels can keep the backdrop inert and grouped disclosures preserve bindings" {
     assert dialog("Info",[text("Ready")]).dismissible
     assert !drawer("Edit",[input("name")]).dismissible(false).dismissible

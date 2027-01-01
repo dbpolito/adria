@@ -426,6 +426,7 @@ pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]
     if ui.ExternalSlot.new(1) is .Some(slot) {
         p.app.appearance.wallpaper=ui.ImageId.external(slot)
     }
+    let encoded=p.surface.shell.core.presented
     let h = p.surface.step_with(mut p.app,ns,kind,mods,a,b,preview_draw,preview_on)
     if !p.connected && !p.app.preview && p.app.busy {
         provide { std.sys.Fs.Empty,std.sys.Stdio.Capture,std.sys.Clock.Fixed } {
@@ -443,9 +444,15 @@ pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]
     }
     let refreshed = provide { std.sys.Fs.Empty } { refresh_table(mut p.app) }
     let revealed=reveal_command(mut p.app,mut p.surface.win,ns)
-    if refreshed || sync_popovers(mut p.app,p.surface.win) || top != p.app.source_top || changed || switched || revealed {
+    let panels=sync_popovers(mut p.app,mut p.surface.win)
+    if refreshed || panels || top != p.app.source_top || changed || switched || revealed {
         p.surface.win.invalidate()
         h = p.surface.step_with(mut p.app,ns,ui.engine.EV_TICK,0,0,0,preview_draw,preview_on)
+    }
+    // Idle steps retain the previous quads, including their indicators.
+    if !h.quit && p.surface.shell.core.presented!=encoded {
+        kit.scroll_indicators(p.surface.win,workspace_theme(p.app.appearance),mut p.surface.shell)
+        h.quads=p.surface.shell.core.fb.quads.len().to_u32()
     }
     std.hot.box_put(id,move p)
     ui.web.write_header(h,mut header)

@@ -212,7 +212,7 @@ test "canvas icon hints yield to clicks and stay within a narrow header" {
         let x=more.x+more.w*0.5
         let y=more.y+more.h*0.5
         scene.input_with(mut s,.Move { x,y },draw,on)
-        assert sync_popovers(mut s,scene)
+        assert sync_popovers(mut s,mut scene)
         scene.invalidate()
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let hint=root.child("workspace").child("hint").child("items")
@@ -227,7 +227,7 @@ test "canvas icon hints yield to clicks and stay within a narrow header" {
         scene.input_with(mut s,.Up { x,y },draw,on)
         assert s.hint.is_none() && s.popovers.len()==1
         assert menu_open(s,head.child("more"))
-        assert sync_popovers(mut s,scene)
+        assert sync_popovers(mut s,mut scene)
         scene.invalidate()
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let items=root.child("options").child("menu").child("items")
@@ -272,7 +272,7 @@ test "workspace actions stay in the header and leave navigation to the app" {
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let menu=root.child("theme").child("menu").child("items")
     scene.input_with(mut s,.Activate { id:head.child("appearance") },draw,on)
-    assert sync_popovers(mut s,scene)
+    assert sync_popovers(mut s,mut scene)
     scene.invalidate()
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     for j in 0..3u64 {
@@ -290,7 +290,7 @@ test "workspace actions stay in the header and leave navigation to the app" {
     assert glass_theme(s.appearance)==4 && scene.rect_of(root.child("sidebar")).is_none()
     assert scene.rect_of(nav.child("sidebar")).is_none()
     scene.input_with(mut s,.Activate { id:nav.child("appearance") },draw,on)
-    assert sync_popovers(mut s,scene)
+    assert sync_popovers(mut s,mut scene)
     scene.invalidate()
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     assert scene.rect_of(menu.child("choice-2").child("content").child("check")).is_some()
@@ -345,6 +345,30 @@ test "zoom centers in the window and common toolbar actions stay put across navi
     }
 }
 
+test "showcase home hides the Examples context and the identity fits the canvas without shifting" {
+    let s=State { board:demo_board(),showcase:true }
+    s.board.title="Examples"
+    s.camera.manual=true
+    let scene=ui.Scene.new<Msg>(1080.0,790.0)
+    let shell=ui.FakeShell {}
+    let leading=ui.key("root").child("hud").child("head").child("leading")
+    let action=leading.child("fit")
+    let mark=action.child("identity").child("brand")
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(leading.child("divider")).is_none() && scene.rect_of(leading.child("context")).is_none()
+    let .Some(rect)=scene.rect_of(mark) else { assert false; return }
+    scene.input_with(mut s,.Move { x:rect.x+12.0,y:rect.y+12.0 },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(mark)==.Some(rect) && s.camera.manual
+    scene.input_with(mut s,.Activate { id:action },draw,on)
+    assert !s.camera.manual && s.selected.is_none()
+    s.showcase=false
+    scene.invalidate()
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(leading.child("divider")).is_some() && scene.rect_of(leading.child("context")).is_some()
+    assert scene.rect_of(mark)==.Some(rect)
+}
+
 test "macOS window controls have room in both headers" {
     for width in [470.0f32,1080.0f32] {
         let s = State { board:demo_board(),appearance:WindowAppearance { titlebar_left:96.0 } }
@@ -352,7 +376,7 @@ test "macOS window controls have room in both headers" {
         let shell = ui.FakeShell {}
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let head = ui.key("root").child("hud").child("head")
-        let identity=head.child("leading").child("identity")
+        let identity=head.child("leading").child("fit").child("identity")
         let .Some(mark) = scene.rect_of(identity.child("brand")) else { assert false; return }
         assert mark.x >= 96.0 && mark.w==24.0
         if width==470.0 { assert scene.rect_of(identity.child("name")).is_none() }
@@ -366,6 +390,7 @@ test "macOS window controls have room in both headers" {
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
         let nav = ui.key("root").child("detail").child("nav")
         let leading=nav.child("leading")
+        assert scene.rect_of(leading.child("home").child("identity").child("brand"))==.Some(mark)
         let context=leading.child("context")
         assert scene.rect_of(context.child("back")).is_none() && scene.rect_of(context.child("slash")).is_none()
         let .Some(back) = scene.rect_of(context.child("crumb0")) else { assert false; return }
@@ -768,7 +793,7 @@ test "Genesis filters Kit options and returns focus to the draft on a narrow scr
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     assert scene.rect_of(panel.child("model").child("chevron")).is_some()
     scene.input_with(mut s,.Activate { id:panel.child("model") },draw,on)
-    assert sync_popovers(mut s,scene)
+    assert sync_popovers(mut s,mut scene)
     scene.invalidate()
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let menu=ui.key("root").child("chat-select").child("menu")
@@ -790,7 +815,7 @@ test "Genesis switches ACP agents without discarding the prompt" {
     let panel=ui.key("root").child("shade").child("palette")
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     scene.input_with(mut s,.Activate { id:panel.child("heading").child("agent") },draw,on)
-    assert sync_popovers(mut s,scene)
+    assert sync_popovers(mut s,mut scene)
     scene.invalidate()
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let menu=ui.key("root").child("chat-select").child("menu")

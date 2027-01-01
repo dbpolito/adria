@@ -1,0 +1,39 @@
+namespace adria
+
+priv fn scroll_test_view(content:f32,mut v:ui.View<Msg>) {
+    v.row("panes",ui.Box { h:.Fill }) { mut v =>
+        v.scroll("page",ui.Box { h:.Fill }) { mut v =>
+            v.spacer("content",.Fill,.Fixed(content))
+        }
+        v.col("panel",ui.Box { h:.Fill,style:v.style(ui.Style { overlay:true }) }) { mut v =>
+            v.scroll("body",ui.Box { h:.Fill }) { mut v =>
+                v.spacer("content",.Fill,.Fixed(content*2.0))
+            }
+        }
+    }
+}
+
+test "page and floating panel indicators keep their layer and follow the laid scroll range" {
+    for width in [360.0f32,1080.0] {
+        let scene=ui.Scene.new<Msg>(width,200.0)
+        let shell=ui.Window.headless(.Dark)
+        let _=scene.step_outline_with(400.0f32,mut shell,ui.OutlineText {},scroll_test_view)
+        let first=shell.core.fb.quads.len()
+        kit.scroll_indicators(scene,kit.Theme {},mut shell)
+        assert shell.core.fb.quads.len()==first+2
+        let page=shell.core.fb.quads[first]
+        let panel=shell.core.fb.quads[first+1]
+        assert (page.flags & ui.engine.QUAD_OVERLAY)==0
+        assert (panel.flags & ui.engine.QUAD_OVERLAY)!=0
+        let a=std.simd.f32x4.to_array(page.rect)
+        let b=std.simd.f32x4.to_array(panel.rect)
+        assert a[0]<width*0.5 && b[0]>width*0.5
+        assert a[3]==98.0 && b[3]==49.0
+
+        scene.invalidate()
+        let _=scene.step_outline_with(100.0f32,mut shell,ui.OutlineText {},scroll_test_view)
+        let count=shell.core.fb.quads.len()
+        kit.scroll_indicators(scene,kit.Theme {},mut shell)
+        assert shell.core.fb.quads.len()==count
+    }
+}

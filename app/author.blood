@@ -592,6 +592,7 @@ priv fn author_screenshot(mut host:AuthorHost,args:std.json.Cursor,app:bool) -> 
             preview_scroll(mut scene,offset.to_f32(),s)
         }
         let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
+        kit.scroll_indicators(scene,workspace_theme(s.appearance),mut shell)
         if !s.appearance.wallpaper.is_none() {
             glass.prepare(optics.handle,scene,glass.Settings { theme:glass_theme(s.appearance) },0.0)
             let _=glass.Optics.render(optics.handle,width.to_u64(),height.to_u64(),0)

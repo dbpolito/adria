@@ -59,6 +59,18 @@ test('gallery picker groups examples and navigates through the worker',async t=>
   assert.equal(ui.click('Copy').copySource,gallery.row.source)
 })
 
+test('gallery picker opens at the selected example in the last group',async t=>{
+  const ui=await openGallery(t,360)
+  const menu=scene.widgets[0].detail.column[0].row[0]
+  const options=menu.options.flatMap(group=>group.options)
+  const exampleIndex=options.length-1
+  ui.update({...ui.frame.snapshot,action:menu.onChange.script,
+    state:{...ui.frame.snapshot.state,exampleIndex}})
+  ui.click(options[exampleIndex])
+  const pick=ui.click(options[exampleIndex-1])
+  assert.equal(pick.state.exampleIndex,exampleIndex-1)
+})
+
 test('gallery copies the selected script, initial values and live state',async t=>{
   const ui=await openGallery(t)
   const menu=scene.widgets[0].detail.column[0].row[0]

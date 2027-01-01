@@ -104,7 +104,7 @@ test "Genesis and Notifications blur the scene beneath their optical reflection"
                 let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
                 let bell=ui.key("root").child("hud").child("head").child("notifications")
                 scene.input_with(mut s,.Activate { id:bell },draw,on)
-                assert sync_popovers(mut s,scene)
+                assert sync_popovers(mut s,mut scene)
                 scene.invalidate()
             }
             let _=scene.step_outline_with(s,mut shell,ui.OutlineText {},draw)
@@ -180,7 +180,7 @@ test "Notification glass matches the anchored list and keeps the wallpaper align
         let bell=root.child("hud").child("head").child("notifications")
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         scene.input_with(mut s,.Activate { id:bell },draw,on)
-        assert sync_popovers(mut s,scene)
+        assert sync_popovers(mut s,mut scene)
         for count in 0..2u64 {
             if count>0 { show_toast(mut s,kit.toast("Saved")) }
             scene.invalidate()

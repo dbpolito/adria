@@ -141,7 +141,7 @@ test "MCP panel opens from the canvas, switches transports and selects app permi
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let root = ui.key("root")
     scene.input_with(mut s,.Activate { id:root.child("hud").child("head").child("more") },draw,on)
-    assert sync_popovers(mut s,scene)
+    assert sync_popovers(mut s,mut scene)
     scene.invalidate()
     let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let items=root.child("options").child("menu").child("items")

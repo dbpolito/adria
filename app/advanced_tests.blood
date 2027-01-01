@@ -44,7 +44,7 @@ test "hover card stays open across gaps, text and child controls" {
     let .Some(label) = scene.rect_of(trigger) else { assert false; return }
     let x = label.x + 20.0
     scene.input_with(mut s,.Move { x,y:label.y + label.h / 2.0 },draw,on)
-    assert sync_popovers(mut s,scene)
+    assert sync_popovers(mut s,mut scene)
     scene.invalidate()
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let .Some(details) = scene.rect_of(text) else { assert false; return }
@@ -52,7 +52,7 @@ test "hover card stays open across gaps, text and child controls" {
     let y = save.y + save.h / 2.0
     for cy in [details.y - 3.0,details.y + details.h / 2.0,y] {
         scene.input_with(mut s,.Move { x,y:cy },draw,on)
-        assert !sync_popovers(mut s,scene)
+        assert !sync_popovers(mut s,mut scene)
         let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
         assert scene.rect_of(button).is_some()
         let .Some(current) = scene.rect_of(trigger) else { assert false; return }
@@ -62,7 +62,7 @@ test "hover card stays open across gaps, text and child controls" {
     scene.input_with(mut s,.Up { x,y },draw,on)
     assert kit.number(s.board.widgets[0].state,"order") == 4 && s.overlay.is_none()
     scene.input_with(mut s,.Move { x:1.0,y:1.0 },draw,on)
-    assert sync_popovers(mut s,scene)
+    assert sync_popovers(mut s,mut scene)
     scene.invalidate()
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     assert scene.rect_of(text).is_none()
@@ -71,7 +71,7 @@ test "hover card stays open across gaps, text and child controls" {
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     scene.input_with(mut s,.Up { x,y:tap },draw,on)
     assert s.popovers.len() == 1 && s.popovers[0].trigger == trigger
-    assert sync_popovers(mut s,scene)
+    assert sync_popovers(mut s,mut scene)
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     scene.input_with(mut s,.Key { key:.Escape },draw,on)
     assert s.popovers.is_empty()
@@ -238,7 +238,7 @@ test "dialog footer hover works with and without an icon" {
         let save=root.child("layer").child("panel").child("actions").child("primary")
         let .Some(r)=scene.rect_of(save) else { assert false; return }
         scene.input_with(mut s,.Move { x:r.x+r.w*0.5,y:r.y+r.h*0.5 },draw,on)
-        assert sync_popovers(mut s,scene)
+        assert sync_popovers(mut s,mut scene)
         scene.invalidate()
         let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
         assert scene.rect_of(root.child("popover-0").child("items").child("n0")).is_some()
@@ -339,7 +339,7 @@ test "date picker browses without changing state and returns to the parent dialo
     for cancel in [true,false] {
         let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
         scene.input_with(mut state,.Activate { id:field },draw,on)
-        assert sync_popovers(mut state,scene)
+        assert sync_popovers(mut state,mut scene)
         scene.invalidate()
         for month in 1..=2u64 {
             let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)

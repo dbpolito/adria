@@ -168,7 +168,7 @@ test "kit tabs, dropdown, rating, stepper and toggle update their bindings" {
         let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
         assert scene.rect_of(id).is_some()
         scene.input_with(mut state,.Activate { id },draw,on)
-        if sync_popovers(mut state,scene) { scene.invalidate() }
+        if sync_popovers(mut state,mut scene) { scene.invalidate() }
     }
     let model = state.board.widgets[2].state
     assert kit.bound("{pick:plan,Starter,Studio,Business} {seats} {score} {accepted}",model) == "Business 7 5 1"

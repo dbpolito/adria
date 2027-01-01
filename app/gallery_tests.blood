@@ -53,18 +53,29 @@ test "embedded gallery keeps the showcase and scrolls source under its own page 
     s.gallery.insert("button",GallerySample { source:move source,fields:[] })
     focus(mut s,0)
     let scene = ui.Scene.open<Msg>(256,470.0,480.0)
-    let shell = ui.FakeShell {}
+    let shell = ui.Window.headless(.Dark)
     let page = ui.key("embed")
     let id = page.child("example-Script-button")
-    let _ = scene.step_with(s,mut shell,ui.OutlineText {},embedded_gallery_test_view)
+    let _ = scene.step_outline_with(s,mut shell,ui.OutlineText {},embedded_gallery_test_view)
     assert scene.rect_of(page.child("body").child("heading").child("title")).is_some()
     assert scene.rect_of(page.child("body").child("kit").child("content")).is_some()
     let .Some(panel) = scene.rect_of(id) else { assert false; return }
+    let before=shell.core.fb.quads.len()
+    kit.scroll_indicators(scene,workspace_theme(s.appearance),mut shell)
+    // Only the source overflows; the short example above it should have no thumb.
+    assert shell.core.fb.quads.len()==before+1
+    let top=std.simd.f32x4.to_array(shell.core.fb.quads[before].rect)
+    assert top[0]>panel.x+panel.w-12.0 && top[1]>=panel.y && top[1]<panel.y+8.0
     assert scene.rect_of(id.index(99)).is_none()
     scene.input_with(mut s,.Wheel { x:panel.x + 30.0,y:panel.y + 30.0,dy:8000.0 },embedded_gallery_test_view,on)
     sync_source_scroll_at(mut s,mut scene,page)
-    let _ = scene.step_with(s,mut shell,ui.OutlineText {},embedded_gallery_test_view)
+    let _ = scene.step_outline_with(s,mut shell,ui.OutlineText {},embedded_gallery_test_view)
     assert s.source_top > 0 && scene.rect_of(id.index(99)).is_some()
+    let after=shell.core.fb.quads.len()
+    kit.scroll_indicators(scene,workspace_theme(s.appearance),mut shell)
+    assert shell.core.fb.quads.len()==after+1
+    let bottom=std.simd.f32x4.to_array(shell.core.fb.quads[after].rect)
+    assert bottom[1]>top[1] && bottom[1]+bottom[3]<=panel.y+panel.h
 }
 
 test "gallery keeps preview and full inspector while copying only the selected example" {

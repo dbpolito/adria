@@ -166,7 +166,7 @@ test "button group packs visible controls and dispatches only enabled actions" {
     let .Some(trigger) = scene.rect_of(more) else { assert false; return }
     assert trigger.h == save.h
     scene.input_with(mut s,.Activate { id:more },draw,on)
-    assert sync_popovers(mut s,scene)
+    assert sync_popovers(mut s,mut scene)
     assert s.popovers.len() == 1 && s.popovers[0].anchor == .Some(trigger)
 }
 

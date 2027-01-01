@@ -114,9 +114,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             else { composer(s, width, mut v) }
             if s.palette && !s.popovers.is_empty() && chat_select(s.popovers[s.popovers.len()-1]) {
                 let p=s.popovers[s.popovers.len()-1]
-                let selected=if p.node.text=="agent" { s.ai.index } else {
-                    for j in 0..p.node.options.len() { if p.node.options[j]==s.ai.model { break j } } else { p.node.options.len() }
-                }
+                let selected=chat_choice(s,p.node)
                 v.scope("chat-select",from_kit) { mut view =>
                     kit.show_select("menu",workspace_theme(s.appearance),[],p,selected,width,height,mut view,true,panel_glass(s.appearance))
                 }
@@ -204,7 +202,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
         }
         painted.push(ui.Rect.new(right-cw,bottom-ch,cw,ch))
     }
-    let card=kit.FloatingCard { accent:tone,opacity,scale,compact,dot,selected:picked,grouped,active,overlaps,highlight:light,across }
+    let card=kit.FloatingCard { accent:tone,opacity,scale,compact,dot,selected:picked,grouped,overlaps,highlight:light,across }
     let radius=card.radius()
     // End alignment permits negative origins while a window straddles the viewport.
     v.col("slot-$i", ui.Box { w: .Fixed(right), h: .Fixed(bottom), align: .End, justify: .End }) { mut v =>
@@ -312,17 +310,12 @@ priv fn zoom_controls(s:State,t:kit.Theme,tight:bool,mut v:ui.View<Msg>) {
     }
 }
 
-priv fn brand_light(x:f32,y:f32) -> f32 {
-    std.num.clamp(1.12-(x+2.0*y)/60.0,0.08,0.85)
-}
-
-priv fn workspace_identity(s:State,t:kit.Theme,room:f32,shine:bool,mut v:ui.View<Msg>) {
-    let show_name=room>=430.0 || (!s.toolkit && room>=390.0)
-    v.row("identity",ui.Box { w:.Hug,gap:6.0,align:.Center,pad:ui.Insets.xy(5.0,0.0) }) { mut v =>
-        let mark=if shine { s.appearance.brand_lit } else { s.appearance.brand }
-        if mark.is_none() || s.appearance.bloody { brand_mark(mut v,s.appearance.bloody,shine) }
+priv fn workspace_identity(s:State,t:kit.Theme,room:f32,mut v:ui.View<Msg>) {
+    v.row("identity",ui.Box { w:.Hug,gap:6.0,align:.Center }) { mut v =>
+        let mark=s.appearance.brand
+        if mark.is_none() || s.appearance.bloody { brand_mark(mut v,s.appearance.bloody) }
         else { v.image("brand",ui.Size { w:24.0,h:24.0 },mark) }
-        if show_name { v.text("name","Adria",kit.font(mut v,17.0,if shine { t.accent } else { t.text },true)) }
+        if room>=390.0 { v.text("name","Adria",kit.font(mut v,17.0,t.text,true)) }
     }
 }
 
@@ -340,15 +333,16 @@ priv fn hud(s: State, width: f32, mut v: ui.View<Msg>) {
         kit.topbar(mut v,"head",s.appearance.header_height,left) { mut v =>
             let centered=width-left>670.0 && !s.grouping.open
             kit.topbar_leading(mut v,left,if centered { ZOOM_WIDTH } else { 0.0 }) { mut v =>
-                if s.toolkit && s.alternate.is_some() {
-                    kit.topbar_action(mut v,t,"return","Return to canvas",.Toolkit) { shine,mut v =>
-                        workspace_identity(s,t,width-left,shine,mut v)
-                    }
-                } else { workspace_identity(s,t,width-left,false,mut v) }
-                if centered && s.board.title!="Adria" {
+                let returning=s.toolkit && s.alternate.is_some()
+                kit.topbar_action(mut v,t,if returning { "return" } else { "fit" },
+                    if returning { "Return to canvas" } else { "Adria: fit to canvas" },
+                    if returning { .Toolkit } else { .Fit }) { mut v =>
+                    workspace_identity(s,t,width-left,mut v)
+                }
+                if centered && s.board.title!="Adria" && !(s.showcase && s.board.title=="Examples") {
                     kit.topbar_divider(mut v,t)
                     v.row("context",ui.Box { align:.Center,style:v.style(ui.Style { opacity:navigation_opacity(s) }) }) { mut v =>
-                        v.text_box("title",s.board.title,.Fill,.Fixed(20.0),kit.font(mut v,15.0,t.text,false))
+                        kit.breadcrumb_segment(mut v,t,"title",s.board.title,.None)
                     }
                 }
             }
@@ -479,8 +473,8 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             if s.palette && s.ai.picker=="pick" { return }
             kit.topbar_leading(mut v,left,0.0) { mut v =>
                 if room>670.0 || !s.inspect {
-                    kit.topbar_action(mut v,t,"home","Return to canvas",.Canvas) { shine,mut v =>
-                        workspace_identity(s,t,room,shine,mut v)
+                    kit.topbar_action(mut v,t,"home","Return to canvas",.Canvas) { mut v =>
+                        workspace_identity(s,t,room,mut v)
                     }
                     if room>=350.0 { kit.topbar_divider(mut v,t) }
                 }

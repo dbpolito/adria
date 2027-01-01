@@ -25,7 +25,7 @@ test "popover form over a dialog edits text, opens a select and saves without cl
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let .Some(anchor) = scene.rect_of(trigger) else { assert false; return }
     scene.input_with(mut s,.Activate { id:trigger },draw,on)
-    assert sync_popovers(mut s,scene)
+    assert sync_popovers(mut s,mut scene)
     scene.invalidate()
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     let .Some(panel) = scene.rect_of(items) else { assert false; return }
@@ -39,7 +39,7 @@ test "popover form over a dialog edits text, opens a select and saves without cl
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     assert kit.bound("{query}",s.board.widgets[0].state) == "a"
     scene.input_with(mut s,.Activate { id:items.child("n1").child("selected") },draw,on)
-    assert sync_popovers(mut s,scene) && s.popovers.len() == 2
+    assert sync_popovers(mut s,mut scene) && s.popovers.len() == 2
     scene.invalidate()
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},draw)
     scene.input_with(mut s,.Activate { id:root.child("kit").child("popover-1").child("items").child("choice-1") },draw,on)
@@ -81,7 +81,7 @@ test "compact select keeps its chevron clear and exposes checked choices to keyb
     assert field.w == 150.0 && label.x + label.w < arrow.x && arrow.x + arrow.w < field.x + field.w
     scene.input_with(mut s,.Down { x:arrow.x+7.0,y:arrow.y+7.0 },compact_select,on)
     scene.input_with(mut s,.Up { x:arrow.x+7.0,y:arrow.y+7.0 },compact_select,on)
-    assert sync_popovers(mut s,scene)
+    assert sync_popovers(mut s,mut scene)
     scene.invalidate()
     let _ = scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
     let items = root.child("kit").child("popover-0").child("items")
@@ -117,7 +117,7 @@ test "grouped select scrolls past 100 and fires one change with the flattened in
     let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
     let trigger = page_id().child("selected")
     scene.input_with(mut state,.Activate { id:trigger },draw,on)
-    assert sync_popovers(mut state,scene)
+    assert sync_popovers(mut state,mut scene)
     scene.invalidate()
     let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
     let items = ui.key("root").child("kit").child("popover-0").child("items")
@@ -136,6 +136,39 @@ test "grouped select scrolls past 100 and fires one change with the flattened in
     assert state.popovers.is_empty()
     let restored = parse_board(board_json(state.board))?
     assert kit.bound("{choice}/{calls}",restored.widgets[0].state) == "117/1"
+}
+
+test "opening a grouped select reveals its value once and restores it on reopening" {
+    let options=gallery_options(118)
+    let s=State { board:updated(toolkit_board(),"""
+        {"update":"orders","state":{"choice":92},"detail":{"select":"choice","options":$options}}
+        """)? }
+    focus(mut s,0)
+    s.progress=1.0
+    let scene=ui.Scene.open<Msg>(512,400.0,300.0)
+    let shell=ui.FakeShell {}
+    let root=ui.key("root").child("kit")
+    let trigger=root.child("picker").child("selected")
+    let menu=root.child("popover-0")
+    let items=menu.child("items")
+    for attempt in 0..2 {
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
+        scene.input_with(mut s,.Activate { id:trigger },compact_select,on)
+        assert sync_popovers(mut s,mut scene)
+        scene.invalidate()
+        let _=scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
+        let .Some(panel)=scene.rect_of(items) else { assert false; return }
+        let .Some(row)=scene.rect_of(items.child("choice-92")) else { assert false; return }
+        assert scene.focused()==menu.child("search")
+        assert std.f32.abs(row.y+row.h*0.5-panel.y-panel.h*0.5)<2.0
+        if attempt==0 {
+            scene.input_with(mut s,.Wheel { x:panel.x+30.0,y:panel.y+50.0,dy:-5000.0 },compact_select,on)
+            let _=scene.step_with(s,mut shell,ui.OutlineText {},compact_select)
+            assert !sync_popovers(mut s,mut scene) && scene.scroll_of(items)==0.0
+            scene.input_with(mut s,.Key { key:.Escape },compact_select,on)
+            assert s.popovers.is_empty()
+        }
+    }
 }
 
 test "grouped select accepts 512 items and keeps ordinary controls bounded" {
@@ -241,7 +274,7 @@ test "dropdown anchors to a dialog trigger and dismisses independently" {
         let .Some(a) = scene.rect_of(trigger) else { assert false; return }
         scene.input_with(mut state,.Down { x:a.x+8.0,y:a.y+8.0 },draw,on)
         scene.input_with(mut state,.Up { x:a.x+8.0,y:a.y+8.0 },draw,on)
-        assert sync_popovers(mut state,scene)
+        assert sync_popovers(mut state,mut scene)
         scene.invalidate()
         let _ = scene.step_with(state,mut shell,ui.OutlineText {},draw)
         let .Some(b) = scene.rect_of(items) else { assert false; return }

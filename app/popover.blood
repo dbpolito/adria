@@ -55,6 +55,12 @@ priv fn chat_select(p:kit.Popover) -> bool {
     p.trigger==chat_trigger("agent") || p.trigger==chat_trigger("model")
 }
 
+priv fn chat_choice(s:State,n:kit.Node) -> u64 {
+    if n.text=="agent" { return s.ai.index }
+    for j in 0..n.options.len() { if n.options[j]==s.ai.model { return j } }
+    n.options.len()
+}
+
 priv fn popover_id(preview: bool,depth: u64) -> ui.Id {
     let root = if preview { ui.key("preview") } else { ui.key("root") }
     root.child("kit").child("popover-$depth")
@@ -78,7 +84,7 @@ priv fn toolbar_anchor(appearance:WindowAppearance,rect:ui.Rect) -> ui.Rect {
 
 // The scene owns presented geometry, including scroll offsets and drawer motion.
 // Keep panels at the root so a trigger's scroll container cannot clip them.
-priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
+priv fn sync_popovers(mut s: State,mut scene: ui.Scene<Msg>) -> bool {
     let changed = false
     let x = scene.eph.pointer_x
     let y = scene.eph.pointer_y
@@ -120,6 +126,27 @@ priv fn sync_popovers(mut s: State,scene: ui.Scene<Msg>) -> bool {
             }
         }
         let anchor=if canvas_select(s.popovers[depth]) || theme_select(s.popovers[depth]) { toolbar_anchor(s.appearance,rect) } else { rect }
+        // A panel ID is reused across openings. Seed it once so a later
+        // anchor move or redraw never undoes a user's wheel input.
+        if s.popovers[depth].anchor.is_none() && kit.one_of(s.popovers[depth].node.kind,["select","dropdown"]) {
+            let p=s.popovers[depth]
+            let area=scene.vp()
+            let id=popover_id(s.preview,depth).child("items")
+            let offset=0.0f32
+            if chat_select(p) {
+                id=ui.key("root").child("chat-select").child("menu").child("items")
+                offset=kit.select_scroll(p.node,[],chat_choice(s,p.node),anchor,area.w,area.h)
+            } else if theme_select(p) {
+                id=ui.key("root").child("theme").child("menu").child("items")
+                offset=kit.select_scroll(p.node,[],theme_index(s.appearance),anchor,area.w,area.h)
+            } else if canvas_select(p) && p.node.kind=="select" {
+                id=ui.key("root").child("options").child("menu").child("items")
+            } else if p.node.kind=="select" && s.selected is .Some(i) {
+                let state=s.board.widgets[i].state
+                offset=kit.select_scroll(p.node,state,kit.number(state,p.node.text).to_u64(),anchor,area.w,area.h)
+            }
+            let _=scene.eph.set_host_scroll(id,offset,.Settled,0)
+        }
         if s.popovers[depth].anchor != .Some(anchor) {
             s.popovers[depth].anchor = .Some(anchor)
             changed = true

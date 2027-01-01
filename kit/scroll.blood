@@ -1,0 +1,37 @@
+namespace kit
+
+// Use the same laid-out range as Blood's wheel routing. Paint in presentation
+// coordinates so the thumb follows moving panels without becoming a hit target.
+pub fn scroll_indicators<Msg>(scene:ui.Scene<Msg>,t:Theme,mut shell:ui.Window) {
+    let before=shell.core.fb.quads.len()
+    let decl=scene.slab.v.decl
+    let shown=scene.slab.shown
+    let target=scene.slab.laid.target
+    let ink=ui.Color.from_rgb(t.muted,0.65)
+    for i in 0..std.num.min(decl.len(),shown.live_row_len()) {
+        if !(decl.kind[i] is .Scroll) || shown.id[i]!=decl.id[i] || shown.alpha[i]<=0.0 { continue }
+        let height=ui.engine.scroll_viewport_h(decl,i,target[i])
+        let extent=ui.engine.content_h_laid(decl,i,target)
+        if height<=0.0 || extent<=height { continue }
+        let r=shown.presented[i]
+        let inset=2.0+shown.style[i].border_w
+        let track=r.h-2.0*inset
+        if track<=0.0 || r.w<4.0+2.0*inset { continue }
+        let size=std.num.clamp(track*height/extent,std.num.min(24.0,track*0.75),track)
+        let position=std.num.clamp(scene.scroll_of(decl.id[i])/(extent-height),0.0,1.0)
+        // A flush page can use its parent's right padding. Keep framed panels
+        // and adjacent columns inside their own bounds.
+        let parent=decl.parent[i].to_u64()
+        let gutter=parent<i && decl.pad[i].right<6.0 && shown.style[i].border_w==0.0 &&
+            decl.pad[parent].right>=10.0 && std.f32.abs(target[i].x+target[i].w+decl.pad[parent].right-target[parent].x-target[parent].w)<1.0
+        let x=if gutter { r.x+r.w+4.0 } else { r.x+r.w-inset-4.0 }
+        let thumb=ui.Rect { x,y:r.y+inset+(track-size)*position,w:4.0,h:size }
+        let clip=if gutter { ui.engine.clip_to(shown.clip[parent],shown.presented[parent]) } else { ui.engine.clip_to(shown.clip[i],r) }
+        let visible=ui.engine.clip_to(clip,thumb)
+        if visible.h<=0.0 || visible.w<=0.0 { continue }
+        let flags=ui.engine.quad_flags_for_band(ui.engine.MAX_DRAW_BAND,shown.style[i].overlay)
+        shell.core.fb.quads.push(ui.engine.quad(thumb,clip,ui.engine.QUAD_RECT,flags,2.0,0.0,
+            ink,ui.Color.clear(),0.0,0.0,0.0,shown.alpha[i]))
+    }
+    if shell.core.fb.quads.len()!=before { shell.core.plan_frame() }
+}

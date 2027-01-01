@@ -87,7 +87,6 @@ pub struct FloatingCard {
     pub dot:bool=false
     pub selected:bool=false
     pub grouped:bool=false
-    pub active:bool=false
     pub overlaps:bool=false
     pub highlight:f32=0.0
     pub across:f32=0.5
@@ -100,10 +99,10 @@ pub fn FloatingCard.radius(c:FloatingCard) -> f32 {
 priv fn floating_surface(t:Theme,c:FloatingCard,optical:bool) -> ui.Style {
     let radius=c.radius()
     let accent=ink(c.accent)
-    let light=c.highlight
+    let light=std.num.clamp(c.highlight,0.0,1.0)
     let rim=if c.selected || c.grouped { c.accent } else { 0xc8c5f7 }
     let sky=if t.light { ink(t.surface) } else { ui.Color.mix_srgb(ink(0x302548),ink(0x192c41),c.across) }
-    if c.dot { return ui.Style { opacity:c.opacity,radius,bg:.Some(accent),hover_bg:.Some(ink(INK)) } }
+    if c.dot { return ui.Style { opacity:c.opacity,radius,bg:.Some(ui.Color.mix_srgb(accent,ink(t.text),light*0.20)) } }
     let paint=surface(t,radius)
     paint.opacity=c.opacity
     paint.clip_children=true
@@ -115,11 +114,11 @@ priv fn floating_surface(t:Theme,c:FloatingCard,optical:bool) -> ui.Style {
             else { accent.with_alpha(if c.selected { 0.14 } else { tint+light*0.055 }) })
         paint.border=.Some(ui.Color.from_rgb(rim,if c.selected { 0.98 } else { edge+light*0.18 }))
     } else if t.light {
-        paint.bg=.Some(ui.Color.from_rgb(0xffffff,0.76))
-        paint.border=.Some(if c.selected || c.active { accent } else { ink(0xffffff) })
+        paint.bg=.Some(ui.Color.from_rgb(0xffffff,0.76+0.08*light))
+        paint.border=.Some(if c.selected { accent } else { ui.Color.mix_srgb(ink(0xffffff),accent,0.44*light) })
         paint.shadow_blur=20.0
         paint.shadow_dy=6.0
-        paint.shadow_alpha=0.1
+        paint.shadow_alpha=0.1+0.04*light
     } else {
         paint.bg=.None
         paint.gradient=.Some(ui.Gradient {
