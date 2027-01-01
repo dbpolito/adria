@@ -282,10 +282,7 @@ priv fn load_pages(mut s: State,paths: Vec<str>,title: str,emit: bool) -> Option
                 return .Some(2)
             }
         }
-        while s.busy {
-            let _ = poll_script(mut s,mut worker)
-            if s.busy { std.time.sleep(std.time.millis(2)) }
-        }
+        run_script(mut s,mut worker)
         if !s.feedback.is_empty() {
             std.sys.Stdio.eprintln("$path: ${s.feedback}")
             return .Some(2)

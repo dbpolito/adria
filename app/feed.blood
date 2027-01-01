@@ -94,11 +94,8 @@ priv fn mount_with_tools(mut s:State,reuse:Vec<str>,mut tools:Option<std.sys.IoC
             }
         }
         staging.execution.tool_worker=worker_policy(w,staging.execution,staging.mcp).tools
-        while staging.busy {
-            if staging.execution.tool_worker { let _ = poll_script(mut staging,mut tools) }
-            else { let _ = poll_script(mut staging,mut worker) }
-            if staging.busy { std.time.sleep(std.time.millis(2)) }
-        }
+        if staging.execution.tool_worker { run_script(mut staging,mut tools) }
+        else { run_script(mut staging,mut worker) }
         if !staging.feedback.is_empty() {
             std.sys.Stdio.eprintln("${s.persistence.save_path}: ${w.id}: ${staging.feedback}")
             return .Some(2)

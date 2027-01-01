@@ -910,7 +910,7 @@ pub fn main() -> u8 {
                 else if args[0] == "--showcase" { "@showcase" }
                 else if args.len()>1 { "@${std.sys.Fs.resolve(args[1]) ?? args[1].clone()}" }
                 else { "@playground" }
-            init_mcp(mut state,scope)
+            startup_mcp(mut state,scope)
         }
         state.execution.tool_wait = !args.is_empty() && kit.one_of(args[0],["--compile-page","--compile-workspace"])
         if !args.is_empty() {

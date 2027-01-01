@@ -525,6 +525,30 @@ test "a widget opens from the dashboard and Escape returns to it" {
     assert state.selected.is_none()
 }
 
+test "desktop animation invalidates liquid and flights but leaves static canvases idle" {
+    let s=State { board:demo_board() }
+    assert advance(mut s,0.04)
+    s.preview=true
+    assert !advance(mut s,0.04)
+    s.preview=false
+    s.appearance.light=true
+    assert !advance(mut s,0.04)
+    s.appearance.light=false
+    let .Some(slot)=ui.ExternalSlot.new(1) else { assert false; return }
+    s.appearance.wallpaper=ui.ImageId.external(slot)
+    s.board.widgets[0].group="Sales"
+    assert !advance(mut s,0.04)
+    focus(mut s,0)
+    for _ in 0..11u64 { assert advance(mut s,0.05) }
+    assert s.progress==1.0 && !advance(mut s,0.05)
+    let _=on(mut s,.Back,ui.Cmds.new<Msg>())
+    for _ in 0..9u64 { assert advance(mut s,0.05) }
+    assert s.flight.is_none() && !advance(mut s,0.05)
+    s.appearance.wallpaper=ui.ImageId.none()
+    s.board.widgets.clear()
+    assert !advance(mut s,0.04)
+}
+
 test "focus centers the clicked content and preserves the navigation camera" {
     let state = State { board: demo_board() }
     state.camera.pan = kit.Point { x: 85.0, y: -36.0 }

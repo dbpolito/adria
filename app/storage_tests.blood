@@ -190,7 +190,11 @@ test "CRM reuses SQLite reads and keeps the latest text during a search" {
         s.selected = .Some(i)
         let worker:Option<std.sys.IoChild> = .None
         defer { if move worker is .Some(child) { std.sys.IoChild.abort(move child) } }
-        for action in ["onClick:open-co1","back:0"] {
+        for action in ["onClick:open-co1","back:0","onClick:open-co1","onClick:save"] {
+            if action=="onClick:save" {
+                let j=kit.binding(s.board.widgets[i].state,"company") ?? fail kit.InvalidBoard {}
+                s.board.widgets[i].state[j].text=.Some("Northwind Ltd")
+            }
             s.request = action.clone()
             s.busy = true
             let size = script_input(s.board,i,action,"",[],s.data.bound_tables).len()
@@ -198,6 +202,9 @@ test "CRM reuses SQLite reads and keeps the latest text during a search" {
             let queries = finish_database_action(mut s,mut worker)
             assert s.feedback.is_empty() && queries <= 4
             if action == "onClick:open-co1" { assert s.board.widgets[i].detail.trail.contains("Northwind") }
+            if action=="onClick:save" {
+                assert queries<=3 && s.board.widgets[i].sources[2].contains("Northwind Ltd")
+            }
         }
         let .Some(change) = s.board.widgets[i].detail.kids[2].change.clone() else { fail kit.InvalidBoard {} }
         for text in ["n","no","nor","north"] {

@@ -357,7 +357,7 @@ priv fn service_io(fd:std.os.Fd,mut p:Peer,mut server:Service,mut s:State,now:u6
 }
 
 priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
-    needs { std.sys.Net,std.sys.Process,std.sys.Fs,std.sys.Clock,std.sys.Stdio,std.sys.Random,std.sys.Env,WebAssets } {
+    needs { std.sys.Net,std.sys.Poll,std.sys.Process,std.sys.Fs,std.sys.Clock,std.sys.Stdio,std.sys.Random,std.sys.Env,WebAssets } {
     let port=4096u16
     let root="Adria.workspace"
     let i=1u64
@@ -372,6 +372,10 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
     }
     defer std.sys.Net.close_quiet(move listener)
     std.sys.Net.set_nonblocking(listener,true) ?? return 1
+    let poll=std.sys.Poll.open() ?? return 1
+    defer { std.sys.Poll.close(mut poll) ?? () }
+    std.sys.Poll.register_fd(mut poll,listener.borrow(),std.sys.Token { raw:1 },std.sys.Interest.of(.Readable)) ?? return 1
+    let events:Vec<std.sys.PollEvent>=[]
     port=std.sys.Net.local_port(listener) ?? return 1
     let scope=if s.mcp.config.is_empty() { "@${std.sys.Fs.resolve(root) ?? root.clone()}" } else { s.mcp.config.clone() }
     let probe=[0u8;1]
@@ -379,7 +383,7 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
         std.sys.Stdio.eprintln("Browser assets absent. Build with make web to enable the browser client.")
         if args[0]=="web" { return 2 }
     }
-    init_mcp(mut s,scope)
+    startup_mcp(mut s,scope)
     load_agents(mut s.ai)
     s.execution.tool_wait=true
     s.connected=true
@@ -443,8 +447,9 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
         } else if server.action.is_some() {
             let .Some(job)=std.mem.replace(mut server.action,.None) else { return 1 }
             if job.busy {
-                if job.execution.tool_worker { let _=poll_script(mut job,mut worker) }
-                else { let _=poll_script(mut job,mut local) }
+                // Wake on worker output while keeping other clients responsive.
+                if job.execution.tool_worker { let _=poll_script(mut job,mut worker,2_000_000) }
+                else { let _=poll_script(mut job,mut local,2_000_000) }
             }
             if job.busy { server.action=.Some(move job) }
             else {
@@ -484,7 +489,18 @@ priv fn serve_workspace(mut s:State,args:Vec<str>) -> u8
                 let _=peers.remove(j) ?? return 1
             }
         }
-        std.time.sleep(std.time.millis(5))
+        if server.action is .Some(job) && background.is_none() {
+            // Process new actions and database replies immediately. Only a
+            // blocked input pipe needs backoff; reads already wait above.
+            if job.execution.exchange.sent<job.execution.exchange.request.len() { std.time.sleep(std.time.millis(1)) }
+            continue
+        }
+        if sockets.len()>=64 { std.time.sleep(std.time.millis(5)); continue }
+        let partial=for p in peers { if !p.events { break true } } else { false }
+        events.clear()
+        let _=std.sys.Poll.wait(mut poll,mut events,.Some(if partial { 1_000_000 } else { 5_000_000 })) catch {
+            std.sys.IoError { .. } => { std.time.sleep(std.time.millis(5)); 0u64 }
+        }
     }
     0
 }

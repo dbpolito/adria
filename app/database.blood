@@ -334,6 +334,24 @@ priv fn speculative_database(s:State) -> bsqlite.Database needs { std.sys.Fs }
     move db
 }
 
+priv fn answer_query(mut s:State,query:str) -> bool needs { std.sys.Fs,std.sys.Stdio } {
+    s.feedback=""
+    database_request(mut s,query) catch {
+        kit.InvalidBoard { message } => { s.feedback=if message.is_empty() { "Invalid database request." } else { message } }
+        _ => {
+            std.sys.Stdio.eprintln("Database request failed for ${s.execution.exchange.app}.")
+            s.feedback="Database query failed. Check columns, unique values and references."
+        }
+    }
+    if s.feedback.is_empty() { return true }
+    let app=s.execution.exchange.app.clone()
+    report_failure(mut s,app,Diagnostic { code:"database.failed",category:"storage",message:"Database error",
+        recovery:"Check columns, unique values and references." })
+    s.busy=false
+    s.execution.exchange=Exchange {}
+    false
+}
+
 // Preview writes inside a rollback-only transaction. A failed render never
 // commits; autosave replays validated writes alongside the UI state.
 priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
@@ -349,10 +367,12 @@ priv fn database_request(mut s:State,query:str) needs { std.sys.Fs }
     let bytes = std.bytes.of_str(query)
     let q = std.json.Cursor.new(bytes.view_of())
     let op = q.field("op")?.as_str()?
-    // Remember query shapes and parameters, never result rows. Re-read them
-    // together in the next catalog transaction to avoid one VM run per cell.
+    // Writes invalidate the VM's read cache. Refresh it in the same rollback
+    // transaction after the first edit, so the ensuing render sees new rows.
+    // Bound the extra payload to one refresh even for bulk writes.
+    let refresh=changed && s.execution.exchange.changes.is_empty() && kit.one_of(op,["insert","update","delete"])
     let extra = ""
-    if op == "catalog" && (s.editing.draft.is_none() || s.editing.protect_draft_state) {
+    if (op == "catalog" || refresh) && (s.editing.draft.is_none() || s.editing.protect_draft_state) {
         if s.data.read_plan.lookup(app) is .Some(plan) {
             let reads:Vec<str> = []
             let size = 0u64

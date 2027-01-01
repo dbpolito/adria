@@ -304,8 +304,12 @@ priv fn advance(mut s: State, dt: f32) -> bool {
             apply_theme(mut s)
             s.flight = .None
         }
+        return true
     }
-    true
+    // Only galaxy's dark liquid fallback paints the changing phase and wake.
+    // Wallpaper and light-mode group halos ignore the animated drop tilt.
+    s.progress < 0.5 && !s.preview && s.appearance.wallpaper.is_none() &&
+        !s.appearance.light && !s.board.widgets.is_empty()
 }
 
 priv fn ease(t: f32) -> f32 { t * t * (3.0 - 2.0 * t) }

@@ -28,7 +28,7 @@ priv fn record_job(mut jobs:BackgroundJobs,id:str,failed:bool,notified:bool,revi
 }
 
 priv fn poll_background(mut s:State,mut active:Option<State>,mut worker:Option<std.sys.IoChild>,now:u64) -> bool
-    needs { std.sys.Process,std.sys.Fs,std.sys.Stdio } {
+    needs { std.sys.Process,std.sys.Fs,std.sys.Stdio,std.sys.Clock } {
     let old=std.mem.replace(mut active,.None)
     let .Some(job)=move old else { return false }
     let _=poll_script(mut job,mut worker)
@@ -256,27 +256,46 @@ priv fn load_tools(move loader:Loader) -> u8 needs { std.sys.Fs,std.sys.Process,
     code
 }
 
+priv fn scoped_profile(home:str,scope:str) -> str {
+    let path=std.path.join(std.path.join("$home/.adria","mcp"),"${tool_hash(scope)}.json")
+    if std.os.windows() { path.replace("/","\\") } else { move path }
+}
+
+// Skip the manager process only when there is no scoped profile to read.
+// Explicit profiles and the bundled Learn integration still go through it.
+priv fn startup_mcp(mut s:State,scope:str) needs { std.sys.Process,std.sys.Env,std.sys.Fs } {
+    if scope.starts_with("@") && scope!="@showcase" && s.mcp.config.is_empty() {
+        let home=std.sys.Env.var(if std.os.windows() { "USERPROFILE" } else { "HOME" }) ?? ""
+        if !home.is_empty() && !(std.sys.Fs.exists(scoped_profile(home,scope)) ?? true) {
+            s.mcp.scope=scope.clone()
+            s.mcp.report=McpReport { ok:true }
+            return
+        }
+    }
+    init_mcp(mut s,scope)
+}
+
 priv fn tools_main(args:Vec<str>) -> u8 needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Net,std.sys.Poll,std.sys.Random,std.sys.TlsRoots,std.sys.Dns,std.sys.Env,std.sys.Threads,Vault } {
     let home = std.sys.Env.var(if std.os.windows() { "USERPROFILE" } else { "HOME" }) ?? ""
     let dir = "$home/.adria"
     let scoped = args[0] == "--manage" && args[1].starts_with("@")
     if scoped && home.is_empty() { return 1 }
-    let file = if scoped { std.path.join(std.path.join(dir,"mcp"),"${tool_hash(args[1])}.json") }
+    let file = if scoped { scoped_profile(home,args[1]) }
         else if args[1] == "--learn" { "--learn" } else { std.sys.Fs.resolve(args[1]) ?? return 1 }
-    if std.os.windows() && scoped { file = file.replace("/","\\") }
     let exists = file != "--learn" && (std.sys.Fs.exists(file) ?? false)
     if !exists && !scoped && file != "--learn" { return 1 }
     // Most pages have no connections. Don't start the protocol VM just to
     // report an empty profile during initial page compilation.
-    if scoped && !exists && args[1]!="@showcase" {
+    let config=if exists { load_document(file) ?? return 1 } else { "" }
+    if args[0]=="--manage" && ((scoped && !exists && args[1]!="@showcase") || config=="{}") {
         let req = std.json.decode<McpRequest>(args[2]) ?? return 1
         if req.op=="init" && !req.learn {
-            std.sys.Stdio.write_out(std.json.encode(McpReport { ok:true })) ?? return 1
+            std.sys.Stdio.write_out(std.json.encode(McpReport { ok:true,config:if exists { file.clone() } else { "" } })) ?? return 1
             return 0
         }
     }
     let boot = ToolBoot { mode:args[0].clone(),file:file.clone(),
-        config:if exists { load_document(file) ?? return 1 } else { "" },
+        config:move config,
         operation:if args.len()==3 { args[2].clone() } else { "{}" },
         learn:args[1]=="--learn" || args[1]=="@showcase" }
     let incoming = std.sync.Channel.new<QueryFrame>(8)

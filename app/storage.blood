@@ -422,7 +422,7 @@ priv fn open_workspace(args:Vec<str>,mut s:State,mut tools:Option<std.sys.IoChil
             persist_workspace(mut s,move snapshot) catch { _ => { std.sys.Stdio.eprintln("Cannot migrate $root/state.sqlite."); return .Some(2) } }
         }
         if emit {
-            std.sys.Stdio.write_out("${board_json(s.board)}\n") catch { std.sys.IoError { .. } => return .Some(1) }
+            std.sys.Stdio.write_out("${s.persistence.saved}\n") catch { std.sys.IoError { .. } => return .Some(1) }
             return .Some(0)
         }
         if s.persistence.revision == 0 {

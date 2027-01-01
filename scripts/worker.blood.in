@@ -17,7 +17,11 @@ priv layer ReplayClock(ms:i64): std.sys.Clock needs { std.sys.Clock } {
     fn sleep(d:std.time.Duration) { std.sys.Clock.sleep(d) }
 }
 
-priv fn execute(source: str,input: str,output: str,rerender:bool=false) -> str needs { std.sys.Clock } {
+// A small per-worker cache covers switching between pages and the validator.
+// Only immutable code survives: every run has fresh bindings, heap and limits.
+priv struct CachedScript { source:str, program:ps.Compiled }
+
+priv fn execute(mut cache:Vec<CachedScript>,source: str,input: str,output: str,rerender:bool=false) -> str needs { std.sys.Clock } {
     provide { ps.NoHost,ps.InternalSecrets } {
         let spec = ps.run_spec_default()
         spec.bindings = [.Value { name:"inputJSON",value:ps.str(input) },.Value { name:"outputJSON",value:ps.str(output) }]
@@ -29,7 +33,22 @@ priv fn execute(source: str,input: str,output: str,rerender:bool=false) -> str n
         spec.limits.max_result_bytes = .Some(MAX_JSON * 2 + 2)
         spec.limits.max_heap_bytes = .Some(33554432)
         spec.limits.max_value_depth = .Some(64)
-        let out = ps.run_pure(spec,ps.Script { name:"component.js",code:source.clone() })
+        let out = if std.os.target() is .Wasm {
+            ps.run_pure(spec,ps.Script { name:"component.js",code:source.clone() })
+        } else {
+            let index=for i in 0..cache.len() { if cache[i].source==source { break i } } else {
+                let script=ps.Script { name:"component.js",code:source.clone() }
+                match ps.compile_script(script,false,spec.limits.max_source_bytes) {
+                    .Ok(program) => {
+                        if cache.len()>=4 { let _=cache.remove(0) ?? return "!Invalid script cache" }
+                        cache.push(CachedScript { source:source.clone(),program:move program })
+                    }
+                    .Err(error) => return "!${error.message}"
+                }
+                cache.len()-1
+            }
+            ps.run_pure_compiled(spec,cache[index].program)
+        }
         match out.result {
             .Done { value } => {
                 if value is .Str { value:text,.. } {
@@ -43,7 +62,7 @@ priv fn execute(source: str,input: str,output: str,rerender:bool=false) -> str n
     }
 }
 
-priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad } {
+priv fn request(line: str,mut cache:Vec<CachedScript>) -> str needs { std.sys.Clock } fails { std.json.Bad } {
     if line.len() > MAX_FRAME { return "!Worker request exceeds $MAX_FRAME bytes." }
     let bytes = std.bytes.of_str(line)
     let doc = std.json.Cursor.new(bytes.view_of())
@@ -132,8 +151,8 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
         if entries.next_elem()? is .Some(first) { ms=first.field("query")?.i64_or("now",0)? }
     }
     let result = if ms>0 && ms<=9223372036854 && !(std.os.target() is .Wasm) {
-        provide { ReplayClock(ms) } { execute(source,input,"",rerender) }
-    } else { execute(source,input,"",rerender) }
+        provide { ReplayClock(ms) } { execute(mut cache,source,input,"",rerender) }
+    } else { execute(mut cache,source,input,"",rerender) }
     if result.starts_with("!") { return move result }
     if result.starts_with("@") && doc.get_field("answers")?.is_some() { return move result }
     let _ = std.json.Value.parse(result)?
@@ -150,11 +169,12 @@ priv fn request(line: str) -> str needs { std.sys.Clock } fails { std.json.Bad }
         return std.json.Writer.finish(move patch)
     }
     // Separate VM: component code cannot modify the patch validator or see other programs.
-    execute(normalize(),line,result)
+    execute(mut cache,normalize(),line,result)
 }
 
 pub fn serve() -> u8 needs { std.sys.Stdio,std.sys.Clock } fails { std.sys.IoError } {
     let line = std.bytes.Bytes.new()
+    let cache:Vec<CachedScript>=[]
     loop {
         let chunk = std.bytes.Bytes.new()
         if std.sys.Stdio.read_in(mut chunk)? == 0 { break }
@@ -163,7 +183,7 @@ pub fn serve() -> u8 needs { std.sys.Stdio,std.sys.Clock } fails { std.sys.IoErr
                 if line.len() <= MAX_FRAME { line.push_byte(b) }
                 continue
             }
-            let result = request(line.to_str() ?? "") ?? "!Invalid input"
+            let result = request(line.to_str() ?? "",mut cache) ?? "!Invalid input"
             line.clear()
             if result.starts_with("!") {
                 let end = result.floor_char_boundary(std.num.min(300u64,result.len()))

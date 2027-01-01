@@ -286,7 +286,6 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
     if spec.write && args.field("revision")?.as_i64()? != s.persistence.revision {
         fail kit.InvalidBoard { message:"Workspace revision changed. Read get_canvas and merge your changes." }
     }
-    s.persistence.saved = board_json(s.board)
     let id = args.str_or("id","")?
     let index = find_widget(s.board,id)
     if !id.is_empty() && index.is_none() { fail kit.InvalidBoard { message:"Unknown app: $id" } }
@@ -317,6 +316,8 @@ priv fn author_call(mut host:AuthorHost,spec:AuthorTool,args:std.json.Cursor) ->
         let parts = author_files(w)?
         return "{\"revision\":${s.persistence.revision},\"source\":${std.json.encode(inspect_text(w,"Script"))},\"files\":${std.json.encode(parts)}}"
     }
+    // Source, state and schema reads only need the selected app.
+    s.persistence.saved = board_json(s.board)
     let target = id.clone()
     if op=="update_canvas" {
         if args.opt_str("title")? is .Some(title) {
@@ -725,31 +726,9 @@ priv fn author_layout(mut board:Board,id:str,item:std.json.Cursor) fails { kit.I
 }
 
 priv fn author_render(mut s:State) needs { std.sys.Process,std.sys.Stdio,std.sys.Fs,std.sys.Clock } fails { kit.InvalidBoard } {
-    // A linked migration always requests the catalog before running page
-    // code. Supply that first answer through the same rollback transaction.
-    let app=if s.editing.draft is .Some((draft,i)) && draft.widgets[i].program.contains("\n// @adria-page migrations/") {
-        draft.widgets[i].id.clone()
-    } else { "" }
-    if !app.is_empty() && s.execution.exchange.answers.is_empty() && s.execution.exchange.request.is_empty() {
-        s.execution.exchange.app=move app
-        s.execution.exchange.started=std.perf.now_ns()
-        let now=std.sys.Clock.wall().ns / 1_000_000
-        database_request(mut s,"{\"op\":\"catalog\",\"now\":$now}") catch {
-            kit.InvalidBoard { message } => { fail kit.InvalidBoard { message } }
-            _ => { fail kit.InvalidBoard { message:"Could not read the migration catalog." } }
-        }
-    }
     let child:Option<std.sys.IoChild> = .None
     defer { if move child is .Some(w) { std.sys.IoChild.abort(move w) } }
-    while s.busy {
-        // Author calls are synchronous. Wait for pipe readiness instead of
-        // sleeping after every frame fragment or SQLite replay request.
-        let sent=s.execution.exchange.sent
-        let _ = poll_script(mut s,mut child,10_000_000)
-        if s.busy && sent==s.execution.exchange.sent && sent<s.execution.exchange.request.len() {
-            std.time.sleep(std.time.millis(1))
-        }
-    }
+    run_script(mut s,mut child)
     if !s.feedback.is_empty() { fail kit.InvalidBoard { message:s.feedback.clone() } }
 }
 

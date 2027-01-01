@@ -187,6 +187,15 @@ test("persistent worker recovers from an error and isolates interpreter globals"
   assert.equal(JSON.parse(lines[1]).patches[0].state.value,"undefined")
 })
 
+test("cached worker code uses fresh globals and bindings and respects source edits",()=>{
+  const program=`const prior=typeof [].leak; Array.prototype.leak=42; return update({state:{value:prior+state.n}})`
+  const input=[program,program,program.replace('42','43').replace('prior+','"edited"+'),program]
+    .map((program,n)=>JSON.stringify({id:"x",action:"draw",widgets:[{id:"x",program,state:{n}}]})+"\n").join("")
+  const output=execFileSync(app,["--worker"],{input,encoding:"utf8",timeout:3000})
+  assert.deepEqual(output.trim().split("\n").map(line=>JSON.parse(line).patches[0].state.value),
+    ["undefined0","undefined1","edited2","undefined3"])
+})
+
 test("publish changes two widgets and preserves surrounding nodes",async()=>{
   const board=structuredClone(widgets)
   board[0].state.deals[0].column="Won"
