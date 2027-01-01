@@ -136,6 +136,11 @@ Only the native host runs SQL. During a render the worker can request up to
 32 operations. The host previews them in transactions that roll back and
 replays the function with the results. Keep render and migration functions
 deterministic. Autosave commits the validated writes and UI state together.
+The native host supplies the catalog with the first request for linked
+migrations. It batches recent read queries again after the first insert,
+update or delete in an action, using the same transaction as the write.
+Local workers keep up to four compiled scripts keyed by exact source.
+Every execution starts a fresh VM, including patch validation.
 Adria journals pending file changes in `.adria-pending`. After an interrupted
 save, it uses the committed SQLite revision to recover source, defaults and layout.
 
@@ -152,6 +157,16 @@ it and the bundled license after upgrading `lucide-static`. Use
 worker round trips for pages up to 509 nodes and a 100-record table. Use
 `npm run docs:refresh` and `npm run demo:build` to build both browser targets.
 After `npx playwright install chromium`, run `npm run test:visual` on Linux.
+
+Build with `make`, then run the performance checks separately on an idle machine.
+Each uses a temporary workspace. Pass `-- /absolute/path/to/adria 10` to
+select another binary and sample count. Keep `examples/` beside the executable.
+
+| Command | Measurement |
+| --- | --- |
+| `npm run bench:native` | Process start through compiled JSON for Counter, CRM, the showcase and a saved workspace |
+| `npm run bench:server` | Loopback request through JSON decoding, including action validation and persistence |
+| `npm run bench:engine` | Host request latency and process launches for single and concurrent reads and workspace snapshots |
 Set `ADRIA_CHROMIUM` to use an installed browser instead. Review diffs in
 `test-results/` before updating baselines with `npm run test:visual -- --update-snapshots`.
 Linux screenshot tests use Liberation Sans via `web/visual/fonts.conf`.

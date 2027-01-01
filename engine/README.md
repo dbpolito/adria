@@ -88,5 +88,12 @@ requires a new handle.
   durable audit storage and transport deadlines in a multi-process host.
   This adapter does not provide distributed scheduling or credential storage.
 
+Identical `get_app` requests queued on the same native store before its
+dispatch microtask share one process. Each `load` still goes through host
+authorization, limits and auditing and receives an independent result.
+Later reads start fresh. Actions and writes always run separately.
+
 See `scripts/engine-host.test.mjs` for a complete fixture and
 `scripts/native-engine.test.mjs` for executable authoring and persistence.
+Run `node scripts/benchmark-engine.mjs [path-to-adria] [rounds]` to measure
+latency and native process launches in a temporary workspace.

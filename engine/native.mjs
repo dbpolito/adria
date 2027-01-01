@@ -135,22 +135,43 @@ export function nativeWorkspace({binary,root}){
   const serve=(operation,request,tools)=>run(operation,(flags,options)=>
     connected(binary,[...flags,'serve','--workspace',root,'--port','0'],options,request),tools)
 
-  return {
-    initialize:()=>run('initialization',async(flags,options)=>{
-      await batch(binary,[...flags,'--init-workspace',root],options)
-    }),
-    call:(name,args={})=>run('MCP call',async(flags,options)=>{
+  // Only combine identical source reads queued before the native call starts.
+  // Never retain a result across turns or share mutable objects with callers.
+  const loads=new Map()
+  async function call(name,args={}){
+    let input
+    try{
       const messages=[
         {id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'adria-engine',version:'1'}}},
         {method:'notifications/initialized'},
         {id:2,method:'tools/call',params:{name,arguments:args}}
       ]
-      const input=messages.map(message=>JSON.stringify({jsonrpc:'2.0',...message})+'\n').join('')
+      input=messages.map(message=>JSON.stringify({jsonrpc:'2.0',...message})+'\n').join('')
+    }catch{
+      throw Error('Native workspace MCP call failed')
+    }
+    const execute=()=>run('MCP call',async(flags,options)=>{
+      if(name==='get_app') flags.push('--read-only')
       const output=await batch(binary,['--mcp','--workspace',root,...flags],options,input)
       const [hello,reply]=output.trim().split('\n').map(line=>JSON.parse(line))
       if(hello.id!==1||!hello.result||reply.id!==2||reply.result.isError||!reply.result.structuredContent) throw Error()
       return reply.result.structuredContent
+    })
+    if(name!=='get_app') return execute()
+    if(!loads.has(input)){
+      loads.set(input,Promise.resolve().then(()=>{
+        loads.delete(input)
+        return execute()
+      }))
+    }
+    return loads.get(input).then(value=>structuredClone(value))
+  }
+
+  return {
+    initialize:()=>run('initialization',async(flags,options)=>{
+      await batch(binary,[...flags,'--init-workspace',root],options)
     }),
+    call,
     workspace:()=>serve('snapshot',client=>client.workspace()),
     runAction:(body,access)=>withTools(body.id,access,tools=>serve('action',client=>client.action(body),tools)),
     action:body=>serve('action',client=>{

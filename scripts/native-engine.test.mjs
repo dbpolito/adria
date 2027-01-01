@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {channel} from 'node:diagnostics_channel'
 import {mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -10,6 +11,39 @@ import {app as binary} from './native.mjs'
 test('native workspace requires absolute host paths',()=>{
   assert.throws(()=>nativeWorkspace({binary:'adria',root:tmpdir()}),/Absolute/)
   assert.throws(()=>nativeWorkspace({binary,root:'tenant'}),/Absolute/)
+})
+
+test('simultaneous loads share one native read per store and return independent results',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'adria-load-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const stores=[]
+  for(const label of ['one','two']){
+    const store=nativeWorkspace({binary,root:join(dir,label+'.workspace')})
+    await store.initialize()
+    const source=`export default function Counter({ui}){return ui.text("${label}")}`
+    await store.call('create_app',{source,revision:1})
+    stores.push(store)
+  }
+  const audited=[]
+  const {request}=await createEngine({version:1,identify:()=>({team:'team',user:'owner'}),
+    authorize:()=>true,storage:()=>stores[0],limits:()=>({}),audit:event=>audited.push(event.outcome)
+  }).open('session','counter')
+  let launches=0
+  const children=channel('child_process')
+  const count=()=>launches++
+  children.subscribe(count)
+  t.after(()=>children.unsubscribe(count))
+  const [a,b]=await Promise.all([request('load'),request('load')])
+  assert.equal(launches,1)
+  assert.deepEqual(audited,['ok','ok'])
+  assert.deepEqual(a,b)
+  assert.notEqual(a.files,b.files)
+  const read=store=>store.call('get_app',{id:'counter'})
+  const [one,two]=await Promise.all([read(stores[0]),read(stores[1]),
+    assert.rejects(stores[0].call('get_app',{id:'counter',unexpected:true}),/Native workspace MCP call failed/)])
+  assert.equal(launches,4)
+  assert.match(one.source,/"one"/)
+  assert.match(two.source,/"two"/)
 })
 
 test('saved callbacks recheck the host policy and app grant at every worker tool call',async t=>{

@@ -23,6 +23,9 @@
     "test:visual": "playwright test --config web/visual.config.mjs",
     "bench:fluent": "node scripts/benchmark-fluent.mjs",
     "bench:demo": "node scripts/benchmark-demo.mjs",
+    "bench:native": "node scripts/benchmark-native.mjs",
+    "bench:server": "node scripts/benchmark-server.mjs",
+    "bench:engine": "node scripts/benchmark-engine.mjs",
     "examples": "node scripts/gallery.mjs && node scripts/showcase-page.mjs"
   },
   "devDependencies": {
