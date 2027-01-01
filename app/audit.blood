@@ -144,13 +144,11 @@ priv fn preview_diff(old:kit.Widget,next:kit.Widget,revision:i64,pending:Vec<DbC
     let before=author_files(old)?
     let after=author_files(next)?
     for file in after {
-        let prior=for f in before { if f.path==file.path { break f.content.clone() } } else { "" }
-        diff_source(mut diff,file.path,prior,file.content)
+        let prior=linked_file(before,file.path)
+        diff_source(mut diff,file.path,if prior is .Some(f) { f.content } else { "" },file.content)
     }
     for file in before {
-        let removed=true
-        for f in after { if f.path==file.path { removed=false; break } }
-        if removed { diff_source(mut diff,file.path,file.content,"") }
+        if linked_file(after,file.path).is_none() { diff_source(mut diff,file.path,file.content,"") }
     }
     let truncated=diff.len()>12000
     if truncated { diff=diff[0..diff.floor_char_boundary(12000)].clone() }

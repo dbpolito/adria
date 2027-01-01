@@ -78,7 +78,7 @@ try {
   const worker = join(cwd, "worker")
   mkdirSync(worker)
   const entry = wasm
-    ? 'ffi:.Some { value:Ffi { symbols:["run_page"],common:Link { ld_flags:["--export-memory"] } } },'
+    ? 'ffi:.Some { value:Ffi { symbols:["run_page"],links:[Link { ld_flags:["--export-memory"] }] } },'
     : ''
   writeFileSync(join(worker, "package.blood"),
     `Package { name:"worker", ${entry} deps:[Dep { name:"psychoscript",caps:[] }], caps:[.Stdio,.Clock] }\n`)
@@ -87,7 +87,6 @@ try {
   if (wasm) {
     const [,toolchain] = read("workspace.blood").match(/toolchain:\s*"([^"]+)"/)
     const env = {...process.env, BLOOD_TOOLCHAIN: toolchain}
-    run("blood", ["load", "--stage-only", "."], {cwd, env})
     run("blood", ["build", "worker", "--emit", "cdylib", "--target", "wasm32-unknown-unknown",
       "-o", join(root, "docs/assets/live/worker.wasm")], {cwd, env})
   } else {

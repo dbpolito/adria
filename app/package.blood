@@ -3,19 +3,25 @@ Package {
     entry: "adria.main"
     ffi: .Some { value: Ffi {
         symbols: ["adria_set_icon","adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_executable","adria_vault","adria_paint","adria_notify","adria_web_asset"]
-        windows: Link {
-            c_sources: ["windows.c","capture.c"]
-            libs: ["comdlg32","user32","gdi32","advapi32","shell32"]
-        }
-        linux: Link {
-            c_sources: ["linux.c","capture.c"]
-            libs: ["gtk-3","glib-2.0","gobject-2.0","gio-2.0","dl","cairo","m"]
-        }
-        macos: Link {
-            c_sources: ["pinch.m","capture.c"]
-            c_flags: ["-fobjc-arc"]
-            frameworks: ["AppKit","AVKit","AVFoundation","PDFKit","UniformTypeIdentifiers","MapKit","CoreLocation","Security","UserNotifications"]
-        }
+        links: [
+            Link { c_sources: ["capture.c"] }
+            Link {
+                target: "macos"
+                c_sources: ["pinch.m"]
+                c_flags: ["-fobjc-arc"]
+                frameworks: ["AppKit", "AVKit", "AVFoundation", "PDFKit", "UniformTypeIdentifiers", "MapKit", "CoreLocation", "Security", "UserNotifications"]
+            }
+            Link {
+                target: "linux"
+                c_sources: ["linux.c"]
+                libs: ["gtk-3", "glib-2.0", "gobject-2.0", "gio-2.0", "dl", "cairo", "m"]
+            }
+            Link {
+                target: "windows"
+                c_sources: ["windows.c"]
+                libs: ["comdlg32", "user32", "gdi32", "advapi32", "shell32"]
+            }
+        ]
     } }
     deps: [
         Dep { name:"ui.doc", source:.Blood },

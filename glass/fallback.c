@@ -1,7 +1,7 @@
 // Only Metal supplies an external texture. Keep the same ABI for
 // desktop linkers that retain unreachable FFI calls.
 #include <stdint.h>
-// Blood 0.0.28 supplies this optional Window.bind_external entry point
+// Blood 0.0.30 supplies this optional Window.bind_external entry point
 // only in its macOS backend. Never accept a native texture on other hosts.
 uint64_t blood_mac_set_external_texture(uint64_t host,uint64_t slot,uint64_t kind,uint64_t object,uint64_t flags) { return 0; }
 #ifndef __linux__

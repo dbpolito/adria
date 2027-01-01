@@ -133,11 +133,13 @@ test "backups restore separately and interrupted publication follows the committ
 priv fn finish_database_action(mut s:State,mut worker:Option<std.sys.IoChild>) -> u64
     needs { std.sys.Fs,std.sys.Process,std.sys.Clock,std.sys.Stdio } {
     let queries = 0u64
-    while s.busy {
+    let done=std.test.wait_until(std.time.millis(15000)) {
+        if !s.busy { return true }
         let _ = poll_script(mut s,mut worker)
         queries = std.num.max(queries,s.execution.exchange.answers.len())
-        if s.busy { std.time.sleep(std.time.millis(1)) }
+        !s.busy
     }
+    assert done
     queries
 }
 

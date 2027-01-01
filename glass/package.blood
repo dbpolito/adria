@@ -6,12 +6,16 @@ Package {
     ]
     ffi: .Some { value: Ffi {
         symbols: ["adria_optics_*"]
-        linux: Link { c_sources:["fallback.c","portable.c"], libs:["m"] }
-        windows: Link { c_sources:["fallback.c"] }
-        macos: Link {
-            c_sources:["mac/renderer.m"], include_dirs:["mac"]
-            c_flags:["-std=c23","-fobjc-arc"]
-            frameworks:["Foundation","Metal","MetalPerformanceShaders"]
-        }
+        links: [
+            Link {
+                target: "macos"
+                c_sources: ["mac/renderer.m"]
+                include_dirs: ["mac"]
+                c_flags: ["-std=c23", "-fobjc-arc"]
+                frameworks: ["Foundation", "Metal", "MetalPerformanceShaders"]
+            }
+            Link { target: "linux", c_sources: ["fallback.c", "portable.c"], libs: ["m"] }
+            Link { target: "windows", c_sources: ["fallback.c"] }
+        ]
     } }
 }

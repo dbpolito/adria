@@ -2,7 +2,7 @@ Package {
     name: "adria"
     ffi: .Some { value: Ffi {
         symbols: ["preview_query","read_surface_*","open_surface","close_surface","step_surface","edit_surface","load_scene","read_state","adria_set_icon","adria_pinch","adria_document","adria_titlebar_left","adria_titlebar_height","adria_resize_cursor","adria_executable","adria_notify"]
-        common: Link { ld_flags:["--export-memory"] }
+        links: [Link { ld_flags:["--export-memory"] }]
     } }
     deps: [
         Dep { name:"ui.doc", source:.Blood },

@@ -16,7 +16,7 @@ function check(ok, name) {
 // Blood's LICENSE also matches the pinned PsychoScript LICENSE and the
 // Blood v0.0.19 regex dependency byte for byte. Keep Blood's complete notices.
 const commits = [...read('package.lock').matchAll(/commit: "([^"]+)"/g)]
-check(commits.length && commits.every(([,sha]) => sha === 'c3b7430d145ebedb7248e0b92a86780d14c8c211'), 'Blood')
+check(commits.length && commits.every(([,sha]) => sha === 'c28f09053cb2fdabfd3bd6ee6aa8222ad3614309'), 'Blood')
 check(read('scripts/build-worker.mjs').includes('336a8a58be83523a3045b5095ba48cc81cdfa249'), 'PsychoScript')
 check(read('docs/assets/live/LUCIDE.txt') === read('node_modules/lucide-static/LICENSE'), 'Lucide')
 

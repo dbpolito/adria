@@ -33,12 +33,12 @@ Explore six groups of apps in the [showcase](https://dbpolito.github.io/adria/de
 
 ### Build from source
 
-You'll need Git, Node.js 24.2+, [Blood](https://github.com/anomalyco/blood) 0.0.28 and the [macOS](GUIDE.md#run) or [Linux](GUIDE.md#linux) build dependencies. [Windows support is experimental](GUIDE.md#windows).
+You'll need Git, Node.js 24.2+, [Blood](https://github.com/anomalyco/blood) 0.0.30 and the [macOS](GUIDE.md#run) or [Linux](GUIDE.md#linux) build dependencies. [Windows support is experimental](GUIDE.md#windows).
 
 ```sh
 git clone https://github.com/dbpolito/adria.git
 cd adria
-blood toolchain install 0.0.28
+blood toolchain install 0.0.30
 ./run.sh
 ```
 

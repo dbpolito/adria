@@ -7,13 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-24.04
-            target: linux-x86_64
-            sha: 6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b
-          - os: macos-15
-            target: macos-arm64
-            sha: 67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1
+        os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -22,22 +16,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          # Blood embeds its WGSL shader with the C23 #embed directive.
-          sudo apt-get install -y clang-19 lld-19 libgtk-3-dev libwayland-dev libxkbcommon-dev libxcb1-dev libxcb-randr0-dev libharfbuzz-dev libfreetype-dev libfontconfig-dev libvulkan-dev
-          echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
-          mkdir -p "$PWD/.linux"
-          echo "TMPDIR=$PWD/.linux" >> "$GITHUB_ENV"
-      - name: Install Blood
-        run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-${{ matrix.target }}.tar.gz -o blood.tar.gz
-          echo '${{ matrix.sha }}  blood.tar.gz' | shasum -a 256 -c -
-          mkdir compiler
-          tar -xzf blood.tar.gz -C compiler
-          dirname "$(find "$RUNNER_TEMP/compiler" -type f -name blood -print -quit)" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/setup-blood
       - run: npm ci
       - run: make test
       - if: runner.os == 'macOS'

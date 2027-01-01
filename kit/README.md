@@ -17,7 +17,7 @@ See `app/components.blood` for the desktop and WASM adapter.
 
 ## Try the counter
 
-With Blood 0.0.28, run `make counter` then `./counter` on macOS or Linux (see [Linux build settings](../GUIDE.md#linux)). On Windows, run `node scripts/build-worker.mjs`, `blood pkg fetch` and `blood run counter.main`. The [counter](../examples/counter/main.blood) is a separate workspace member. Its [manifest](../examples/counter/package.blood) shows the dependencies for a desktop window.
+With Blood 0.0.30, run `make counter` then `./counter` on macOS or Linux (see [Linux build settings](../GUIDE.md#linux)). On Windows, run `node scripts/build-worker.mjs`, `blood pkg fetch` and `blood run counter.main`. The [counter](../examples/counter/main.blood) is a separate workspace member. Its [manifest](../examples/counter/package.blood) shows the dependencies for a desktop window.
 
 ```blood
 let w = kit.mount(kit.column([

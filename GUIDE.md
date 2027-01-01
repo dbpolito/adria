@@ -19,9 +19,9 @@ See [maintaining the docs](docs/development.md).
 
 ## Run
 
-Use Git, Node.js 24.2+ and Blood 0.0.28. For Windows, follow the [Windows instructions](#windows).
+Use Git, Node.js 24.2+ and Blood 0.0.30. For Windows, follow the [Windows instructions](#windows).
 On macOS and Linux, install Make.
-On macOS, use Apple Silicon, macOS 15+ and Xcode Command Line Tools 16.3+.
+On macOS, use Apple Silicon, macOS 15+ and Xcode Command Line Tools with Apple Clang 17+.
 On Linux, see the dependencies below.
 To build and edit apps with [Genesis](MCP.md#genesis), install an ACP agent
 such as OpenCode, Codex ACP, Claude Agent ACP or Gemini CLI. The application and
@@ -29,7 +29,7 @@ such as OpenCode, Codex ACP, Claude Agent ACP or Gemini CLI. The application and
 share the toolchain pinned in `workspace.blood`. From a trusted checkout:
 
 ```sh
-blood toolchain install 0.0.28
+blood toolchain install 0.0.30
 ./run.sh
 ```
 
@@ -59,7 +59,7 @@ canvas mark and desktop icons, run `node scripts/brand.mjs` with
 ### Linux
 
 Use an x86-64 or ARM64 Linux desktop with Wayland or X11 and a working
-Vulkan driver. Install Clang with C23 support, pkg-config, curl, unzip and
+Vulkan driver. Install Clang 19+ for C23 `#embed`, pkg-config, curl, unzip and
 the GTK 3, Wayland, XKB, XCB RandR, HarfBuzz, FreeType and Fontconfig development files.
 For example, on Arch Linux:
 
@@ -81,8 +81,8 @@ The file picker shares only filenames and has no built-in media preview.
 Windows support is experimental. Use x64 Windows 10 or 11 with Direct3D 12,
 Git for Windows (including Bash), Node.js 24.2+, LLVM with `clang` and `lld-link`,
 and Visual Studio Build Tools with the C++ desktop workload and Windows SDK.
-Follow [Blood's Windows guide](https://github.com/anomalyco/blood/blob/v0.0.28/docs/windows-bootstrap.md)
-to install 0.0.28.
+Follow [Blood's Windows guide](https://github.com/anomalyco/blood/blob/v0.0.30/docs/windows-bootstrap.md)
+to install 0.0.30.
 
 From PowerShell in the repository root:
 

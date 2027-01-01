@@ -1,5 +1,5 @@
 // Software preview of Blood UI frame buffers on hosts without Metal.
-// Wire layout: pkg/ui 0.0.28, also described by docs/assets/live/abi.js.
+// Wire layout: pkg/ui 0.0.30, also described by docs/assets/live/abi.js.
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

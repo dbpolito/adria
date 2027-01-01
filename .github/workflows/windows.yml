@@ -15,16 +15,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Install Blood 0.0.28
-        shell: pwsh
-        run: |
-          $zip = "$env:RUNNER_TEMP\blood.zip"
-          Invoke-WebRequest https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-windows-x86_64.zip -OutFile $zip
-          if ((Get-FileHash $zip).Hash -ne '096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b') {
-            throw 'Unexpected Blood archive checksum'
-          }
-          Expand-Archive $zip "$env:RUNNER_TEMP\blood"
-          $exe = Get-ChildItem "$env:RUNNER_TEMP\blood" -Recurse -Filter blood.exe | Select-Object -First 1
-          $exe.DirectoryName >> $env:GITHUB_PATH
+      - uses: ./.github/actions/setup-blood
       - run: npm ci
       - run: npm run test:windows

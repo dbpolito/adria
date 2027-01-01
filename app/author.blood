@@ -756,6 +756,10 @@ priv fn author_render(mut s:State) needs { std.sys.Process,std.sys.Stdio,std.sys
 @derive(std.Json)
 priv struct AuthorFile { path:str,content:str }
 
+priv fn linked_file(files:Vec<AuthorFile>,path:str) -> Option<view AuthorFile> from { files } {
+    files.view_of().find { file => file.path==path }
+}
+
 priv fn author_files(w:kit.Widget) -> Vec<AuthorFile> fails { kit.InvalidBoard } {
     let files = page_files(w.program)?
     let parts:Vec<AuthorFile> = []
@@ -803,10 +807,8 @@ priv fn author_program(board:Board,index:Option<u64>,op:str,args:std.json.Cursor
                 }
                 let i=find_widget(board,owner) ?? fail kit.InvalidBoard { message:"Unknown component owner." }
                 let linked=author_files(board.widgets[i])?
-                let component=for file in linked { if file.path==path { break file.clone() } } else {
-                    fail kit.InvalidBoard { message:"Cannot find $path in $owner." }
-                }
-                changes.push(move component)
+                let component=linked_file(linked,path) ?? fail kit.InvalidBoard { message:"Cannot find $path in $owner." }
+                changes.push(component.to_owned())
             } else { changes.push(item.decode<AuthorFile>()?) }
         }
     }
@@ -816,10 +818,8 @@ priv fn author_program(board:Board,index:Option<u64>,op:str,args:std.json.Cursor
         let replacement=args.field("replacement")?.as_str()?
         if path=="index.js" { source=replace_literal(source,old,replacement)? }
         else {
-            for file in files {
-                if file.path==path { changes.push(AuthorFile { path:path.clone(),content:replace_literal(file.content,old,replacement)? }) }
-            }
-            if changes.is_empty() { fail kit.InvalidBoard { message:"Unknown linked file." } }
+            let file=linked_file(files,path) ?? fail kit.InvalidBoard { message:"Unknown linked file." }
+            changes.push(AuthorFile { path:path.clone(),content:replace_literal(file.content,old,replacement)? })
         }
     }
     let touched:Vec<str> = []
@@ -846,13 +846,11 @@ priv fn author_program(board:Board,index:Option<u64>,op:str,args:std.json.Cursor
             fail kit.InvalidBoard { message:"Expected import Name from \"./pages/Name.js\"" }
         }
         let path="pages/${words[1]}.js"
-        let content=for file in files { if file.path==path { break file.content.clone() } } else {
-            fail kit.InvalidBoard { message:"Supply $path in files." }
-        }
+        let file=linked_file(files,path) ?? fail kit.InvalidBoard { message:"Supply $path in files." }
         names.push(words[1].clone())
-        pages.push(move content)
+        pages.push(file.content.clone())
     }
-    files.sort_by { a,b => if a.path<b.path { .Less } else if a.path>b.path { .Greater } else { .Equal } }
+    files.sort_by { a,b => a.path.cmp(b.path) }
     for file in files {
         if file.path.starts_with("migrations/") && file.path.ends_with(".js") {
             let name=file.path[0..file.path.len()-3].clone()

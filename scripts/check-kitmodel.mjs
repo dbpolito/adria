@@ -19,7 +19,6 @@ try {
   cpSync(new URL('./fixtures/kitmodel/', import.meta.url), join(cwd, 'probe'), {recursive: true})
   writeFileSync(join(cwd, 'workspace.blood'),
     `Workspace { toolchain:"${toolchain}", members:["kitmodel","scene","probe"] }\n`)
-  blood('load', '--stage-only', '.')
 
   const exe = join(cwd, process.platform === 'win32' ? 'native.exe' : 'native')
   blood('build', 'probe.main', '-o', exe)
