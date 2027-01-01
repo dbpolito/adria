@@ -62,6 +62,7 @@ priv fn compile_demo(s:State) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Pro
     out.field_bool("showcaseLayout",s.showcase)
     out.field_raw("workspace",board_json(s.board)) ?? return 2
     out.field_raw("database",std.json.encode(s.data.pending)) ?? return 2
+    out.field("readPlan",s.data.read_plan)
     out.field_raw("showcase",board_json(page.board)) ?? return 2
     out.field_raw("samples",std.json.encode(page.gallery)) ?? return 2
     out.end_object()

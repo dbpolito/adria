@@ -2,9 +2,16 @@ import {start} from './host.js'
 import {chooseAttachment} from './attachment.js'
 
 let load,worker,pending=false
+// Compile the sandbox while the canvas loads. No app runs until an action.
+function startWorker(){
+  const instance=new Worker('./evaluate.js',{type:'module'})
+  instance.onerror=()=>{ instance.terminate(); worker=null }
+  return instance
+}
 function evaluate(request){
+  try { worker??=startWorker() }
+  catch { load('=!Could not run the page',false); return }
   pending=true
-  worker??=new Worker('./evaluate.js',{type:'module'})
   const timeout=setTimeout(()=>fail('Page took too long to respond'),10000)
   function finish(reply){
     clearTimeout(timeout)
@@ -23,6 +30,8 @@ function evaluate(request){
 }
 
 try {
+  // A failed speculative start must not prevent the workspace from opening.
+  try { worker=startWorker() } catch {}
   const response=await fetch('workspace.json')
   if(!response.ok) throw Error('Could not load the examples workspace')
   const workspace=await response.text()

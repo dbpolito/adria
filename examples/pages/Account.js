@@ -3,7 +3,7 @@ export default function Account({ db, ui, state, literal, route, go, back }) {
   const contacts = db.table("contacts")
   const stages = ["Trial", "Active", "Pending"]
   const account = state.account && companies.find(state.account)
-  const people = contacts.where("company", state.account).get()
+  const people = account ? contacts.where("company", state.account).get() : []
   const save = () => {
     const fields = { name: state.company.trim(), stage: stages[state.stage], amount: Number(state.amount) }
     if (account) companies.where("id", account.id).update(fields)

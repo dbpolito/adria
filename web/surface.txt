@@ -114,8 +114,23 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
         let gallery = root.field("samples")?.decode<Map<str,GallerySample>>()?
         other = .Some(State { board:move showcase,appearance:WindowAppearance { light },scripts:true,external:true,gallery:move gallery })
         let pending_db = if root.get_field("database")? is .Some(ops) { ops.decode<Vec<DbChange>>()? } else { [] }
+        let data=WorkspaceData { pending:move pending_db }
+        // Reuse the queries observed during compilation, never their results.
+        // Only bounded read operations may run with the first catalog request.
+        if root.get_field("readPlan")? is .Some(plans) {
+            for w in board.widgets {
+                let .Some(plan)=plans.get_field(w.id)? else { continue }
+                for query in plan.decode<Vec<str>>()? {
+                    if query.len()>1024 { fail kit.InvalidBoard {} }
+                    let raw_query=std.bytes.of_str(query)
+                    let op=std.json.Cursor.new(raw_query.view_of()).field("op")?.as_str()?
+                    if !kit.one_of(op,["get","sum","count"]) { fail kit.InvalidBoard {} }
+                    remember_read(mut data,w.id,query)
+                }
+            }
+        }
         let grouped=root.opt_bool("showcaseLayout")? ?? false
-        return State { board:move board,data:WorkspaceData { pending:move pending_db },appearance:WindowAppearance { light },scripts:true,external:true,demo_grid:true,showcase:grouped,source:"Web demo" }
+        return State { board:move board,data:move data,appearance:WindowAppearance { light },scripts:true,external:true,demo_grid:true,showcase:grouped,source:"Web demo" }
     }
     if root.get_field("gallery")? is .Some(samples) {
         keys(root,["gallery","scene","part"])?
@@ -133,6 +148,17 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
         return State { board:move board,appearance:WindowAppearance { light },scripts:true,preview:true,data_notice:move text }
     }
     State { board:parse_board(std.text.from_utf8_slice(bytes)?)?,appearance:WindowAppearance { light },scripts:true,preview:true }
+}
+
+priv fn demo_query(mut s:State,i:u64,query:str) {
+    s.execution.exchange.app = s.board.widgets[i].id.clone()
+    provide { std.sys.Fs.Empty } {
+        database_request(mut s,query) catch { _ => {
+            s.feedback = "Database request failed."
+            s.execution.exchange = Exchange {}
+            s.busy = false
+        } }
+    }
 }
 
 @export("load_scene")
@@ -214,14 +240,7 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
         }
         if !p.app.preview && p.app.busy {
             if reply.starts_with("@") && p.app.selected is .Some(i) {
-                p.app.execution.exchange.app = p.app.board.widgets[i].id.clone()
-                provide { std.sys.Fs.Empty } {
-                    database_request(mut p.app,reply[1..reply.len()].clone()) catch { _ => {
-                        p.app.feedback = "Database request failed."
-                        p.app.execution.exchange = Exchange {}
-                        p.app.busy = false
-                    } }
-                }
+                demo_query(mut p.app,i,reply[1..reply.len()].clone())
             } else {
                 let _ = finish_script(mut p.app,reply)
                 p.app.execution.exchange = Exchange {}
@@ -346,7 +365,8 @@ pub fn browser_state(id:u64,mut out:[u8]) -> u32 {
     else {
         if !p.app.preview && can_find_apps(p.app) && !p.app.palette && p.app.pending_action.is_none() { json.field_bool("canFindApps",true) }
         if p.app.palette && p.app.ai.picker=="apps" { json.field_bool("findingApps",true) }
-        if (p.app.selected.is_none() || p.app.progress < 1.0) && (!p.reduced || p.app.flight.is_some()) { json.field_bool("moving",true) }
+        // Browser fog is static. Let Kit schedule its own wakeups between flights.
+        if p.app.flight.is_some() && !p.app.palette && (p.app.selected.is_none() || p.app.progress < 1.0) { json.field_bool("moving",true) }
         if p.app.resize_hover.is_some() { json.field_bool("corner",true) }
         if group_target(p.app,p.surface.win.hovered()).is_some() { json.field_bool("groupHandle",true) }
         if p.app.appearance.light { json.field_bool("light",true) }
@@ -405,10 +425,9 @@ pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]
     if !p.app.preview {
         let ev = ui.engine.HostEvent { kind,mods,a,b,t_ns:ns }
         if camera_event(mut p.app,ev) { p.surface.win.invalidate() }
-        let interval = if p.app.flight.is_some() { 8_000_000 } else { 32_000_000 }
-        if ns > p.last && ns - p.last >= interval {
+        if ns > p.last && ns - p.last >= 8_000_000 {
             let dt = if p.reduced { 1.0 } else { std.num.min((ns-p.last).to_f32()*0.000000001,0.055) }
-            if advance(mut p.app,dt) { p.surface.win.invalidate() }
+            if p.app.flight.is_some() && advance(mut p.app,dt) { p.surface.win.invalidate() }
             p.last = ns
         }
     }
@@ -416,6 +435,14 @@ pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]
         p.app.appearance.wallpaper=ui.ImageId.external(slot)
     }
     let h = p.surface.step_with(mut p.app,ns,kind,mods,a,b,preview_draw,preview_on)
+    // Like author_render, supply the mandatory first query before launching
+    // the VM. The standalone Wasm worker has no wall clock to replay.
+    if !p.connected && !p.app.preview && p.app.busy && p.app.execution.exchange.answers.is_empty() && p.app.selected is .Some(i) {
+        if p.app.board.widgets[i].program.contains("\n// @adria-page migrations/") {
+            demo_query(mut p.app,i,"{\"op\":\"catalog\",\"now\":0}")
+            if !p.app.busy { p.surface.win.invalidate() }
+        }
+    }
     let switched = !p.app.preview && switch_gallery(mut p.app,mut p.other)
     let top = p.app.source_top
     let corner = if p.app.preview { p.app.resize_hover } else { resize_target(p.app,p.surface.win) }

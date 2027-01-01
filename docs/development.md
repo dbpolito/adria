@@ -352,6 +352,15 @@ then `npm run docs:pages`. This builds and tests the standalone canvas,
 then copies it to `site-pages/demo/`. GitHub Pages serves the [demo](https://dbpolito.github.io/adria/demo/)
 and documentation from the same static artifact. No Adria server is required.
 
+After `npm run demo:build`, run `npm run bench:demo` to measure the canvas,
+Accounts CRM, and the first and repeat opens of New account. Each of five
+runs launches fresh Chromium with software rendering. Times are milliseconds
+to the frame after the target control appears. The local server delays each
+gzip response independently (`RTT_MS=60 MBPS=10` by default); it does not
+simulate shared bandwidth. Set `IDLE_MS=1000` to count label repaints during
+one idle second before opening CRM. To measure a live site instead, use
+`npm run bench:demo -- https://dbpolito.github.io/adria/demo/ 5`.
+
 To enable separate Cloudflare publishing on pushes
 to `main`, configure the `production` environment with `CLOUDFLARE_ACCOUNT_ID`
 and a scoped `CLOUDFLARE_API_TOKEN`, and set the repository variable

@@ -77,7 +77,7 @@ test('the shared canvas opens every example and retains edits across gallery nav
   assert.ok(!frame.controls.some(c=>c.name==='Accounts CRM' && c.rect[1]<52))
   click('+  New account')
   assert.deepEqual(findRect(),search)
-  await run(frame.snapshot.request)
+  assert.equal(await run(frame.snapshot.request),1,'first CRM action renders in one worker round trip')
   assert.deepEqual(findRect(),search)
   assert.ok(find('New account'))
   const ancestor=crumb('Accounts CRM')
@@ -103,7 +103,7 @@ test('the shared canvas opens every example and retains edits across gallery nav
     e.__wasm_call_ctors?.()
     w.scene('='+runRequest(e,request),false)
     frame=w.step(time+=32)
-    if(frame.snapshot.request) await run(frame.snapshot.request)
+    return frame.snapshot.request ? 1+await run(frame.snapshot.request) : 1
   }
   await run(request)
   assert.ok(find('●   Profile confirmed'))
@@ -170,6 +170,27 @@ test('the shared canvas opens every example and retains edits across gallery nav
   click('Settings')
   click('General')
   assert.ok(find('Display name'))
+})
+
+test('the showcase only requests camera frames while navigating and rejects writes in read plans',async t=>{
+  const w=await openWindow(readFileSync('site-demo/surface.wasm'),1080,790,false)
+  t.after(()=>w.close())
+  const scene=JSON.parse(readFileSync('site-demo/workspace.json','utf8'))
+  scene.readPlan.crm=[JSON.stringify({op:'delete',name:'companies'})]
+  assert.throws(()=>w.scene(JSON.stringify(scene),false),/Invalid component or state/)
+  delete scene.readPlan
+  w.scene(JSON.stringify(scene),false)
+  let time=1,frame=w.step(time)
+  assert.ok(!frame.snapshot.moving)
+  for(const name of ['Accounts CRM','Return to canvas']){
+    const [x,y,width,height]=frame.controls.find(c=>c.name===name).rect
+    for(const kind of [EV.move,EV.down,EV.up])
+      frame=w.step(time+=16,kind,0,Math.round((x+width/2)*16),Math.round((y+height/2)*16))
+    assert.ok(frame.snapshot.moving,name)
+    for(let i=0;i<40 && frame.snapshot.moving;i++) frame=w.step(time+=16)
+    assert.ok(!frame.snapshot.moving,name)
+  }
+  assert.ok(frame.controls.some(c=>c.name==='Accounts CRM'))
 })
 
 test('one theme button opens an anchored select on the canvas and in an app',async t=>{

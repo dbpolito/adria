@@ -22,6 +22,7 @@
     "test": "node --test scripts/*.test.mjs",
     "test:visual": "playwright test --config web/visual.config.mjs",
     "bench:fluent": "node scripts/benchmark-fluent.mjs",
+    "bench:demo": "node scripts/benchmark-demo.mjs",
     "examples": "node scripts/gallery.mjs && node scripts/showcase-page.mjs"
   },
   "devDependencies": {
