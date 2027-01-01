@@ -5,6 +5,39 @@ import {openWindow} from '../../site-demo/window.js'
 import {EV,EDIT_OP} from '../../site-demo/abi.js'
 import {runRequest,previewDatabase} from '../../site-demo/programs.js'
 
+for(const width of [390,1080]) test(`every gallery example renders in the workspace at ${width}px`,async t=>{
+  const read=name=>readFileSync(`site-demo/${name}`)
+  const scene=read('workspace.json').toString()
+  const menu=JSON.parse(scene).showcase.widgets[0].detail.column[0].row[0]
+  const names=menu.options.flatMap(group=>group.options)
+  const w=await openWindow(read('surface.wasm'),width,790,true)
+  t.after(()=>w.close())
+  const {instance:{exports:e}}=await WebAssembly.instantiate(read('worker.wasm'))
+  e.__wasm_call_ctors?.()
+  const worker={...e,run_page:e.run_cached_page.bind(null,e.open_script_cache())}
+  w.scene(scene,false)
+  let time=1,frame=w.step(time)
+  function click(name){
+    const control=frame.controls.find(c=>c.name===name)
+    assert.ok(control,`Missing ${name}`)
+    const [x,y,width,height]=control.rect
+    for(const kind of [EV.move,EV.down,EV.up,0]){
+      frame=w.step(time+=32,kind,0,Math.round((x+width/2)*16),Math.round((y+height/2)*16))
+    }
+  }
+  click('Gallery')
+  for(const [index,name] of names.entries()){
+    const visible=text=>frame.runs.some(run=>run.text===text)
+    assert.ok(visible(`${index+1} / ${names.length}`),`Failed to display ${name}`)
+    if(name==='grid') assert.ok(visible('Release notes'))
+    if(name==='kanban') assert.ok(visible('Backlog'))
+    click('Next component')
+    w.scene('='+runRequest(worker,frame.snapshot.request),false)
+    frame=w.step(time+=32)
+  }
+  assert.ok(frame.runs.some(run=>run.text===`1 / ${names.length}`))
+})
+
 test('the shared canvas opens every example and retains edits across gallery navigation',async t=>{
   const read=name=>readFileSync(`site-demo/${name}`)
   const w=await openWindow(read('surface.wasm'),1080,790,true)
