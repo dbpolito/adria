@@ -78,7 +78,7 @@ try {
   const worker = join(cwd, "worker")
   mkdirSync(worker)
   const entry = wasm
-    ? 'ffi:.Some { value:Ffi { symbols:["run_page"],links:[Link { ld_flags:["--export-memory"] }] } },'
+    ? 'ffi:.Some { value:Ffi { symbols:["run_page","open_script_cache","run_cached_page"],links:[Link { ld_flags:["--export-memory"] }] } },'
     : ''
   writeFileSync(join(worker, "package.blood"),
     `Package { name:"worker", ${entry} deps:[Dep { name:"psychoscript",caps:[] }], caps:[.Stdio,.Clock] }\n`)

@@ -136,10 +136,10 @@ Only the native host runs SQL. During a render the worker can request up to
 32 operations. The host previews them in transactions that roll back and
 replays the function with the results. Keep render and migration functions
 deterministic. Autosave commits the validated writes and UI state together.
-The native host supplies the catalog with the first request for linked
-migrations. It batches recent read queries again after the first insert,
+The desktop, server and standalone showcase supply the catalog with the first request for linked
+migrations. They batch recent read queries again after the first insert,
 update or delete in an action, using the same transaction as the write.
-Local workers keep up to four compiled scripts keyed by exact source.
+Native and browser page workers keep up to four compiled scripts keyed by exact source.
 Every execution starts a fresh VM, including patch validation.
 Adria journals pending file changes in `.adria-pending`. After an interrupted
 save, it uses the committed SQLite revision to recover source, defaults and layout.
@@ -470,7 +470,7 @@ The development server listens on all IPv4 interfaces (`0.0.0.0`). Use it on a t
 
 `node web/build.mjs` compiles the current Adria sources and `web/surface.txt` with Blood 0.0.30 and `ui.web`. It copies the locked browser host and WGSL shader and adds scene loading and state reporting. WebGPU renders shapes when available, with Canvas 2D fallback. `node scripts/build-worker.mjs --wasm` compiles the same PsychoScript interpreter, SDK and update validator as the desktop app using the workspace toolchain.
 
-The editor runs one page in a dedicated browser worker with a fresh Wasm instance per evaluation, 2,000,000 interpreter steps, a 32 MiB interpreter heap and a five-second worker deadline. Scripts cannot access the DOM, network or filesystem. Each example gets its initial state from the catalog. The generator embeds these values in the JavaScript `defaults` export. Invalid edits leave the last working preview available. The link example includes a read-only destination. Browser previews accept text for native panels, substitute text glyphs for system symbols and do not contact OpenCode.
+The editor runs one page in a dedicated browser worker. The worker reuses its Wasm instance across successful evaluations and discards it on failure. Each evaluation gets a fresh PsychoScript VM with a 32 MiB interpreter heap and a limit of 2,000,000 steps for a mount or 4,000,000 for a callback. The editor enforces a five-second worker deadline. Scripts cannot access the DOM, network or filesystem. Each example gets its initial state from the catalog. The generator embeds these values in the JavaScript `defaults` export. Invalid edits leave the last working preview available. The link example includes a read-only destination. Browser previews accept text for native panels, substitute text glyphs for system symbols and do not contact OpenCode.
 
 `npm run docs:wasm` rebuilds both modules, verifies zero host imports, mounts every gallery page at 320, 420 and 660 pixels and checks text bounds, pointer events and worker callbacks. Use `node web/build.mjs --ui` or `node web/build.mjs --worker` to rebuild one module during development. The docs commands use `--if-needed` to skip compilation when the generated files are current.
 

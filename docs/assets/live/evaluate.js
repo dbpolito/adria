@@ -15,13 +15,19 @@ function prepare(){
   module.catch(()=>{ module=null })
 }
 prepare()
-let host
+let host,worker
+function openWorker(module){
+  const e=new WebAssembly.Instance(module).exports
+  e.__wasm_call_ctors?.()
+  if(!e.open_script_cache) return e
+  const cache=e.open_script_cache()
+  return {...e,run_page:e.run_cached_page.bind(null,cache)}
+}
 self.onmessage = async ({data:{request,widget,action,resultField,changes}}) => {
   try {
-    // A fresh instance also releases the entire VM heap after a failed evaluation.
     if(!module) prepare()
-    const e = new WebAssembly.Instance(await module).exports
-    e.__wasm_call_ctors?.()
+    // Keep compiled code across messages. Each call still builds a fresh VM.
+    const e=worker??=openWorker(await module)
     if(request) return self.postMessage({reply:runRequest(e,request)})
     if(widget.program.includes(' auto\n') && !host){
       const {instance}=await WebAssembly.instantiate(await fetch('surface.wasm').then(r=>r.arrayBuffer()))
@@ -33,6 +39,7 @@ self.onmessage = async ({data:{request,widget,action,resultField,changes}}) => {
     const result=runPage(e,widget,action,resultField,database,message=>notification=message,dialog=>cardDialog=dialog)
     self.postMessage({widget:result,changes:database.snapshot(),notification,cardDialog})
   } catch(error) {
+    worker=undefined
     if(isRetired(host)) host=undefined
     self.postMessage({error:error?.message ?? String(error)})
   }

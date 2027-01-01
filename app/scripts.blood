@@ -207,6 +207,26 @@ priv fn tool_request(run:Execution,catalog:bool,initial:bool,live:bool,revision:
         wait:run.tool_wait,initial,background:run.background_read,live,fixtures:run.query_fixtures.clone() }
 }
 
+// Linked migrations request the catalog before page code runs. Supply that
+// answer once, using the host's rollback transaction and replay clock.
+priv fn prepare_catalog(mut s:State,tools_catalog:bool=false) -> bool
+    needs { std.sys.Fs,std.sys.Stdio,std.sys.Clock } {
+    if !s.execution.exchange.answers.is_empty() || tools_catalog || !s.execution.result_field.is_empty() { return true }
+    let app=if s.editing.draft is .Some((board,i)) {
+        migration_app(board.widgets[i])
+    } else if s.selected is .Some(i) {
+        migration_app(s.board.widgets[i])
+    } else { "" }
+    if app.is_empty() { return true }
+    s.execution.exchange.app=move app
+    let ms=std.sys.Clock.wall().ns / 1_000_000
+    answer_query(mut s,"{\"op\":\"catalog\",\"now\":$ms}")
+}
+
+priv fn migration_app(w:kit.Widget) -> str {
+    if named_page_program(w.program) && w.program.contains("\n// @adria-page migrations/") { w.id.clone() } else { "" }
+}
+
 priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wait_ns:u64) -> bool needs { std.sys.Process,std.sys.Fs,std.sys.Stdio,std.sys.Clock } {
     let now = std.perf.now_ns()
     if s.retype && s.execution.exchange.sent == 0 {
@@ -215,23 +235,8 @@ priv fn exchange_script(mut s: State,mut worker: Option<std.sys.IoChild>,read_wa
     }
     if s.execution.exchange.request.is_empty() {
         let options=tool_request(s.execution,s.inspect && s.code.part=="Tools",s.editing.draft.is_some(),s.connected,s.persistence.revision,s.persistence.save_path)
-        // Linked migrations always request the catalog first. Prime it in the
-        // normal rollback transaction, with the same clock for every replay.
-        if s.execution.exchange.answers.is_empty() {
-            s.execution.exchange.started=now
-            let app=if s.editing.draft is .Some((board,i)) && board.widgets[i].program.contains("\n// @adria-page migrations/") {
-                board.widgets[i].id.clone()
-            } else if s.editing.draft.is_none() && s.selected is .Some(i) && !options.catalog &&
-                s.execution.result_field.is_empty() && named_page_program(s.board.widgets[i].program) &&
-                s.board.widgets[i].program.contains("\n// @adria-page migrations/") {
-                s.board.widgets[i].id.clone()
-            } else { "" }
-            if !app.is_empty() {
-                s.execution.exchange.app=move app
-                let ms=std.sys.Clock.wall().ns / 1_000_000
-                if !answer_query(mut s,"{\"op\":\"catalog\",\"now\":$ms}") { return true }
-            }
-        }
+        if s.execution.exchange.answers.is_empty() { s.execution.exchange.started=now }
+        if !prepare_catalog(mut s,options.catalog) { return true }
         let bytes = if s.editing.draft is .Some((board,index)) {
                 s.execution.exchange.app = board.widgets[index].id.clone()
                 script_input(board,index,"mount","",s.execution.exchange.answers,s.data.bound_tables,options)

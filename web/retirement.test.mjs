@@ -66,7 +66,7 @@ test('evaluator replaces failed database hosts and reuses a healthy replacement'
       compile:async()=>({}),
       instantiate:async()=>({instance:{exports:hosts.shift()}}),
       Instance:class {
-        exports=runtime(['@{}','{"patches":[{"update":"demo","state":{}}]}'])
+        exports=runtime(Array(2).fill(['@{}','{"patches":[{"update":"demo","state":{}}]}']).flat())
       },
     },
   })
@@ -76,6 +76,48 @@ test('evaluator replaces failed database hosts and reuses a healthy replacement'
   assert.deepEqual(failedInit.calls,[])
   assert.deepEqual(failedQuery.calls,steps.slice(0,3))
   assert.deepEqual(healthy.calls,[...steps,...steps])
+})
+
+test('browser worker reuses compiled code with isolated VMs and drops failed instances',async()=>{
+  const messages=[]
+  const self={postMessage:message=>messages.push(message)}
+  const source=readFileSync(new URL('../docs/assets/live/evaluate.js',import.meta.url),'utf8')
+  const bytes=readFileSync(new URL('../docs/assets/live/worker.wasm',import.meta.url))
+  let instances=0,opens=0,calls=0
+  runInNewContext(source.replace(/^import .*$/m,''),{
+    ...programs,self,structuredClone,
+    fetch:async()=>({arrayBuffer:()=>bytes}),
+    WebAssembly:{
+      compile:WebAssembly.compile,
+      Instance:class {
+        constructor(module){
+          instances++
+          const e=new WebAssembly.Instance(module).exports
+          this.exports={...e,
+            open_script_cache(){opens++;return e.open_script_cache()},
+            run_cached_page(...args){calls++;return e.run_cached_page(...args)},
+          }
+        }
+      },
+    },
+  })
+  const program='const prior=typeof [].leak; Array.prototype.leak=42; return update({state:{value:prior+state.n}})'
+  async function run(program,n){
+    const request={id:'x',action:'draw',widgets:[{id:'x',program,state:{n}}]}
+    await self.onmessage({data:{request}})
+    const {reply,error}=messages.shift()
+    return error??JSON.parse(reply).patches[0].state.value
+  }
+  assert.equal(await run(program,1),'undefined1')
+  assert.equal(await run(program,2),'undefined2')
+  assert.equal(await run(program.replace('prior+','"edited"+'),3),'edited3')
+  assert.equal(instances,1)
+  assert.equal(opens,1)
+  assert.equal(calls,3)
+  assert.match(await run('throw Error("failed")',4),/failed/)
+  assert.equal(await run(program,5),'undefined5')
+  assert.equal(instances,2)
+  assert.equal(opens,2)
 })
 
 // glass.js is appended to the browser host at build time.

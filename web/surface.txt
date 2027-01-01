@@ -150,17 +150,6 @@ priv fn preview_state(bytes:[u8],light:bool,mut other:Option<State>) -> State fa
     State { board:parse_board(std.text.from_utf8_slice(bytes)?)?,appearance:WindowAppearance { light },scripts:true,preview:true }
 }
 
-priv fn demo_query(mut s:State,i:u64,query:str) {
-    s.execution.exchange.app = s.board.widgets[i].id.clone()
-    provide { std.sys.Fs.Empty } {
-        database_request(mut s,query) catch { _ => {
-            s.feedback = "Database request failed."
-            s.execution.exchange = Exchange {}
-            s.busy = false
-        } }
-    }
-}
-
 @export("load_scene")
 pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
     // A server notification updates only this client's transient UI.
@@ -240,7 +229,10 @@ pub fn browser_scene(id:u64,bytes:[u8],light:u32) -> u32 {
         }
         if !p.app.preview && p.app.busy {
             if reply.starts_with("@") && p.app.selected is .Some(i) {
-                demo_query(mut p.app,i,reply[1..reply.len()].clone())
+                p.app.execution.exchange.app=p.app.board.widgets[i].id.clone()
+                provide { std.sys.Fs.Empty,std.sys.Stdio.Capture } {
+                    let _=answer_query(mut p.app,reply[1..reply.len()].clone())
+                }
             } else {
                 let _ = finish_script(mut p.app,reply)
                 p.app.execution.exchange = Exchange {}
@@ -435,12 +427,9 @@ pub fn browser_step(id:u64,ns:u64,kind:u32,mods:u32,a:i32,b:i32,mut header:[u32]
         p.app.appearance.wallpaper=ui.ImageId.external(slot)
     }
     let h = p.surface.step_with(mut p.app,ns,kind,mods,a,b,preview_draw,preview_on)
-    // Like author_render, supply the mandatory first query before launching
-    // the VM. The standalone Wasm worker has no wall clock to replay.
-    if !p.connected && !p.app.preview && p.app.busy && p.app.execution.exchange.answers.is_empty() && p.app.selected is .Some(i) {
-        if p.app.board.widgets[i].program.contains("\n// @adria-page migrations/") {
-            demo_query(mut p.app,i,"{\"op\":\"catalog\",\"now\":0}")
-            if !p.app.busy { p.surface.win.invalidate() }
+    if !p.connected && !p.app.preview && p.app.busy {
+        provide { std.sys.Fs.Empty,std.sys.Stdio.Capture,std.sys.Clock.Fixed } {
+            if !prepare_catalog(mut p.app) { p.surface.win.invalidate() }
         }
     }
     let switched = !p.app.preview && switch_gallery(mut p.app,mut p.other)

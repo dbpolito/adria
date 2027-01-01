@@ -33,22 +33,18 @@ priv fn execute(mut cache:Vec<CachedScript>,source: str,input: str,output: str,r
         spec.limits.max_result_bytes = .Some(MAX_JSON * 2 + 2)
         spec.limits.max_heap_bytes = .Some(33554432)
         spec.limits.max_value_depth = .Some(64)
-        let out = if std.os.target() is .Wasm {
-            ps.run_pure(spec,ps.Script { name:"component.js",code:source.clone() })
-        } else {
-            let index=for i in 0..cache.len() { if cache[i].source==source { break i } } else {
-                let script=ps.Script { name:"component.js",code:source.clone() }
-                match ps.compile_script(script,false,spec.limits.max_source_bytes) {
-                    .Ok(program) => {
-                        if cache.len()>=4 { let _=cache.remove(0) ?? return "!Invalid script cache" }
-                        cache.push(CachedScript { source:source.clone(),program:move program })
-                    }
-                    .Err(error) => return "!${error.message}"
+        let index=for i in 0..cache.len() { if cache[i].source==source { break i } } else {
+            let script=ps.Script { name:"component.js",code:source.clone() }
+            match ps.compile_script(script,false,spec.limits.max_source_bytes) {
+                .Ok(program) => {
+                    if cache.len()>=4 { let _=cache.remove(0) ?? return "!Invalid script cache" }
+                    cache.push(CachedScript { source:source.clone(),program:move program })
                 }
-                cache.len()-1
+                .Err(error) => return "!${error.message}"
             }
-            ps.run_pure_compiled(spec,cache[index].program)
+            cache.len()-1
         }
+        let out=ps.run_pure_compiled(spec,cache[index].program)
         match out.result {
             .Done { value } => {
                 if value is .Str { value:text,.. } {

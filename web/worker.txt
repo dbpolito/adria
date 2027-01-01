@@ -1,8 +1,26 @@
 @export("run_page")
 pub fn run_page(input:[u8],mut out:[u8]) -> u32 {
+    let cache:Vec<CachedScript>=[]
+    evaluate(input,mut out,mut cache)
+}
+
+// The browser owns one cache for the lifetime of a worker instance.
+@export("open_script_cache")
+pub fn open_script_cache() -> u64 {
+    std.hot.box_new<Vec<CachedScript>>([])
+}
+
+@export("run_cached_page")
+pub fn run_cached_page(id:u64,input:[u8],mut out:[u8]) -> u32 {
+    let cache=std.hot.box_take<Vec<CachedScript>>(id)
+    let size=evaluate(input,mut out,mut cache)
+    std.hot.box_put(id,move cache)
+    size
+}
+
+priv fn evaluate(input:[u8],mut out:[u8],mut cache:Vec<CachedScript>) -> u32 {
     provide { std.sys.Clock.Fixed } {
         let text = std.text.from_utf8_slice(input) catch { _ => return 0 }
-        let cache:Vec<CachedScript>=[]
         let reply = request(text,mut cache) ?? "!Invalid page"
         if reply.len() > out.len { return 0 }
         for i in 0..reply.len() { out[i] = reply.byte(i) }
