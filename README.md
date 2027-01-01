@@ -8,7 +8,7 @@
 <p align="center">
   A native desktop canvas for JavaScript apps and dashboards.<br>
   <a href="https://dbpolito.github.io/adria/demo/"><strong>Try the demo</strong></a> ·
-  <a href="https://github.com/dbpolito/adria/releases/tag/v0.1.0"><strong>Download v0.1.0 preview</strong></a> ·
+  <a href="https://github.com/dbpolito/adria/releases/tag/v0.1.1"><strong>Download v0.1.1 preview</strong></a> ·
   <a href="https://dbpolito.github.io/adria/">Documentation</a> ·
   <a href="#run">Quick start</a> ·
   <a href="examples/">Examples</a> ·
@@ -29,7 +29,7 @@ Explore six groups of apps in the [showcase](https://dbpolito.github.io/adria/de
 
 ## Run
 
-[Download the desktop preview](https://github.com/dbpolito/adria/releases/tag/v0.1.0) for **Linux x86-64** or **macOS 15+ on Apple Silicon**. See the [installation guide](INSTALL.md) for checksum verification and first launch. The Mac build is ad hoc signed and not notarized, so Gatekeeper may block it.
+[Download the desktop preview](https://github.com/dbpolito/adria/releases/tag/v0.1.1) for **Linux x86-64** or **macOS 15+ on Apple Silicon**. See the [installation guide](INSTALL.md) for checksum verification and first launch. The Mac build is ad hoc signed and not notarized, so Gatekeeper may block it.
 
 ### Build from source
 

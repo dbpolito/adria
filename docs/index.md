@@ -26,7 +26,7 @@ Explore the [live gallery](gallery.md), browse the [component reference](compone
 
 ## Run Adria
 
-[Download the v0.1.0 desktop preview](https://github.com/dbpolito/adria/releases/tag/v0.1.0) for Linux x86-64 or macOS 15+ on Apple Silicon. Follow the [installation guide](https://github.com/dbpolito/adria/blob/v0.1.0/INSTALL.md) to verify the checksum and open the showcase. The Mac build is ad hoc signed and not notarized. Gatekeeper may block launch.
+[Download the v0.1.1 desktop preview](https://github.com/dbpolito/adria/releases/tag/v0.1.1) for Linux x86-64 or macOS 15+ on Apple Silicon. Follow the [installation guide](https://github.com/dbpolito/adria/blob/v0.1.1/INSTALL.md) to verify the checksum and open the showcase. The Mac build is ad hoc signed and not notarized. Gatekeeper may block launch.
 
 To build from source, use Git, Node.js 24.2+ and Blood 0.0.30. See the [platform prerequisites](https://github.com/dbpolito/adria#run). The first build fetches upstream source.
 

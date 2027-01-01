@@ -1,6 +1,6 @@
 # Adria roadmap
 
-**[v0.1.0 public preview](https://github.com/dbpolito/adria/releases/tag/v0.1.0) is available.**
+**[v0.1.1 public preview](https://github.com/dbpolito/adria/releases/tag/v0.1.1) is available.**
 Try the [showcase](https://dbpolito.github.io/adria/demo/) or [install the
 desktop preview](INSTALL.md) without a compiler. Next: verify native macOS
 and Windows visuals, assistive technology and touch interactions.
