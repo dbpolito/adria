@@ -1,5 +1,24 @@
 namespace adria
 
+test "preview close glyph follows the corner hover without moving its hit target" {
+    let s=State { board:toolkit_board(),temporary_panel:true,panel_preview:true,collapsed:true }
+    assert focus_tray(mut s,"orders")
+    let scene=ui.Scene.new<Msg>(320.0,152.0)
+    let shell=ui.FakeShell {}
+    let close=ui.key("root").child("nav").child("hide")
+    let glyph=close.child("symbol")
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(close).is_some() && scene.rect_of(glyph).is_none()
+    scene.input_with(mut s,.Move { x:310.0,y:12.0 },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(glyph).is_some()
+    scene.input_with(mut s,.Move { x:140.0,y:80.0 },draw,on)
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    assert scene.rect_of(glyph).is_none()
+    scene.input_with(mut s,.Activate { id:close },draw,on)
+    assert s.selected.is_none()
+}
+
 test "tray opens the requested page directly and hides without resetting its state" {
     let s=State { board:toolkit_board() }
     assert !focus_tray(mut s,"missing") && !s.tray

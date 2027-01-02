@@ -48,6 +48,25 @@ pub fn icon_action<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,name:str,label:str,ac
     }
 }
 
+// Keep the corner target and its accessible name stable while the glyph
+// appears. The overlay row passes presses outside the button to the card.
+pub fn corner_close<Msg>(mut v:ui.View<Msg>,t:Theme,label:str,move action:Msg,focused:bool) {
+    let side=44.0f32
+    let layer=v.style(ui.Style { overlay:true,blocks_input:false })
+    v.row("nav",ui.Box { h:.Fixed(side),style:layer }) { mut v =>
+        v.spacer("space",.Fill,.Hug)
+        let show=focused || v.hover_within(v.scope_id().child("hide"))
+        let box=ui.Box { w:.Fixed(side),h:.Fixed(side) }
+        button_frame(mut v,"hide",t,box,ui.Style {},.None,.Some(move action),label,.Some(ui.Size { w:side,h:side }),false) { mut v =>
+            if show {
+                v.row("symbol",ui.Box { h:.Fill,align:.Center,justify:.Center }) { mut v =>
+                    action_glyph(label,lucide("lucide:x"),18.0,ink(t.text),mut v)
+                }
+            }
+        }
+    }
+}
+
 priv fn action_glyph<Msg>(label:str,data:str,side:f32,color:ui.Color,mut v:ui.View<Msg>) {
     v.stack("glyph",ui.Box { w:.Fixed(side),h:.Fixed(side) }) { mut v =>
         // Blood derives button names from descendant text.

@@ -353,6 +353,8 @@ priv fn overlay_worker(exe:str,root:str,group:str) -> u8
         if scene.vp().w!=frame_rect.w || scene.vp().h!=frame_rect.h {
             scene.input_with(mut s,.Resize { width:frame_rect.w,height:frame_rect.h },draw,on)
         }
+        let focused=s.collapsed && scene.focus_visible() && scene.focused()==ui.key("root").child("nav").child("hide")
+        if s.close_focused!=focused { s.close_focused=focused; scene.invalidate() }
         if sync_popovers(mut s,mut scene) { scene.invalidate() }
         let frame=desktop_frame(mut optics,mut s,mut scene,mut window)
         if !(frame is .Idle) || window.has_pending_submit() {

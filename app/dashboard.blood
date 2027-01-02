@@ -62,10 +62,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                 v.on_drag { ev => .Some(.MovePanel(ev)) }
                 render(w,w.preview,i,"preview",width-66.0,1.0,false,mut v)
             }
-            kit.topbar(mut v,"nav",44.0,0.0) { mut v =>
-                v.spacer("space",.Fill,.Hug)
-                workspace_icon(mut v,s,w.theme,"hide","x","Close panel",false,.Canvas)
-            }
+            kit.corner_close(mut v,w.theme,"Close panel",.Canvas,s.close_focused)
             return
         }
         if !s.tray { galaxy(s,cam,mut v) }

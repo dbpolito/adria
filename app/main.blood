@@ -145,6 +145,7 @@ priv struct State {
     temporary_panel:bool = false
     panel_preview:bool = false
     collapsed:bool = false
+    close_focused:bool = false
     panel_delta:kit.Point = kit.Point {}
     open_gallery: bool = false
     external: bool = false
