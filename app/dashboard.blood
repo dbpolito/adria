@@ -46,10 +46,10 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
     let cam = flight_camera(s, width, height)
     v.stack("root", ui.Box { h: .Fill, style: root }) { mut v =>
         if !s.mcp.open && !chat_visible(s) && s.pending_action.is_none() {
-            if !(std.os.target() is .Wasm) { v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette) }
+            if !s.temporary_panel && !(std.os.target() is .Wasm) { v.key(.Char { ch: 'k' }, ui.Mods { cmd: true }, .Palette) }
             if s.flight.is_none() { v.key(.Char { ch:'g' },ui.Mods { cmd:true },.Grid) }
             if s.flight.is_none() && !s.grouping.open { v.key(.Char { ch:'f' },ui.Mods { cmd:true },.FindApps) }
-            if can_find_apps(s) { v.key(.Char { ch:'p' },ui.Mods { cmd:true },.FindApps) }
+            if !s.temporary_panel && can_find_apps(s) { v.key(.Char { ch:'p' },ui.Mods { cmd:true },.FindApps) }
             if s.flight.is_none() { v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance) }
             v.key(.Escape, ui.Mods {}, .Back)
         }
@@ -462,7 +462,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
     let content_width=detail_width(width,max_width)
     let margin=(width-content_width)*0.5
     v.col("detail", ui.Box { h: .Fill }) { mut v =>
-        if !chat_visible(s) && s.overlay.is_none() && s.pending_action.is_none() {
+        if !s.temporary_panel && !chat_visible(s) && s.overlay.is_none() && s.pending_action.is_none() {
             if !w.program.is_empty() { v.key(.Char { ch:'i' },ui.Mods { cmd:true },.Inspect) }
             if s.scripts && !s.connected && !(std.os.target() is .Wasm) { v.key(.Char { ch:'e' },ui.Mods { cmd:true },.EditPage) }
             v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance)

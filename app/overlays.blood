@@ -1,0 +1,211 @@
+namespace adria
+
+// Native windows need their own main thread. Keep their process handles in
+// the stdio session; a caller never supplies a path, command or process ID.
+priv linear struct DesktopPanel {
+    name:str
+    child:std.sys.IoChild
+}
+
+priv fn close_panel(move panel:DesktopPanel) needs { std.sys.Process } {
+    let DesktopPanel { child,.. }=move panel
+    std.sys.IoChild.abort(move child)
+}
+
+@derive(std.Json)
+priv struct PanelPlacement {
+    anchor:str
+    x:i64
+    y:i64
+    width:i64
+    height:i64
+    seconds:i64
+}
+
+priv fn placement(args:std.json.Cursor) -> PanelPlacement fails { kit.InvalidBoard,std.json.Bad } {
+    let anchor=args.str_or("anchor","top-right")?
+    if !kit.one_of(anchor,["top-left","top-right","bottom-left","bottom-right","center"]) {
+        fail kit.InvalidBoard { message:"Use a corner or center for anchor." }
+    }
+    let inset=if anchor=="center" { 0i64 } else { 12i64 }
+    let p=PanelPlacement { anchor:move anchor,x:args.i64_or("x",inset)?,y:args.i64_or("y",inset)?,
+        width:args.i64_or("width",420)?,height:args.i64_or("height",320)?,seconds:args.i64_or("seconds",300)? }
+    if p.width<280 || p.width>1600 || p.height<140 || p.height>1200 {
+        fail kit.InvalidBoard { message:"Use width 280–1600 and height 140–1200." }
+    }
+    if p.x<0 || p.x>16384 || p.y<0 || p.y>16384 || (p.anchor=="center" && (p.x!=0 || p.y!=0)) {
+        fail kit.InvalidBoard { message:"Use x and y offsets of 0–16384 from a corner. Omit offsets for center." }
+    }
+    if p.seconds<1 || p.seconds>3600 { fail kit.InvalidBoard { message:"Use seconds from 1 to 3600." } }
+    move p
+}
+
+priv fn panel_call(mut panels:Vec<DesktopPanel>,host:AuthorHost,op:str,args:std.json.Cursor) -> str
+    needs { std.sys.Process,std.sys.Clock } fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError } {
+    let name=args.str_or("name","")?
+    if op!="list_overlays" && !identifier(name) { fail kit.InvalidBoard { message:"Use a short identifier for name." } }
+    let names:Vec<str>=[]
+    let total=panels.len()
+    for j in 0..total {
+        let i=total-1-j
+        if panels[i].child.try_wait()?.is_some() || (op=="close_overlay" && panels[i].name==name) {
+            close_panel(panels.remove(i) ?? fail kit.InvalidBoard {})
+        } else { names.push(panels[i].name.clone()) }
+    }
+    if op!="show_overlay" { return "{\"names\":${std.json.encode(names)}}" }
+    if names.len()>=4 && !names.contains(name) { fail kit.InvalidBoard { message:"Close a panel first. Maximum four overlays per session." } }
+    let p=placement(args)?
+    let count=0u64
+    for key in ["id","content","source"] { if args.get_field(key)?.is_some() { count+=1 } }
+    if count!=1 { fail kit.InvalidBoard { message:"Supply exactly one of id, content or source." } }
+    let request=raw(args)?
+    if request.len()>262144 { fail kit.InvalidBoard { message:"Overlay request exceeds 256 KiB." } }
+    let cmd=std.sys.command(host.exe)
+    std.sys.arg(mut cmd,"--overlay-worker")
+    std.sys.arg(mut cmd,host.root)
+    let child=std.sys.spawn_io(cmd,std.sys.SpawnOptions { stderr:.Inherit,..std.sys.SpawnOptions.piped() })?
+    let result=try { panel_start(mut child,request)? } catch {
+        _ => { std.sys.IoChild.abort(move child); fail kit.InvalidBoard { message:"Cannot open overlay. Check the desktop display and GPU." } }
+    }
+    if result!="ready" {
+        std.sys.IoChild.abort(move child)
+        fail kit.InvalidBoard { message:move result }
+    }
+    // A failed replacement leaves the previous working panel intact.
+    for i in 0..panels.len() {
+        if panels[i].name==name {
+            if (try panels.remove(i)) is .Ok(old) { close_panel(move old) }
+            break
+        }
+    }
+    panels.push(DesktopPanel { name:name.clone(),child:move child })
+    "{\"name\":${std.json.encode(name)},\"placement\":${std.json.encode(p)}}"
+}
+
+priv fn panel_start(mut child:std.sys.IoChild,request:str) -> str needs { std.sys.Clock }
+    fails { std.sys.IoError,kit.InvalidBoard,std.Malformed } {
+    child.write_all("$request\n")?
+    let response=std.bytes.Bytes.new()
+    let end=std.sys.Clock.now()+10_000_000_000
+    while response.len()<8192 {
+        let now=std.sys.Clock.now()
+        if now>=end || child.read_stdout_within(mut response,end-now)?==0 { break }
+        if response.view_of()[response.len()-1]==10 { return response.to_str()?.trim() }
+    }
+    fail kit.InvalidBoard {}
+}
+
+// The overlay has no integration profile, autosave, schedule or agent.
+// Saved apps use the same rollback-only database preview as simulate_action.
+priv fn panel_state(exe:str,root:str,args:std.json.Cursor) -> State
+    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock }
+    fails { kit.InvalidBoard,bsqlite.Error,std.json.Bad,std.sys.IoError,std.Malformed } {
+    let s=State { board:Board { title:"Overlay",widgets:[] },temporary_panel:true,scripts:true,external:true,executable:exe.clone() }
+    s.appearance.light=args.bool_or("light",false)?
+    let index=0u64
+    if args.opt_str("id")? is .Some(id) {
+        s.persistence.save_path=root.clone()
+        read_workspace(mut s)?
+        index=find_widget(s.board,id) ?? fail kit.InvalidBoard { message:"Unknown app." }
+    } else if args.opt_str("source")? is .Some(source) {
+        let (code,defaults)=split_page(source)?
+        s.board=page_draft(s.board,code,.None,"{\"state\":$defaults}")?
+    } else {
+        let node=raw(args.field("content")?)?
+        let title=std.json.encode(args.field("name")?.as_str()?)
+        let state=if args.get_field("state")? is .Some(fields) { raw(fields)? } else { "{}" }
+        s.board=parse_board("""
+            {"title":"Overlay","widgets":[{"id":"overlay","title":$title,"position":[0,0,0.5],
+              "state":$state,"preview":{"text":"Overlay"},"detail":$node}]}
+            """)?
+    }
+    let id=s.board.widgets[index].id.clone()
+    if args.get_field("content")?.is_none() && args.get_field("state")? is .Some(fields) {
+        s.board=updated(s.board,"{\"update\":${std.json.encode(id)},\"state\":${raw(fields)?}}")?
+    }
+    if named_page_program(s.board.widgets[index].program) {
+        let draft=s.board.clone()
+        stage_mount(mut s,move draft,index,true)
+        author_render(mut s)?
+    }
+    apply_theme(mut s)
+    if !focus_tray(mut s,id) { fail kit.InvalidBoard {} }
+    move s
+}
+
+priv fn panel_origin(p:PanelPlacement,display:ui.DisplayMetrics) -> (f32,f32) {
+    let r=std.simd.f32x4.to_array(display.visible)
+    let dx=std.num.max(0.0,r[2]-p.width.to_f32())
+    let dy=std.num.max(0.0,r[3]-p.height.to_f32())
+    let x=std.num.min(dx,p.x.to_f32())
+    let y=std.num.min(dy,p.y.to_f32())
+    if p.anchor=="center" { return (r[0]+dx*0.5,r[1]+dy*0.5) }
+    let top=(display.flags & ui.DISPLAY_TOP_LEFT_ORIGIN)!=0
+    (r[0]+if p.anchor.ends_with("left") { x } else { dx-x },
+     r[1]+if p.anchor.starts_with("top")==top { y } else { dy-y })
+}
+
+priv fn overlay_worker(exe:str,root:str) -> u8
+    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,ui.WaylandHost,ui.MacUnsafeHost,glass.Optics } {
+    let line=std.bytes.Bytes.new()
+    while line.len()<=262144 {
+        if (std.sys.Stdio.read_in(mut line) ?? 0)==0 { return 2 }
+        if line.view_of()[line.len()-1]==10 { break }
+    }
+    if line.len()>262145 { return 2 }
+    let args=std.json.Cursor.new(line.view_of())
+    let p=placement(args) ?? return 2
+    let s=panel_state(exe,root,args) catch {
+        kit.InvalidBoard { message } => {
+            let reason=if message.is_empty() { "Invalid overlay content." } else { message.replace("\n"," ") }
+            std.sys.Stdio.write_out("Overlay failed: $reason\n") ?? return 2
+            return 2
+        }
+        _ => {
+            std.sys.Stdio.eprintln("Adria overlay: could not load panel data.")
+            std.sys.Stdio.write_out("Invalid page, widget, bindings or workspace.\n") ?? return 2
+            return 2
+        }
+    }
+    let options=ui.WaylandOptions { layer:.Some(.Overlay) }
+    if p.anchor!="center" {
+        if p.anchor.starts_with("top") { options.top=.Some(p.y.to_i32()) } else { options.bottom=.Some(p.y.to_i32()) }
+        if p.anchor.ends_with("left") { options.left=.Some(p.x.to_i32()) } else { options.right=.Some(p.x.to_i32()) }
+    }
+    let width=p.width.to_f32()
+    let height=p.height.to_f32()
+    let window=ui.Window.open_layer(width,height,"Adria overlay",.Dark,.FloatingPanel { start_hidden:true },options)
+    if !window.is_open() { return 2 }
+    defer window.close()
+    let _=window.set_dock_icon_visible(false)
+    if window.display_at_pointer() is .Some(display) {
+        let (x,y)=panel_origin(p,display)
+        let _=window.set_panel_origin(x,y)
+    }
+    let optics=optics_open(window)
+    defer optics_close(mut optics)
+    s.appearance.quad_frost=window.has_cap(ui.CAP_QUAD_FROST)
+    let scene=ui.Scene.new<Msg>(width,height)
+    let events=[ui.engine.HostEvent { kind:0,mods:0,a:0,b:0,t_ns:0 };32]
+    window.set_visible(true)
+    let ready=false
+    let end=std.sys.Clock.now()+p.seconds.to_u64()*1_000_000_000
+    while s.selected.is_some() && std.sys.Clock.now()<end {
+        if sync_popovers(mut s,mut scene) { scene.invalidate() }
+        let frame=desktop_frame(mut optics,mut s,mut scene,mut window)
+        if !(frame is .Idle) || window.has_pending_submit() {
+            map_wallpaper(mut window.core.fb,s.appearance.wallpaper,width,height)
+            let _=window.present(mut scene,frame,scene.wants_frame())
+            if !ready { std.sys.Stdio.write_out("ready\n") ?? return 2; ready=true }
+        }
+        let n=window.poll_window(if scene.wants_frame() { 16 } else { 100 },mut events,mut scene,ui.OutlineText {})
+        for i in 0..n {
+            if !window.route_event_with(events[i],mut scene,mut s,draw,on) { return 0 }
+        }
+        if s.busy && s.stage is .Script {
+            author_render(mut s) catch { kit.InvalidBoard { message } => { s.feedback=message.clone() } }
+            scene.invalidate()
+        }
+    }
+    0
+}

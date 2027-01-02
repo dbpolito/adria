@@ -39,6 +39,12 @@ views with `inspect_layout({id,width:420})`. For visual tasks, use
 accepts images and the user permits sharing the visible data. These checks
 disable remote tools. Verify live integrations separately.
 
+Only when asked to display a desktop overlay, use the local MCP tool
+`show_overlay({name:"note",content:{text:"Ready"},anchor:"top-left",x:80,y:100})`.
+Choose one of `content`, a saved `id`, or standalone page `source`. Changes
+stay local. Reuse the name to replace it, check `list_overlays({})`, or
+dismiss with `close_overlay({name:"note"})`. Default lifetime: 300 seconds.
+
 Use `audit_app({id,width:420})` and again at 1080 to check labels, layout
 and cost. `measure_app({id})` reports mount and snapshot metrics alone.
 Use `inspect_component({id,key})` for the exact rendered control.

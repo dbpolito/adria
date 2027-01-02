@@ -39,6 +39,16 @@ const fixtures={type:"object",additionalProperties:false,required:["queries"],
   properties:{tools:{type:"array",items:string},queries:{type:"object",additionalProperties:{type:"object",properties:{data:{},error:string},additionalProperties:false}}}}
 tool("validate_app","Test a proposed create or update in memory. Omit id for a new page. Returns the rendered widget without saving.",{id,source,files,fixtures})
 tool("render_app","Mount a saved app and inspect its component tree and state. Supply temporary state bindings without saving. External queries are deferred. Use fixtures for populated, empty or failed reads.",{id,fixtures,state:object},["id"])
+const panel={...string,description:"Session-local panel name, 1–40 letters, digits, _ or -."}
+const inset={type:"integer",minimum:0,maximum:16384,description:"Inward offset in logical points from the anchored edge. Defaults to 12. Omit for center."}
+tool("show_overlay","Show a temporary interactive panel on the MCP host desktop. Only when requested. Supply exactly one of saved id, inline Kit content or standalone page source. Reusing a name replaces that panel. No workspace saves or external tools.",{
+  name:panel,id,content:{...object,description:'One declarative Kit node, e.g. {"text":"Ready"}'},source:{...string,description:"Self-contained default page function with optional JSON defaults. No imports."},
+  state:object,anchor:{enum:["top-left","top-right","bottom-left","bottom-right","center"],default:"top-right"},x:inset,y:inset,
+  width:{type:"integer",minimum:280,maximum:1600,default:420},height:{type:"integer",minimum:140,maximum:1200,default:320},
+  seconds:{type:"integer",minimum:1,maximum:3600,default:300},light:{type:"boolean"}
+},["name"])
+tool("list_overlays","List floating desktop panels owned by this MCP session.")
+tool("close_overlay","Dismiss this session's named panel. Safe to repeat.",{name:panel},["name"])
 const viewport={width:{type:"integer",minimum:360,maximum:1600},height:{type:"integer",minimum:360,maximum:1200}}
 const workflowStep={type:"object",additionalProperties:false,required:["action"],properties:{
   action:string,state:object,expectText:string,expectState:object,

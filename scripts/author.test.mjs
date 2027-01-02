@@ -75,6 +75,28 @@ async function client(t,root,...flags){
   return {call,tools,request}
 }
 
+test('overlay discovery and validation before opening a display',async t=>{
+  const root=await workspace(t)
+  const {call,tools}=await client(t,root)
+  for(const name of ['show_overlay','close_overlay','list_overlays']){
+    assert.equal(tools.find(x=>x.name===name).annotations.readOnlyHint,name==='list_overlays')
+  }
+  assert.deepEqual(await call('list_overlays'),{names:[]})
+  assert.deepEqual(await call('close_overlay',{name:'missing'}),{names:[]})
+  const show=params=>call('show_overlay',{name:'test',content:{text:'Ready'},...params})
+  await assert.rejects(show({name:'../bad'}),/identifier/)
+  await assert.rejects(show({id:'also'}),/exactly one/)
+  await assert.rejects(show({width:1}),/width/)
+  await assert.rejects(show({anchor:'center',x:10}),/offsets/)
+  await assert.rejects(show({seconds:0}),/seconds/)
+  await assert.rejects(call('show_overlay',{name:'test',id:'missing'}),/Unknown app/)
+  for(const flag of ['--read-only','--agent']){
+    const restricted=await client(t,root,flag)
+    assert.ok(!restricted.tools.some(tool=>tool.name.includes('overlay')))
+    await assert.rejects(restricted.call('list_overlays'),/disabled|unknown/i)
+  }
+})
+
 test('repeated find batches small tables, respects filters and invalidates on writes',async t=>{
   const {call}=await client(t,await workspace(t))
   const files=[{path:'migrations/2026_12_28_000001_rules.js',content:`export default function Rules({schema,db}){

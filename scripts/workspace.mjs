@@ -14,7 +14,7 @@ export function stageWorkspace(dir, {desktop = false} = {}) {
     unlinkSync(join(dir,file))
   }
   for (const file of sources) {
-    if (!desktop && file === 'app/optics.blood') continue
+    if (!desktop && ['app/optics.blood','app/overlays.blood'].includes(file)) continue
     if (!desktop && ['app/storage.blood','app/oauth.blood','app/query_cache.blood','app/tools.blood','app/author.blood','app/audit.blood','app/agent.blood','app/history.blood','app/service.blood','app/client.blood'].includes(file)) continue
     if (!desktop && file === 'app/main.blood') {
       // Filesystem access are confined to the native entry point.

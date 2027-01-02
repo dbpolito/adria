@@ -328,6 +328,36 @@ Offline fixtures bypass persistent query results. For live reads see
 The host cancels outstanding HTTP reads for superseded queries. Already
 running local commands may finish; obsolete replies are ignored.
 
+## Desktop overlays
+
+On request, a writable local stdio session can open up to four interactive
+panels on the **server's desktop**. No tray process is needed. Choose one
+input per call: a saved `id`, a Kit `content` node, or a standalone page
+`source` without imports.
+
+```js
+await tools.adria.show_overlay({name:"count", id:"counter", anchor:"top-left", x:80, y:120})
+await tools.adria.show_overlay({name:"note", content:{text:"Build complete"},
+  anchor:"bottom-right", width:320, height:160, seconds:30})
+await tools.adria.show_overlay({name:"tasks", anchor:"center",
+  source:'export default function Tasks({ui}) { return ui.text("Review pull requests") }'})
+await tools.adria.list_overlays({})
+await tools.adria.close_overlay({name:"note"})
+```
+
+Use a corner (`top-right` by default) with inward offsets in logical points
+(12 by default), or `center` without offsets. The default size is 420 × 320.
+Placement targets the display under the pointer where supported. Wayland
+compositors control display selection and may override placement and stacking.
+The result reports requested geometry. A graphical session is required.
+
+Optional `state` supplies temporary bindings. Interactions run locally with
+external tools disabled and no workspace saves. Reusing a name replaces the
+panel and resets local changes. Escape at the root, ×, session shutdown or
+expiry closes it (default 300 seconds, range 1–3600). `list_overlays` and
+`close_overlay` return the remaining names. These tools are unavailable in
+`--read-only` and Genesis `--agent` sessions.
+
 ## Trust and permissions
 
 Grant access only to an agent you trust with this workspace. The server

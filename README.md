@@ -48,6 +48,9 @@ Try the experimental [tray panel](GUIDE.md#tray-panel) with
 `./run.sh --tray counter --page examples/counter.js`. Open the Adria icon
 in your menu bar or system tray to show the floating page.
 
+The local MCP server can also [show temporary desktop overlays](MCP.md#desktop-overlays)
+at specified positions without starting tray mode.
+
 Prefer to describe a change? Connect an [ACP agent](MCP.md#genesis), open **Genesis** with **⌘K** or **Ctrl+K**, and try:
 
 > Add a priority filter to the Product roadmap. Keep my existing tasks.
