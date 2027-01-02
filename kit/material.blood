@@ -243,18 +243,19 @@ pub fn frosted_card<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,rect:ui.Rect,wallpap
             }
         }
     }
-    ui.Style { radius,bg:.Some(ui.Color.from_rgb(t.surface,if live_blur { options.tint } else { options.portable_tint })) }
+    frosted_surface(t,options,if live_blur { options.tint } else { options.portable_tint })
 }
 
-// Tint the window backing only. The compositor supplies any desktop blur.
+priv fn frosted_surface(t:Theme,options:CardFrost,tint:f32) -> ui.Style {
+    ui.Style { radius:options.radius,bg:.Some(ui.Color.from_rgb(t.surface,tint)) }
+}
+
+// Use the dialog surface over native desktop blur. Without blur, increase
+// the tint so text stays legible against other windows.
 pub fn desktop_card(t:Theme,translucent:bool,native_blur:bool) -> ui.Style {
-    let card=overlay_card(t,PANEL_RADIUS,false)
-    let tint=if native_blur { 0.25f32 } else if t.light { 0.84f32 } else { 0.74f32 }
-    if translucent {
-        card.bg=.Some(ui.Color.from_rgb(t.surface,tint))
-        card.border=.Some(ui.Color.from_rgb(t.surface,0.0))
-        card.glass_rim=.Some(ui.GlassRim { width:1.0,prism:0.15,glow_spread:8.0,glow:0.04,sheen:0.48,corner:0.55,wash:0.025 })
-    }
+    let options=CardFrost {}
+    let tint=if native_blur { options.tint } else if t.light { 0.84f32 } else { 0.74f32 }
+    let card=if translucent { frosted_surface(t,options,tint) } else { surface(t,options.radius) }
     card.clip_children=true
     move card
 }

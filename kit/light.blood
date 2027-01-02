@@ -13,8 +13,6 @@ pub fn alignment_guides<Msg>(mut v:ui.View<Msg>,t:Theme,p:Point,vertical:bool,ho
 // The wallpaper compositor cannot put a reflection above a frosted overlay.
 // Trace the same inset locally, with the light strongest at opposite corners.
 pub fn panel_rim<Msg>(mut v:ui.View<Msg>,t:Theme,w:f32,h:f32) {
-    edge_light(0.0,0.0,w,h,PANEL_RADIUS,1.0,-12.0,t.accent,0.72,mut v)
-    edge_light(w,h,w,h,PANEL_RADIUS,-1.0,-12.0,MINT,0.70,mut v)
     inset_rim(mut v,t,w,h,false,PANEL_RADIUS)
 }
 
@@ -25,11 +23,9 @@ priv fn inset_rim<Msg>(mut v:ui.View<Msg>,t:Theme,w:f32,h:f32,primary:bool=false
     let start_color=if primary { ui.Color.mix_srgb(accent,ink(0xffffff),0.76) } else { accent }
     let end_color=if primary { ui.Color.mix_srgb(accent,ink(0xffffff),0.60) }
         else { ink(if t.accent==0xff7088 { 0xe61723 } else if t.light { 0x098871 } else { MINT }) }
-    let panel=corner>CONTROL_RADIUS
-    let low=if panel { 0.56f32 } else if primary { 0.26f32 } else { 0.21f32 }
-    let high=if panel { 0.98f32 } else if primary { 0.68f32 } else { 0.39f32 }
-    let radius=r-(if panel { 1.25 } else if primary { 1.0 } else { 0.5 })
-    let stroke=if panel { 1.5f32 } else { 1.0f32 }
+    let low=if primary { 0.26f32 } else { 0.21f32 }
+    let high=if primary { 0.68f32 } else { 0.39f32 }
+    let radius=r-(if primary { 1.0 } else { 0.5 })
     v.canvas_static("rim",ui.Size { w,h }) { mut c =>
         let q=std.f32.TAU*0.25
         for i in 0..4u64 {
@@ -38,7 +34,7 @@ priv fn inset_rim<Msg>(mut v:ui.View<Msg>,t:Theme,w:f32,h:f32,primary:bool=false
             let a=(i.to_f32()+2.0)*q
             let hue=if i==0 { start_color } else if i==2 { end_color } else { ui.Color.mix_srgb(start_color,end_color,0.5) }
             let alpha=if i==0 || i==2 { high } else { low }
-            c.arc(pt(x,y),radius,a,a+q,ui.canvas.StrokeStyle { ink:hue.with_alpha(alpha),width:stroke })
+            c.arc(pt(x,y),radius,a,a+q,ui.canvas.StrokeStyle { ink:hue.with_alpha(alpha) })
             let start=pt(x+std.f32.cos(a+q)*radius,y+std.f32.sin(a+q)*radius)
             let dx=if i==0 { w-2.0*r } else if i==2 { 2.0*r-w } else { 0.0 }
             let dy=if i==1 { h-2.0*r } else if i==3 { 2.0*r-h } else { 0.0 }
@@ -54,7 +50,7 @@ priv fn inset_rim<Msg>(mut v:ui.View<Msg>,t:Theme,w:f32,h:f32,primary:bool=false
                 if hi<=lo { continue }
                 let f=if i==0 { u*0.5 } else if i==1 { 0.5+u*0.5 } else if i==2 { 1.0-u*0.5 } else { 0.5-u*0.5 }
                 let color=ui.Color.mix_srgb(start_color,end_color,f).with_alpha(low+2.0*(high-low)*std.f32.abs(f-0.5))
-                c.line(pt(start.x+dx*lo,start.y+dy*lo),pt(start.x+dx*hi,start.y+dy*hi),ui.canvas.StrokeStyle { ink:color,width:stroke })
+                c.line(pt(start.x+dx*lo,start.y+dy*lo),pt(start.x+dx*hi,start.y+dy*hi),ui.canvas.StrokeStyle { ink:color })
             }
         }
     }

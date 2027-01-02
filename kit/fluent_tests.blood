@@ -1,5 +1,17 @@
 namespace kit
 
+test "desktop glass uses the frosted dialog tint without a second rim" {
+    for light in [false,true] {
+        let t=appearance(light,"mint")
+        let options=CardFrost {}
+        let card=desktop_card(t,true,true)
+        assert card.bg==.Some(ui.Color.from_rgb(t.surface,options.tint))
+        assert card.radius==options.radius && card.clip_children
+        assert card.glass_rim.is_none() && card.border.is_none()
+        assert desktop_card(t,true,false).glass_rim.is_none()
+    }
+}
+
 test "topbar hover tints the frame without a gradient or content tint" {
     for light in [false,true] {
         let t=appearance(light,"mint")
