@@ -4,16 +4,23 @@ test "overlay showcase mounts independent temporary pages in distinct corners" {
     provide { std.sys.Host } {
         if !std.sys.Fs.exists(worker_path())? { return }
         let anchors:Vec<str>=[]
-        for request in showcase_panels() {
+        for request in showcase_panels(true) {
             let bytes=std.bytes.of_str(request)
             let args=std.json.Cursor.new(bytes.view_of())
             let p=placement(args)?
             assert !anchors.contains(p.anchor)
             anchors.push(p.anchor.clone())
             let s=panel_state(worker_path(),"",args)?
-            assert s.temporary_panel && s.persistence.save_path.is_empty()
+            assert s.temporary_panel && s.persistence.save_path.is_empty() && s.appearance.desktop_glass
             assert s.selected==.Some(0) && s.board.widgets.len()==1
             assert s.board.widgets[0].id==args.field("name")?.as_str()?
+            assert s.collapsed && s.panel_preview
+            let _=on(mut s,.ExpandPanel,ui.Cmds.new<Msg>())
+            assert !s.collapsed
+            let _=on(mut s,.Back,ui.Cmds.new<Msg>())
+            assert s.collapsed && s.selected==.Some(0)
+            let _=on(mut s,.Back,ui.Cmds.new<Msg>())
+            assert s.selected.is_none()
         }
         assert anchors.len()==3
     }

@@ -153,11 +153,12 @@ pub fn floating_card<Msg>(mut v:ui.View<Msg>,key:str,t:Theme,rect:ui.Rect,c:Floa
 
 // Frost the canvas before painting navigation. Keep the tint independent of
 // the controls' transition and use a single reflected edge at the bottom.
-pub fn topbar_backdrop<Msg>(mut v:ui.View<Msg>,t:Theme,height:f32,wallpaper:ui.ImageId,live:bool) {
+pub fn topbar_backdrop<Msg>(mut v:ui.View<Msg>,t:Theme,height:f32,wallpaper:ui.ImageId,live:bool,translucent:bool=false) {
     if height<=0.0 { return }
     let rect=ui.Rect.new(0.0,0.0,v.width(),height)
     let options=CardFrost { radius:0.0,reflection:0.0,tint:if t.light { 0.53 } else { 0.42 },portable_tint:0.18 }
-    let paint=frosted_card(mut v,t,"bar-material",rect,wallpaper,live,options)
+    let paint=if translucent { ui.Style { bg:.Some(ui.Color.from_rgb(t.surface,0.14)) } }
+        else { frosted_card(mut v,t,"bar-material",rect,wallpaper,live,options) }
     paint.overlay=true
     paint.blocks_input=false
     let edge=ui.Gradient { from:ui.Color.from_rgb(t.accent,0.54),to:ui.Color.from_rgb(MINT,0.45),vertical:false }
@@ -243,6 +244,15 @@ pub fn frosted_card<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,rect:ui.Rect,wallpap
         }
     }
     ui.Style { radius,bg:.Some(ui.Color.from_rgb(t.surface,if live_blur { options.tint } else { options.portable_tint })) }
+}
+
+// Tint the window backing only. The compositor supplies any desktop blur.
+pub fn desktop_card(t:Theme,translucent:bool,native_blur:bool) -> ui.Style {
+    let card=overlay_card(t,PANEL_RADIUS,false)
+    let tint=if native_blur { 0.25f32 } else if t.light { 0.84f32 } else { 0.74f32 }
+    if translucent { card.bg=.Some(ui.Color.from_rgb(t.surface,tint)) }
+    card.clip_children=true
+    move card
 }
 
 pub fn overlay_card(t:Theme,radius:f32,frost:bool,blur:f32=0.75,tint:f32=0.72) -> ui.Style {

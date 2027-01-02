@@ -40,58 +40,67 @@ priv fn placement(args:std.json.Cursor) -> PanelPlacement fails { kit.InvalidBoa
     move p
 }
 
-priv fn showcase_panels() -> Vec<str> {
+priv fn showcase_panels(glassy:bool=false) -> Vec<str> {
     let counter="""
         export default function Counter({ui,state}) {
-          return ui.column(
+          return ui.page().title("Counter").preview(ui.column(
+            ui.text("Counter").size("title"),ui.text(state.count).size("display")
+          )).detail(ui.column(
             ui.text(state.count).size("display"),
             ui.button("Increment").variant("primary").onClick(() => state.count = state.count + 1),
             ui.button("Reset").variant("subtle").onClick(() => state.count = 0)
-          )
+          ))
         }
         export const defaults = {"count":0}
         """
     let checklist="""
-        export default function Checklist({ui}) {
-          return ui.column(
+        export default function Checklist({ui,state}) {
+          const done = state.counter + state.mix + state.switch
+          return ui.page().title("Checklist").preview(ui.column(
+            ui.text("Checklist").size("title"),ui.text(String(done) + " of 3 complete"),
+            ui.progress(String(Math.round(done * 100 / 3))).color("mint")
+          )).detail(ui.column(
             ui.text("Try the overlays").size("title"),
             ui.checkbox("counter").label("Increment the counter").color("mint"),
             ui.checkbox("mix").label("Adjust the mix").color("mint"),
             ui.checkbox("switch").label("Switch to another app").color("mint")
-          )
+          ))
         }
         export const defaults = {"counter":0,"mix":0,"switch":0}
         """
     let mixer="""
         export default function Mixer({ui}) {
-          return ui.column(
+          return ui.page().title("Mixer").preview(ui.column(
+            ui.text("Mixer").size("title"),ui.text("Rain {rain}%   ·   Waves {waves}%"),
+            ui.progress("{rain}").color("accent")
+          )).detail(ui.column(
             ui.text("Rain  {rain}%"),
             ui.slider("rain").color("accent").step(1),
             ui.text("Waves  {waves}%"),
             ui.slider("waves").color("mint").step(1)
-          )
+          ))
         }
         export const defaults = {"rain":40,"waves":70}
         """
     [
-        "{\"name\":\"counter\",\"anchor\":\"top-left\",\"width\":380,\"height\":264,\"source\":${std.json.encode(counter)}}",
-        "{\"name\":\"checklist\",\"anchor\":\"top-right\",\"width\":380,\"height\":280,\"light\":true,\"source\":${std.json.encode(checklist)}}",
-        "{\"name\":\"mixer\",\"anchor\":\"bottom-right\",\"width\":380,\"height\":256,\"source\":${std.json.encode(mixer)}}"
+        "{\"name\":\"counter\",\"preview\":true,\"glass\":$glassy,\"anchor\":\"top-left\",\"width\":320,\"height\":264,\"source\":${std.json.encode(counter)}}",
+        "{\"name\":\"checklist\",\"preview\":true,\"glass\":$glassy,\"anchor\":\"top-right\",\"width\":320,\"height\":280,\"source\":${std.json.encode(checklist)}}",
+        "{\"name\":\"mixer\",\"preview\":true,\"glass\":$glassy,\"anchor\":\"bottom-right\",\"width\":320,\"height\":256,\"source\":${std.json.encode(mixer)}}"
     ]
 }
 
-priv fn overlay_showcase(exe:str) -> u8 needs { std.sys.Process,std.sys.Clock,std.sys.Stdio } {
+priv fn overlay_showcase(exe:str,glassy:bool) -> u8 needs { std.sys.Process,std.sys.Clock,std.sys.Stdio } {
     let host=AuthorHost { exe:exe.clone(),root:".",config:"",readonly:false }
     let panels:Vec<DesktopPanel>=[]
     defer { for panel in move panels { close_panel(move panel) } }
-    for request in showcase_panels() {
+    for request in showcase_panels(glassy) {
         let bytes=std.bytes.of_str(request)
         let _=panel_call(mut panels,host,"show_overlay",std.json.Cursor.new(bytes.view_of()),false) catch {
             kit.InvalidBoard { message } => { std.sys.Stdio.eprintln("Overlay showcase: $message"); return 1 }
             std.json.Bad { .. } | std.sys.IoError { .. } => { std.sys.Stdio.eprintln("Cannot start overlay showcase."); return 1 }
         }
     }
-    std.sys.Stdio.eprintln("Close each panel with Escape or ×. The showcase expires in five minutes.")
+    std.sys.Stdio.eprintln("Drag a card to move it. Click to open, Escape to go back, × to close. Expires in five minutes.")
     while !panels.is_empty() {
         std.time.sleep(std.time.millis(200))
         let _=active_panels(mut panels,"") ?? return 1
@@ -168,6 +177,9 @@ priv fn panel_state(exe:str,root:str,args:std.json.Cursor) -> State
     fails { kit.InvalidBoard,bsqlite.Error,std.json.Bad,std.sys.IoError,std.Malformed } {
     let s=State { board:Board { title:"Overlay",widgets:[] },temporary_panel:true,scripts:true,external:true,executable:exe.clone() }
     s.appearance.light=args.bool_or("light",false)?
+    s.appearance.desktop_glass=args.bool_or("glass",false)?
+    s.panel_preview=args.bool_or("preview",false)?
+    s.collapsed=s.panel_preview
     let index=0u64
     if args.opt_str("id")? is .Some(id) {
         s.persistence.save_path=root.clone()
@@ -182,7 +194,7 @@ priv fn panel_state(exe:str,root:str,args:std.json.Cursor) -> State
         let state=if args.get_field("state")? is .Some(fields) { raw(fields)? } else { "{}" }
         s.board=parse_board("""
             {"title":"Overlay","widgets":[{"id":"overlay","title":$title,"position":[0,0,0.5],
-              "state":$state,"preview":{"text":"Overlay"},"detail":$node}]}
+              "state":$state,"preview":$node,"detail":$node}]}
             """)?
     }
     let id=s.board.widgets[index].id.clone()
@@ -209,6 +221,28 @@ priv fn panel_origin(p:PanelPlacement,display:ui.DisplayMetrics) -> (f32,f32) {
     let top=(display.flags & ui.DISPLAY_TOP_LEFT_ORIGIN)!=0
     (r[0]+if p.anchor.ends_with("left") { x } else { dx-x },
      r[1]+if p.anchor.starts_with("top")==top { y } else { dy-y })
+}
+
+// Drag events are local to the moving window. Apply only the last offset
+// in each batch, so coalesced pointer events don't move it twice.
+priv fn move_panel(mut s:State,mut window:ui.Window) needs { ui.WindowHost } {
+    let d=s.panel_delta
+    if d.x==0.0 && d.y==0.0 { return }
+    s.panel_delta=kit.Point {}
+    let .Some((x,y))=window.panel_origin() else { return }
+    let _=window.set_panel_origin(x+d.x,if std.os.macos() { y-d.y } else { y+d.y })
+}
+
+priv fn resize_panel(mut window:ui.Window,p:PanelPlacement,old:f32,height:f32) needs { ui.WindowHost } {
+    let origin=window.panel_origin()
+    window.set_logical_size(p.width.to_u32(),height.to_u32())
+    let .Some((x,y))=origin else { return }
+    let .Some(display)=window.window_display() else { return }
+    let r=std.simd.f32x4.to_array(display.visible)
+    let top=(display.flags & ui.DISPLAY_TOP_LEFT_ORIGIN)!=0
+    let shift=if p.anchor=="center" { (old-height)*0.5 }
+        else if p.anchor.starts_with("bottom")==top { old-height } else { 0.0 }
+    let _=window.set_panel_origin(x,std.num.clamp(y+shift,r[1],r[1]+std.num.max(0.0,r[3]-height)))
 }
 
 priv fn overlay_worker(exe:str,root:str) -> u8
@@ -239,16 +273,17 @@ priv fn overlay_worker(exe:str,root:str) -> u8
         if p.anchor.ends_with("left") { options.left=.Some(p.x.to_i32()) } else { options.right=.Some(p.x.to_i32()) }
     }
     let width=p.width.to_f32()
-    let height=p.height.to_f32()
+    let preview_height=std.num.min(152.0,p.height.to_f32())
+    let height=if s.collapsed { preview_height } else { p.height.to_f32() }
     let window=ui.Window.open_layer(width,height,"Adria overlay",.Dark,.FloatingPanel { start_hidden:true },options)
     if !window.is_open() { return 2 }
     defer window.close()
     let _=window.set_dock_icon_visible(false)
     if window.display_at_pointer() is .Some(display) {
-        let (x,y)=panel_origin(p,display)
+        let (x,y)=panel_origin(PanelPlacement { height:height.to_i64(),..p.clone() },display)
         let _=window.set_panel_origin(x,y)
     }
-    let optics=optics_open(window)
+    let optics=Optics {}
     defer optics_close(mut optics)
     s.appearance.quad_frost=window.has_cap(ui.CAP_QUAD_FROST)
     let scene=ui.Scene.new<Msg>(width,height)
@@ -257,6 +292,13 @@ priv fn overlay_worker(exe:str,root:str) -> u8
     let ready=false
     let end=std.sys.Clock.now()+p.seconds.to_u64()*1_000_000_000
     while s.selected.is_some() && std.sys.Clock.now()<end {
+        move_panel(mut s,mut window)
+        let next=if s.collapsed { preview_height } else { p.height.to_f32() }
+        if height!=next {
+            resize_panel(mut window,p,height,next)
+            height=next
+            scene.invalidate()
+        }
         if sync_popovers(mut s,mut scene) { scene.invalidate() }
         let frame=desktop_frame(mut optics,mut s,mut scene,mut window)
         if !(frame is .Idle) || window.has_pending_submit() {

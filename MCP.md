@@ -336,7 +336,7 @@ input per call: a saved `id`, a Kit `content` node, or a standalone page
 `source` without imports.
 
 ```js
-await tools.adria.show_overlay({name:"count", id:"counter", anchor:"top-left", x:80, y:120})
+await tools.adria.show_overlay({name:"count", id:"counter", anchor:"top-left", x:80, y:120, glass:true, preview:true})
 await tools.adria.show_overlay({name:"note", content:{text:"Build complete"},
   anchor:"bottom-right", width:320, height:160, seconds:30})
 await tools.adria.show_overlay({name:"tasks", anchor:"center",
@@ -351,6 +351,13 @@ Placement targets the display under the pointer where supported. Wayland
 compositors control display selection and may override placement and stacking.
 The result reports requested geometry. A graphical session is required.
 
+Set `glass:true` for a translucent background and native macOS desktop blur.
+Other desktops use a tint with compositor-dependent transparency.
+Set `preview:true` to start with the app's canvas preview (up to 152 points
+high). Click to expand to the requested height. Back or Escape returns to
+the preview with updated state. Drag a preview or an expanded panel's title
+to reposition it on macOS, X11 or Windows. Wayland may restrict moving
+and resizing. By default the panel opens directly to its detail view.
 Optional `state` supplies temporary bindings. Interactions run locally with
 external tools disabled and no workspace saves. Reusing a name replaces the
 panel and resets local changes. Escape at the root, ×, session shutdown or

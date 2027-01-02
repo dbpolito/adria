@@ -49,7 +49,9 @@ Try the experimental [tray panel](GUIDE.md#tray-panel) with
 in your menu bar or system tray to show the floating page.
 
 Run `./run.sh --overlay-showcase` to try three floating widgets without a
-workspace or MCP setup. Close them individually with Escape or ×.
+workspace or MCP setup. Drag a preview to move it, click to open it,
+press Escape to return to the preview or click × to close.
+Add `--glass` for translucent panels with native background blur on macOS.
 The local MCP server can also [show temporary desktop overlays](MCP.md#desktop-overlays)
 at specified positions without starting tray mode.
 

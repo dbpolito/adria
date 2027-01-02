@@ -42,7 +42,8 @@ priv fn empty_canvas(s:State,mut v:ui.View<Msg>) {
 priv fn draw(s: State, mut v: ui.View<Msg>) {
     let width = std.num.max(1.0, v.width())
     let height = std.num.max(1.0, v.height())
-    let root = v.style(ui.Style { bg: if s.appearance.wallpaper.is_none() { .Some(kit.ink(0x060516)) } else { .None }, clip_children: true })
+    let root = v.style(if s.tray { kit.desktop_card(workspace_theme(s.appearance),s.appearance.desktop_glass,s.appearance.native_blur) }
+        else { ui.Style { bg: if s.appearance.wallpaper.is_none() { .Some(kit.ink(0x060516)) } else { .None }, clip_children: true } })
     let cam = flight_camera(s, width, height)
     v.stack("root", ui.Box { h: .Fill, style: root }) { mut v =>
         if !s.mcp.open && !chat_visible(s) && s.pending_action.is_none() {
@@ -53,7 +54,20 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
             if s.flight.is_none() { v.key(.Char { ch:'l' },ui.Mods { cmd:true },.Appearance) }
             v.key(.Escape, ui.Mods {}, .Back)
         }
-        galaxy(s,cam,mut v)
+        if s.collapsed && s.selected is .Some(i) {
+            let w=s.board.widgets[i]
+            v.col("preview",ui.Box { h:.Fill,justify:.Center,pad:ui.Insets { left:20.0,right:46.0 } }) { mut v =>
+                v.on_click(.ExpandPanel)
+                v.on_drag { ev => .Some(.MovePanel(ev)) }
+                render(w,w.preview,i,"preview",width-66.0,1.0,false,mut v)
+            }
+            kit.topbar(mut v,"nav",44.0,0.0) { mut v =>
+                v.spacer("space",.Fill,.Hug)
+                workspace_icon(mut v,s,w.theme,"hide","x","Close panel",false,.Canvas)
+            }
+            return
+        }
+        if !s.tray { galaxy(s,cam,mut v) }
         // Never composite two differently sized text layouts over one another.
         if s.progress < 0.5 {
             v.rect("pan", ui.Box.fill())
@@ -72,7 +86,7 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                 empty_canvas(s,mut v)
             }
         }
-        kit.topbar_backdrop(mut v,workspace_theme(s.appearance),s.appearance.header_height,s.appearance.wallpaper,s.appearance.quad_frost)
+        kit.topbar_backdrop(mut v,workspace_theme(s.appearance),s.appearance.header_height,s.appearance.wallpaper,s.appearance.quad_frost,s.tray)
         if s.progress<0.5 { hud(s,width,mut v) }
         else if s.flight is .Some(i) {
             detail(s, i, width, mut v)
@@ -470,10 +484,21 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
         let left = std.num.max(16.0,s.appearance.titlebar_left)
         let room=width-left
         kit.topbar(mut v,"nav",s.appearance.header_height,left) { mut v =>
+            if s.tray {
+                if s.panel_preview || !w.detail.trail.is_empty() || !s.navigation.history.is_empty() {
+                    workspace_icon(mut v,s,t,"back","arrow-left","Back",false,.Back)
+                }
+                v.row("handle",ui.Box { w:.Fill,h:.Fill,align:.Center }) { mut v =>
+                    v.on_drag { ev => .Some(.MovePanel(ev)) }
+                    v.text("title",w.title,kit.breadcrumb_font(mut v,t))
+                }
+                workspace_icon(mut v,s,t,"hide","x",if s.temporary_panel { "Close panel" } else { "Hide panel" },false,.Canvas)
+                return
+            }
             if s.palette && s.ai.picker=="pick" { return }
             kit.topbar_leading(mut v,left,0.0) { mut v =>
                 if room>670.0 || !s.inspect {
-                    kit.topbar_action(mut v,t,"home",if s.tray { "Hide panel" } else { "Return to canvas" },.Canvas) { mut v =>
+                    kit.topbar_action(mut v,t,"home","Return to canvas",.Canvas) { mut v =>
                         workspace_identity(s,t,room,mut v)
                     }
                     if room>=350.0 { kit.topbar_divider(mut v,t) }
@@ -494,14 +519,10 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                     }
                 }
             }
-            if !s.tray && !s.inspect && s.gallery.is_empty() && (room>=324.0 || std.os.target() is .Wasm) {
+            if !s.inspect && s.gallery.is_empty() && (room>=324.0 || std.os.target() is .Wasm) {
                 find_button(s,t,mut v)
             }
             theme_button(s,t,mut v)
-            if s.tray {
-                workspace_icon(mut v,s,t,"hide","x","Hide panel",false,.Canvas)
-                return
-            }
             bell_button(s,t,mut v)
             if !s.inspect {
                 if !w.program.is_empty() { workspace_icon(mut v,s,t,"code","code","Inspect app",false,.Inspect) }

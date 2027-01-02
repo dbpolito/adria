@@ -78,6 +78,8 @@ async function client(t,root,...flags){
 test('overlay discovery and validation before opening a display',async t=>{
   const root=await workspace(t)
   const {call,tools}=await client(t,root)
+  assert.equal(tools.find(x=>x.name==='show_overlay').inputSchema.properties.glass.default,false)
+  assert.equal(tools.find(x=>x.name==='show_overlay').inputSchema.properties.preview.default,false)
   for(const name of ['show_overlay','close_overlay','list_overlays']){
     assert.equal(tools.find(x=>x.name===name).annotations.readOnlyHint,name==='list_overlays')
   }
