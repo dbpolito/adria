@@ -837,7 +837,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, ui.WaylandHost, ui.MacUnsafeHost, glass.Optics, std.sys.Host, std.sys.Threads.Live, Trackpad, Vault, Capture, WebAssets } {
+    provide { ui.WindowHost, ui.WaylandHost, ui.MacUnsafeHost, glass.Optics, std.sys.Host, std.sys.Threads.Live, Trackpad, Vault, Capture, WebAssets, PanelFocus } {
         let args = std.os.args()
         if !args.is_empty() && args[0]=="guide" { return guide_main(args) }
         if !args.is_empty() && kit.one_of(args[0],["--checkpoint","--diff-checkpoint","--backup-workspace","--restore-workspace","--export-template","--export-bundle","--add-asset","--extract-asset"]) { return archive_command(args) }
@@ -857,7 +857,9 @@ pub fn main() -> u8 {
             std.sys.Stdio.eprintln("Usage: adria --overlay-showcase [--glass]")
             return 2
         }
-        if args.len()==2 && args[0]=="--overlay-worker" { return overlay_worker(exe,args[1]) }
+        if (args.len()==2 || args.len()==3) && args[0]=="--overlay-worker" {
+            return overlay_worker(exe,args[1],if args.len()==3 { args[2].clone() } else { "" })
+        }
         if !args.is_empty() && args[0] == "--mcp" {
             return author_main(args,exe)
         }

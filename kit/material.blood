@@ -250,7 +250,11 @@ pub fn frosted_card<Msg>(mut v:ui.View<Msg>,t:Theme,key:str,rect:ui.Rect,wallpap
 pub fn desktop_card(t:Theme,translucent:bool,native_blur:bool) -> ui.Style {
     let card=overlay_card(t,PANEL_RADIUS,false)
     let tint=if native_blur { 0.25f32 } else if t.light { 0.84f32 } else { 0.74f32 }
-    if translucent { card.bg=.Some(ui.Color.from_rgb(t.surface,tint)) }
+    if translucent {
+        card.bg=.Some(ui.Color.from_rgb(t.surface,tint))
+        card.border=.Some(ui.Color.from_rgb(t.surface,0.0))
+        card.glass_rim=.Some(ui.GlassRim { width:1.0,prism:0.15,glow_spread:8.0,glow:0.04,sheen:0.48,corner:0.55,wash:0.025 })
+    }
     card.clip_children=true
     move card
 }

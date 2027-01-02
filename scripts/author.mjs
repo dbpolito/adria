@@ -47,7 +47,7 @@ tool("show_overlay","Show a temporary interactive panel on the MCP host desktop.
   width:{type:"integer",minimum:280,maximum:1600,default:420},height:{type:"integer",minimum:140,maximum:1200,default:320},
   seconds:{type:"integer",minimum:1,maximum:3600,default:300},light:{type:"boolean"},
   glass:{type:"boolean",default:false,description:"Translucent backing with native desktop blur on macOS. Transparency depends on the compositor."},
-  preview:{type:"boolean",default:false,description:"Start with a draggable canvas preview. Click to expand; Escape returns to the card."}
+  preview:{type:"boolean",default:false,description:"Start with a draggable canvas preview. Click to fill the usable display and hide sibling panels. Escape restores the cards."}
 },["name"])
 tool("list_overlays","List floating desktop panels owned by this MCP session.")
 tool("close_overlay","Dismiss this session's named panel. Safe to repeat.",{name:panel},["name"])

@@ -111,7 +111,7 @@ Preview: adria --page counter.js
 Tray panel: adria --tray counter --page counter.js
 Try three temporary desktop widgets: adria --overlay-showcase (add --glass for translucent panels).
 For a translucent MCP overlay, pass glass:true to show_overlay. Desktop blur requires macOS.
-Pass preview:true for a draggable canvas preview. Click to expand and press Escape to return.
+Pass preview:true for a draggable canvas preview. Click to fill the usable display and press Escape to restore the cards.
 Local writable MCP, on desktop overlay requests: show_overlay({name:"count",id:"counter",anchor:"top-left",x:80,y:120}). Temporary interactions only. Use list_overlays({}) and close_overlay({name:"count"}).
 Persist: adria --init-workspace Team counter.js
 Open: adria --workspace Team

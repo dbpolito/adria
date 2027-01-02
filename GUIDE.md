@@ -466,8 +466,9 @@ and waits for submission. Example request:
 
 Run `./run.sh --overlay-showcase` from a source checkout to open a counter,
 checklist and simulated mixer in three corners of your desktop. Drag a card
-to move it or click to open its controls. Drag the title to move an open
-panel. Back or Escape returns to the updated preview. Click × or press
+to move it. Click to expand it across the usable display and temporarily
+hide the other cards. Back or Escape restores the previews in their previous
+positions with their updated state. Click × or press
 Escape on a preview to close it. Wayland may restrict moving or resizing.
 The command exits when all panels close or expire after five minutes.
 Changes stay in memory. No workspace, tray or MCP setup is required.
@@ -478,7 +479,7 @@ See [desktop overlays](MCP.md#desktop-overlays) to position your own widgets.
 ./run.sh --tray counter --glass --page examples/counter.js
 ```
 
-`--glass` replaces the wallpaper with a translucent panel. macOS blurs
+`--glass` adds a purple-to-mint rim and translucent backing. macOS blurs
 the desktop behind it. Other desktops use a tinted background whose
 transparency depends on compositor support. The controls stay opaque.
 

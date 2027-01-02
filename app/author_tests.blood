@@ -1,5 +1,16 @@
 namespace adria
 
+test "overlay zoom follows the dragged card to the usable display and back" {
+    let card=ui.Rect.new(-600.0,140.0,320.0,152.0)
+    let display=ui.Rect.new(-1440.0,28.0,1440.0,872.0)
+    let start=panel_frame(card,display,0.0)
+    let mid=panel_frame(card,display,0.5)
+    let end=panel_frame(card,display,1.0)
+    assert start.x==card.x && start.y==card.y && start.w==card.w && start.h==card.h
+    assert mid.x== -1020.0 && mid.w==880.0 && mid.h==512.0
+    assert end.x==display.x && end.y==display.y && end.w==display.w && end.h==display.h
+}
+
 test "overlay showcase mounts independent temporary pages in distinct corners" {
     provide { std.sys.Host } {
         if !std.sys.Fs.exists(worker_path())? { return }

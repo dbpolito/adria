@@ -19,6 +19,7 @@ priv struct AuthorTool {
 }
 
 priv struct AuthorHost {
+    panel_group:str = ""
     root:str
     exe:str
     config:str
@@ -132,7 +133,7 @@ priv fn guide_main(args:Vec<str>) -> u8 needs { std.sys.Stdio } {
     }
 }
 
-priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,ui.MacUnsafeHost,glass.Optics,Capture } {
+priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,std.sys.Env,std.sys.Random,ui.WindowHost,ui.MacUnsafeHost,glass.Optics,Capture } {
     let root = "Adria.workspace"
     let config = ""
     let readonly = false
@@ -159,7 +160,9 @@ priv fn author_main(args:Vec<str>,exe:str) -> u8 needs { std.sys.Fs,std.sys.Stdi
         return 2
     }
     if showcase && config.is_empty() { config="@showcase" }
-    let host = AuthorHost { root:move path,exe:exe.clone(),config:move config,readonly,agent,showcase,writer:move writer }
+    let group=if agent || readonly { "" } else { panel_group() }
+    defer release_group(group)
+    let host = AuthorHost { panel_group:group.clone(),root:move path,exe:exe.clone(),config:move config,readonly,agent,showcase,writer:move writer }
     try { author_stdio(move host)?; 0u8 } catch {
         _ => { std.sys.Stdio.eprintln("Adria MCP: could not start or serve the stdio session."); 1u8 }
     }

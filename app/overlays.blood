@@ -1,5 +1,22 @@
 namespace adria
 
+priv extern service PanelFocus {
+    fn visible(key:[u8],expand:i32) -> i32 = "adria_panel_focus"
+}
+
+priv fn panel_group() -> str needs { std.sys.Env,std.sys.Random,std.sys.Fs } {
+    let nonce=std.Uuid.v4() ?? return ""
+    let name="adria-panels-${nonce.text()}"
+    if std.os.windows() { return name.clone() }
+    let path=std.path.join(std.sys.temp_dir(),name)
+    write_document(path,"") ?? return ""
+    move path
+}
+
+priv fn release_group(group:str) needs { std.sys.Fs } {
+    if !group.is_empty() && !std.os.windows() { std.sys.Fs.remove(group) ?? () }
+}
+
 // Native windows need their own main thread. Keep their process handles in
 // the stdio session; a caller never supplies a path, command or process ID.
 priv linear struct DesktopPanel {
@@ -89,8 +106,10 @@ priv fn showcase_panels(glassy:bool=false) -> Vec<str> {
     ]
 }
 
-priv fn overlay_showcase(exe:str,glassy:bool) -> u8 needs { std.sys.Process,std.sys.Clock,std.sys.Stdio } {
-    let host=AuthorHost { exe:exe.clone(),root:".",config:"",readonly:false }
+priv fn overlay_showcase(exe:str,glassy:bool) -> u8 needs { std.sys.Process,std.sys.Clock,std.sys.Stdio,std.sys.Env,std.sys.Random,std.sys.Fs } {
+    let group=panel_group()
+    defer release_group(group)
+    let host=AuthorHost { panel_group:group.clone(),exe:exe.clone(),root:".",config:"",readonly:false }
     let panels:Vec<DesktopPanel>=[]
     defer { for panel in move panels { close_panel(move panel) } }
     for request in showcase_panels(glassy) {
@@ -137,6 +156,7 @@ priv fn panel_call(mut panels:Vec<DesktopPanel>,host:AuthorHost,op:str,args:std.
     let cmd=std.sys.command(host.exe)
     std.sys.arg(mut cmd,"--overlay-worker")
     std.sys.arg(mut cmd,host.root)
+    if !host.panel_group.is_empty() { std.sys.arg(mut cmd,host.panel_group) }
     // The CLI showcase shares the foreground group so Ctrl+C reaches every panel.
     let child=std.sys.spawn_io(cmd,std.sys.SpawnOptions { stderr:.Inherit,own_group,..std.sys.SpawnOptions.piped() })?
     let result=try { panel_start(mut child,request)? } catch {
@@ -233,20 +253,14 @@ priv fn move_panel(mut s:State,mut window:ui.Window) needs { ui.WindowHost } {
     let _=window.set_panel_origin(x+d.x,if std.os.macos() { y-d.y } else { y+d.y })
 }
 
-priv fn resize_panel(mut window:ui.Window,p:PanelPlacement,old:f32,height:f32) needs { ui.WindowHost } {
-    let origin=window.panel_origin()
-    window.set_logical_size(p.width.to_u32(),height.to_u32())
-    let .Some((x,y))=origin else { return }
-    let .Some(display)=window.window_display() else { return }
-    let r=std.simd.f32x4.to_array(display.visible)
-    let top=(display.flags & ui.DISPLAY_TOP_LEFT_ORIGIN)!=0
-    let shift=if p.anchor=="center" { (old-height)*0.5 }
-        else if p.anchor.starts_with("bottom")==top { old-height } else { 0.0 }
-    let _=window.set_panel_origin(x,std.num.clamp(y+shift,r[1],r[1]+std.num.max(0.0,r[3]-height)))
+priv fn panel_frame(card:ui.Rect,work:ui.Rect,progress:f32) -> ui.Rect {
+    let u=ease(progress)
+    ui.Rect.new(card.x+(work.x-card.x)*u,card.y+(work.y-card.y)*u,
+        std.f32.round(card.w+(work.w-card.w)*u),std.f32.round(card.h+(work.h-card.h)*u))
 }
 
-priv fn overlay_worker(exe:str,root:str) -> u8
-    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,ui.WaylandHost,ui.MacUnsafeHost,glass.Optics } {
+priv fn overlay_worker(exe:str,root:str,group:str) -> u8
+    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,ui.WaylandHost,ui.MacUnsafeHost,glass.Optics,PanelFocus } {
     let line=std.bytes.Bytes.new()
     while line.len()<=262144 {
         if (std.sys.Stdio.read_in(mut line) ?? 0)==0 { return 2 }
@@ -267,6 +281,7 @@ priv fn overlay_worker(exe:str,root:str) -> u8
             return 2
         }
     }
+    let key=std.bytes.of_str(group)
     let options=ui.WaylandOptions { layer:.Some(.Overlay) }
     if p.anchor!="center" {
         if p.anchor.starts_with("top") { options.top=.Some(p.y.to_i32()) } else { options.bottom=.Some(p.y.to_i32()) }
@@ -288,16 +303,55 @@ priv fn overlay_worker(exe:str,root:str) -> u8
     s.appearance.quad_frost=window.has_cap(ui.CAP_QUAD_FROST)
     let scene=ui.Scene.new<Msg>(width,height)
     let events=[ui.engine.HostEvent { kind:0,mods:0,a:0,b:0,t_ns:0 };32]
-    window.set_visible(true)
+    let visible=PanelFocus.visible(key.view_of(),0)!=0
+    window.set_visible(visible)
+    let card=ui.Rect.new(0.0,0.0,width,height)
+    let work=ui.Rect.new(0.0,0.0,width,p.height.to_f32())
+    let frame_rect=card
+    let progress=0.0f32
+    let last=std.sys.Clock.now()
     let ready=false
     let end=std.sys.Clock.now()+p.seconds.to_u64()*1_000_000_000
     while s.selected.is_some() && std.sys.Clock.now()<end {
-        move_panel(mut s,mut window)
-        let next=if s.collapsed { preview_height } else { p.height.to_f32() }
-        if height!=next {
-            resize_panel(mut window,p,height,next)
-            height=next
+        let now=std.sys.Clock.now()
+        let expanding=s.panel_preview && !s.collapsed
+        let show=PanelFocus.visible(key.view_of(),if expanding || progress>0.0 { 1 } else { 0 })!=0
+        if visible!=show {
+            visible=show
+            window.set_visible(show)
             scene.invalidate()
+        }
+        if !visible {
+            if expanding { s.collapsed=true }
+            if !ready { std.sys.Stdio.write_out("ready\n") ?? return 2; ready=true }
+            let _=window.poll_window(50,mut events,mut scene,ui.OutlineText {})
+            last=now
+            continue
+        }
+        if !s.panel_preview || (s.collapsed && progress==0.0) { move_panel(mut s,mut window) }
+        let animating=if expanding { progress<1.0 } else { progress>0.0 }
+        if animating {
+            if progress==0.0 {
+                if window.panel_origin() is .Some((x,y)) {
+                    card=ui.Rect.new(x,y,width,height)
+                    if window.window_display() is .Some(display) {
+                        let r=std.simd.f32x4.to_array(display.visible)
+                        work=ui.Rect.new(r[0],r[1],r[2],r[3])
+                    }
+                }
+            }
+            let dt=std.num.min(0.05,(now-last).to_f32()/1000000000.0)
+            progress=std.num.clamp(progress+(if expanding { dt } else { -dt })/0.26,0.0,1.0)
+            frame_rect=panel_frame(card,work,progress)
+            window.set_logical_size(frame_rect.w.to_u32(),frame_rect.h.to_u32())
+            let _=window.set_panel_origin(frame_rect.x,frame_rect.y)
+            scene.invalidate()
+        }
+        last=now
+        // AppKit can defer or coalesce the resize event until after present.
+        // Keep Kit layout and clipping on the same frame as the native panel.
+        if scene.vp().w!=frame_rect.w || scene.vp().h!=frame_rect.h {
+            scene.input_with(mut s,.Resize { width:frame_rect.w,height:frame_rect.h },draw,on)
         }
         if sync_popovers(mut s,mut scene) { scene.invalidate() }
         let frame=desktop_frame(mut optics,mut s,mut scene,mut window)
@@ -306,9 +360,14 @@ priv fn overlay_worker(exe:str,root:str) -> u8
             let _=window.present(mut scene,frame,scene.wants_frame())
             if !ready { std.sys.Stdio.write_out("ready\n") ?? return 2; ready=true }
         }
-        let n=window.poll_window(if scene.wants_frame() { 16 } else { 100 },mut events,mut scene,ui.OutlineText {})
+        let n=window.poll_window(if animating || scene.wants_frame() { 16 } else { 60 },mut events,mut scene,ui.OutlineText {})
         for i in 0..n {
+            if s.panel_preview && events[i].kind==ui.engine.EV_RESIZE { continue }
             if !window.route_event_with(events[i],mut scene,mut s,draw,on) { return 0 }
+        }
+        if animating {
+            let elapsed=std.sys.Clock.now()-now
+            if elapsed<16000000 { std.time.sleep(std.time.millis((16000000-elapsed.to_i64())/1000000)) }
         }
         if s.busy && s.stage is .Script {
             author_render(mut s) catch { kit.InvalidBoard { message } => { s.feedback=message.clone() } }

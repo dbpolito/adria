@@ -42,7 +42,8 @@ disable remote tools. Verify live integrations separately.
 Only when asked to display a desktop overlay, use the local MCP tool
 `show_overlay({name:"note",content:{text:"Ready"},anchor:"top-left",x:80,y:100})`.
 Use `glass:true` for translucent panels with native background blur on macOS.
-Set `preview:true` to show a draggable canvas preview that expands on click.
+Set `preview:true` for a draggable card. Clicking fills the usable display
+and hides other panels in this session until Back, Escape or close.
 Choose one of `content`, a saved `id`, or standalone page `source`. Changes
 stay local. Reuse the name to replace it, check `list_overlays({})`, or
 dismiss with `close_overlay({name:"note"})`. Default lifetime: 300 seconds.
