@@ -1,5 +1,22 @@
 namespace adria
 
+test "desktop preview corner resizes without opening or moving the card" {
+    let s=State { board:toolkit_board(),temporary_panel:true,panel_preview:true,collapsed:true }
+    assert focus_tray(mut s,"orders")
+    let scene=ui.Scene.new<Msg>(320.0,152.0)
+    let shell=ui.FakeShell {}
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    scene.input_with(mut s,.Move { x:308.0,y:140.0 },draw,on)
+    assert resize_target(s,scene)==s.selected
+    scene.input_with(mut s,.Down { x:308.0,y:140.0 },draw,on)
+    assert s.resizing
+    scene.input_with(mut s,.Move { x:408.0,y:220.0 },draw,on)
+    scene.input_with(mut s,.Up { x:408.0,y:220.0 },draw,on)
+    let .Some(size)=s.panel_size else { assert false; return }
+    assert size.w==420.0 && size.h==232.0 && !s.resizing && s.collapsed
+    assert s.panel_delta.x==0.0 && s.panel_delta.y==0.0
+}
+
 test "preview close glyph follows the corner hover without moving its hit target" {
     let s=State { board:toolkit_board(),temporary_panel:true,panel_preview:true,collapsed:true }
     assert focus_tray(mut s,"orders")

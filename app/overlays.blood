@@ -260,7 +260,7 @@ priv fn panel_frame(card:ui.Rect,work:ui.Rect,progress:f32) -> ui.Rect {
 }
 
 priv fn overlay_worker(exe:str,root:str,group:str) -> u8
-    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,ui.WaylandHost,ui.MacUnsafeHost,glass.Optics,PanelFocus } {
+    needs { std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,ui.WindowHost,ui.WaylandHost,ui.MacUnsafeHost,glass.Optics,PanelFocus,Trackpad } {
     let line=std.bytes.Bytes.new()
     while line.len()<=262144 {
         if (std.sys.Stdio.read_in(mut line) ?? 0)==0 { return 2 }
@@ -329,6 +329,14 @@ priv fn overlay_worker(exe:str,root:str,group:str) -> u8
             continue
         }
         if !s.panel_preview || (s.collapsed && progress==0.0) { move_panel(mut s,mut window) }
+        if s.panel_size is .Some(size) {
+            s.panel_size=.None
+            width=std.f32.round(size.w)
+            height=std.f32.round(size.h)
+            window.set_logical_size(width.to_u32(),height.to_u32())
+            frame_rect=ui.Rect.new(0.0,0.0,width,height)
+            scene.invalidate()
+        }
         let animating=if expanding { progress<1.0 } else { progress>0.0 }
         if animating {
             if progress==0.0 {
@@ -355,6 +363,9 @@ priv fn overlay_worker(exe:str,root:str,group:str) -> u8
         }
         let focused=s.collapsed && scene.focus_visible() && scene.focused()==ui.key("root").child("nav").child("hide")
         if s.close_focused!=focused { s.close_focused=focused; scene.invalidate() }
+        let corner=resize_target(s,scene)
+        if s.resize_hover!=corner { s.resize_hover=corner; scene.invalidate() }
+        Trackpad.resize_cursor(if corner.is_some() { 1 } else { 0 })
         if sync_popovers(mut s,mut scene) { scene.invalidate() }
         let frame=desktop_frame(mut optics,mut s,mut scene,mut window)
         if !(frame is .Idle) || window.has_pending_submit() {

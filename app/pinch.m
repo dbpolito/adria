@@ -153,8 +153,8 @@ int32_t adria_executable(uint8_t *out, size_t cap) {
 void adria_resize_cursor(int32_t enabled) {
     if (@available(macOS 15.0, *)) {
         static NSCursor *diagonal, *previous;
-        NSWindow *window = NSApp.mainWindow;
-        if (enabled && window && NSApp.isActive && NSApp.keyWindow == window &&
+        NSWindow *window = NSApp.keyWindow;
+        if (enabled && window && NSApp.isActive &&
             ((NSEvent.pressedMouseButtons & 1) || NSPointInRect(NSEvent.mouseLocation, window.frame))) {
             if (!diagonal) diagonal = [NSCursor frameResizeCursorFromPosition:NSCursorFrameResizePositionBottomRight
                                                                 inDirections:NSCursorFrameResizeDirectionsAll];

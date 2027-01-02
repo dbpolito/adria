@@ -125,7 +125,19 @@ priv fn resize_corner(rect: ui.Rect, x: f32, y: f32) -> bool {
     rect.w > 0.0 && rect.h > 0.0 && dx >= 0.0 && dy >= 0.0 && dx < 26.0 && dy < 26.0
 }
 
+priv fn resized_dimensions(w:f32,h:f32,event:ui.DragEvent,scale:f32) -> (f32,f32) {
+    (std.num.clamp((w+event.dx)/scale,180.0,900.0),
+     std.num.clamp((h+event.dy)/scale,100.0,700.0))
+}
+
 priv fn resize_target(s: State, scene: ui.Scene<Msg>) -> Option<u64> {
+    if s.collapsed {
+        if s.resizing { return s.selected }
+        let id=ui.key("root").child("preview")
+        if scene.is_dragging() || scene.hovered()!=id { return .None }
+        let rect=scene.rect_of(id) ?? return .None
+        return if resize_corner(rect,scene.eph.pointer_x,scene.eph.pointer_y) { s.selected } else { .None }
+    }
     if chat_visible(s) || s.flight.is_some() || s.camera.zoom < 0.66 { return .None }
     if s.resizing { return s.held }
     if scene.is_dragging() { return .None }
@@ -169,8 +181,7 @@ priv fn drag(mut s: State, index: Option<u64>, event: ui.DragEvent,group:bool=fa
         if !s.toolkit { s.demo_grid = false }
         if resizing {
             let scale = window_size(s.board.widgets[i],s.camera.zoom).scale
-            let width = std.num.clamp((event.rect.w + event.dx) / scale,180.0,900.0)
-            let height = std.num.clamp((event.rect.h + event.dy) / scale,100.0,700.0)
+            let (width,height)=resized_dimensions(event.rect.w,event.rect.h,event,scale)
             s.board.widgets[i].dimensions = [width,height]
             s.board.widgets[i].x = std.num.clamp(s.origin.x + (width * scale - event.rect.w) * 0.5 / s.camera.zoom,-50000.0,50000.0)
             s.board.widgets[i].y = std.num.clamp(s.origin.y + (height * scale - event.rect.h) * 0.5 / s.camera.zoom,-50000.0,50000.0)

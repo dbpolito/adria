@@ -354,9 +354,10 @@ The result reports requested geometry. A graphical session is required.
 Set `glass:true` for a translucent background and native macOS desktop blur.
 Other desktops use a tint with compositor-dependent transparency.
 Set `preview:true` to start with the app's canvas preview (up to 152 points
-high). Click to expand across the usable display. Other panels in this
+high initially). Drag the bottom-right corner to resize it for this session.
+Click to expand across the usable display. Other panels in this
 session hide until you return with Back or Escape, close the expanded panel,
-or it expires. Preview positions and state survive the transition. Drag a
+or it expires. Preview positions, sizes and state survive the transition. Drag a
 preview to reposition it on macOS, X11 or Windows. Hosts without panel
 positioning fall back to the requested size. Wayland may restrict moving
 and resizing. By default the panel opens directly to its detail view at

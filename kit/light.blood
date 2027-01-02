@@ -1,5 +1,27 @@
 namespace kit
 
+pub fn resize_grip<Msg>(mut v:ui.View<Msg>,key:str,right:f32,bottom:f32,radius:f32,tone:u32,pressed:bool) {
+    let alpha=if pressed { 1.0 } else { 0.86 }
+    let span=radius+18.0
+    v.col(key,ui.Box { w:.Fixed(right),h:.Fixed(bottom),align:.End,justify:.End }) { mut v =>
+        v.canvas_static("rim",ui.Size { w:span,h:span }) { mut c =>
+            // Fade along both tangents, with a narrow glint at the bend.
+            let r=radius-1.2
+            let last=pt(18.0+r,0.0)
+            for j in 1..33u64 {
+                let a=std.num.clamp(j.to_f32()-6.0,0.0,20.0)*std.f32.TAU/80.0
+                let next=pt(std.num.min(18.0,(32-j).to_f32()*3.0)+r*std.f32.cos(a),
+                    std.num.min(18.0,j.to_f32()*3.0)+r*std.f32.sin(a))
+                let power=std.f32.sin((j.to_f32()-0.5)*std.f32.TAU/64.0)
+                c.line(last,next,stroke(tone,alpha*power,if pressed { 2.8 } else { 2.2 }))
+                c.line(last,next,stroke(0xffffff,alpha*power*power*0.82,1.0))
+                last=next
+            }
+        }
+        v.decorative()
+    }
+}
+
 pub fn alignment_guides<Msg>(mut v:ui.View<Msg>,t:Theme,p:Point,vertical:bool,horizontal:bool,top:f32) {
     let size=ui.Size { w:v.width(),h:v.height() }
     let pen=ui.canvas.StrokeStyle { ink:ui.Color.from_rgb(t.accent,0.8),width:1.0,dash_period:8.0,dash_duty:0.6 }

@@ -90,7 +90,7 @@ pub fn show_select(key:str,t:Theme,state:Vec<Binding>,p:Popover,selected:u64,wid
     let desired = select_height(n,rows)
     let search: Option<str> = if n.searchable { .Some(p.query.clone()) } else { .None }
     let first:Option<u64>=if enter_first && !filter.is_empty() && !items.is_empty() { .Some(items[0]) } else { .None }
-    anchored_panel(key,t,anchor,width,height,std.num.max(anchor.w,std.num.min(size,320.0)),desired,SELECT_PAD,0.0,search,first,false,glass,mut v) { mut v,inner =>
+    anchored_panel(key,t,anchor,width,height,std.num.max(anchor.w,std.num.min(size,320.0)),desired,SELECT_PAD,0.0,search,first,false,true,glass,mut v) { mut v,inner =>
         select_items(t,state,n,items,selected,inner,mut v)
     }
 }
@@ -174,11 +174,12 @@ priv fn select_option(mut v:ui.View<Msg>,t:Theme,key:str,option:str,active:bool,
 priv fn tooltip_panel(key:str,t:Theme,anchor:ui.Rect,text:str,color:u32,width:f32,height:f32,
     limit:f32,transient:bool,glass:PanelGlass,mut v:ui.View<Msg>) {
     let extra=4.0f32
-    let natural=std.f32.ceil(v.measure_text(text,ui.Font.sized(13.0,0)))+2.0*(8.0+extra)
+    // Leave room for fractional glyph advances on scaled displays.
+    let natural=std.f32.ceil(v.measure_text(text,ui.Font.sized(13.0,0)))+2.0*(8.0+extra)+4.0
     let size=std.num.min(280.0,natural)
     let wrap=natural>std.num.min(size,width-16.0) || text.contains("\n")
     let desired=if wrap { std.num.min(limit,68.0) } else { 34.0f32 }
-    anchored_panel(key,t,anchor,width,height,size,desired,8.0,0.0,.None,.None,transient,glass,mut v) { mut v,_ =>
+    anchored_panel(key,t,anchor,width,height,size,desired,8.0,0.0,.None,.None,transient,wrap,glass,mut v) { mut v,_ =>
         v.col("label",ui.Box { pad:ui.Insets.xy(extra,0.0) }) { mut v =>
             v.text_box("tip",text,.Fill,if wrap { .Hug } else { .Fixed(18.0) },font(mut v,13.0,color,false))
         }
@@ -202,7 +203,7 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
         let grid = 72.0 + 33.0 * weeks.to_f32()
         let desired = if n.kind == "monthPicker" { 206.0 } else if n.kind == "dateTimePicker" { grid + 40.0 }
             else if n.kind == "dateRange" { grid + 24.0 } else { grid }
-        anchored_panel(key,w.theme,anchor,width,height,328.0,desired,10.0,6.0,.None,.None,false,glass,mut v) { mut v,inner =>
+        anchored_panel(key,w.theme,anchor,width,height,328.0,desired,10.0,6.0,.None,.None,false,true,glass,mut v) { mut v,inner =>
             picker_body(w,p,i,std.num.max(1.0,inner-8.0),mut v)
         }
         return
@@ -212,7 +213,7 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
         return
     }
     if n.kind != "dropdown" && n.kind != "select" {
-        anchored_panel(key,w.theme,anchor,width,height,360.0,n.height,12.0,n.gap,.None,.None,p.transient,glass,mut v) { mut v,inner =>
+        anchored_panel(key,w.theme,anchor,width,height,360.0,n.height,12.0,n.gap,.None,.None,p.transient,true,glass,mut v) { mut v,inner =>
             for j in 0..n.kids.len() { render(w,n.kids[j],i,"n$j",std.num.max(1.0,inner-8.0),1.0,true,mut v) }
         }
         return
@@ -235,7 +236,7 @@ pub fn show_popover(w: Widget,p: Popover,i: u64,depth: u64,width: f32,height: f3
         size = std.num.max(size,v.measure_text(menu_caption(btn,b),face) + 40.0 + icon_span(b,1.0))
     }
     let desired = 12.0 + 34.0 * std.num.clamp(visible.len(),1u64,8u64).to_f32()
-    anchored_panel(key,w.theme,anchor,width,height,std.num.min(size,320.0),desired,5.0,0.0,.None,.None,false,glass,mut v) { mut v,inner =>
+    anchored_panel(key,w.theme,anchor,width,height,std.num.min(size,320.0),desired,5.0,0.0,.None,.None,false,true,glass,mut v) { mut v,inner =>
         if visible.is_empty() { v.text("empty","No actions",font(mut v,13.0,w.theme.muted,false)) }
         let slot = 0u64
         for j in visible {
@@ -289,16 +290,16 @@ pub fn panel_bounds(anchor:ui.Rect,width:f32,height:f32,preferred:f32,desired:f3
 }
 
 pub fn anchored_panel(key:str,t:Theme,anchor:ui.Rect,width:f32,height:f32,preferred:f32,desired:f32,
-    pad:f32,gap:f32,search:Option<str>,first:Option<u64>,transient:bool,glass:PanelGlass,mut v:ui.View<Msg>,body: |mut ui.View<Msg>,f32| -> ()) {
+    pad:f32,gap:f32,search:Option<str>,first:Option<u64>,transient:bool,scrollable:bool,glass:PanelGlass,mut v:ui.View<Msg>,body: |mut ui.View<Msg>,f32| -> ()) {
     let rect=panel_bounds(anchor,width,height,preferred,desired+if search.is_some() { SELECT_SEARCH } else { 0.0 })
     let frost=CardFrost { radius:if transient { 10.0 } else { 13.0 },reflection:0.32,tint:0.44,portable_tint:0.28 }
     let material=frosted_card(mut v,t,"$key-material",rect,glass.wallpaper,glass.live,frost)
     let panel = v.style(panel_shadow(material))
-    positioned_panel(key,t,rect,panel,pad,gap,search,first,transient,mut v,body)
+    positioned_panel(key,t,rect,panel,pad,gap,search,first,transient,scrollable,mut v,body)
 }
 
 pub fn positioned_panel(key:str,t:Theme,rect:ui.Rect,panel:ui.StyleId,
-    pad:f32,gap:f32,search:Option<str>,first:Option<u64>,transient:bool,mut v:ui.View<Msg>,body: |mut ui.View<Msg>,f32| -> ()) {
+    pad:f32,gap:f32,search:Option<str>,first:Option<u64>,transient:bool,scrollable:bool,mut v:ui.View<Msg>,body: |mut ui.View<Msg>,f32| -> ()) {
     let x=rect.x
     let y=rect.y
     let size=rect.w
@@ -311,8 +312,12 @@ pub fn positioned_panel(key:str,t:Theme,rect:ui.Rect,panel:ui.StyleId,
                 { move text => .SearchSelect(move text) },true)
             if first is .Some(index) { v.on_key(.Enter,ui.Mods {},.PickItem(index)) }
         }
-        v.scroll("items",ui.Box { w:.Fixed(size),h:.Fixed(std.num.max(1.0,h-header)),pad:ui.Insets.all(pad),gap,style:panel }) { mut v =>
-            body(mut v,std.num.max(1.0,size - pad*2.0))
+        let box=ui.Box { w:.Fixed(size),h:.Fixed(std.num.max(1.0,h-header)),pad:ui.Insets.all(pad),gap,style:panel }
+        let inner=std.num.max(1.0,size-pad*2.0)
+        if scrollable {
+            v.scroll("items",box) { mut v => body(mut v,inner) }
+        } else {
+            v.col("items",box) { mut v => body(mut v,inner) }
         }
     }
     // Leave the underlying controls clickable until the user pins the panel.

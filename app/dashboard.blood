@@ -63,6 +63,9 @@ priv fn draw(s: State, mut v: ui.View<Msg>) {
                 render(w,w.preview,i,"preview",width-66.0,1.0,false,mut v)
             }
             kit.corner_close(mut v,w.theme,"Close panel",.Canvas,s.close_focused)
+            if s.resizing || s.resize_hover==.Some(i) {
+                kit.resize_grip(mut v,"corner",width,height,kit.PANEL_RADIUS,w.theme.accent,s.resizing)
+            }
             return
         }
         if !s.tray { galaxy(s,cam,mut v) }
@@ -249,24 +252,7 @@ priv fn floating(s: State, i: u64, cam: Camera,mut painted:Vec<ui.Rect>, mut v: 
     // Paint above the preview without adding a second drag target.
     let pressed = s.resizing && s.held == .Some(i)
     if !compact && s.flight.is_none() && !chat_visible(s) && (pressed || s.resize_hover == .Some(i)) {
-        let alpha = if pressed { 1.0 } else { 0.86 }
-        let span=radius+18.0
-        v.col("corner-$i",ui.Box { w:.Fixed(right),h:.Fixed(bottom),align:.End,justify:.End }) { mut v =>
-            v.canvas_static("rim",ui.Size { w:span,h:span }) { mut c =>
-                // Fade along both tangents, with a narrow glint at the bend.
-                let r=radius-1.2
-                let last=kit.pt(18.0+r,0.0)
-                for j in 1..33u64 {
-                    let a=std.num.clamp(j.to_f32()-6.0,0.0,20.0)*std.f32.TAU/80.0
-                    let next=kit.pt(std.num.min(18.0,(32-j).to_f32()*3.0)+r*std.f32.cos(a),
-                        std.num.min(18.0,j.to_f32()*3.0)+r*std.f32.sin(a))
-                    let power=std.f32.sin((j.to_f32()-0.5)*std.f32.TAU/64.0)
-                    c.line(last,next,kit.stroke(tone,alpha*power,if pressed { 2.8 } else { 2.2 }))
-                    c.line(last,next,kit.stroke(0xffffff,alpha*power*power*0.82,1.0))
-                    last=next
-                }
-            }
-        }
+        kit.resize_grip(mut v,"corner-$i",right,bottom,radius,tone,pressed)
     }
 }
 

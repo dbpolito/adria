@@ -147,6 +147,7 @@ priv struct State {
     collapsed:bool = false
     close_focused:bool = false
     panel_delta:kit.Point = kit.Point {}
+    panel_size:Option<ui.Size> = .None
     open_gallery: bool = false
     external: bool = false
     connected:bool = false
@@ -546,12 +547,21 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
             } else { fit(mut s) }
         }
         .MovePanel(event) => {
-            if event.kind is .Start { s.dragged=false }
-            else if !(event.kind is .Cancel) {
+            if event.kind is .Start {
+                s.dragged=false
+                s.resizing=s.collapsed && resize_corner(event.rect,event.x,event.y)
+                if s.resizing { s.origin=kit.Point { x:event.rect.w,y:event.rect.h } }
+            } else if !(event.kind is .Cancel) {
                 if event.dx*event.dx+event.dy*event.dy>16.0 { s.dragged=true }
-                if s.dragged { s.panel_delta=kit.Point { x:event.x-event.start_x,y:event.y-event.start_y } }
+                if s.resizing {
+                    if s.dragged {
+                        let (w,h)=resized_dimensions(s.origin.x,s.origin.y,event,1.0)
+                        s.panel_size=.Some(ui.Size { w,h })
+                    }
+                } else if s.dragged { s.panel_delta=kit.Point { x:event.x-event.start_x,y:event.y-event.start_y } }
                 else if event.kind is .End && s.collapsed { s.collapsed=false }
             }
+            if event.kind is .Cancel || event.kind is .End { s.resizing=false }
         }
         .ExpandPanel => s.collapsed=false
         .Drag(i, event) => drag(mut s, i, event)
