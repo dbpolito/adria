@@ -462,6 +462,15 @@ and waits for submission. Example request:
 > tabs. Show a donut and bars on Overview. Start on Parcels with a search field
 > and sortable table of four sample parcels.
 
+### Desktop overlay showcase
+
+Run `./run.sh --overlay-showcase` from a source checkout to open a counter,
+checklist and simulated mixer in three corners of your desktop. Try the
+controls and switch apps. Each panel closes independently with Escape or ×.
+The command exits when all panels close or expire after five minutes.
+Changes stay in memory. No workspace, tray or MCP setup is required.
+See [desktop overlays](MCP.md#desktop-overlays) to position your own widgets.
+
 ### Tray panel
 
 From a source build, start Adria hidden and open an interactive page over

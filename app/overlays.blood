@@ -40,18 +40,83 @@ priv fn placement(args:std.json.Cursor) -> PanelPlacement fails { kit.InvalidBoa
     move p
 }
 
-priv fn panel_call(mut panels:Vec<DesktopPanel>,host:AuthorHost,op:str,args:std.json.Cursor) -> str
-    needs { std.sys.Process,std.sys.Clock } fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError } {
-    let name=args.str_or("name","")?
-    if op!="list_overlays" && !identifier(name) { fail kit.InvalidBoard { message:"Use a short identifier for name." } }
+priv fn showcase_panels() -> Vec<str> {
+    let counter="""
+        export default function Counter({ui,state}) {
+          return ui.column(
+            ui.text(state.count).size("display"),
+            ui.button("Increment").variant("primary").onClick(() => state.count = state.count + 1),
+            ui.button("Reset").variant("subtle").onClick(() => state.count = 0)
+          )
+        }
+        export const defaults = {"count":0}
+        """
+    let checklist="""
+        export default function Checklist({ui}) {
+          return ui.column(
+            ui.text("Try the overlays").size("title"),
+            ui.checkbox("counter").label("Increment the counter").color("mint"),
+            ui.checkbox("mix").label("Adjust the mix").color("mint"),
+            ui.checkbox("switch").label("Switch to another app").color("mint")
+          )
+        }
+        export const defaults = {"counter":0,"mix":0,"switch":0}
+        """
+    let mixer="""
+        export default function Mixer({ui}) {
+          return ui.column(
+            ui.text("Rain  {rain}%"),
+            ui.slider("rain").color("accent").step(1),
+            ui.text("Waves  {waves}%"),
+            ui.slider("waves").color("mint").step(1)
+          )
+        }
+        export const defaults = {"rain":40,"waves":70}
+        """
+    [
+        "{\"name\":\"counter\",\"anchor\":\"top-left\",\"width\":380,\"height\":264,\"source\":${std.json.encode(counter)}}",
+        "{\"name\":\"checklist\",\"anchor\":\"top-right\",\"width\":380,\"height\":280,\"light\":true,\"source\":${std.json.encode(checklist)}}",
+        "{\"name\":\"mixer\",\"anchor\":\"bottom-right\",\"width\":380,\"height\":256,\"source\":${std.json.encode(mixer)}}"
+    ]
+}
+
+priv fn overlay_showcase(exe:str) -> u8 needs { std.sys.Process,std.sys.Clock,std.sys.Stdio } {
+    let host=AuthorHost { exe:exe.clone(),root:".",config:"",readonly:false }
+    let panels:Vec<DesktopPanel>=[]
+    defer { for panel in move panels { close_panel(move panel) } }
+    for request in showcase_panels() {
+        let bytes=std.bytes.of_str(request)
+        let _=panel_call(mut panels,host,"show_overlay",std.json.Cursor.new(bytes.view_of()),false) catch {
+            kit.InvalidBoard { message } => { std.sys.Stdio.eprintln("Overlay showcase: $message"); return 1 }
+            std.json.Bad { .. } | std.sys.IoError { .. } => { std.sys.Stdio.eprintln("Cannot start overlay showcase."); return 1 }
+        }
+    }
+    std.sys.Stdio.eprintln("Close each panel with Escape or ×. The showcase expires in five minutes.")
+    while !panels.is_empty() {
+        std.time.sleep(std.time.millis(200))
+        let _=active_panels(mut panels,"") ?? return 1
+    }
+    0
+}
+
+priv fn active_panels(mut panels:Vec<DesktopPanel>,dismiss:str) -> Vec<str>
+    needs { std.sys.Process } fails { kit.InvalidBoard,std.sys.IoError } {
     let names:Vec<str>=[]
     let total=panels.len()
     for j in 0..total {
         let i=total-1-j
-        if panels[i].child.try_wait()?.is_some() || (op=="close_overlay" && panels[i].name==name) {
+        if panels[i].child.try_wait()?.is_some() || panels[i].name==dismiss {
             close_panel(panels.remove(i) ?? fail kit.InvalidBoard {})
         } else { names.push(panels[i].name.clone()) }
     }
+    move names
+}
+
+priv fn panel_call(mut panels:Vec<DesktopPanel>,host:AuthorHost,op:str,args:std.json.Cursor,own_group:bool=true) -> str
+    needs { std.sys.Process,std.sys.Clock } fails { kit.InvalidBoard,std.json.Bad,std.sys.IoError } {
+    let name=args.str_or("name","")?
+    if op!="list_overlays" && !identifier(name) { fail kit.InvalidBoard { message:"Use a short identifier for name." } }
+    let names=active_panels(mut panels,if op=="close_overlay" { name.clone() } else { "" })?
     if op!="show_overlay" { return "{\"names\":${std.json.encode(names)}}" }
     if names.len()>=4 && !names.contains(name) { fail kit.InvalidBoard { message:"Close a panel first. Maximum four overlays per session." } }
     let p=placement(args)?
@@ -63,7 +128,8 @@ priv fn panel_call(mut panels:Vec<DesktopPanel>,host:AuthorHost,op:str,args:std.
     let cmd=std.sys.command(host.exe)
     std.sys.arg(mut cmd,"--overlay-worker")
     std.sys.arg(mut cmd,host.root)
-    let child=std.sys.spawn_io(cmd,std.sys.SpawnOptions { stderr:.Inherit,..std.sys.SpawnOptions.piped() })?
+    // The CLI showcase shares the foreground group so Ctrl+C reaches every panel.
+    let child=std.sys.spawn_io(cmd,std.sys.SpawnOptions { stderr:.Inherit,own_group,..std.sys.SpawnOptions.piped() })?
     let result=try { panel_start(mut child,request)? } catch {
         _ => { std.sys.IoChild.abort(move child); fail kit.InvalidBoard { message:"Cannot open overlay. Check the desktop display and GPU." } }
     }

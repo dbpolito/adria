@@ -109,6 +109,7 @@ ${counter}
 
 Preview: adria --page counter.js
 Tray panel: adria --tray counter --page counter.js
+Try three temporary desktop widgets: adria --overlay-showcase
 Local writable MCP, on desktop overlay requests: show_overlay({name:"count",id:"counter",anchor:"top-left",x:80,y:120}). Temporary interactions only. Use list_overlays({}) and close_overlay({name:"count"}).
 Persist: adria --init-workspace Team counter.js
 Open: adria --workspace Team

@@ -1,5 +1,24 @@
 namespace adria
 
+test "overlay showcase mounts independent temporary pages in distinct corners" {
+    provide { std.sys.Host } {
+        if !std.sys.Fs.exists(worker_path())? { return }
+        let anchors:Vec<str>=[]
+        for request in showcase_panels() {
+            let bytes=std.bytes.of_str(request)
+            let args=std.json.Cursor.new(bytes.view_of())
+            let p=placement(args)?
+            assert !anchors.contains(p.anchor)
+            anchors.push(p.anchor.clone())
+            let s=panel_state(worker_path(),"",args)?
+            assert s.temporary_panel && s.persistence.save_path.is_empty()
+            assert s.selected==.Some(0) && s.board.widgets.len()==1
+            assert s.board.widgets[0].id==args.field("name")?.as_str()?
+        }
+        assert anchors.len()==3
+    }
+}
+
 test "Genesis owns scrolling while composing and streaming, then releases the canvas when hidden" {
     let s=State { board:demo_board(),persistence:Persistence { save_path:"Test.workspace" },palette:true,ai:Assistant { prompt:"Explain" } }
     let pan=ui.engine.HostEvent { kind:ui.engine.EV_SCROLL,mods:ui.engine.WHEEL_PRECISE,a:160,b:320,t_ns:0 }
