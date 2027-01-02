@@ -108,6 +108,7 @@ export function buildGuide(read) {
 ${counter}
 
 Preview: adria --page counter.js
+Tray panel: adria --tray counter --page counter.js
 Persist: adria --init-workspace Team counter.js
 Open: adria --workspace Team
 

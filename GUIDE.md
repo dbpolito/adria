@@ -462,6 +462,28 @@ and waits for submission. Example request:
 > tabs. Show a donut and bars on Overview. Start on Parcels with a search field
 > and sortable table of four sample parcels.
 
+### Tray panel
+
+From a source build, start Adria hidden and open an interactive page over
+other windows from the menu bar or system tray:
+
+```sh
+./adria --tray counter --page examples/counter.js
+```
+
+On macOS and Windows, click the icon to toggle the panel and right-click
+for **Quit Adria**. On Linux, choose **Show / hide Adria** or **Quit Adria**
+from the icon menu. Linux requires a StatusNotifier tray host and the GTK 3
+Ayatana AppIndicator or AppIndicator library. Wayland compositors without
+layer-shell control the panel's placement and stacking.
+
+The **×** button or **Escape** at the root hides the page. The process
+keeps running and retains the current state until you quit. `--page` keeps
+edits in memory. To save edits, use an existing workspace and its app ID,
+for example `./adria --tray counter --workspace Team`. The panel loads
+the full workspace, including its scheduled jobs and app permissions.
+Run only one instance for that workspace to avoid duplicate schedules.
+
 ## Integrate a local data source
 
 For a host-managed app, see the [headless Engine API](https://github.com/dbpolito/adria/blob/main/engine/README.md)

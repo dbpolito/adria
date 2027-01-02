@@ -139,6 +139,7 @@ priv struct State {
     toolkit: bool = false
     demo_grid: bool = false
     showcase: bool = false
+    tray: bool = false
     open_gallery: bool = false
     external: bool = false
     connected:bool = false
@@ -818,7 +819,7 @@ priv fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg>
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, ui.MacUnsafeHost, glass.Optics, std.sys.Host, std.sys.Threads.Live, Trackpad, Vault, Capture, WebAssets } {
+    provide { ui.WindowHost, ui.WaylandHost, ui.MacUnsafeHost, glass.Optics, std.sys.Host, std.sys.Threads.Live, Trackpad, Vault, Capture, WebAssets } {
         let args = std.os.args()
         if !args.is_empty() && args[0]=="guide" { return guide_main(args) }
         if !args.is_empty() && kit.one_of(args[0],["--checkpoint","--diff-checkpoint","--backup-workspace","--restore-workspace","--export-template","--export-bundle","--add-asset","--extract-asset"]) { return archive_command(args) }
@@ -853,6 +854,19 @@ pub fn main() -> u8 {
         }
         if offset > 0 { args = args.slice(offset,args.len()) }
         if args.is_empty() { args = ["--workspace","Adria.workspace"] }
+        let tray_id=""
+        if args[0]=="--tray" {
+            if args.len()<4 || args[1].is_empty() || !(args[2]=="--page" || (args[2]=="--workspace" && args.len()==4)) {
+                std.sys.Stdio.eprintln("Usage: adria --tray APP_ID (--page FILE.js ... | --workspace DIR)")
+                return 2
+            }
+            tray_id=args[1].clone()
+            args=args.slice(2,args.len())
+            if args[0]=="--workspace" && !(std.sys.Fs.exists(args[1]) ?? false) {
+                std.sys.Stdio.eprintln("Tray mode requires an existing workspace.")
+                return 2
+            }
+        }
         if kit.one_of(args[0],["serve","web"]) { return serve_workspace(mut state,args) }
         let client=Remote {}
         let service:Option<std.sys.IoChild>=.None
@@ -956,7 +970,17 @@ pub fn main() -> u8 {
         }
         apply_theme(mut state)
         if local_canvas(state) { load_views(mut state) }
-        let window = ui.Window.open(1080.0, 790.0, "Adria", .Dark, .Standard { unified_toolbar:true, min_w_pt: 470.0, min_h_pt: 480.0 })
+        let tray=!tray_id.is_empty()
+        if tray && !focus_tray(mut state,tray_id) {
+            std.sys.Stdio.eprintln("No app with ID '$tray_id' in this workspace.")
+            return 2
+        }
+        let width=if tray { 420.0f32 } else { 1080.0f32 }
+        let height=if tray { 520.0f32 } else { 790.0f32 }
+        let window = if tray {
+            ui.Window.open_layer(width,height,"Adria",.Dark,.FloatingPanel { start_hidden:true },
+                ui.WaylandOptions { layer:.Some(.Overlay),top:.Some(8),right:.Some(12) })
+        } else { ui.Window.open(width,height,"Adria",.Dark,.Standard { unified_toolbar:true, min_w_pt:470.0,min_h_pt:480.0 }) }
         if !window.is_open() { return 2 }
         defer window.close()
         let optics=optics_open(window)
@@ -964,6 +988,14 @@ pub fn main() -> u8 {
         state.appearance.quad_frost=window.has_cap(ui.CAP_QUAD_FROST)
         Trackpad.set_icon()
         let mark=brand_png()
+        let visible=!tray
+        if tray {
+            if Trackpad.tray_open(mark.view_of())==0 {
+                std.sys.Stdio.eprintln("No system tray available. Check your desktop's tray support.")
+                return 2
+            }
+            let _=window.set_dock_icon_visible(false)
+        }
         if (try image.png_decode(mark.view_of(),image.Caps.default(),.Libpng)) is .Ok(icon) {
             state.appearance.brand=window.upload_image(icon.pixels.view_of(),icon.w.to_u64(),icon.h.to_u64())
         }
@@ -989,7 +1021,7 @@ pub fn main() -> u8 {
                 .Err(e) => { let std.sys.Thread.SpawnError { arg,.. }=move e; close_pipe(move arg); return 1 }
             }
         } else { close_pipe(move back) }
-        let scene = ui.Scene.new<Msg>(1080.0, 790.0)
+        let scene = ui.Scene.new<Msg>(width,height)
         let events = [ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 }; 32]
         let pending: Option<std.sys.IoChild> = .None
         let local: Option<std.sys.IoChild> = .None
@@ -1009,7 +1041,24 @@ pub fn main() -> u8 {
         let last = std.perf.now_ns()
         let opened=last
         while running {
-            let inset = Trackpad.titlebar_left()
+            if tray {
+                let event=Trackpad.tray_poll()
+                if event==2 { break }
+                if state.selected.is_none() {
+                    if !focus_tray(mut state,tray_id) { break }
+                    visible=false
+                    window.set_visible(false)
+                } else if event==1 {
+                    visible=!visible
+                    if visible && window.display_at_pointer() is .Some(display) {
+                        let (x,y)=tray_origin(display,width,height)
+                        let _=window.set_panel_origin(x,y)
+                    }
+                    window.set_visible(visible)
+                    scene.invalidate()
+                }
+            }
+            let inset = if tray { 0.0f32 } else { Trackpad.titlebar_left() }
             let height = Trackpad.titlebar_height()
             if state.appearance.titlebar_left != inset || state.appearance.header_height != height {
                 state.appearance.titlebar_left = inset
@@ -1062,10 +1111,10 @@ pub fn main() -> u8 {
             }
             if state.inspect || !state.gallery.is_empty() { sync_source_scroll(mut state,mut scene) }
             if sync_popovers(mut state,mut scene) { scene.invalidate() }
-            let frame = desktop_frame(mut optics,mut state,mut scene,mut window)
+            let frame = if visible { desktop_frame(mut optics,mut state,mut scene,mut window) } else { ui.engine.FrameKind.Idle }
             if reveal_command(mut state,mut scene,now) { scene.invalidate() }
             sync_chat(mut state.ai,mut scene,mut chat_bottom,now)
-            if !(frame is .Idle) || window.has_pending_submit() {
+            if visible && (!(frame is .Idle) || window.has_pending_submit()) {
                 let area=scene.vp()
                 map_wallpaper(mut window.core.fb,state.appearance.wallpaper,area.w,area.h)
                 let _ = window.present(mut scene, frame, scene.wants_frame())
@@ -1095,7 +1144,7 @@ pub fn main() -> u8 {
             }
             Trackpad.resize_cursor(if corner.is_some() { 1 } else { 0 })
             // The worker pipe cannot wake the platform event queue.
-            let n = window.poll_window(if state.busy && state.stage is .Script { 1 } else { 16 }, mut events, mut scene, ui.OutlineText {})
+            let n = window.poll_window(if state.busy && state.stage is .Script { 1 } else if !visible { 80 } else { 16 }, mut events, mut scene, ui.OutlineText {})
             for i in 0..n {
                 if camera_event(mut state, events[i]) { scene.invalidate() }
                 if !window.route_event_with(events[i], mut scene, mut state, draw, on) {

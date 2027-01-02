@@ -24,6 +24,51 @@ void adria_set_icon(void) {
 
 static NOTIFYICONDATAW tray;
 static void remove_tray(void) { Shell_NotifyIconW(NIM_DELETE, &tray); }
+static int tray_event;
+static LRESULT CALLBACK tray_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_APP + 1) {
+        if (lp == WM_LBUTTONUP) tray_event = 1;
+        if (lp == WM_RBUTTONUP) {
+            POINT p;
+            GetCursorPos(&p);
+            HMENU menu = CreatePopupMenu();
+            AppendMenuW(menu, MF_STRING, 2, L"Quit Adria");
+            SetForegroundWindow(hwnd);
+            tray_event = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, hwnd, NULL);
+            DestroyMenu(menu);
+        }
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+int32_t adria_tray_open(const uint8_t *mark, size_t len) {
+    WNDCLASSW wc = {0};
+    wc.lpfnWndProc = tray_proc;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.lpszClassName = L"AdriaTray";
+    if (!RegisterClassW(&wc)) return 0;
+    tray.cbSize = sizeof(tray);
+    tray.hWnd = CreateWindowExW(0, wc.lpszClassName, L"Adria", 0, 0, 0, 0, 0,
+        HWND_MESSAGE, NULL, wc.hInstance, NULL);
+    if (!tray.hWnd) return 0;
+    tray.uID = 1;
+    tray.hIcon = app_icon(GetSystemMetrics(SM_CXSMICON));
+    if (!tray.hIcon) tray.hIcon = LoadIconW(NULL, IDI_APPLICATION);
+    wcscpy(tray.szTip, L"Adria");
+    wcscpy(tray.szInfoTitle, L"Adria");
+    tray.dwInfoFlags = NIIF_INFO;
+    tray.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE;
+    tray.uCallbackMessage = WM_APP + 1;
+    atexit(remove_tray);
+    return Shell_NotifyIconW(NIM_ADD, &tray);
+}
+
+int32_t adria_tray_poll(void) {
+    int event = tray_event;
+    tray_event = 0;
+    return event;
+}
 
 void adria_notify(const uint8_t *text, size_t len) {
     if (!tray.hWnd) {
@@ -42,7 +87,7 @@ void adria_notify(const uint8_t *text, size_t len) {
     int n = MultiByteToWideChar(CP_UTF8, 0, (const char *)text, (int)len, tray.szInfo, 255);
     if (!n) return;
     tray.szInfo[n] = 0;
-    tray.uFlags = NIF_ICON | NIF_TIP | NIF_INFO;
+    tray.uFlags = NIF_ICON | NIF_TIP | NIF_INFO | (tray.uCallbackMessage ? NIF_MESSAGE : 0);
     if (!Shell_NotifyIconW(NIM_MODIFY, &tray)) Shell_NotifyIconW(NIM_ADD, &tray);
 }
 

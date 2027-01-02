@@ -1,0 +1,27 @@
+namespace adria
+
+test "tray opens the requested page directly and hides without resetting its state" {
+    let s=State { board:toolkit_board() }
+    assert !focus_tray(mut s,"missing") && !s.tray
+    assert focus_tray(mut s,"orders")
+    let scene=ui.Scene.new<Msg>(420.0,520.0)
+    let shell=ui.FakeShell {}
+    let _=scene.step_with(s,mut shell,ui.OutlineText {},draw)
+    let detail=ui.key("root").child("detail")
+    assert scene.rect_of(detail.child("page").child("body").child("kit").child("content")).is_some()
+    let before=kit.state_json(s.board.widgets[0].state)
+    scene.input_with(mut s,.Activate { id:detail.child("nav").child("hide") },draw,on)
+    assert s.selected.is_none()
+    assert focus_tray(mut s,"orders")
+    assert kit.state_json(s.board.widgets[0].state)==before
+    let _=on(mut s,.Back,ui.Cmds.new<Msg>())
+    assert s.selected.is_none()
+}
+
+test "tray uses the top right of the usable display in either coordinate system" {
+    let screen=ui.DisplayMetrics.zero()
+    screen.visible=std.simd.f32x4.from_array([-1440.0,32.0,1440.0,868.0])
+    assert tray_origin(screen,420.0,520.0)==(-432.0,372.0)
+    screen.flags=ui.DISPLAY_TOP_LEFT_ORIGIN
+    assert tray_origin(screen,420.0,520.0)==(-432.0,40.0)
+}

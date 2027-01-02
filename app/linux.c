@@ -3,9 +3,70 @@
 #include <string.h>
 #include <unistd.h>
 #include <dlfcn.h>
+#include <glib/gstdio.h>
 
 // Wayland associates the Adria window with adria.desktop by its app ID.
 void adria_set_icon(void) { gtk_window_set_default_icon_name("adria"); }
+
+// AppIndicator exports a native StatusNotifierItem and its menu to the
+// desktop bar. Resolve it only for --tray so normal launches stay unchanged.
+static int tray_event;
+static char *tray_dir, *tray_png;
+static void tray_cleanup(void) {
+    if (tray_png) g_remove(tray_png);
+    if (tray_dir) g_rmdir(tray_dir);
+}
+static void tray_activate(GtkMenuItem *item, gpointer action) {
+    tray_event = GPOINTER_TO_INT(action);
+}
+
+int32_t adria_tray_open(const uint8_t *mark, size_t len) {
+    if (!gtk_init_check(NULL, NULL)) return 0;
+    g_autoptr(GDBusConnection) bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+    if (!bus) return 0;
+    g_autoptr(GVariant) reply = g_dbus_connection_call_sync(bus, "org.freedesktop.DBus",
+        "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+        g_variant_new("(s)", "org.kde.StatusNotifierWatcher"), G_VARIANT_TYPE("(b)"),
+        G_DBUS_CALL_FLAGS_NONE, 2000, NULL, NULL);
+    gboolean available = FALSE;
+    if (reply) g_variant_get(reply, "(b)", &available);
+    if (!available) return 0;
+    void *lib = dlopen("libayatana-appindicator3.so.1", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) lib = dlopen("libappindicator3.so.1", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) return 0;
+    void *(*create)(const char *, const char *, int, const char *) = dlsym(lib, "app_indicator_new_with_path");
+    void (*set_menu)(void *, GtkMenu *) = dlsym(lib, "app_indicator_set_menu");
+    void (*status)(void *, int) = dlsym(lib, "app_indicator_set_status");
+    if (!create || !set_menu || !status) return 0;
+    tray_dir = g_dir_make_tmp("adria-tray-XXXXXX", NULL);
+    if (!tray_dir) return 0;
+    atexit(tray_cleanup);
+    tray_png = g_build_filename(tray_dir, "adria-mark.png", NULL);
+    if (!g_file_set_contents(tray_png, (const char *)mark, len, NULL)) return 0;
+    void *indicator = create("adria", "adria-mark", 0, tray_dir);
+    if (!indicator) return 0;
+    GtkWidget *menu = gtk_menu_new();
+    GtkWidget *toggle = NULL;
+    for (int i = 1; i <= 2; ++i) {
+        GtkWidget *item = gtk_menu_item_new_with_label(i == 1 ? "Show / hide Adria" : "Quit Adria");
+        if (i == 1) toggle = item;
+        g_signal_connect(item, "activate", G_CALLBACK(tray_activate), GINT_TO_POINTER(i));
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+    }
+    gtk_widget_show_all(menu);
+    set_menu(indicator, GTK_MENU(menu));
+    void (*secondary)(void *, GtkWidget *) = dlsym(lib, "app_indicator_set_secondary_activate_target");
+    if (secondary) secondary(indicator, toggle);
+    status(indicator, 1);
+    return 1;
+}
+
+int32_t adria_tray_poll(void) {
+    for (int i = 0; i < 16 && g_main_context_iteration(NULL, FALSE); ++i) {}
+    int event = tray_event;
+    tray_event = 0;
+    return event;
+}
 
 void adria_notify(const uint8_t *text, size_t len) {
     GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);

@@ -1,0 +1,17 @@
+namespace adria
+
+priv fn focus_tray(mut s:State,id:str) -> bool {
+    let .Some(i)=find_widget(s.board,id) else { return false }
+    s.tray=true
+    focus(mut s,i)
+    s.progress=1.0
+    true
+}
+
+// Wayland layer-shell anchors separately. AppKit measures from the bottom.
+priv fn tray_origin(display:ui.DisplayMetrics,width:f32,height:f32) -> (f32,f32) {
+    let area=std.simd.f32x4.to_array(display.visible)
+    let top=if (display.flags & ui.DISPLAY_TOP_LEFT_ORIGIN)!=0 { 8.0f32 }
+        else { std.num.max(0.0,area[3]-height-8.0) }
+    (area[0]+std.num.max(0.0,area[2]-width-12.0),area[1]+top)
+}

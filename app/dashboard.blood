@@ -473,7 +473,7 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             if s.palette && s.ai.picker=="pick" { return }
             kit.topbar_leading(mut v,left,0.0) { mut v =>
                 if room>670.0 || !s.inspect {
-                    kit.topbar_action(mut v,t,"home","Return to canvas",.Canvas) { mut v =>
+                    kit.topbar_action(mut v,t,"home",if s.tray { "Hide panel" } else { "Return to canvas" },.Canvas) { mut v =>
                         workspace_identity(s,t,room,mut v)
                     }
                     if room>=350.0 { kit.topbar_divider(mut v,t) }
@@ -494,10 +494,14 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
                     }
                 }
             }
-            if !s.inspect && s.gallery.is_empty() && (room>=324.0 || std.os.target() is .Wasm) {
+            if !s.tray && !s.inspect && s.gallery.is_empty() && (room>=324.0 || std.os.target() is .Wasm) {
                 find_button(s,t,mut v)
             }
             theme_button(s,t,mut v)
+            if s.tray {
+                workspace_icon(mut v,s,t,"hide","x","Hide panel",false,.Canvas)
+                return
+            }
             bell_button(s,t,mut v)
             if !s.inspect {
                 if !w.program.is_empty() { workspace_icon(mut v,s,t,"code","code","Inspect app",false,.Inspect) }
@@ -523,7 +527,9 @@ priv fn detail(s: State, i: u64, width: f32, mut v: ui.View<Msg>) {
             }
             v.scroll("body",ui.Box { h:.Fill,gap:18.0 }) { mut v =>
                 let path = w.detail.trail
-                v.text_box("title", if path.is_empty() { w.title.clone() } else { path[path.len()-1].clone() }, .Fill, .Hug, kit.font(mut v, 26.0, t.text, true))
+                if !s.tray || !path.is_empty() {
+                    v.text_box("title", if path.is_empty() { w.title.clone() } else { path[path.len()-1].clone() }, .Fill, .Hug, kit.font(mut v, 26.0, t.text, true))
+                }
                 render(w,w.detail,i,"content",content_width - 8.0,1.0,true,mut v)
             }
         }

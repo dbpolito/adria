@@ -33,6 +33,47 @@ void adria_set_icon(void) {
     }
 }
 
+static int tray_event;
+static NSStatusItem *tray_item;
+@interface AdriaTray : NSObject
+@end
+@implementation AdriaTray
+- (void)toggle:(id)sender {
+    if (NSApp.currentEvent.type == NSEventTypeRightMouseUp) {
+        NSMenu *menu = [NSMenu new];
+        NSMenuItem *quit = [menu addItemWithTitle:@"Quit Adria" action:@selector(quit:) keyEquivalent:@""];
+        quit.target = self;
+        tray_item.menu = menu;
+        [tray_item.button performClick:nil];
+        tray_item.menu = nil;
+    } else tray_event = 1;
+}
+- (void)quit:(id)sender { tray_event = 2; }
+@end
+
+int32_t adria_tray_open(const uint8_t *mark, size_t len) {
+    @autoreleasepool {
+        static AdriaTray *target;
+        target = [AdriaTray new];
+        tray_item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
+        NSImage *icon = [[NSImage alloc] initWithData:[NSData dataWithBytes:mark length:len]];
+        icon.size = NSMakeSize(18, 18);
+        icon.template = YES;
+        tray_item.button.image = icon;
+        tray_item.button.toolTip = @"Adria";
+        tray_item.button.target = target;
+        tray_item.button.action = @selector(toggle:);
+        [tray_item.button sendActionOn:NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp];
+        return tray_item.button != nil;
+    }
+}
+
+int32_t adria_tray_poll(void) {
+    int event = tray_event;
+    tray_event = 0;
+    return event;
+}
+
 void adria_notify(const uint8_t *text, size_t len) {
     @autoreleasepool {
         if (!NSBundle.mainBundle.bundleIdentifier) {

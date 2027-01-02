@@ -44,6 +44,10 @@ blood toolchain install 0.0.30
 
 The first launch creates a local workspace with 30 examples. Open an app and press **⌘E** (**Ctrl+E** on Linux and Windows) to edit its JavaScript.
 
+Try the experimental [tray panel](GUIDE.md#tray-panel) with
+`./run.sh --tray counter --page examples/counter.js`. Open the Adria icon
+in your menu bar or system tray to show the floating page.
+
 Prefer to describe a change? Connect an [ACP agent](MCP.md#genesis), open **Genesis** with **⌘K** or **Ctrl+K**, and try:
 
 > Add a priority filter to the Product roadmap. Keep my existing tasks.
